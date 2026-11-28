@@ -305,6 +305,10 @@ function allIssues(from){const out=[];const t0=dayStart(Date.now());
 const todayIssues=()=>approved().filter(m=>todayStatus(m).flags.length).length;
 
 /* ---------- общий интерфейс ---------- */
+const xline=(t,sub,r)=>'<div class="row between" style="padding:8px 0;border-bottom:1px solid var(--line,rgba(128,128,128,.2))"><div style="min-width:0"><b>'+t+'</b>'+(sub?'<div class="tiny muted">'+sub+'</div>':'')+'</div><div class="hamt">'+r+'</div></div>';
+const kgridX=(grp,items)=>{const cur=S.kx&&S.kx.indexOf(grp+':')===0?S.kx.slice(grp.length+1):null;let s='<div class="kgrid">'+items.map(it=>'<button class="kpi go exptile'+(it.alert?' alert':'')+(cur===it.key?' on':'')+'" data-act="kx" data-v="'+h(grp+':'+it.key)+'"><b class="num">'+it.v+'</b><span>'+it.l+'</span><i class="kgo" data-noi18n>'+(cur===it.key?'▴':'▾')+'</i></button>').join('')+'</div>';const it=items.find(x=>x.key===cur);if(it){const b=it.body();s+='<section class="card" style="margin-top:-4px">'+(b||'<div class="empty">Записей нет.</div>')+'</section>'}return s};
+const byWho=(L,nm,amt)=>{const m={};L.forEach(x=>{const k=nm(x)||'—';(m[k]=m[k]||{n:0,s:0}).n++;m[k].s+=(+amt(x)||0)});return Object.keys(m).sort((p,q)=>m[q].s-m[p].s).map(k=>xline(hu(k),'<span data-noi18n>'+m[k].n+'</span>',money(m[k].s))).join('')};
+const kpiF=(k,v,l,alert)=>'<button class="kpi go exptile'+(alert?' alert':'')+((S.rqF||'wait')===k?' on':'')+'" data-act="rqf" data-v="'+k+'"><b class="num">'+v+'</b><span>'+l+'</span></button>';
 const kpi=(v,l,alert,go)=>go?'<button class="kpi go'+(alert?' alert':'')+'" data-act="kgo" data-v="'+h(go)+'"><b class="num">'+v+'</b><span>'+l+'</span><i class="kgo">открыть →</i></button>':'<div class="kpi'+(alert?' alert':'')+'"><b class="num">'+v+'</b><span>'+l+'</span></div>';
 const chip=st=>{const s=ST[st]||ST.new;return '<span class="chip '+s[1]+'">'+s[0]+'</span>'};
 const back=(l,to)=>'<button class="btn ghost sm" style="align-self:flex-start" data-act="nav" data-v="'+to+'">'+I.back+h(l)+'</button>';
@@ -774,7 +778,16 @@ function vCash(){const from=perFrom(S.per);const flt=S.cashSt||'';const empN=S.e
  let s=atop('Касса','<div class="row wrapx"><button class="btn primary sm" data-act="cashtop">Пополнить кассу</button></div>');
  if(S.cashMissing)s+='<div class="flag warn">'+I.alert+'<span>Выполните в Supabase файл ALL.sql: без него касса не работает.</span></div>';
  if(!cashiers.length)s+='<div class="flag warn">'+I.alert+'<span>Кассир не назначен. Откройте сотрудника → «Настройки контроля» → «Кассир».</span></div>';
- s+='<div class="kgrid">'+kpi(money(bal),'остаток кассы',bal<0)+kpi(money(wsum),'запросы ждут подтверждения'+(wcnt?' · '+wcnt:''),wcnt>0)+kpi(money(out),'выдано за период')+kpi(money(inn),'пополнено за период')+kpi(money(asked),'запрошено работниками за период')+'</div>';s+=expTiles();
+ const allLive=(S.cash||[]).filter(x=>!x.voided_at),op=allLive.filter(x=>x.note==='Начальный остаток').reduce((a,x)=>a+(x.kind==='topup'?x.amount:-x.amount),0),tIn=allLive.filter(x=>x.kind==='topup'&&x.note!=='Начальный остаток').reduce((a,x)=>a+x.amount,0),tOut=allLive.filter(x=>x.kind==='issue'&&x.note!=='Начальный остаток').reduce((a,x)=>a+x.amount,0);
+ const dm=t=>{const d=new Date(t);return '<span data-noi18n>'+String(d.getDate()).padStart(2,'0')+'.'+String(d.getMonth()+1).padStart(2,'0')+'</span>'};
+ const askL=(S.reqs||[]).filter(r=>r.at>=from&&r.status!=='cancelled'&&r.origin!=='cashier'&&!cashiers.some(m=>m.id===r.requester_id)&&(!S.empF||r.requester_id===S.empF));
+ s+=kgridX('cash',[
+  {key:'bal',v:money(bal),l:'остаток кассы',alert:bal<0,body:()=>xline('Начальный остаток','',money(op))+xline('Приход всего','','+'+money(tIn))+xline('Выдано всего','','−'+money(tOut))+xline('Остаток кассы','',money(bal))},
+  {key:'wait',v:money(wsum),l:'запросы ждут подтверждения'+(wcnt?' · '+wcnt:''),alert:wcnt>0,body:()=>wrq.map(r=>xline(hu(r.requester_name||'—'),hu(r.purpose||''),money(r.amount_asked))).join('')+wbf.map(x=>xline(hu(x.who||x.by_name||'—'),hu(x.purpose||''),money(x.amount))).join('')},
+  {key:'out',v:money(out),l:'выдано за период',body:()=>byWho(live.filter(x=>x.kind==='issue'),x=>x.staff_name,x=>x.amount)},
+  {key:'in',v:money(inn),l:'пополнено за период',body:()=>live.filter(x=>x.kind==='topup').map(x=>xline(hu(x.purpose||'—'),dm(x.at)+(x.staff_name?' · '+hu(x.staff_name):''),'+'+money(x.amount))).join('')},
+  {key:'ask',v:money(asked),l:'запрошено работниками за период',body:()=>byWho(askL,r=>r.requester_name,r=>r.amount_asked)}
+ ]);s+=expTiles();
  if(cashiers.length)s+='<p class="small muted" style="margin:0">Кассир: '+cashiers.map(m=>hu(m.name)).join(', ')+'</p>';
  s+='<div class="row wrapx">'+empSel()+perSeg()+'</div><div class="filters">'+[['','Все'],['pending','Ждут подтверждения'],['disputed','Оспоренные'],['void','Отменённые']].map(x=>'<button class="'+(flt===x[0]?'on':'')+'" data-act="cashst" data-v="'+x[0]+'">'+x[1]+'</button>').join('')+'</div>';
  s+='<section class="card"><div class="tblw flat"><table class="tbl"><thead><tr><th>Когда</th><th class="l">Кому</th><th>Сумма</th><th class="l">Цель</th><th class="l">Кто внёс</th><th class="l">Статус</th><th></th></tr></thead><tbody>'+
@@ -1025,7 +1038,7 @@ function vReq(){const f=S.rqF||'wait';const all=S.reqs||[];
  const lst=f==='wait'?wait:f==='new'?nw:f==='pay'?pay:all;
  let s=atop('Запросы денег','<button class="btn primary sm" data-act="rqnew">Назначить выдачу сотруднику</button>');
  if(S.reqMissing)s+='<div class="flag warn">'+I.alert+'<span>Выполните в Supabase файл migration_requests.sql: без него запросы денег не работают.</span></div>';
- s+='<div class="kgrid">'+kpi((wait.length+bfWait().length)+' · '+money(wait.reduce((a,r)=>a+(+r.amount_asked||0),0)+bfWait().filter(x=>x.kind!=='topup').reduce((a,x)=>a+(+x.amount||0),0)),'ждут вашего решения',wait.some(r=>r.status==='forwarded')||bfWait().length>0)+kpi(nw.length,'у кассира, ещё не переданы')+kpi(pay.length,'одобрено, касса выдаёт')+'</div>';
+ s+='<div class="kgrid">'+kpiF('wait',(wait.length+bfWait().length)+' · '+money(wait.reduce((a,r)=>a+(+r.amount_asked||0),0)+bfWait().filter(x=>x.kind!=='topup').reduce((a,x)=>a+(+x.amount||0),0)),'ждут вашего решения',wait.some(r=>r.status==='forwarded')||bfWait().length>0)+kpiF('new',nw.length,'у кассира, ещё не переданы')+kpiF('pay',pay.length,'одобрено, касса выдаёт')+'</div>';
  s+='<div class="filters">'+[['wait','Ждут решения'],['new','У кассира'],['pay','К выдаче'],['all','Все']].map(x=>'<button class="'+(f===x[0]?'on':'')+'" data-act="rqf" data-v="'+x[0]+'">'+x[1]+'</button>').join('')+'</div>';
  const bfh=(f==='wait'||f==='all')?bfBlock():'';s+=bfh;s+=lst.length?lst.slice(0,200).map(rqRow).join(''):(bfh?'':'<div class="empty">Запросов нет.</div>');
  s+='<p class="small muted">Запрос идёт кассиру; вы видите его сразу, но уведомление приходит, когда кассир передаст его вам. Решение: одобрить (можно изменить сумму), отклонить или попросить подождать. Выдаёт деньги кассир наличными.</p>';
@@ -1252,6 +1265,7 @@ Object.assign(ACT,{
  rqrec(d){rqRecord(d.id||'new')},
  rqrecdel(){rqClear();render(true);rqVoiceUi()},
  rqstep(d){const r=(S.reqs||[]).find(x=>x.id===d.id);if(!r)return;const k='rqa_'+d.id;const cur=parseInt(String(S.form[k]!=null?S.form[k]:(r.amount_approved||r.amount_asked)).replace(/\D/g,''),10)||0;S.form[k]=String(Math.max(0,cur+(+d.v)));render(true)},
+ kx(d){S.kx=S.kx===d.v?null:d.v;render(true)},
  expt(d){S.expOpen=S.expOpen===d.v?null:d.v;render(true)},
  bfstep(d){const x=bfWait().find(y=>y.id===d.id);if(!x)return;const k='bfa_'+d.id;const cur=parseInt(String(S.form[k]!=null?S.form[k]:x.amount).replace(/\D/g,''),10)||0;S.form[k]=String(Math.max(0,cur+(+d.v)));render(true)},
  async bfdo(d){const x=bfWait().find(y=>y.id===d.id);const amt=parseInt(String(S.form['bfa_'+d.id]!=null?S.form['bfa_'+d.id]:(x?x.amount:'')).replace(/\D/g,''),10)||0;if(d.v==='1'&&!amt)return toast('Введите сумму');const r=await sb.rpc('backfill_decide',{p_id:d.id,p_ok:d.v==='1',p_amount:d.v==='1'?amt:null,p_note:String(S.form['bfn_'+d.id]||'').trim()||null});if(r.error||(r.data&&r.data.error))return toast('Не получилось: '+((r.data&&r.data.error)||r.error.message));toast(d.v==='1'?'Запись подтверждена и внесена в кассу':'Запись отклонена');await load()},
