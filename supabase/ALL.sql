@@ -1,4 +1,4 @@
--- Arev Service — ВСЯ база одним файлом. Собран автоматически из schema.sql и миграций (2026-11-28).
+-- Arev Service — ВСЯ база одним файлом. Собран автоматически из schema.sql и миграций (2026-11-30).
 -- Supabase → SQL Editor → New query → вставить целиком → Run. Можно запускать повторно, данные не удаляются.
 -- Порядок внутри: schema → tasks v2 → tasks geo → tasks v3 → admin name → talks → registry → cash → task files → requests → simplify → recurring.
 
@@ -3025,3 +3025,6 @@ begin
   return jsonb_build_object('voided', n, 'balance', public._cash_bal());
 end $$;
 revoke all on function public.cash_start from public, anon, authenticated;
+
+-- Топливо деньгами: ставка в драмах на 100 км, задаёт администратор в карточке сотрудника.
+alter table public.staff add column if not exists fuel_rate int check (fuel_rate is null or (fuel_rate >= 0 and fuel_rate <= 100000));

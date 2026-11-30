@@ -231,3 +231,6 @@ begin
   return jsonb_build_object('voided', n, 'balance', public._cash_bal());
 end $$;
 revoke all on function public.cash_start from public, anon, authenticated;
+
+-- Топливо деньгами: ставка в драмах на 100 км, задаёт администратор в карточке сотрудника.
+alter table public.staff add column if not exists fuel_rate int check (fuel_rate is null or (fuel_rate >= 0 and fuel_rate <= 100000));
