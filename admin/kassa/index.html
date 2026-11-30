@@ -320,7 +320,7 @@ function reqCashier(){
   return top+mid+
     (done.length?'<section class="card"><details><summary class="small muted">Недавно закрытые ('+done.length+')</summary><div style="margin-top:8px">'+col(done)+'</div></details></section>':'')}
 function mainView(){
-  if(!S.loaded)return header()+'<main><p class="muted">Загрузка…</p></main>';
+  if(!S.loaded)return header()+'<main>'+(S.loadErr?'<div class="flag"><span>Не удалось загрузить данные.</span> <span data-noi18n>'+h(S.loadErr)+'</span><div class="row" style="margin-top:8px"><button class="p" onclick="location.reload()">Обновить</button></div></div>':'<p class="muted">Загрузка…</p>')+'</main>';
   if(!S.me)return header()+'<main><div class="flag">Этот номер ещё не зарегистрирован как сотрудник. Выйдите и зарегистрируйтесь на странице входа.</div></main>';
   if(S.me.status!=='approved')return header()+'<main><div class="flag">Анкета ещё не принята администратором.</div></main>';
   if(!S.me.web_access)return header()+'<main><div class="flag">Вход с компьютера не разрешён. Попросите администратора включить «Вход с компьютера» в вашей карточке сотрудника.</div></main>';
@@ -344,7 +344,8 @@ function mainView(){
 
 function render(){
   var a=document.activeElement,id=a&&a.id,pos=a&&a.selectionStart;
-  $('#app').innerHTML=S.sess?mainView():loginView();
+  var html;try{html=S.sess?mainView():loginView()}catch(e){html='<main><div class="flag">Ошибка экрана: <span data-noi18n>'+h(String((e&&e.message)||e))+'</span><div class="row" style="margin-top:8px"><button class="p" onclick="location.reload()">Обновить</button></div></div></main>'}
+  $('#app').innerHTML=html;
   [].forEach.call(document.querySelectorAll('#app input,#app textarea'),function(i){if(!i.hasAttribute('autocomplete')||i.getAttribute('autocomplete')==='current-password'||i.getAttribute('autocomplete')==='username')i.setAttribute('autocomplete','off')});
   if(id){var e=document.getElementById(id);if(e){e.focus();try{if(pos!=null)e.setSelectionRange(pos,pos)}catch(_){}}}
 }
@@ -524,7 +525,7 @@ document.addEventListener('keydown',function(e){
   A[go](d);
 });
 
-function onSession(s){S.sess=s;S.loaded=false;S.me=null;if(s){if(!S.registering)load();else render()}else render()}
+function onSession(s){S.sess=s;S.loaded=false;S.me=null;if(s){if(!S.registering){var tm=setTimeout(function(){if(!S.loaded){S.loadErr='нет ответа от сервера за 20 секунд';render()}},20000);load().then(function(){clearTimeout(tm);S.loadErr=''},function(e){clearTimeout(tm);S.loadErr=String((e&&e.message)||e);render()})}else render()}else render()}
 
 async function doLock(){try{await sb.rpc('cash_lock')}catch(_){}if(S.pin){S.pin.unlocked=false}S.bal=null;S.people=[];render()}
 ['click','keydown','mousemove','touchstart','scroll'].forEach(function(ev){document.addEventListener(ev,function(){S.last=Date.now()},{passive:true})});
