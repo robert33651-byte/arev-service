@@ -779,13 +779,13 @@ function vCash(){const from=perFrom(S.per);const flt=S.cashSt||'';const empN=S.e
  const live=inPer.filter(x=>!x.voided_at&&x.at>=from&&x.note!=='Начальный остаток');const out=live.filter(x=>x.kind==='issue').reduce((a,x)=>a+x.amount,0),inn=live.filter(x=>x.kind==='topup').reduce((a,x)=>a+x.amount,0);
  const pend=cashPend(),late=cashLate(),bal=cashBal();
  const wrq=(S.reqs||[]).filter(r=>(r.status==='forwarded'||r.status==='waiting')&&(!S.empF||r.requester_id===S.empF)),wbf=bfWait().filter(x=>x.kind!=='topup'&&(!S.empF||(empN&&x.who===empN)));const wcnt=wrq.length+wbf.length,wsum=wrq.reduce((a,r)=>a+(+r.amount_asked||0),0)+wbf.reduce((a,x)=>a+(+x.amount||0),0);
- const asked=(S.reqs||[]).filter(r=>r.at>=from&&r.status!=='cancelled'&&r.origin!=='cashier'&&!cashiers.some(m=>m.id===r.requester_id)&&(!S.empF||r.requester_id===S.empF)).reduce((a,r)=>a+(+r.amount_asked||0),0);
+ const asked=(S.reqs||[]).filter(r=>r.at>=from&&r.status!=='cancelled'&&r.origin!=='cashier'&&r.origin!=='self'&&!cashiers.some(m=>m.id===r.requester_id)&&(!S.empF||r.requester_id===S.empF)).reduce((a,r)=>a+(+r.amount_asked||0),0);
  let s=atop('Касса','<div class="row wrapx"><button class="btn primary sm" data-act="cashtop">Пополнить кассу</button></div>');
  if(S.cashMissing)s+='<div class="flag warn">'+I.alert+'<span>Выполните в Supabase файл ALL.sql: без него касса не работает.</span></div>';
  if(!cashiers.length)s+='<div class="flag warn">'+I.alert+'<span>Кассир не назначен. Откройте сотрудника → «Настройки контроля» → «Кассир».</span></div>';
  const allLive=(S.cash||[]).filter(x=>!x.voided_at),op=allLive.filter(x=>x.note==='Начальный остаток').reduce((a,x)=>a+(x.kind==='topup'?x.amount:-x.amount),0),tIn=allLive.filter(x=>x.kind==='topup'&&x.note!=='Начальный остаток').reduce((a,x)=>a+x.amount,0),tOut=allLive.filter(x=>x.kind==='issue'&&x.note!=='Начальный остаток').reduce((a,x)=>a+x.amount,0);
  const dm=t=>{const d=new Date(t);return '<span data-noi18n>'+String(d.getDate()).padStart(2,'0')+'.'+String(d.getMonth()+1).padStart(2,'0')+'</span>'};
- const askL=(S.reqs||[]).filter(r=>r.at>=from&&r.status!=='cancelled'&&r.origin!=='cashier'&&!cashiers.some(m=>m.id===r.requester_id)&&(!S.empF||r.requester_id===S.empF));
+ const askL=(S.reqs||[]).filter(r=>r.at>=from&&r.status!=='cancelled'&&r.origin!=='cashier'&&r.origin!=='self'&&!cashiers.some(m=>m.id===r.requester_id)&&(!S.empF||r.requester_id===S.empF));
  s+=kgridX('cash',[
   {key:'bal',v:money(bal),l:'остаток кассы',alert:bal<0,body:()=>xline('Начальный остаток','',money(op))+xline('Приход всего','','+'+money(tIn))+xline('Выдано всего','','−'+money(tOut))+xline('Остаток кассы','',money(bal))},
   {key:'wait',v:money(wsum),l:'запросы ждут подтверждения'+(wcnt?' · '+wcnt:''),alert:wcnt>0,body:()=>wrq.map(r=>xline(hu(r.requester_name||'—'),hu(r.purpose||''),money(r.amount_asked))).join('')+wbf.map(x=>xline(hu(x.who||x.by_name||'—'),hu(x.purpose||''),money(x.amount))).join('')},
@@ -1288,15 +1288,15 @@ Object.assign(ACT,{
    if(S.rqVoice&&S.rqVoice.id===d.id)rqClear();delete S.form[k];delete S.form['rqn_'+d.id];
    toast(v==='approve'?'Одобрено: кассир увидит и выдаст':v==='reject'?'Отклонено':'Отмечено: подождать');await load()}catch(e){toast(rqErr(e))}},
  async rqnew(){const act=S.staff.filter(m=>m.status==='approved'&&!m.is_admin);S.form.rna='';S.form.rnp='';S.form.rnn='';S.form.rns='';rqClear();
-  setTimeout(rqVoiceUi,50);const v=await sheet('<h2>Назначить выдачу сотруднику</h2><p class="small">Запрос уйдёт кассиру уже одобренным. Сотрудник получит уведомление.</p>'+
-   '<div class="field"><label for="rn-s">Сотрудник</label><select id="rn-s" class="inp" data-f="rns"><option value="">— выберите —</option>'+act.map(m=>'<option value="'+h(m.id)+'">'+hu(m.name)+'</option>').join('')+'</select></div>'+
+  setTimeout(rqVoiceUi,50);const v=await sheet('<h2>Назначить выдачу</h2><p class="small">Запрос уйдёт кассиру уже одобренным. Сотрудник получит уведомление.</p>'+
+   '<div class="field"><label for="rn-s">Сотрудник</label><select id="rn-s" class="inp" data-f="rns"><option value="">— выберите —</option><option value="self">Мне (директору)</option>'+act.map(m=>'<option value="'+h(m.id)+'">'+hu(m.name)+'</option>').join('')+'</select></div>'+
    '<div class="field"><label for="rn-a">Сумма, ֏</label><input id="rn-a" class="inp num" inputmode="numeric" data-f="rna"></div>'+
    '<div class="field"><label for="rn-p">На что</label><input id="rn-p" class="inp" data-f="rnp" maxlength="200"></div>'+
    '<div class="field"><label for="rn-n">Комментарий (необязательно)</label><input id="rn-n" class="inp" data-f="rnn" maxlength="500"></div><div id="rq-voice" style="margin-bottom:10px"></div>'+
    '<button class="btn primary block" data-act="sheet" data-v="y">Назначить</button><button class="btn ghost block" data-act="sheet" data-v="">Отмена</button>');
   if(v!=='y'){rqClear();return}
-  if(S.rqVoice&&S.rqVoice.id!=='new')rqClear();const amt=parseInt(String(S.form.rna||'').replace(/\D/g,''),10);if(!S.form.rns)return toast('Выберите сотрудника');if(!amt)return toast('Введите сумму');if(!String(S.form.rnp||'').trim())return toast('Впишите, на что деньги');
-  try{const vp=await rqUpload();const x=await sb.rpc('req_admin_create',{p_staff:S.form.rns,p_amount:amt,p_purpose:String(S.form.rnp).trim(),p_note:String(S.form.rnn||'').trim()||null,p_voice:vp});
+  if(S.rqVoice&&S.rqVoice.id!=='new')rqClear();const amt=parseInt(String(S.form.rna||'').replace(/\D/g,''),10);if(!S.form.rns)return toast('Выберите, кому выдать');if(!amt)return toast('Введите сумму');if(!String(S.form.rnp||'').trim())return toast('Впишите, на что деньги');
+  try{const vp=await rqUpload();const x=await sb.rpc('req_admin_create',{p_staff:S.form.rns==='self'?null:S.form.rns,p_amount:amt,p_purpose:String(S.form.rnp).trim(),p_note:String(S.form.rnn||'').trim()||null,p_voice:vp});
    if(x.error)throw x.error;if(x.data&&x.data.error)throw new Error(x.data.error);rqClear();toast('Назначено: кассир увидит запрос');await load()}catch(e){toast(rqErr(e))}}
 });
 

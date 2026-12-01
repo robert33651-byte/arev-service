@@ -33,7 +33,7 @@ alter table public.cash_requests add column if not exists kind text not null def
 alter table public.cash_requests add column if not exists purchase_id uuid;
 alter table public.cash_requests add column if not exists photo text;                             -- фото чека или товара
 alter table public.cash_requests drop constraint if exists cash_requests_origin_check;
-alter table public.cash_requests add constraint cash_requests_origin_check check (origin in ('worker','boss','cashier'));  -- cashier: выдачу предлагает кассир, решает директор
+alter table public.cash_requests add constraint cash_requests_origin_check check (origin in ('worker','boss','cashier','self'));  -- cashier: выдачу предлагает кассир, решает директор
 alter table public.cash_requests enable row level security;
 
 create table if not exists public.cash_request_log(
@@ -218,6 +218,20 @@ returns jsonb language plpgsql security definer set search_path = public as $$
 declare t public.staff; r public.cash_requests; e text; who text; tid uuid;
 begin
   if not public.is_admin() then return jsonb_build_object('error', 'FORBIDDEN'); end if;
+  -- p_staff пустой: директор берёт деньги из кассы на своё имя (origin = self), запрос сразу одобрен
+  if p_staff is null then
+    if p_amount is null or p_amount <= 0 or p_amount > 100000000 then return jsonb_build_object('error', 'BAD_AMOUNT'); end if;
+    if coalesce(trim(p_purpose), '') = '' then return jsonb_build_object('error', 'NEED_PURPOSE'); end if;
+    who := public._actor_name(auth.uid());
+    insert into public.cash_requests(requester_id, requester_name, origin, amount_asked, amount_approved, purpose, status, decided_at, decided_by, last_reminded_at)
+    values (null, coalesce(nullif(who, ''), 'Директор'), 'self', p_amount, p_amount, left(trim(p_purpose), 200), 'approved', now(), who, now()) returning * into r;
+    perform public._req_log(r.id, auth.uid(), 'admin', 'event', 'boss_created', p_amount::text, null);
+    if coalesce(trim(p_note), '') <> '' then
+      perform public._req_log(r.id, auth.uid(), 'admin', 'text', null, left(trim(p_note), 500), null);
+    end if;
+    perform public._req_notify_cashiers('Директор: выдать ' || r.requester_name || ', ' || p_amount || ' ֏', left(trim(p_purpose), 200));
+    return to_jsonb(r);
+  end if;
   select * into t from public.staff where id = p_staff and status = 'approved' and not is_cashier;
   if t.id is null then return jsonb_build_object('error', 'BAD_RECIPIENT'); end if;
   if p_amount is null or p_amount <= 0 or p_amount > 100000000 then return jsonb_build_object('error', 'BAD_AMOUNT'); end if;
@@ -253,10 +267,11 @@ begin
   s := public._staff();
   if not s.is_cashier then return jsonb_build_object('error', 'NOT_CASHIER'); end if;
   select * into r from public.cash_requests where id = p_id and status = 'approved' for update;
-  if r.id is null or (r.requester_id is null and r.origin <> 'cashier') then return jsonb_build_object('error', 'NOT_FOUND'); end if;
+  if r.id is null or (r.requester_id is null and r.origin not in ('cashier','self')) then return jsonb_build_object('error', 'NOT_FOUND'); end if;
   perform set_config('arev.req_issue', '1', true);
   res := public.cash_issue(r.requester_id, r.amount_approved, r.purpose, 'По запросу', null, p_device);
   if res ? 'error' then return res; end if;
+  if r.origin = 'self' then update public.cash_ledger set staff_name = r.requester_name where id = (res->>'id')::uuid; end if;
   update public.cash_requests set status = 'paid', paid_at = now(), issue_id = (res->>'id')::uuid where id = r.id returning * into r;
   perform public._req_log(r.id, s.id, 'cashier', 'event', 'paid', r.amount_approved::text, null);
   return to_jsonb(r);
