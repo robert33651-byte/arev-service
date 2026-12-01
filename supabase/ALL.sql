@@ -2537,7 +2537,7 @@ begin
   perform set_config('arev.req_issue', '1', true);
   res := public.cash_issue(r.requester_id, r.amount_approved, r.purpose, 'По запросу', null, p_device);
   if res ? 'error' then return res; end if;
-  if r.origin = 'self' then update public.cash_ledger set staff_name = r.requester_name where id = (res->>'id')::uuid; end if;
+  if r.requester_id is null and r.requester_name <> 'Офис' then update public.cash_ledger set staff_name = r.requester_name where id = (res->>'id')::uuid; end if;
   update public.cash_requests set status = 'paid', paid_at = now(), issue_id = (res->>'id')::uuid where id = r.id returning * into r;
   perform public._req_log(r.id, s.id, 'cashier', 'event', 'paid', r.amount_approved::text, null);
   return to_jsonb(r);
@@ -2643,7 +2643,7 @@ revoke all on function public.req_reimb from public, anon;
 grant execute on function public.req_reimb to authenticated;
 
 -- кассир сам предлагает выдачу (сотруднику или на нужды офиса): запрос сразу уходит директору, без его одобрения выдать нельзя
-create function public.req_cashier_create(p_staff uuid, p_amount int, p_purpose text, p_note text default null, p_device text default null)
+create function public.req_cashier_create(p_staff uuid, p_amount int, p_purpose text, p_note text default null, p_device text default null, p_boss boolean default false)
 returns jsonb language plpgsql security definer set search_path = public as $$
 declare s public.staff; t public.staff; e text; r public.cash_requests; nm text;
 begin
@@ -2652,7 +2652,7 @@ begin
   e := public._cash_guard(s, p_device); if e is not null then return jsonb_build_object('error', e); end if;
   if p_amount is null or p_amount <= 0 or p_amount > 100000000 then return jsonb_build_object('error', 'BAD_AMOUNT'); end if;
   if coalesce(trim(p_purpose), '') = '' then return jsonb_build_object('error', 'NEED_PURPOSE'); end if;
-  if p_staff is null then nm := 'Офис';
+  if p_staff is null then nm := case when coalesce(p_boss, false) then 'Директор' else 'Офис' end;   -- Директор: кассир оформляет выдачу на имя директора
   else
     select * into t from public.staff where id = p_staff and status = 'approved';
     if t.id is null or t.id = s.id then return jsonb_build_object('error', 'BAD_RECIPIENT'); end if;
