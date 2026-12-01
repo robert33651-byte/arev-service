@@ -1330,3 +1330,14 @@ document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest
  document.querySelectorAll('audio').forEach(x=>{if(x!==a&&!x.paused)x.pause()});
  if(!a.getAttribute('src')){toast('Запись ещё загружается');return}
  a.onended=a.onpause=()=>{if(lab)lab.textContent='Слушать'};a.play().then(()=>{if(lab)lab.textContent='Пауза'}).catch(()=>toast('Не удалось воспроизвести'))});
+
+// Потянуть вниз, чтобы обновить (как в приложениях). Работает на телефоне: в приложении админки и в браузере.
+(function(){let y0=null,dy=0,busy=false,el=null;
+ const top=()=>(window.scrollY||document.documentElement.scrollTop||0)<=0;
+ const pill=()=>{if(!el){el=document.createElement('div');el.id='ptr';el.setAttribute('data-noi18n','');document.body.appendChild(el)}return el};
+ const set=(px,spin)=>{const e=pill();e.style.transform='translate(-50%,'+(px-48)+'px)';e.style.opacity=px>8?'1':'0';e.className=spin?'spin':(px>=70?'ready':'');e.textContent=spin?'⟳':'↓'};
+ document.addEventListener('touchstart',e=>{if(busy||!S.session||!S.loaded||e.touches.length!==1||document.getElementById('scrim')||!top()){y0=null;return}y0=e.touches[0].clientY;dy=0},{passive:true});
+ document.addEventListener('touchmove',e=>{if(y0==null)return;dy=e.touches[0].clientY-y0;if(dy<=0||!top()){if(el)set(0);return}set(Math.min(90,dy*0.5))},{passive:true});
+ const end=async()=>{if(y0==null)return;const go=dy*0.5>=70&&top();y0=null;if(!go){if(el)set(0);return}busy=true;set(70,true);try{await load()}catch(e){}busy=false;set(0)};
+ document.addEventListener('touchend',end,{passive:true});document.addEventListener('touchcancel',()=>{y0=null;if(el)set(0)},{passive:true});
+})();
