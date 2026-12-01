@@ -308,17 +308,23 @@ function reqWorker(){
    '<button class="p" data-a="reqsend"'+(S.busy?' disabled':'')+'>Отправить запрос</button></div>'+
    (cur.length?'<div style="display:flex;flex-direction:column;gap:8px">'+cur.map(function(r){return rRow(r,'worker')}).join('')+'</div>':'<p class="muted">В этом месяце запросов нет.</p>')+
    (old.length?'<details style="margin-top:10px"><summary class="small muted">Архив прошлых месяцев ('+old.length+')</summary><div style="display:flex;flex-direction:column;gap:8px;margin-top:8px">'+old.map(function(r){return rRow(r,'worker')}).join('')+'</div></details>':'')+'</section>'}
+function reqSplit(){
+  var g=function(st){return S.reqs.filter(function(r){return st.indexOf(r.status)>=0})};var d1=Date.now()-864e5;
+  var fresh=g(['paid']).filter(function(r){return ms(r.paid_at||r.decided_at)>=d1});
+  return {pay:g(['approved']),fresh:fresh,nw:g(['new']),boss:g(['forwarded','waiting']),done:g(['paid','rejected','cancelled']).filter(function(r){return fresh.indexOf(r)<0}).slice(0,50)}}
+function reqCol(a){return '<div style="display:flex;flex-direction:column;gap:8px">'+a.map(function(r){return rRow(r,'cashier')}).join('')+'</div>'}
 function reqCashier(){
   if(S.reqs===null||!S.me||!S.me.is_cashier)return '';
-  var g=function(st){return S.reqs.filter(function(r){return st.indexOf(r.status)>=0})};
-  var pay=g(['approved']),nw=g(['new']),boss=g(['forwarded','waiting']),done=g(['paid','rejected','cancelled']).slice(0,10);
-  var sec=function(t,a){return a.length?'<h3 style="margin:12px 0 6px;font-size:15px">'+t+' ('+a.length+')</h3><div style="display:flex;flex-direction:column;gap:8px">'+a.map(function(r){return rRow(r,'cashier')}).join('')+'</div>':''};
-  var bl=bfList(),col=function(a){return '<div style="display:flex;flex-direction:column;gap:8px">'+a.map(function(r){return rRow(r,'cashier')}).join('')+'</div>'};
-  var top=pay.length?'<section class="card" style="border:2px solid var(--ok,#1a7f4b)"><h2>Директор одобрил: к выдаче ('+pay.length+')</h2>'+col(pay)+'</section>':'';
+  var q=reqSplit(),pay=q.pay,nw=q.nw,boss=q.boss;
+  var sec=function(t,a){return a.length?'<h3 style="margin:12px 0 6px;font-size:15px">'+t+' ('+a.length+')</h3>'+reqCol(a):''};
+  var bl=bfList();
+  var top=(pay.length||q.fresh.length)?'<section class="card" style="border:2px solid var(--ok,#1a7f4b)"><h2>Директор одобрил</h2>'+sec('К выдаче',pay)+sec('Выдано за последние 24 часа',q.fresh)+'</section>':'';
   var wn=nw.length+boss.length;
   var mid=(wn||bl)?'<section class="card" style="border:2px dashed var(--warn,#b86d06)"><h2>Ещё не одобрено директором</h2>'+sec('Новые: нужно передать директору',nw)+sec('У директора или ждут',boss)+(bl?'<h3 style="margin:12px 0 6px;font-size:15px">Прошлые операции</h3>'+bl:'')+'</section>':'';
-  return top+mid+
-    (done.length?'<section class="card"><details><summary class="small muted">Недавно закрытые ('+done.length+')</summary><div style="margin-top:8px">'+col(done)+'</div></details></section>':'')}
+  return top+mid}
+function reqClosed(){
+  if(S.reqs===null||!S.me||!S.me.is_cashier)return '';var done=reqSplit().done;
+  return done.length?'<section class="card"><details><summary class="small muted">Закрытые запросы ('+done.length+')</summary><div style="margin-top:8px">'+reqCol(done)+'</div></details></section>':''}
 async function loadRlog(id){
   var r=await sb.from('cash_request_log').select('at,actor_role,kind,code,body,path').eq('request_id',id).order('at').order('id');
   var L=r.error?[]:(r.data||[]);S.rurls=S.rurls||{};
@@ -366,7 +372,7 @@ function mainView(){
     var pend=S.cash.filter(function(x){return x.kind==='issue'&&x.status==='pending'&&!x.voided_at});
     s+=reqCashier();
     s+=periodBar()+flowTiles();
-    s+=backBlock()+issueForm()+topupForm()+expBlock()+ledger();
+    s+=backBlock()+issueForm()+topupForm()+expBlock()+ledger()+reqClosed();
   }else s+=myHistory();
   return s+'</main>'}
 
