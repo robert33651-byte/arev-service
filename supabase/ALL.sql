@@ -2684,6 +2684,23 @@ create table if not exists public.cash_expected(
   closed_at timestamptz,
   closed_by text
 );
+-- Сколько ждали изначально (amount уменьшается по мере частичных приходов) и журнал поступлений по каждому ожидаемому приходу.
+alter table public.cash_expected add column if not exists amount_total int;
+update public.cash_expected set amount_total = amount where amount_total is null;
+create table if not exists public.cash_expected_log(
+  id bigserial primary key,
+  exp_id uuid not null references public.cash_expected(id) on delete cascade,
+  at timestamptz not null default now(),
+  amount int not null check (amount > 0),
+  by_name text
+);
+create index if not exists cash_expected_log_exp on public.cash_expected_log(exp_id, at);
+alter table public.cash_expected_log enable row level security;
+do $$ begin
+  drop policy if exists cexpl_read on public.cash_expected_log;
+  create policy cexpl_read on public.cash_expected_log for select to authenticated
+    using (public.is_admin() or exists(select 1 from public.staff c where c.id = auth.uid() and c.is_cashier and c.status = 'approved'));
+end $$;
 alter table public.cash_expected enable row level security;
 do $$ begin
   drop policy if exists cexp_read on public.cash_expected;
@@ -2705,7 +2722,7 @@ begin
   if p_kind not in ('cash','bank') then return jsonb_build_object('error', 'BAD_KIND'); end if;
   if p_amount is null or p_amount <= 0 or p_amount > 100000000 then return jsonb_build_object('error', 'BAD_AMOUNT'); end if;
   if coalesce(trim(p_source), '') = '' then return jsonb_build_object('error', 'NEED_NOTE'); end if;
-  insert into public.cash_expected(kind, amount, source, due, by_name) values (p_kind, p_amount, left(trim(p_source), 200), p_due, who) returning * into x;
+  insert into public.cash_expected(kind, amount, amount_total, source, due, by_name) values (p_kind, p_amount, p_amount, left(trim(p_source), 200), p_due, who) returning * into x;
   return to_jsonb(x);
 end $$;
 
@@ -2729,6 +2746,7 @@ begin
     res := public.cash_topup(part, 'Ожидаемый приход: ' || x.source || case when part < x.amount then ' (часть)' else '' end, p_device);
     if res ? 'error' then return res; end if;
   end if;
+  if p_received then insert into public.cash_expected_log(exp_id, amount, by_name) values (x.id, part, who); end if;
   if p_received and part < x.amount then
     update public.cash_expected set amount = amount - part where id = x.id returning * into x;
     return to_jsonb(x) || jsonb_build_object('partial', part);
