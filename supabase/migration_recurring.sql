@@ -234,3 +234,22 @@ revoke all on function public.cash_start from public, anon, authenticated;
 
 -- Топливо деньгами: ставка в драмах на 100 км, задаёт администратор в карточке сотрудника.
 alter table public.staff add column if not exists fuel_rate int check (fuel_rate is null or (fuel_rate >= 0 and fuel_rate <= 100000));
+
+-- Незакрытый рабочий день офисного сотрудника закрывается сам в 21:00 по Еревану (end_device = 'auto').
+-- Выездных не трогаем: у них в конце дня вводится одометр.
+create or replace function public.shifts_autoclose() returns int
+language plpgsql security definer set search_path = public as $$
+declare n int;
+begin
+  update public.shifts sh set end_at = now(), end_device = 'auto'
+   where sh.end_at is null and exists(select 1 from public.staff s where s.id = sh.staff_id and s.kind = 'office');
+  get diagnostics n = row_count;
+  return n;
+end $$;
+revoke all on function public.shifts_autoclose from public, anon, authenticated;
+do $$ begin
+  if exists(select 1 from pg_extension where extname = 'pg_cron') then
+    perform cron.unschedule(jobid) from cron.job where jobname = 'shifts-autoclose';
+    perform cron.schedule('shifts-autoclose', '0 17 * * *', 'select public.shifts_autoclose()');  -- 21:00 по Еревану
+  end if;
+end $$;
