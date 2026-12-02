@@ -81,6 +81,9 @@ async function pagesPar(mk,n){let out=[];for(let i=0;;i+=1000*(n||6)){const rs=a
 async function load(){
  const from=new Date(Date.now()-62*864e5).toISOString();const from7=new Date(Date.now()-7*864e5).toISOString();
  const from8=new Date(Date.now()-2*864e5).toISOString();
+ // Первая загрузка трека: сначала находим номер первой точки за 2 дня (быстро, по индексу времени) и читаем по номеру.
+ // Иначе база на каждую страницу перебирала всю таблицу точек, и вход в админку занимал десятки секунд.
+ let trkMin=0;if(!S.trkMax){try{const r0=await sb.from('track_points').select('id').gte('at',from8).order('at').limit(1);if(!r0.error&&r0.data&&r0.data[0])trkMin=r0.data[0].id}catch(e){}}
  const q=await Promise.all([
   sb.from('config').select('*').eq('id',1).maybeSingle(),
   pages(()=>sb.from('staff').select('*').order('created_at')),
@@ -90,7 +93,7 @@ async function load(){
   pages(()=>sb.from('alerts').select('*').gte('at',from).order('at',{ascending:false})),
   pages(()=>sb.from('ai_checks').select('*').order('photo')),
   pages(()=>sb.from('card_tx').select('*').gte('at',from).order('at',{ascending:false})),
-  pagesPar(()=>{let x=sb.from('track_points').select('id,staff_id,at,device_at,lat,lng,acc,mocked').gte('at',from8);if(S.trkMax)x=x.gt('id',S.trkMax);return x.order('id')}),  // после первой загрузки читаем только новые точки
+  pagesPar(()=>{let x=sb.from('track_points').select('id,staff_id,at,device_at,lat,lng,acc,mocked');if(S.trkMax)x=x.gt('id',S.trkMax);else if(trkMin)x=x.gte('id',trkMin);else x=x.gte('at',from8);return x.order('id')}),  // после первой загрузки читаем только новые точки
   pages(()=>sb.from('purchases').select('*').or('created_at.gte.'+from+',status.in.(bought,partial,delivered)').order('created_at',{ascending:false})),
   pages(()=>sb.from('work_photos').select('*').gte('at',from).order('at',{ascending:false})),
   pages(()=>sb.from('places').select('*').order('name')),
