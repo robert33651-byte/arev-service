@@ -864,7 +864,7 @@ function taskForm(tk,date,dayMode){
 function tplQuiet(t){return !!t.tpl_id&&t.status==='new'&&t.disc_status!=='open'&&!(t.due&&String(t.due).slice(0,10)<ymd(Date.now()))}
 async function loadTpl(){try{if(!S.tplGen){S.tplGen=1;await sb.rpc('tpl_generate')}const r=await sb.from('task_templates').select('*').order('created_at');if(r.error)return;S.tpls=r.data||[];if(S.view.name==='a-tasks'&&S.tmode==='tpl'&&!document.getElementById('scrim')){const ae=document.activeElement;if(!(ae&&/INPUT|TEXTAREA|SELECT/.test(ae.tagName)))render(true)}}catch(e){}}
 function vTpl(){const f=S.form;const L=S.tpls||[];const nm=id=>{const m=S.staff.find(x=>x.id===id);return m?m.name:'—'};
- let s=atop('Задачи','')+'<div class="filters"><button data-act="tmode" data-v="open">← Все задачи</button><button class="on">Регулярные</button></div>';
+ let s=atop('Задачи','<button class="btn ghost sm" data-act="tplcsv">Скачать в Excel</button>')+'<div class="filters"><button data-act="tmode" data-v="open">← Все задачи</button><button class="on">Регулярные</button></div>';
  s+='<section class="card"><h2>Новая регулярная задача</h2><p class="small muted" style="margin:0">Задача сама появляется у сотрудника каждый месяц перед сроком. В общем списке вы увидите её, только если по ней задан вопрос, она выполнена или просрочена.</p>'+
   '<div class="field"><label>Кому</label><select class="inp" data-f="tps"><option value="">— выберите —</option>'+approved().map(m=>'<option value="'+h(m.id)+'"'+(f.tps===m.id?' selected':'')+' data-noi18n>'+h(m.name)+'</option>').join('')+'</select></div>'+
   '<div class="field"><label>Что нужно делать</label><input class="inp" data-f="tpt" maxlength="200" value="'+h(f.tpt||'')+'"></div>'+
@@ -893,7 +893,7 @@ function vTasks(){
  const tAt=t=>ms(t.created_at)||ymdTs(t.day)||0;
  lists.all=S.tasks.filter(t=>mine(t)&&(tAt(t)>=pFrom||(!t.archived_at&&(t.status==='new'||t.status==='report'))||(ms(t.done_at)||0)>=pFrom)).sort((a,b)=>tAt(b)-tAt(a));
  const tabs=[['open','В работе'],['review','На проверке'],['disc','Обсуждения'],['arch','Архив'],['all','За период'],['tpl','Регулярные'],['day','На день (GPS)']];
- let s=atop('Задачи','<div class="row wrapx">'+empSel()+'<button class="btn primary sm" data-act="tnew">'+I.plus+(S.tnew?'Скрыть форму':'Новая задача')+'</button></div>');
+ let s=atop('Задачи','<div class="row wrapx">'+empSel()+'<button class="btn ghost sm" data-act="tkcsv">Скачать в Excel</button><button class="btn primary sm" data-act="tnew">'+I.plus+(S.tnew?'Скрыть форму':'Новая задача')+'</button></div>');
  s+='<div class="filters">'+tabs.map(x=>'<button class="'+(mode===x[0]?'on':'')+'" data-act="tmode" data-v="'+x[0]+'">'+x[1]+(lists[x[0]]&&lists[x[0]].length&&x[0]!=='arch'&&x[0]!=='all'?' · '+lists[x[0]].length:'')+'</button>').join('')+'</div>';
  s+='<div class="filters pjf"><span class="tiny muted" style="align-self:center">Проект:</span>'+[['','Все']].concat(PROJ().map(x=>[x,x])).concat([['-','Без проекта']]).map(x=>'<button class="'+((S.projF||'')===x[0]?'on':'')+'" data-act="projf" data-v="'+h(x[0])+'"'+(x[0]&&x[0]!=='-'?' data-noi18n':'')+'>'+h(x[1])+(x[0]?' · '+S.tasks.filter(t=>!t.archived_at&&(t.status==='new'||t.status==='report')&&(x[0]==='-'?!t.project:t.project===x[0])).length:'')+'</button>').join('')+'</div>';
  if(S.tnew)s+=taskForm(S.form.tk,today,false);
@@ -999,6 +999,22 @@ function vReport(){const r=rpState();const[a]=rpRange();const rows=rpRows();
   '<div class="tblw flat"><table class="tbl"><thead><tr><th class="l">Сотрудник</th><th>Раб. дней</th><th>Часов</th><th>Км</th><th>Задач поставлено</th><th>Выполнено</th><th>В срок</th><th>Просрочено сейчас</th><th>Открывает задачу за</th><th>Фото работ</th><th>Закупок</th><th>Сумма</th><th>Не сдано</th><th>Отклонений</th></tr></thead><tbody>'+
   rows.map(x=>'<tr><td class="l"><button class="lnk" data-act="ago" data-v="a-emp" data-id="'+h(x.m.id)+'">'+h(x.m.name)+'</button></td><td>'+x.days+'</td><td>'+(Math.round(x.hrs*10)/10)+'</td><td>'+Math.round(x.km)+'</td><td>'+x.given+'</td><td>'+x.done+'</td><td>'+pct(x.ontime,x.done)+'</td><td>'+(x.late?'<span class="chip c-bad">'+x.late+'</span>':'0')+'</td><td>'+fMin(x.avgOpen)+'</td><td>'+x.ph+'</td><td>'+x.nb+'</td><td class="num">'+money(x.sb)+'</td><td>'+(x.byOpen?'<span class="chip c-warn">'+x.byOpen+'</span>':'0')+'</td><td>'+(x.bad?'<span class="chip c-bad">'+x.bad+'</span>':'0')+'</td></tr>').join('')+
   '</tbody></table></div>'+rpCars(rows)+'<p class="small muted">«В срок» считается по сроку задачи: выполнено не позже даты срока (задачи без срока считаются в срок). «Открывает задачу за» — среднее время от постановки до «открыл». «Отклонений» — серьёзные отклонения по рабочим дням периода.</p>'}
+const X=v=>window.tr?window.tr(String(v==null?'':v)):v;
+const csvDT=t=>{if(!t)return '';const d=new Date(t);return p2(d.getDate())+'.'+p2(d.getMonth()+1)+'.'+d.getFullYear()+' '+p2(d.getHours())+':'+p2(d.getMinutes())};
+const csvD=v=>{if(!v)return '';const a=String(v).slice(0,10).split('-');return a.length===3?a[2]+'.'+a[1]+'.'+a[0]:String(v)};
+function dlCsv(name,hd,body){const q=v=>'"'+String(v==null?'':v).replace(/"/g,'""')+'"';const csv='\ufeff'+[hd.map(X)].concat(body).map(r=>r.map(q).join(';')).join('\r\n');const url=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));const el=document.createElement('a');el.href=url;el.download=name+'-'+ymd(Date.now())+'.csv';document.body.appendChild(el);el.click();el.remove();setTimeout(()=>URL.revokeObjectURL(url),2000)}
+async function rqCsv(){const L=(S.reqs||[]).slice().sort((a,b)=>b.at-a.at);if(!L.length)return toast('Запросов нет.');toast('Готовлю файл…');
+ const logs={};try{let from=0;for(;;){const r=await sb.from('cash_request_log').select('request_id,at,actor_name,actor_role,kind,code,body').order('at').range(from,from+999);if(r.error||!r.data)break;r.data.forEach(x=>(logs[x.request_id]=logs[x.request_id]||[]).push(x));if(r.data.length<1000)break;from+=1000}}catch(e){}
+ const OR={worker:'Сотрудник',boss:'Директор',cashier:'Кассир',self:'Директор'};
+ const hist=id=>(logs[id]||[]).map(x=>csvDT(x.at)+' '+X(RQROLE[x.actor_role]||'')+(x.actor_name&&x.actor_role!=='system'?' ('+x.actor_name+')':'')+': '+(x.kind==='event'?X(RQEV[x.code]||x.code||'')+(x.body&&/^\d+$/.test(x.body)?' '+x.body+' ֏':''):x.kind==='voice'?X('голосовое сообщение'):x.kind==='photo'?X('фото'):(x.body||''))).join(' | ');
+ dlCsv('arev-zaprosy',['Создан','Кому','Кто создал','На что','Запрошено','Одобрено','Статус','Решение принято','Кто решил','Выдано','История'],
+  L.map(r=>[csvDT(r.created_at),srvT(r.requester_name||''),X(OR[r.origin]||''),r.purpose||'',r.amount_asked,r.amount_approved==null?'':r.amount_approved,X((RQST[r.status]||[r.status])[0]),csvDT(r.decided_at),srvT(r.decided_by||''),csvDT(r.paid_at),hist(r.id)]))}
+function tkCsv(){const nm=id=>{const m=S.staff.find(x=>x.id===id);return m?m.name:''};const today=ymd(Date.now());
+ const L=(S.tasks||[]).filter(t=>!S.empF||t.staff_id===S.empF||t.staff2_id===S.empF).slice().sort((a,b)=>String(b.day||'').localeCompare(String(a.day||'')));if(!L.length)return toast('Задач нет.');
+ dlCsv('arev-zadachi',['День','Сотрудник','Второй исполнитель','Задача','Описание','Срок','Статус','Просрочена','Регулярная','Поставил сам','Открыл','Сообщил о готовности','Выполнена','Срок перенесён с'],
+  L.map(t=>[csvD(t.day),nm(t.staff_id),nm(t.staff2_id),t.title||'',t.note||'',csvD(t.due),X((TST[t.status]||[t.status])[0]),(t.due&&t.status==='new'&&t.due<today)?X('да'):'',t.tpl_id?X('да'):'',t.self_added?X('да'):'',csvDT(t.seen_at),csvDT(t.report_at),csvDT(t.done_at),csvD(t.due_moved_from)]))}
+function tplCsv(){const nm=id=>{const m=S.staff.find(x=>x.id===id);return m?m.name:''};const L=S.tpls||[];if(!L.length)return toast('Задач нет.');
+ dlCsv('arev-regulyarnye',['Сотрудник','Задача','Описание','Числа месяца','За сколько дней ставить','Активна'],L.map(t=>[nm(t.staff_id),t.title||'',t.note||'',(t.days||[]).join(', '),t.lead_days,t.active?X('да'):X('нет')]))}
 function rpCsv(){const rows=rpRows();const hd=['Сотрудник','Машина','Период','Раб. дней','Часов','Км','Км по GPS','Задач поставлено','Выполнено','В срок','Просрочено сейчас','Ср. время до открытия, мин','Фото работ','Закупок','Сумма закупок','Не сдано закупок','Отклонений'];
  const q=v=>'"'+String(v==null?'':v).replace(/"/g,'""')+'"';const per=rpLabel();
  const body=rows.map(x=>[x.m.name,[x.m.car_model,x.m.car_plate].filter(Boolean).join(' '),per,x.days,Math.round(x.hrs*10)/10,Math.round(x.km),Math.round(x.gk),x.given,x.done,x.ontime,x.late,x.avgOpen==null?'':Math.round(x.avgOpen),x.ph,x.nb,Math.round(x.sb),x.byOpen,x.bad]);
@@ -1041,7 +1057,7 @@ function rqRow(r){const open=S.rqOpen===r.id;const t=RQST[r.status]||[r.status,'
 function vReq(){const f=S.rqF||'wait';const all=S.reqs||[];
  const wait=all.filter(r=>r.status==='forwarded'||r.status==='waiting'),nw=all.filter(r=>r.status==='new'),pay=all.filter(r=>r.status==='approved');
  const lst=f==='wait'?wait:f==='new'?nw:f==='pay'?pay:all;
- let s=atop('Запросы денег','<button class="btn primary sm" data-act="rqnew">Назначить выдачу сотруднику</button>');
+ let s=atop('Запросы денег','<div class="row wrapx"><button class="btn ghost sm" data-act="rqcsv">Скачать в Excel</button><button class="btn primary sm" data-act="rqnew">Назначить выдачу сотруднику</button></div>');
  if(S.reqMissing)s+='<div class="flag warn">'+I.alert+'<span>Выполните в Supabase файл migration_requests.sql: без него запросы денег не работают.</span></div>';
  s+='<div class="kgrid">'+kpiF('wait',(wait.length+bfWait().length)+' · '+money(wait.reduce((a,r)=>a+(+r.amount_asked||0),0)+bfWait().filter(x=>x.kind!=='topup').reduce((a,x)=>a+(+x.amount||0),0)),'ждут вашего решения',wait.some(r=>r.status==='forwarded')||bfWait().length>0)+kpiF('new',nw.length,'у кассира, ещё не переданы')+kpiF('pay',pay.length,'одобрено, касса выдаёт')+'</div>';
  s+='<div class="filters">'+[['wait','Ждут решения'],['new','У кассира'],['pay','К выдаче'],['all','Все']].map(x=>'<button class="'+(f===x[0]?'on':'')+'" data-act="rqf" data-v="'+x[0]+'">'+x[1]+'</button>').join('')+'</div>';
@@ -1141,6 +1157,7 @@ const ACT={
  rpm(d){rpState().m=d.v;S.rp.o=0;render(true)},
  rpo(d){const r=rpState();r.o=d.v==='0'?0:Math.min(0,r.o+(+d.v));render(true)},
  rpcsv(){rpCsv()},
+ rqcsv(){return rqCsv()},tkcsv(){tkCsv()},tplcsv(){tplCsv()},
  async tplace(){const id=S.tcur;const t=S.tasks.find(x=>x.id===id);if(!t)return;const pls=S.places.filter(p=>p.active!==false);
   await sheet('<h2>Место для задачи</h2><p class="small">Сотрудник увидит кнопку «Маршрут». Фото на месте сохранится с геолокацией.</p><div class="field"><label for="tp-sel">Место</label><select id="tp-sel" class="inp"><option value="">— без места —</option>'+pls.map(p=>'<option value="'+h(p.id)+'"'+(p.id===t.place_id?' selected':'')+'>'+h(p.name)+'</option>').join('')+'</select></div><button class="btn primary block" data-act="tplaceok" data-id="'+h(id)+'">Сохранить</button><button class="btn ghost block" data-act="tplaceno" data-id="'+h(id)+'">Отмена</button>');},
  projf(d){S.projF=d.v||null;LS.set('projf',d.v||'');render(true)},
