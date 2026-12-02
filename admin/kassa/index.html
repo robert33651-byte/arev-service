@@ -320,7 +320,7 @@ function reqCashier(){
   var bl=bfList();
   var top=(pay.length||q.fresh.length)?'<section class="card" style="border:2px solid var(--ok,#1a7f4b)"><h2>Директор одобрил</h2>'+sec('К выдаче',pay)+sec('Выдано за последние 24 часа',q.fresh)+'</section>':'';
   var wn=nw.length+boss.length;
-  var wsum=nw.concat(boss).reduce(function(a,r){return a+(+r.amount_asked||0)},0)+(S.bf||[]).filter(function(x){return x.status==='wait'&&x.kind!=='topup'}).reduce(function(a,x){return a+(+x.amount||0)},0);
+  var wsum=boss.reduce(function(a,r){return a+(+r.amount_asked||0)},0)+(S.bf||[]).filter(function(x){return x.status==='wait'&&x.kind!=='topup'}).reduce(function(a,x){return a+(+x.amount||0)},0);
   var mid=(wn||bl)?'<section class="card" style="border:2px dashed var(--warn,#b86d06)"><div class="row between" style="align-items:baseline;gap:10px"><h2 style="margin:0">Ещё не одобрено директором</h2><div style="font-size:20px;font-weight:800;white-space:nowrap"><span class="small muted" style="font-weight:400">всего</span> <span data-noi18n>'+money(wsum)+'</span></div></div>'+sec('Новые: нужно передать директору',nw)+sec('У директора или ждут',boss)+(bl?'<h3 style="margin:12px 0 6px;font-size:15px">Прошлые операции</h3>'+bl:'')+'</section>':'';
   return top+mid}
 function reqClosed(){
