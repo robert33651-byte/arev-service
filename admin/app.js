@@ -667,8 +667,29 @@ function vPhotos(){const from=perFrom(S.per);const list=S.wph.filter(w=>w.at>=fr
    (fl.length?'<div>'+flagCell(fl)+'</div>':'')+'<div class="pgrid">'+gr.slice().reverse().map(w=>'<figure>'+thumb(w.path,'thumb lg')+'<figcaption class="tiny muted">'+WK[w.kind]+' '+fHM(w.at)+(w.offline?'<br><span style="color:var(--warn)">без сети, отправлено '+fHM(w.sentAt)+'</span>':'')+'</figcaption></figure>').join('')+'</div>'+(gr.some(w=>w.note)?'<p class="small" style="margin:0">'+gr.filter(w=>w.note).map(w=>hu(w.note)).join(' · ')+'</p>':'')+'</div>'}).join(''):'<div class="empty" style="padding:18px"><p>Фото работ за этот период нет.</p></div>')+'</section>';
  return s}
 
-function vIssues(){const lv=S.ilv||'bad';const from=dayStart(Date.now())-6*864e5;let a=allIssues(from).filter(i=>!S.empF||i.who===S.empF);const nb=a.filter(i=>i.lv==='bad').length;if(lv==='bad')a=a.filter(i=>i.lv==='bad');
- return back('Сводка','a-dash')+atop('Отклонения за 7 дней','<div class="row wrapx">'+empSel()+'<div class="filters"><button class="'+(lv==='bad'?'on':'')+'" data-act="ilv" data-v="bad">Серьёзные ('+nb+')</button><button class="'+(lv==='all'?'on':'')+'" data-act="ilv" data-v="all">Все</button></div></div>')+'<section class="card">'+issueList(a)+'</section>'}
+// Виды отклонений: «не явился» и «связь пропала» — отдельными заметными группами
+const ICATS=[['absent','Не явился','var(--bad)'],['conn','Связь пропала','var(--info)'],['late','Опоздания','#f0a31a'],['stop','Долгие стоянки','#8a6be0'],['other','Остальное','var(--muted)']];
+const icat=i=>/^Нет отметки о приходе/.test(i.t)?'absent':/^Маршрут не записывался|^По GPS|сигнал/.test(i.t)?'conn':/^Опоздание/.test(i.t)?'late':/^Стоянка/.test(i.t)?'stop':'other';
+function vIssues(){const lv=S.ilv||'bad',per=S.iper||'week',cat=S.icat||'';const t0=dayStart(Date.now());const from=per==='today'?t0:per==='month'?monthStart():t0-6*864e5;
+ const base=allIssues(from).filter(i=>lv==='all'||i.lv==='bad');          // период + важность
+ const byEmp=base.filter(i=>!cat||icat(i)===cat);                          // для сводки по людям
+ const byCat=base.filter(i=>!S.empF||i.who===S.empF);                      // для плиток по видам
+ const list=base.filter(i=>(!S.empF||i.who===S.empF)&&(!cat||icat(i)===cat)).sort((a,b)=>b.at-a.at);
+ const nb=allIssues(from).filter(i=>i.lv==='bad'&&(!S.empF||i.who===S.empF)).length;
+ let s=back('Сводка','a-dash')+atop('Отклонения','');
+ s+='<section class="card tight"><div class="row wrapx" style="align-items:center">'+empSel()+'<div class="seg">'+[['today','Сегодня'],['week','7 дней'],['month','Месяц']].map(x=>'<button class="'+(per===x[0]?'on':'')+'" data-act="iper" data-v="'+x[0]+'">'+x[1]+'</button>').join('')+'</div><div class="filters"><button class="'+(lv==='bad'?'on':'')+'" data-act="ilv" data-v="bad">Серьёзные ('+nb+')</button><button class="'+(lv==='all'?'on':'')+'" data-act="ilv" data-v="all">Все</button></div></div></section>';
+ // плитки по видам — нажимаются, работают как фильтр
+ s+='<div class="rtiles k5">'+ICATS.map(c=>{const n=byCat.filter(i=>icat(i)===c[0]).length;return '<button class="rtile ibtn'+(cat===c[0]?' on':'')+'" data-act="icat" data-v="'+c[0]+'" style="--ic:'+c[2]+'"><span class="idot"></span><div style="min-width:0"><b data-noi18n>'+n+'</b><span>'+c[1]+'</span></div></button>'}).join('')+'</div>';
+ // короткая сводка: у кого сколько
+ const emps=approved().map(m=>{const L=byEmp.filter(i=>i.who===m.id);return {m,L,bad:L.filter(i=>i.lv==='bad').length}}).filter(e=>e.L.length).sort((a,b)=>b.bad-a.bad||b.L.length-a.L.length);
+ s+='<div class="row between"><h2>У кого сколько</h2><span class="muted small">нажмите на сотрудника, чтобы видеть только его</span></div>'+(emps.length?'<div class="igrid">'+emps.map(e=>'<button class="icard'+(S.empF===e.m.id?' on':'')+'" data-act="iemp" data-id="'+h(e.m.id)+'"><div class="row between" style="gap:10px"><b class="iname">'+h(e.m.name)+'</b><span class="inum'+(e.bad?' bad':'')+'" data-noi18n>'+e.L.length+'</span></div><div class="ichips">'+ICATS.map(c=>{const n=e.L.filter(i=>icat(i)===c[0]).length;return n?'<span class="ichip" style="--ic:'+c[2]+'">'+c[1]+' <em data-noi18n>'+n+'</em></span>':''}).join('')+'</div></button>').join('')+'</div>':'<div class="empty">Отклонений нет.</div>');
+ // подробный список, по группам
+ const fname=S.empF?(tech(S.empF)||{}).name:'';
+ s+='<div class="row between" style="margin-top:6px"><h2>Подробно'+(fname?': <span data-noi18n>'+h(fname)+'</span>':'')+'</h2>'+((S.empF||cat)?'<button class="btn ghost sm" data-act="ireset">Показать всё</button>':'')+'</div>';
+ if(!list.length)s+='<section class="card"><div class="empty">Отклонений нет.</div></section>';
+ else ICATS.forEach(c=>{const L=list.filter(i=>icat(i)===c[0]);if(!L.length)return;
+  s+='<section class="card igroup" style="--ic:'+c[2]+'"><div class="row between"><h3><span class="idot"></span>'+c[1]+'</h3><span class="chip" data-noi18n>'+L.length+'</span></div><div class="ilist2">'+L.slice(0,150).map(i=>{const m=tech(i.who);return '<button class="irow2" data-act="ago" data-v="'+i.go[0]+'" data-id="'+h(i.go[1]||'')+'"><span class="sev '+(i.lv==='bad'?'bad':'warn')+'"></span><span class="grow" style="min-width:0"><b class="iname">'+h(m?m.name:'Общее')+'</b><span class="itxt">'+ft(i)+'</span><span class="tiny muted">'+h(i.kind)+' · '+fDay(i.at)+'</span></span><span class="iarr" data-noi18n>→</span></button>'}).join('')+'</div></section>'});
+ return s}
 
 /* ---------- места ---------- */
 function unknownSpots(){const from=dayStart(Date.now())-6*864e5;const cl=[];
@@ -1175,6 +1196,7 @@ const ACT={
  async install(){if(installEvt){installEvt.prompt();try{await installEvt.userChoice}catch(e){}installEvt=null;render(true);return}
   if(isIOS())await sheet('<h2>Установка на iPhone</h2><p class="small">1. Нажмите кнопку «Поделиться» внизу Safari (квадрат со стрелкой).<br>2. Выберите «На экран «Домой»».<br>3. Нажмите «Добавить». Иконка Arev Admin появится на главном экране.</p><button class="btn primary block" data-act="sheet" data-v="">Понятно</button>')},
  ilv(d){S.ilv=d.v;render(true)},
+ iper(d){S.iper=d.v;render(true)},icat(d){S.icat=S.icat===d.v?'':d.v;render(true)},iemp(d){S.empF=S.empF===d.id?null:d.id;render(true)},ireset(){S.empF=null;S.icat='';render(true)},
  livefly(d){if(S.map){S.map.setView([+d.lat,+d.lng],16);document.getElementById('livemap').scrollIntoView({behavior:'smooth',block:'center'})}},
  async eqadd(d){const e=S.form.eq||{};if(!(e.model||'').trim())return toast('Укажите модель');const row={place_id:d.id,kind:e.kind||'other',model:e.model.trim(),serial:(e.serial||'').trim()||null,qty:Math.max(1,parseInt(e.qty,10)||1),installed_at:e.installed_at||null,warranty_until:e.warranty_until||null,note:(e.note||'').trim()||null};
   const r=await sb.from('equipment').insert(row);if(r.error)return toast('Ошибка: '+r.error.message);S.form.eq={kind:e.kind,qty:'1'};toast('Добавлено: '+row.model);await load()},
