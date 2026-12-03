@@ -7,8 +7,8 @@
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#123a33">
 <script>
-// Новое оформление включается ссылкой ?skin=soft (запоминается), выключается ?skin=old.
-(function(){try{var m=/[?&]skin=(soft|old)/.exec(location.search);if(m)localStorage.setItem('arev.skin',m[1]);if(localStorage.getItem('arev.skin')==='soft'){var r=document.documentElement;r.setAttribute('data-skin','soft');r.setAttribute('data-theme','light');var t=document.querySelector('meta[name=theme-color]');if(t)t.setAttribute('content','#1d1f23')}}catch(e){}})();
+// Новое оформление включено по умолчанию; прежнее возвращается ссылкой ?skin=old, новое — ?skin=soft.
+(function(){try{var m=/[?&]skin=(soft|old)/.exec(location.search);if(m)localStorage.setItem('arev.skin',m[1]);if(localStorage.getItem('arev.skin')!=='old'){var r=document.documentElement;r.setAttribute('data-skin','soft');r.setAttribute('data-theme','light');var t=document.querySelector('meta[name=theme-color]');if(t)t.setAttribute('content','#1d1f23')}}catch(e){}})();
 </script>
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
