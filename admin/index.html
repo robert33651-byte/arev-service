@@ -242,15 +242,17 @@ a.chip{text-decoration:none}
 .side .brand{padding:2px 8px 18px;flex:none}
 .side{overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin}.side .nav{flex:none}
 button.brand{border:0;background:none;color:inherit;font:inherit;text-align:left;cursor:pointer;display:flex;align-items:center;gap:10px;width:100%;border-radius:10px}button.brand:hover{background:rgba(255,255,255,.07)}
-.flow{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
-.flow button{border:0;border-radius:16px;padding:14px 16px;text-align:left;cursor:pointer;font:inherit;color:#fff;display:flex;flex-direction:column;gap:2px;min-width:0}
-.flow button b{font-size:22px;font-weight:800;white-space:nowrap}.flow button span{font-size:13px;opacity:.92}.flow button i{font-style:normal;font-size:12px;opacity:.85}
-.flow .f1{background:#b86d06}.flow .f2{background:#1f6fb5}.flow .f3{background:#6b4fb3}
+.flow{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.flow button{background:var(--surface);border:1px solid var(--line);border-left:4px solid var(--fc);border-radius:var(--r);padding:12px 14px;text-align:left;cursor:pointer;font:inherit;color:inherit;display:flex;flex-direction:column;gap:2px;min-width:0;transition:border-color .15s}
+.flow button:hover{border-color:var(--fc)}
+.flow button b{font-family:var(--f-display);font-size:24px;font-weight:600;white-space:nowrap;color:var(--fc)}.flow button span{font-size:12px;color:var(--muted)}
+.flow .f1{--fc:var(--warn)}.flow .f2{--fc:#5aa2e0}.flow .f3{--fc:#a48be0}
 .bwd summary{list-style:none;cursor:pointer}.bwd summary::-webkit-details-marker{display:none}.bwd[open]>summary{background:rgba(128,128,128,.08)}.bwl{padding:2px 0 8px 14px;border-left:3px solid var(--line);margin:0 0 6px 4px}.bwi{display:flex;justify-content:space-between;gap:12px;padding:8px 0;border-bottom:1px dashed var(--line);font-size:15px}.bwi .hamt{font-weight:700;white-space:nowrap}
+button.dayb{display:block;width:100%;text-align:left;font:inherit;color:inherit;cursor:pointer;border:1px solid var(--line);background:var(--surface)}button.dayb:hover{border-color:var(--sun)}.dayrow{display:grid;grid-template-columns:54px minmax(0,1fr) auto auto;gap:12px;align-items:baseline;padding:8px 0;border-bottom:1px dashed var(--line);font-size:15px}.dayrow .rb{font-size:12px;color:var(--muted);white-space:nowrap;min-width:96px;text-align:right}@media(max-width:640px){.dayrow{grid-template-columns:44px minmax(0,1fr) auto}.dayrow .rb{display:none}}
 .daysum{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}.daysum i{display:block;font-style:normal;font-size:12px;opacity:.7}.daysum b{font-size:18px;white-space:nowrap}@media(max-width:640px){.daysum{grid-template-columns:1fr 1fr}}
 .flowsum{margin-top:8px;padding:10px 14px;border-radius:12px;font-weight:700;display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}
 .flowsum.ok{background:var(--ok-soft);color:var(--ok)}.flowsum.bad{background:var(--bad-soft);color:var(--bad)}
-@media(max-width:640px){.flow{grid-template-columns:1fr}.flow button{flex-direction:row;align-items:baseline;justify-content:space-between;gap:10px}.flow button i{display:none}}
+@media(max-width:640px){.flow{grid-template-columns:1fr;gap:8px}.flow button{flex-direction:row-reverse;align-items:baseline;justify-content:space-between;gap:10px}.flow button b{font-size:18px}}
 .nav{display:flex;flex-direction:column;gap:2px}
 .nav button{display:flex;align-items:center;gap:11px;border:0;background:none;color:inherit;opacity:.76;padding:10px 12px;border-radius:10px;cursor:pointer;font-size:14.5px;text-align:left;white-space:nowrap}
 .nav button svg{width:19px;height:19px;flex:none}
