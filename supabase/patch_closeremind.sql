@@ -12,7 +12,7 @@ begin
             where sh.end_at is null and sh.start_at >= (date_trunc('day', nowy) at time zone 'Asia/Yerevan')
               and (sh.end_reminded_at is null or sh.end_reminded_at < now() - interval '55 minutes')
   loop
-    perform public._notify(r.staff_id, false, 'Փակեք աշխատանքային օրը', 'Աշխատանքային օրն ավարտվել է, բայց հավելվածում այն դեռ բաց է։ Բացեք հավելվածը և սեղմեք «Ավարտել օրը»։ Ավտովազքի ծախսը փոխհատուցման ենթակա չէ, եթե չեն պահպանվել օրվա սկիզբի և ավարտի նշումները։', null);
+    perform public._notify(r.staff_id, false, 'Ավարտեք աշխատանքային օրը', 'Աշխատանքային օրն ավարտվել է, բայց հավելվածում այն դեռ բաց է։ Բացեք հավելվածը և սեղմեք «Ավարտել օրը»։ Ավտովազքի ծախսը փոխհատուցման ենթակա չէ, եթե չեն պահպանվել օրվա սկիզբի և ավարտի նշումները։', null);
     update public.shifts set end_reminded_at = now() where id = r.id;
     n := n + 1;
   end loop;
