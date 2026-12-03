@@ -1369,3 +1369,16 @@ document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest
  const end=async()=>{if(y0==null)return;const go=dy*0.5>=70&&top();y0=null;if(!go){if(el)set(0);return}busy=true;set(70,true);try{await load()}catch(e){}busy=false;set(0)};
  document.addEventListener('touchend',end,{passive:true});document.addEventListener('touchcancel',()=>{y0=null;if(el)set(0)},{passive:true});
 })();
+
+// 15 минут без действий: админка закрывается. В приложении на телефоне — выход из приложения (при входе снова спросит отпечаток),
+// в браузере — выход из аккаунта только на этом устройстве (scope local), другие устройства директора не трогаем.
+(function(){const LIM=15*60*1000;let last=Date.now(),done=false;
+ const hit=()=>{last=Date.now()};
+ ['pointerdown','keydown','touchstart','wheel','scroll'].forEach(ev=>document.addEventListener(ev,hit,{passive:true,capture:true}));
+ let mm=0;document.addEventListener('mousemove',()=>{const n=Date.now();if(n-mm>5000){mm=n;last=n}},{passive:true});
+ const kick=async()=>{if(done||!S.session)return;done=true;
+  if(window.ReactNativeWebView){try{window.ReactNativeWebView.postMessage('exit')}catch(e){}setTimeout(()=>{done=false;last=Date.now()},3000);return}
+  try{await sb.auth.signOut({scope:'local'})}catch(e){}done=false;last=Date.now();try{toast('Вы вышли: 15 минут без действий')}catch(e){}};
+ const chk=()=>{if(S.session&&Date.now()-last>=LIM)kick()};
+ setInterval(chk,20000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)chk()});window.addEventListener('focus',chk);
+})();
