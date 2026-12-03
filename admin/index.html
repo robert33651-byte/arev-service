@@ -8,7 +8,8 @@
 <meta name="theme-color" content="#123a33">
 <script>
 // Новое оформление включено по умолчанию; прежнее возвращается ссылкой ?skin=old, новое — ?skin=soft.
-(function(){try{var m=/[?&]skin=(soft|old)/.exec(location.search);if(m)localStorage.setItem('arev.skin',m[1]);if(localStorage.getItem('arev.skin')!=='old'){var r=document.documentElement;r.setAttribute('data-skin','soft');r.setAttribute('data-theme','light');var t=document.querySelector('meta[name=theme-color]');if(t)t.setAttribute('content','#123a33')}}catch(e){}})();
+// Светлое или тёмное (тёмно-зелёное) — как настроено на компьютере или телефоне.
+(function(){try{var m=/[?&]skin=(soft|old)/.exec(location.search);if(m)localStorage.setItem('arev.skin',m[1]);if(localStorage.getItem('arev.skin')!=='old'){var r=document.documentElement;r.setAttribute('data-skin','soft');var mq=window.matchMedia&&matchMedia('(prefers-color-scheme: dark)');var ap=function(){var d=!!(mq&&mq.matches);r.setAttribute('data-theme',d?'dark':'light');var t=document.querySelector('meta[name=theme-color]');if(t)t.setAttribute('content',d?'#0a2420':'#123a33')};ap();if(mq&&mq.addEventListener)mq.addEventListener('change',ap)}}catch(e){}})();
 </script>
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -657,6 +658,23 @@ img.imgbad{outline:2px dashed var(--bad);outline-offset:-2px;min-width:46px;min-
 .fgrp .seg button,[data-skin="soft"] .fgrp .seg button{flex:1 1 auto;min-width:0;padding-inline:10px;font-size:13px;white-space:nowrap}
 .fgrp.wide{grid-column:span 2}@media(max-width:760px){.fgrp.wide{grid-column:auto}}
 .fgrp select.inp{width:100%}
+/* тёмная тема нового оформления: тёмно-зелёная, как была исходная админка на компьютере с тёмным режимом */
+:root[data-skin="soft"][data-theme="dark"]{
+  --bg:#0e1513; --surface:#162019; --surface-2:#1b2622; --ink:#e4ebe8; --muted:#94a39d; --line:#27342f;
+  --pine:#123a33; --pine-ink:#dcebe5; --sun:#f3b440; --sun-ink:#2a1c00; --sun-soft:#2f2612;
+  --ok:#53c085; --ok-soft:#173226; --warn:#eaa246; --warn-soft:#33260f; --bad:#ef7564; --bad-soft:#3a1d18;
+  --info:#77a9e3; --info-soft:#17283b; --mute-soft:#222d29;
+  --sh:0 1px 2px rgba(0,0,0,.3),0 10px 26px rgba(0,0,0,.25); color-scheme:dark}
+[data-skin="soft"][data-theme="dark"] body{background:var(--bg)}
+[data-skin="soft"][data-theme="dark"] .seg{background:#1b2622}
+[data-skin="soft"][data-theme="dark"] .seg button.on,[data-skin="soft"][data-theme="dark"] .filters button.on{background:#1f6a59;color:#fff}
+[data-skin="soft"][data-theme="dark"] .inp,[data-skin="soft"][data-theme="dark"] select.inp{background:var(--surface-2);color:var(--ink);border-color:var(--line)}
+[data-skin="soft"][data-theme="dark"] .inp:focus{outline-color:#53c085}
+[data-skin="soft"][data-theme="dark"] .cfilt,[data-skin="soft"][data-theme="dark"] .rqmsg{background:var(--surface-2)}
+[data-skin="soft"][data-theme="dark"] .kpi .kmore{color:var(--sun);border-color:#6b5220}
+[data-skin="soft"][data-theme="dark"] .side,[data-skin="soft"][data-theme="dark"] .mtop,[data-skin="soft"][data-theme="dark"] .mnav{background:#0a2420}
+[data-skin="soft"][data-theme="dark"] .tbl tr.click:hover td,[data-skin="soft"][data-theme="dark"] .tbl tr:hover td{background:rgba(255,255,255,.03)}
+[data-skin="soft"][data-theme="dark"] .bootlogo{color:#dcebe5}
 </style>
 </head>
 <body>
