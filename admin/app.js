@@ -794,8 +794,8 @@ function vCash(){const from=perFrom(S.per);const flt=S.cashSt||'';const empN=S.e
  s+=kgridX('cash',[
   {key:'bal',v:money(bal),l:'остаток кассы',alert:bal<0,body:()=>xline('Начальный остаток','',money(op))+xline('Приход всего','','<span style="color:var(--ok)">+'+money(tIn)+'</span>')+xline('Выдано всего','','<span style="color:var(--bad)">−'+money(tOut)+'</span>')+xline('Остаток кассы','',money(bal))},
   {key:'wait',v:money(wsum),l:'запросы ждут подтверждения'+(wcnt?' · '+wcnt:''),alert:wcnt>0,body:()=>wrq.map(r=>xline(hu(r.requester_name||'—'),hu(r.purpose||''),money(r.amount_asked))).join('')+wbf.map(x=>xline(hu(x.who||x.by_name||'—'),hu(x.purpose||''),money(x.amount))).join('')},
-  {key:'out',v:'<span style="color:var(--bad)">−'+money(out)+'</span>',l:'выдано за период',body:()=>byWho(live.filter(x=>x.kind==='issue'),x=>x.staff_name,x=>x.amount,'bad')},
-  {key:'in',v:'<span style="color:var(--ok)">+'+money(inn)+'</span>',l:'пополнено за период',body:()=>live.filter(x=>x.kind==='topup').map(x=>xline(hu(x.purpose||'—'),dm(x.at)+(x.staff_name?' · '+hu(x.staff_name):''),'<span style="color:var(--ok)">+'+money(x.amount)+'</span>')).join('')},
+  {key:'out',v:'<em style="font-style:normal;color:var(--bad)">−'+money(out)+'</em>',l:'выдано за период',body:()=>byWho(live.filter(x=>x.kind==='issue'),x=>x.staff_name,x=>x.amount,'bad')},
+  {key:'in',v:'<em style="font-style:normal;color:var(--ok)">+'+money(inn)+'</em>',l:'пополнено за период',body:()=>live.filter(x=>x.kind==='topup').map(x=>xline(hu(x.purpose||'—'),dm(x.at)+(x.staff_name?' · '+hu(x.staff_name):''),'<span style="color:var(--ok)">+'+money(x.amount)+'</span>')).join('')},
   {key:'ask',v:money(asked),l:'запрошено работниками за период',body:()=>byWho(askL,r=>r.requester_name,r=>r.amount_asked)}
  ]);s+=expTiles();
  if(cashiers.length)s+='<p class="small muted" style="margin:0">Кассир: '+cashiers.map(m=>hu(m.name)).join(', ')+'</p>';
