@@ -287,7 +287,21 @@ a.chip{text-decoration:none}
 .hchips button{display:flex;flex-direction:column;gap:2px;padding:10px 8px;border-radius:14px;border:1px solid var(--line);background:var(--surface);color:inherit;font:inherit;text-align:left;cursor:pointer;min-width:0}
 .hchips b{font-size:20px}.hchips span{font-size:11px;color:var(--muted);overflow-wrap:anywhere}.hchips .al{border-color:var(--warn,#b86d06)}
 @media (max-width:520px){.hchips{grid-template-columns:repeat(2,minmax(0,1fr))}}
-.rqmsgs{display:flex;flex-direction:column;gap:6px;margin-top:8px}.rqmsg{border-radius:12px;padding:8px 10px;background:var(--bg,#f3f5f4);font-size:14px}.rqmsg.c{background:var(--sun-soft);border-left:3px solid var(--sun)}
+.rqmsgs{display:flex;flex-direction:column;gap:6px;margin-top:8px}.rqmsg{border-radius:12px;padding:10px 12px;background:var(--bg,#f3f5f4);font-size:16px;line-height:1.4}
+.rqhead{display:flex;justify-content:space-between;align-items:baseline;gap:12px;font-size:16px}.rqsum{font-size:18px;white-space:nowrap}
+.rqpurp{font-size:18px;font-weight:600;line-height:1.35;margin:4px 0 6px}
+.rqdec{margin-top:10px;display:flex;flex-direction:column;gap:8px}
+.rqamt .btn{min-width:46px;font-size:18px}.rqamt .inp{text-align:center;font-size:17px;flex:1;min-width:0}
+.rqtools{display:flex;flex-direction:column;gap:8px}
+.rqbtns{display:flex;gap:8px}.rqbtns .btn{flex:1;padding:12px 8px;font-size:15px}.rqbtns .btn.ok{flex:1.6;background:var(--ok);border-color:var(--ok)}
+@media(min-width:900px){
+ .rqdec{display:grid;grid-template-columns:200px minmax(0,1fr) auto;align-items:end;gap:8px 10px}
+ .rqdec .rqfull{grid-column:1/-1}
+ .rqamt .btn{min-width:34px;font-size:15px;padding:6px 8px}.rqamt .inp{font-size:15px;padding:7px 8px}
+ .rqdec .rqnote{padding:8px 10px}
+ .rqtools{grid-column:1/3;flex-direction:row;flex-wrap:wrap;grid-row:2}.rqtools .btn{width:auto;padding:6px 12px;font-size:13px}
+ .rqbtns{grid-column:3;grid-row:1}.rqbtns .btn,.rqbtns .btn.ok{flex:none;padding:8px 14px;font-size:14px}
+}.rqmsg.c{background:var(--sun-soft);border-left:3px solid var(--sun)}
 .rqextra{display:flex;flex-direction:column;gap:8px;padding:10px;border:1px dashed var(--sun);border-radius:14px;background:var(--sun-soft)}
 .tplrow{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;padding:10px 0;border-top:1px solid var(--line)}.tplrow.off{opacity:.55}
 .bfrow{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px 12px;padding:12px 0;border-top:1px solid var(--line)}
