@@ -178,7 +178,11 @@ body{overscroll-behavior-y:contain}
 #ptr.ready{background:var(--sun);color:#111}
 #ptr.spin{animation:ptrspin .8s linear infinite}
 @keyframes ptrspin{from{rotate:0deg}to{rotate:360deg}}
-.kpi.exptile .kgo{opacity:1;font-size:13px}.kpi.exptile.on{border-color:var(--sun)}
+.kpi.exptile .kgo{opacity:1;font-size:13px}
+.kpi .kmore{font-style:normal;align-self:flex-start;margin-top:8px;font-size:12px;font-weight:600;color:var(--sun);border:1px solid var(--sun);border-radius:999px;padding:3px 10px;background:var(--sun-soft)}.kpi .kmore em{font-style:normal}.kpi.on .kmore{background:var(--sun);color:#111}
+.kgrid.k1{grid-template-columns:1fr!important}.kgrid.k1 .kpi b{font-size:34px}.kgrid.k3{grid-template-columns:repeat(3,minmax(0,1fr))!important}
+.cfilt{position:sticky;top:0;z-index:5}
+@media(max-width:640px){.kgrid.k3{grid-template-columns:1fr!important}.cfilt{position:static}}.kpi.exptile.on{border-color:var(--sun)}
 .filters{display:flex;gap:8px;overflow-x:auto;padding-bottom:2px;scrollbar-width:none}
 .filters button{border:1px solid var(--line);background:var(--surface);border-radius:999px;padding:7px 13px;font-size:13px;white-space:nowrap;cursor:pointer}
 .filters button.on{background:var(--pine);color:var(--pine-ink);border-color:var(--pine)}
