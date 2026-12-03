@@ -633,6 +633,20 @@ img.imgbad{outline:2px dashed var(--bad);outline-offset:-2px;min-width:46px;min-
 .plbtns{display:flex;flex-wrap:wrap;gap:6px}
 .maplink.del{color:var(--bad)!important;border-color:color-mix(in srgb,var(--bad) 40%,var(--line))}.maplink.del:hover{background:var(--bad);color:#fff!important;border-color:var(--bad)}
 @media(max-width:760px){.plgrid{grid-template-columns:1fr}}
+/* маршрут дня: список поездок слева, карта справа */
+.daysplit{display:grid;grid-template-columns:minmax(300px,380px) minmax(0,1fr);gap:14px;align-items:start}
+.daysplit.one{grid-template-columns:1fr}
+.daysplit .daymap{height:min(70vh,620px);border-radius:18px}
+.tripcol{display:flex;flex-direction:column;gap:8px;min-width:0}
+.triplist{display:flex;flex-direction:column;gap:8px;max-height:calc(min(70vh,620px) - 70px);overflow-y:auto;padding-right:4px}
+.trip2{display:flex;gap:12px;align-items:flex-start;width:100%;text-align:left;font:inherit;color:inherit;cursor:pointer;background:var(--surface-2);border:1px solid transparent;border-radius:16px;padding:12px}
+.trip2:hover{border-color:var(--tc)}.trip2.on{background:var(--surface);border-color:var(--tc);box-shadow:0 0 0 2px var(--tc) inset}
+.trip2 .t2n{flex:none;width:30px;height:30px;border-radius:50%;background:var(--tc);color:#fff;font-weight:700;display:flex;align-items:center;justify-content:center}
+.trip2 .t2t{display:flex;flex-direction:column;gap:2px;min-width:0;flex:1}
+.trip2 .t2t b{font-size:16px}.trip2 .t2r{font-size:13.5px;overflow-wrap:anywhere}.trip2 .t2k{font-size:12.5px;color:var(--muted)}
+.trip2 .t2h{display:flex;flex-direction:column;gap:6px;margin-top:8px;padding-top:8px;border-top:1px dashed var(--line)}
+.trip2 .t2hr{display:flex;gap:10px;font-size:13px}.trip2 .t2hr i{font-style:normal;font-weight:700;flex:none;min-width:44px}
+@media(max-width:900px){.daysplit{grid-template-columns:1fr}.daysplit .daymap{height:340px;order:-1}.triplist{max-height:none}}
 </style>
 </head>
 <body>
