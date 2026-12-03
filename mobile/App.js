@@ -13,6 +13,7 @@ import { setupNotify, planReminders, notifyGranted } from './src/notify';
 import { addToBox, flushBox, boxCount, isNetErr } from './src/outbox';
 import TasksScreen from './src/TasksScreen';
 import RequestsScreen from './src/RequestsScreen';
+import OrdersScreen from './src/OrdersScreen';
 import { tr, loc, getLang, setLang, loadLang, onLang } from './src/i18n';
 import { startTalk, stopTalk, uploadTalk, requestTalkAi, talkRecording, TALK_MAX_MS, saveTalkPending, loadTalkPending, clearTalkPending } from './src/talk';
 import { registerPush, onTaskNotificationTap, lastTaskTap } from './src/tasks';
@@ -124,7 +125,7 @@ function Auth() {
 
 /* ---------------- основное приложение ---------------- */
 const TAB_TITLE = { home: 'Arev Service', tasks: 'Задачи', day: 'Мой день', history: 'История', profile: 'Профиль' };
-const SUB_TITLE = { shift: 'Рабочий день', fuel: 'Заправка', ticket: 'Заказ', purchase: 'Купил за свои', take: 'Со склада', deliver: 'Сдать материал', work: 'Фото работ', talk: 'Разговор с клиентом', cash: 'Касса', req: 'Запрос денег', task: 'Задача', help: 'Как пользоваться', perms: 'Разрешения' };
+const SUB_TITLE = { order: 'Взял заказ', shift: 'Рабочий день', fuel: 'Заправка', ticket: 'Заказ', purchase: 'Купил за свои', take: 'Со склада', deliver: 'Сдать материал', work: 'Фото работ', talk: 'Разговор с клиентом', cash: 'Касса', req: 'Запрос денег', task: 'Задача', help: 'Как пользоваться', perms: 'Разрешения' };
 
 function Main({ session }) {
   const uid = session.user.id;
@@ -273,6 +274,7 @@ function Main({ session }) {
     else if (view.name === 'task') body = <TaskScreen ctx={ctx} id={view.id} />;
     else if (view.name === 'cash') body = <CashScreen ctx={ctx} />;
     else if (view.name === 'req') body = <RequestsScreen ctx={ctx} />;
+    else if (view.name === 'order') body = <OrdersScreen ctx={ctx} />;
     else if (view.name === 'help') body = <Help ctx={ctx} />;
     else if (view.name === 'talk') body = <TalkScreen ctx={ctx} />;
     else if (view.name === 'perms') body = <Page><PermCard always office={st.staff.kind === 'office'} /><NotifyCard /></Page>;
@@ -394,8 +396,8 @@ function Register({ ctx }) {
           <Field label={tr('Марка и модель')} value={f.carModel} onChangeText={set('carModel')} placeholder="Toyota Prius" />
           <Field label={tr('Номер')} value={f.carPlate} onChangeText={set('carPlate')} placeholder="35 XX 123" autoCapitalize="characters" />
           <FuelSeg value={f.fuel} onChange={set('fuel')} />
-          <Field label={tr('Расход на 100 км, ') + (f.fuel === 'gas' ? tr('м³') : tr('л'))} value={f.norm} onChangeText={set('norm')} keyboardType="decimal-pad" />
-          <Field label={tr('Объём бака, ') + (f.fuel === 'gas' ? tr('м³') : tr('л'))} value={f.tank} onChangeText={set('tank')} keyboardType="decimal-pad" />
+          <Field label={tr('Расход на 100 км, ') + (f.fuel === 'gas' ? tr('кг') : tr('л'))} value={f.norm} onChangeText={set('norm')} keyboardType="decimal-pad" />
+          <Field label={tr('Объём бака, ') + (f.fuel === 'gas' ? tr('кг') : tr('л'))} value={f.tank} onChangeText={set('tank')} keyboardType="decimal-pad" />
         </Card>
         <Pressable onPress={() => setOk(!ok)} style={{ flexDirection: 'row', gap: 10, alignItems: 'flex-start' }}>
           <View style={{ width: 22, height: 22, borderRadius: 5, borderWidth: 2, borderColor: C.pine, backgroundColor: ok ? C.pine : 'transparent', marginTop: 2 }} />
@@ -469,7 +471,7 @@ function Home({ ctx }) {
   const tasks = st.tasks;
   const tLeft = tasks.filter((t) => t.status === 'new').length;
   const fuelL = st.fuelToday.reduce((a, r) => a + (+r.liters || 0), 0);
-  const unit = st.staff.fuel_type === 'gas' ? tr('м³') : tr('л');
+  const unit = st.staff.fuel_type === 'gas' ? tr('кг') : tr('л');
   const isOff = st.staff.kind === 'office';
 
   if (!sh) {
@@ -538,6 +540,7 @@ function Home({ ctx }) {
       </View>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
         <Action icon="wallet" title={tr('Открыть запрос')} kind="primary" onPress={() => nav('req')} />
+        <Action icon="briefcase" title={tr('Взял заказ')} sub={tr('цена → в ожидаемые приходы')} onPress={() => nav('order')} />
         <Action icon="receipt" title={tr('Купил за свои')} sub={tr('чек → вернуть деньги')} onPress={() => nav('purchase')} />
         <Action icon="cash" title={tr('Деньги')} sub={st.cashPend ? tr('подтвердите получение') : st.staff.is_cashier ? tr('касса') : tr('сколько получено')} kind={st.cashPend ? 'primary' : undefined} onPress={() => nav('cash')} />
         {isOff ? null : <Action icon="camera" title={tr('Фото работ')} sub={tr('по желанию')} onPress={() => nav('work')} />}
@@ -798,7 +801,7 @@ function FuelScreen({ ctx }) {
   const [liters, setLiters] = useState('');
   const [sum, setSum] = useState('');
   const [busy, setBusy] = useState(false);
-  const unit = st.staff.fuel_type === 'gas' ? tr('м³') : tr('л');
+  const unit = st.staff.fuel_type === 'gas' ? tr('кг') : tr('л');
   const onShot = async (uri) => {
     try {
       const fix = await getFix();
@@ -835,7 +838,7 @@ function FuelScreen({ ctx }) {
       </Card>
       <Card>
         <T style={{ fontWeight: '700' }}>{tr('2. Как в чеке')}</T>
-        <Field label={st.staff.fuel_type === 'gas' ? tr('Кубов') : tr('Литров')} value={liters} onChangeText={setLiters} keyboardType="decimal-pad" />
+        <Field label={st.staff.fuel_type === 'gas' ? tr('Килограммов') : tr('Литров')} value={liters} onChangeText={setLiters} keyboardType="decimal-pad" />
         <Field label={tr('Сумма, ֏')} value={sum} onChangeText={setSum} keyboardType="number-pad" />
       </Card>
       <Btn title={tr('Сохранить заправку')} onPress={submit} busy={busy} big />
@@ -1544,7 +1547,7 @@ function MyDay({ ctx }) {
         if (b.delivered_at) add(b.delivered_at, 'checkmark-done', C.info, b.dest === 'warehouse' ? tr('Сдал на склад') : tr('Материал на объекте'), what, b.delivered_photo);
         if (b.left_at) add(b.left_at, 'return-down-back', C.info, tr('Остаток сдан на склад'), '', b.left_photo);
       });
-      (fu.data || []).forEach((r) => add(r.at, 'water', '#8a4fd8', tr('Заправка'), String(r.liters).replace('.', ',') + (st.staff.fuel_type === 'gas' ? tr(' м³') : tr(' л')) + ' · ' + money(r.amount), r.photo));
+      (fu.data || []).forEach((r) => add(r.at, 'water', '#8a4fd8', tr('Заправка'), String(r.liters).replace('.', ',') + (st.staff.fuel_type === 'gas' ? tr(' кг') : tr(' л')) + ' · ' + money(r.amount), r.photo));
       (tk.data || []).forEach((t) => add(t.done_at, 'checkbox', C.ok, tr('Задача выполнена'), t.title));
       (st.talks || []).forEach((x) => add(x.at, 'mic', C.info, tr('Разговор с клиентом'), (x.object || '') + ' · ' + Math.max(1, Math.round((x.duration_s || 0) / 60)) + tr(' мин')));
       out.sort((a, b) => a.at - b.at);
@@ -1769,7 +1772,7 @@ function Profile({ ctx }) {
   const [f, setF] = useState({ carModel: s.car_model || '', carPlate: s.car_plate || '', fuel: s.fuel_type || 'petrol', norm: String(s.norm_claimed || ''), tank: String(s.tank || '') });
   const [busy, setBusy] = useState(false);
   const set = (k) => (v) => setF((p) => ({ ...p, [k]: v }));
-  const unit = s.fuel_type === 'gas' ? tr('м³') : tr('л');
+  const unit = s.fuel_type === 'gas' ? tr('кг') : tr('л');
   const save = async () => {
     setBusy(true);
     try { await rpc('update_car', { p_car_model: f.carModel, p_car_plate: f.carPlate, p_fuel_type: f.fuel, p_norm: num(f.norm), p_tank: num(f.tank) }); await load(); setEdit(false); Alert.alert(tr('Сохранено'), tr('Новый расход начнёт учитываться после утверждения руководителем.')); }
