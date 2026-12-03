@@ -411,12 +411,20 @@ function vStaff(){const pend=S.staff.filter(x=>x.status==='pending');const from=
  if(off.length)s+='<section class="card tight"><h2>Архив, отклонённые и приостановленные</h2>'+off.map(x=>'<div class="row between"><span>'+h(x.name)+' <span class="muted small">'+(x.note==='Удалён из штата'?'в архиве':x.status==='blocked'?'приостановлен':'отклонён')+'</span></span><button class="btn ghost sm" data-act="restore" data-id="'+h(x.id)+'">Вернуть</button></div>').join('')+'</section>';
  return s}
 
-function shiftRows(list,showName){return '<div class="tblw flat"><table class="tbl"><thead><tr><th>День</th>'+(showName?'<th class="l">Сотрудник</th>':'')+'<th>Приход</th><th>Одометр утром</th><th>Уход</th><th>Одометр вечером</th><th>Часов</th><th>Км по заказам</th><th>Км по GPS</th><th>Км по одометру</th><th class="l">Отклонения</th></tr></thead><tbody>'+
- (list.length?list.map(x=>{const m=tech(x.masterId);const ff=shiftFlags(x);
-  return '<tr><td>'+fDay(x.startAt)+'</td>'+(showName?'<td class="l"><button class="lnk" data-act="ago" data-v="a-emp" data-id="'+h(x.masterId)+'">'+h(m?m.name:'—')+'</button></td>':'')+
-  '<td>'+fHM(x.startAt)+'</td><td><div class="odo">'+(isOff(x.masterId)?'':thumb(x.start.photo))+'<div><span class="num">'+(x.start.odo!=null?x.start.odo.toLocaleString('ru-RU'):'—')+'</span><br>'+geoChip(x.start,'office')+'</div></div></td>'+
-  '<td>'+(x.endAt?fHM(x.endAt):'<span class="chip c-ok">идёт</span>')+'</td><td>'+(x.end?'<div class="odo">'+(isOff(x.masterId)?'':thumb(x.end.photo))+'<div><span class="num">'+(x.end.odo!=null?x.end.odo.toLocaleString('ru-RU'):'—')+'</span><br>'+geoChip(x.end,'office')+'</div></div>':'—')+'</td>'+
-  '<td>'+(x.endAt?n1((x.endAt-x.startAt)/36e5):'—')+'</td><td>'+(isOff(x.masterId)?'—':n1(routeKm(x)))+'</td><td class="'+(ff.some(f=>/по GPS/.test(f.t))?'over':'')+'">'+(!isOff(x.masterId)&&shiftGps(x)!=null?n1(shiftGps(x)):'—')+'</td><td class="'+(ff.some(f=>/Пробег|По одометру/.test(f.t))?'over':'')+'">'+(odoKm(x)!=null?odoKm(x):'—')+'</td><td class="l wrapc">'+flagCell(ff)+'</td></tr>'}).join(''):'<tr><td colspan="11" class="l muted">Рабочих дней за этот период нет</td></tr>')+'</tbody></table></div>'}
+// Рабочие дни карточками: сверху цветная полоса (есть ли отклонения), главное крупно, остальное под «Подробнее». Без прокрутки вбок.
+function shiftRows(list,showName){if(!list.length)return '<div class="empty">Рабочих дней за этот период нет</div>';
+ return '<div class="shgrid">'+list.map(x=>{const m=tech(x.masterId);const ff=shiftFlags(x);const off=isOff(x.masterId);const lv=ff.some(f=>f.lv==='bad')?'bad':ff.length?'warn':'ok';
+  const gps=!off&&shiftGps(x)!=null?shiftGps(x):null,odo=odoKm(x),km=odo!=null?odo:gps;
+  const st=(l,v,c)=>'<div class="shst'+(c?' '+c:'')+'"><i>'+l+'</i><b>'+v+'</b></div>';
+  const odoB=(mk)=>'<div class="odo" style="justify-content:flex-start">'+(off?'':thumb(mk.photo))+'<div><span class="num">'+(mk.odo!=null?mk.odo.toLocaleString('ru-RU'):'—')+'</span><br>'+geoChip(mk,'office')+'</div></div>';
+  return '<article class="shc '+lv+'"><div class="shband">'+(lv==='bad'?'Есть серьёзные отклонения':lv==='warn'?'Есть замечания':'Без отклонений')+'</div><div class="shbody">'+
+   '<div class="shhead"><div style="min-width:0">'+(showName?'<button class="lnk shname" data-act="ago" data-v="a-emp" data-id="'+h(x.masterId)+'">'+h(m?m.name:'—')+'</button>':'')+'<div class="small muted">'+fDay(x.startAt)+'</div></div>'+(x.endAt?'<span class="chip">ушёл в '+fHM(x.endAt)+'</span>':'<span class="chip c-ok">идёт</span>')+'</div>'+
+   '<div class="shstats">'+st('Приход',fHM(x.startAt))+st('Часов',x.endAt?n1((x.endAt-x.startAt)/36e5):'—')+(off?'':st('Пробег, км',km!=null?n1(km):'—',ff.some(f=>/Пробег|По одометру|по GPS/.test(f.t))?'over':''))+'</div>'+
+   (ff.length?'<div class="shflags">'+ff.map(f=>'<div class="shflag '+(f.lv==='bad'?'bad':'warn')+'">'+ft(f)+'</div>').join('')+'</div>':'')+
+   '<details class="shmore"><summary>Подробнее</summary><div class="shdet">'+
+    '<div><i>Одометр утром</i>'+odoB(x.start)+'</div><div><i>Одометр вечером</i>'+(x.end?odoB(x.end):'<b>—</b>')+'</div>'+
+    (off?'':'<div><i>Км по заказам</i><b>'+n1(routeKm(x))+'</b></div><div><i>Км по GPS</i><b>'+(gps!=null?n1(gps):'—')+'</b></div><div><i>Км по одометру</i><b>'+(odo!=null?odo:'—')+'</b></div>')+
+   '</div></details></div></article>'}).join('')+'</div>'}
 function aiBar(){return '<div class="card tight aibar"><div class="row between wrapx"><div><b>Проверка фото ИИ</b><div class="small muted">ИИ читает пробег на фото одометра и данные чеков, ищет фото экрана вместо реальной панели и сравнивает с тем, что ввёл сотрудник.</div></div><button class="btn dark sm" data-act="ai"'+(S.busy?' disabled':'')+'>'+(S.busy==='ai'?'Проверяю…':'Проверить новые фото')+'</button></div></div>'}
 function vShifts(){const from=perFrom(S.per);const list=S.shifts.filter(x=>x.startAt>=from&&(!S.empF||x.masterId===S.empF)).sort((a,b)=>b.startAt-a.startAt);
  return atop('Рабочие дни','<div class="row wrapx">'+empSel()+perSeg()+'</div>')+officeWarn()+aiBar()+shiftRows(list,true)}
