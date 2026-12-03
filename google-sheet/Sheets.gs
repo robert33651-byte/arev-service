@@ -156,14 +156,17 @@ function syncLocked() {
   PropertiesService.getScriptProperties().setProperty('lastError', errs.join(' | '));
   PropertiesService.getScriptProperties().setProperty('lastSync', new Date().toISOString());
   const s = ss().getSheetByName(SH_TASKS);
-  if (s) s.getRange(2, 1).setValue('Обновлено: ' + fdt(d.now)).setFontColor('#777777').setFontSize(9);
+  if (s) s.getRange(2, 7).setValue('Թարմացվել է՝ ' + fdt(d.now)).setFontColor('#777777').setFontSize(9);
   if (errs.length) { try { ss().toast(errs.join(' | ').slice(0, 300), 'Arev: սխալ', 20); } catch (e) { /* нет */ } throw new Error(errs.join(' | ')); }
 }
 
 // ---------- Առաջադրանքներ (живые задачи, редактируются) ----------
 const TASK_H = ['№', 'Առաջադրանք', 'Կատարող', 'Ավարտ', 'վիճակ', '👀 Ընդունված', 'Նշում ընթացքի/սպասման',
-  'Զեկուցում իրավիճակի և ավարտի մասին', '🎤 Ձայնային', '🖼 Ֆոտո', 'Ավարտի օր', 'Առաջնահերթություն', 'Քննարկում', 'ID'];
-const C_TITLE = 2, C_WHO = 3, C_DUE = 4, C_ST = 5, C_PRIO = 12, C_ID = 14;
+  'Զեկուցում իրավիճակի և ավարտի մասին', '🎤 Ձայնային', '🖼 Ֆոտո', 'Ավարտի օր', 'Առաջնահերթություն', 'Քննարկում', 'ID', 'Տեսակ'];
+const C_TITLE = 2, C_WHO = 3, C_DUE = 4, C_ST = 5, C_PRIO = 12, C_ID = 14, C_TYPE = 15;
+const KIND_LABEL = { boss: 'Տնօրենից', self: 'Աշխատակցի իր', regular: 'Կրկնվող' };
+// фильтры стоят в 3-й строке прямо над своими колонками; пустая ячейка = «все»
+const FILTER_COLS = [C_WHO, C_ST, C_PRIO, C_TYPE], F_ROW = 3, F_CLEAR = 2;
 
 function readDrafts(sh) {
   // строки, которые менеджер начал вводить, но ещё не создал задачу (нет ID): не стираем при обновлении
@@ -176,7 +179,10 @@ function readDrafts(sh) {
 function renderTasks(d) {
   const old = ss().getSheetByName(SH_TASKS);
   const drafts = old ? readDrafts(old) : [];
-  const sh = prepare(SH_TASKS, '📋 ԱՌԱՋԱԴՐԱՆՔՆԵՐ', TASK_H, [42, 300, 140, 100, 120, 170, 240, 250, 110, 90, 100, 120, 100, 60]);
+  // выбранные фильтры сохраняем: лист перестраивается каждые 5 минут
+  const fsaved = old && old.getMaxColumns() >= C_TYPE ? FILTER_COLS.map(function (c) { return old.getRange(F_ROW, c).getValue(); }) : FILTER_COLS.map(function () { return ''; });
+  try { if (old && old.getFilter()) old.getFilter().remove(); } catch (e) { /* нет */ }
+  const sh = prepare(SH_TASKS, '📋 ԱՌԱՋԱԴՐԱՆՔՆԵՐ', TASK_H, [42, 300, 140, 100, 120, 170, 240, 250, 110, 90, 100, 120, 100, 60, 130]);
   const live = d.tasks.filter(function (t) { return !t.archived_at && t.status !== 'cancelled'; });
   live.sort(function (a, b) {
     return (PRIO_W[a.priority] - PRIO_W[b.priority]) || String(a.due || '9999').localeCompare(String(b.due || '9999')) || a.n - b.n;
@@ -191,7 +197,7 @@ function renderTasks(d) {
     const rep = t.done_note ? (t.report_at ? fshort(t.report_at) + ' — ' : '') + t.done_note : (t.status === 'report' ? fshort(t.report_at) + ' — զեկուցվել է' : '');
     rows.push([i + 1, t.title, t.assignee + (t.assignee2 ? ', ' + t.assignee2 : ''), ymdToDate(t.due), STATUS_LABEL[t.status] || ST_NEW,
       seen.join('\n'), note, rep, '', '', t.report_at || t.done_at ? ymdToDate(String(t.report_at || t.done_at).slice(0, 10)) : '',
-      PRIO_LABEL[t.priority] || 'Սովորական', t.disc === 'open' ? '💬 բաց' : '', t.id]);
+      PRIO_LABEL[t.priority] || 'Սովորական', t.disc === 'open' ? '💬 բաց' : '', t.id, KIND_LABEL[t.kind] || KIND_LABEL.boss]);
     voices.push([linksRich(t.voices, '🎤')]); photos.push([linksRich(t.photos, '🖼')]);
   });
   put(sh, rows, TASK_H.length);
@@ -227,6 +233,50 @@ function renderTasks(d) {
       .setBackground('#FFCDD2').setRanges([sh.getRange(DATA, 1, N, TASK_H.length)]).build()
   ]);
   try { sh.hideColumns(C_ID); } catch (e) { /* нет */ }
+  drawFilters(sh, fsaved);
+  applyTaskFilter(sh);
+}
+
+// ---------- фильтры над колонками: исполнитель, статус, важность, вид задачи ----------
+function drawFilters(sh, vals) {
+  sh.setRowHeight(2, 22); sh.setRowHeight(F_ROW, 30);
+  const hint = sh.getRange(2, F_CLEAR).setValue('🔎 Ֆիլտրեր — ընտրեք վերևի դեղին վանդակներում (դատարկ = բոլորը)').setFontSize(9).setFontColor('#555555');
+  sh.getRange(F_ROW, F_CLEAR).insertCheckboxes().setValue(false);
+  sh.getRange(F_ROW, F_CLEAR).setNote('Նշեք՝ բոլոր ֆիլտրերը մաքրելու համար');
+  const lab = {}; lab[C_WHO] = 'Կատարող'; lab[C_ST] = 'Վիճակ'; lab[C_PRIO] = 'Առաջնահերթություն'; lab[C_TYPE] = 'Տեսակ';
+  const mk = function (arr) { return SpreadsheetApp.newDataValidation().requireValueInList(arr, true).setAllowInvalid(false).build(); };
+  FILTER_COLS.forEach(function (c, i) {
+    sh.getRange(2, c).setValue('🔎 ' + lab[c]).setFontSize(9).setFontWeight('bold').setFontColor(GREEN);
+    const cell = sh.getRange(F_ROW, c);
+    cell.setBackground('#FFF4C2').setBorder(true, true, true, true, false, false, '#E0B000', SpreadsheetApp.BorderStyle.SOLID).setFontWeight('bold');
+    if (c === C_WHO) {
+      const emp = ss().getSheetByName(SH_EMP);
+      if (emp) cell.setDataValidation(SpreadsheetApp.newDataValidation().requireValueInRange(emp.getRange(DATA, 1, 300, 1), true).setAllowInvalid(true).build());
+    } else if (c === C_ST) cell.setDataValidation(mk([ST_NEW, ST_REVIEW, ST_DONE]));
+    else if (c === C_PRIO) cell.setDataValidation(mk(['Սովորական', 'Կարևոր', 'Հրատապ']));
+    else if (c === C_TYPE) cell.setDataValidation(mk([KIND_LABEL.boss, KIND_LABEL.self, KIND_LABEL.regular]));
+    cell.setValue(vals && vals[i] != null ? vals[i] : '');
+  });
+}
+function lastTaskRow(sh) {
+  const n = sh.getMaxRows() - DATA + 1;
+  if (n < 1) return DATA - 1;
+  const v = sh.getRange(DATA, C_TITLE, n, 1).getValues();
+  for (let i = v.length - 1; i >= 0; i--) if (String(v[i][0]).trim()) return DATA + i;
+  return DATA - 1;
+}
+function applyTaskFilter(sh) {
+  try { if (sh.getFilter()) sh.getFilter().remove(); } catch (e) { /* нет */ }
+  const last = lastTaskRow(sh);
+  if (last < DATA) return;
+  // фильтр только на строки с задачами: пустые строки снизу остаются видны для новых задач
+  const f = sh.getRange(HEAD, 1, last - HEAD + 1, TASK_H.length).createFilter();
+  FILTER_COLS.forEach(function (c) {
+    const v = String(sh.getRange(F_ROW, c).getValue() || '').trim();
+    if (!v) return;
+    const crit = c === C_WHO ? SpreadsheetApp.newFilterCriteria().whenTextContains(v) : SpreadsheetApp.newFilterCriteria().whenTextEqualTo(v);
+    f.setColumnFilterCriteria(c, crit.build());
+  });
 }
 
 // ---------- Քննարկումներ (кто, что, кому, когда) ----------
@@ -454,6 +504,14 @@ function onEditInstalled(e) {
   const sh = e.range.getSheet();
   if (sh.getName() !== SH_TASKS) return;
   const r0 = e.range.getRow(), nr = e.range.getNumRows(), c0 = e.range.getColumn(), nc = e.range.getNumColumns();
+  if (r0 === F_ROW && nr === 1) {
+    if (c0 === F_CLEAR && e.range.getValue() === true) {
+      FILTER_COLS.forEach(function (c) { sh.getRange(F_ROW, c).setValue(''); });
+      e.range.setValue(false);
+    }
+    if (c0 === F_CLEAR || FILTER_COLS.indexOf(c0) >= 0) { applyTaskFilter(sh); toast('🔎 Ֆիլտրը կիրառվեց'); }
+    return;
+  }
   if (r0 + nr - 1 < DATA) return;
   const lock = LockService.getDocumentLock();
   if (!lock.tryLock(25000)) { toast('Զբաղված է, կրկնեք մի փոքր հետո'); return; }

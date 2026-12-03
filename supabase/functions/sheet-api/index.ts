@@ -82,6 +82,7 @@ async function doExport() {
       assignee: name.get(t.staff_id) || '', assignee2: t.staff2_id ? name.get(t.staff2_id) || '' : '',
       due: t.due, created_at: t.created_at, report_at: t.report_at, done_at: t.done_at, archived_at: t.archived_at,
       seen: t.seen_at, seen2: t.seen2_at, self_added: t.self_added, done_note: t.done_note,
+      kind: t.tpl_id ? 'regular' : (t.self_added || t.by_self) ? 'self' : 'boss',
       voices: L.filter((l) => l.kind === 'voice').map((l) => l.url),
       photos: L.filter((l) => l.kind === 'photo').map((l) => l.url),
       last_msg: last ? { who: last.who, role: last.role, kind: last.kind, body: last.body, at: last.at } : null,
