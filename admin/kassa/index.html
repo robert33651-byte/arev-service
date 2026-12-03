@@ -7,51 +7,97 @@
 <title>Arev Касса</title>
 <link rel="icon" type="image/png" href="../icons/icon-192.png">
 <style>
-:root{--bg:#eef2f0;--surface:#fff;--surface-2:#f6f8f7;--ink:#14211d;--muted:#5b6a65;--line:#d9e1dd;--pine:#123a33;--pine-ink:#e8f1ed;--ok:#2c8a57;--ok-soft:#e1f2e8;--warn:#b86d06;--warn-soft:#fbeedb;--bad:#c23d2c;--bad-soft:#fbe4e0}
-@media (prefers-color-scheme:dark){:root{--bg:#0e1513;--surface:#162019;--surface-2:#1b2622;--ink:#e4ebe8;--muted:#94a39d;--line:#27342f;--pine:#0a2420;--pine-ink:#dcebe5;--ok:#53c085;--ok-soft:#173226;--warn:#eaa246;--warn-soft:#33260f;--bad:#ef7564;--bad-soft:#3a1d18}}
+:root{--bg:#eef2f0;--surface:#fff;--surface-2:#f6f8f7;--ink:#14211d;--muted:#5b6a65;--line:#d9e1dd;--pine:#123a33;--pine-ink:#e8f1ed;--sun:#e9a11b;--sun-ink:#2e1f00;--sun-soft:#fdf1d8;--ok:#2c8a57;--ok-soft:#e1f2e8;--warn:#b86d06;--warn-soft:#fbeedb;--bad:#c23d2c;--bad-soft:#fbe4e0;--info:#2c67a6;--sh:0 1px 2px rgba(18,58,51,.05),0 10px 26px rgba(18,58,51,.07);--on:#123a33}
+@media (prefers-color-scheme:dark){:root{--bg:#0e1513;--surface:#162019;--surface-2:#1b2622;--ink:#e4ebe8;--muted:#94a39d;--line:#27342f;--pine:#0a2420;--pine-ink:#dcebe5;--sun:#f3b440;--sun-ink:#2a1c00;--sun-soft:#2f2612;--ok:#53c085;--ok-soft:#173226;--warn:#eaa246;--warn-soft:#33260f;--bad:#ef7564;--bad-soft:#3a1d18;--info:#77a9e3;--sh:0 1px 2px rgba(0,0,0,.3),0 10px 26px rgba(0,0,0,.25);--on:#1f6a59}}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 "Golos Text",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
 header{background:var(--pine);color:var(--pine-ink);padding:12px 16px;display:flex;gap:12px;align-items:center;flex-wrap:wrap}
 header b{font-size:17px}header .sp{flex:1}
-main{max-width:1000px;margin:0 auto;padding:16px;display:flex;flex-direction:column;gap:14px}
-.card{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:16px}
-h2{margin:0 0 10px;font-size:17px}
+header button{background:transparent;color:var(--pine-ink);border-color:rgba(255,255,255,.35)}
+/* оформление как в админке: меню слева, экраны справа */
+.ks{display:grid;grid-template-columns:248px minmax(0,1fr);min-height:100vh}
+.kside{background:#123a33;color:#e8f1ed;margin:12px 0 12px 12px;border-radius:24px;padding:16px 12px;position:sticky;top:12px;height:calc(100vh - 24px);display:flex;flex-direction:column;gap:6px;overflow-y:auto;box-shadow:0 14px 34px rgba(18,58,51,.18)}
+@media (prefers-color-scheme:dark){.kside{background:#0a2420}}
+.kbrand{display:flex;align-items:center;gap:10px;padding:4px 8px 14px}
+.ksun{width:28px;height:28px;border-radius:50%;flex:none;background:radial-gradient(circle,var(--sun) 0 42%,transparent 43%),repeating-conic-gradient(var(--sun) 0 10deg,transparent 10deg 30deg);-webkit-mask:radial-gradient(circle,#000 0 70%,transparent 71%);mask:radial-gradient(circle,#000 0 70%,transparent 71%)}
+.kbrand b{display:block;font-size:16px}.kbrand small{display:block;opacity:.75;font-size:12.5px}
+.knav{display:flex;flex-direction:column;gap:3px}
+.knav button{display:flex;align-items:center;gap:10px;width:100%;text-align:left;background:transparent;border:0;color:#cfe0da;padding:10px 13px;border-radius:12px;font-weight:600}
+.knav button:hover{background:rgba(255,255,255,.06)}
+.knav button.on{background:rgba(255,255,255,.12);color:#fff;box-shadow:inset 3px 0 0 var(--sun)}
+.knav .cnt{margin-left:auto;background:var(--sun);color:var(--sun-ink);border-radius:9px;font-size:11.5px;font-weight:800;padding:1px 7px}
+.kfoot{margin-top:auto;display:flex;flex-direction:column;gap:6px;padding-top:10px;border-top:1px solid rgba(255,255,255,.12)}
+.kfoot button{background:transparent;border:1px solid rgba(255,255,255,.22);color:#e8f1ed;border-radius:999px;padding:7px 12px;font-size:13px}
+.ktop,.kbot{display:none}
+main{max-width:1100px;width:100%;margin:0 auto;padding:22px 24px 40px;display:flex;flex-direction:column;gap:14px}
+.ktitle{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.ktitle h1{margin:0;font-size:32px;font-weight:500;letter-spacing:-.02em}
+.kact{display:flex;gap:10px;flex-wrap:wrap}
+.kact button{padding:12px 20px;font-size:15px}
+.kact button.on{box-shadow:0 0 0 3px var(--sun) inset}
+.card{background:var(--surface);border:0;border-radius:22px;padding:18px;box-shadow:var(--sh)}
+h2{margin:0 0 10px;font-size:18px;font-weight:600;letter-spacing:-.01em}
 .muted{color:var(--muted)}.small{font-size:13px}.tiny{font-size:12px}
 .row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.between{justify-content:space-between}
-.field{display:flex;flex-direction:column;gap:4px;min-width:170px;flex:1}
-label{font-size:13px;color:var(--muted)}
-input,select{font:inherit;color:var(--ink);background:var(--surface-2);border:1px solid var(--line);border-radius:10px;padding:10px 12px;min-width:0;width:100%}
+.field{display:flex;flex-direction:column;gap:5px;min-width:170px;flex:1}
+label{font-size:12.5px;color:var(--muted);font-weight:600}
+input,select{font:inherit;color:var(--ink);background:var(--surface-2);border:1px solid var(--line);border-radius:14px;padding:10px 13px;min-width:0;width:100%}
 input:focus,select:focus{outline:2px solid var(--pine);outline-offset:1px}
-button{font:inherit;cursor:pointer;border-radius:10px;border:1px solid var(--line);background:var(--surface-2);color:var(--ink);padding:9px 14px}
-button.p{background:var(--pine);color:var(--pine-ink);border-color:var(--pine);font-weight:600}
-h2.hh{display:flex;align-items:center;gap:10px}.hic{width:54px;height:54px;border-radius:16px;display:inline-grid;place-items:center;flex:none}.hic img{width:40px;height:40px;display:block}.hic.o{background:#fde3e0}.hic.i{background:#dff3e2}
-button img.bi{width:26px;height:26px;filter:invert(1);vertical-align:-7px;margin-right:7px}
-header .tabs{display:inline-flex;gap:4px;margin-left:14px;background:rgba(255,255,255,.14);padding:4px;border-radius:12px}header .tabs button{border:0;background:transparent;color:var(--pine-ink);padding:7px 16px;border-radius:9px;font-weight:600}header .tabs button.on{background:var(--pine-ink);color:var(--pine)}header .tabs .tn{display:inline-block;min-width:18px;padding:0 5px;border-radius:9px;background:#b3261e;color:#fff;font-size:12px;line-height:18px;text-align:center}
-body.mode-tasks header{background:#27408b}body.mode-tasks header .tabs button.on{color:#27408b}body.mode-tasks{background:#eef1fa}body.mode-tasks .card{border-top:4px solid #27408b}body.mode-cash .card{border-top:4px solid var(--pine)}
-.modebar{font-weight:800;font-size:13px;letter-spacing:.08em;text-transform:uppercase;padding:8px 14px;border-radius:10px;color:#fff;background:var(--pine);align-self:flex-start}body.mode-tasks .modebar{background:#27408b}
-@media (prefers-color-scheme:dark){body.mode-tasks{background:#12172a}}
-button.out{background:#b3261e;color:#fff;border-color:#b3261e;font-weight:700}button.in{background:#2e7d32;color:#fff;border-color:#2e7d32;font-weight:700}
+button{font:inherit;cursor:pointer;border-radius:999px;border:1px solid var(--line);background:var(--surface-2);color:var(--ink);padding:9px 16px}
+button.p{background:var(--on);color:#fff;border-color:var(--on);font-weight:600}
+button.out{background:var(--bad);color:#fff;border-color:var(--bad);font-weight:700}button.in{background:var(--ok);color:#fff;border-color:var(--ok);font-weight:700}
 button.ok{background:var(--ok);border-color:var(--ok);color:#fff;font-weight:600}
 button.bad{background:var(--bad);border-color:var(--bad);color:#fff}
-button.sm{padding:5px 10px;font-size:13px}button:disabled{opacity:.5;cursor:default}
-header button{background:transparent;color:var(--pine-ink);border-color:rgba(255,255,255,.35)}
+button.sm{padding:6px 12px;font-size:13px}button:disabled{opacity:.5;cursor:default}
+h2.hh{display:flex;align-items:center;gap:10px}.hic{width:46px;height:46px;border-radius:14px;display:inline-grid;place-items:center;flex:none}.hic img{width:32px;height:32px;display:block}.hic.o{background:var(--bad-soft)}.hic.i{background:var(--ok-soft)}
+button img.bi{width:24px;height:24px;filter:invert(1);vertical-align:-6px;margin-right:7px}
+.kseg{display:flex;background:#e3e9e6;border-radius:999px;padding:4px;gap:2px;flex-wrap:wrap}
+@media (prefers-color-scheme:dark){.kseg{background:#1b2622}}
+.kseg button{flex:1 1 auto;border:0;background:transparent;color:var(--muted);font-weight:600;padding:8px 14px;white-space:nowrap}
+.kseg button.on{background:var(--on);color:#fff;box-shadow:0 2px 6px rgba(18,58,51,.25)}
+.fpanel{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px 18px;align-items:end}
+.fgrp{display:flex;flex-direction:column;gap:6px;min-width:0}.fglab{font-size:12px;font-weight:600;color:var(--muted)}
+.khero{background:linear-gradient(135deg,#123a33,#1f6a59);color:#fff;border-radius:22px;padding:20px 22px;box-shadow:0 10px 28px rgba(18,58,51,.22)}
+.khero .hl{font-size:13px;opacity:.85;font-weight:600}.khero b{display:block;font-size:44px;font-weight:500;letter-spacing:-.02em;line-height:1.15;font-variant-numeric:tabular-nums}
+.khero.neg b{color:#ffb3a7}.khero .sub{display:flex;flex-wrap:wrap;gap:6px 20px;margin-top:8px;padding-top:8px;border-top:1px solid rgba(255,255,255,.18);font-size:13px;opacity:.92}
 .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px}
-.kpi{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:14px}
-.kpi b{display:block;font-size:26px;font-variant-numeric:tabular-nums}.kpi.neg b{color:var(--bad)}
+.kpi{background:var(--surface);border:0;border-radius:20px;padding:16px 18px;box-shadow:var(--sh);text-align:left;display:flex;flex-direction:column;gap:2px}
+button.kpi{cursor:pointer;font:inherit;color:inherit}button.kpi:hover{box-shadow:0 2px 4px rgba(18,58,51,.06),0 14px 32px rgba(18,58,51,.12)}
+.kpi b{display:block;font-size:28px;font-weight:600;letter-spacing:-.01em;font-variant-numeric:tabular-nums}.kpi.neg b{color:var(--bad)}
+.kpi .more{align-self:flex-start;margin-top:8px;font-size:12px;font-weight:700;color:#8a5a00;background:var(--sun-soft);border:1px solid #f0c46a;border-radius:999px;padding:3px 11px}
+@media (prefers-color-scheme:dark){.kpi .more{color:var(--sun);border-color:#6b5220}}
 .chip{display:inline-block;padding:2px 9px;border-radius:99px;font-size:12px;background:var(--surface-2);border:1px solid var(--line)}
 .c-ok{background:var(--ok-soft);color:var(--ok);border-color:transparent}.c-warn{background:var(--warn-soft);color:var(--warn);border-color:transparent}.c-bad{background:var(--bad-soft);color:var(--bad);border-color:transparent}
 table{width:100%;border-collapse:collapse;font-size:14px}
 th{font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.03em;text-align:left;padding:8px;border-bottom:1px solid var(--line)}
-td{padding:9px 8px;border-bottom:1px solid var(--line);vertical-align:top}
+td{padding:10px 8px;border-bottom:1px solid var(--line);vertical-align:top}
 td.n,th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
 .tw{overflow-x:auto}
-.recv{border:2px solid var(--warn);background:var(--warn-soft);border-radius:14px;padding:14px;display:flex;flex-direction:column;gap:10px}
+.recv{border:1px solid var(--line);background:var(--surface-2);border-radius:16px;padding:14px;display:flex;flex-direction:column;gap:10px}
 .recv .amt{font-size:28px;font-weight:700;font-variant-numeric:tabular-nums}
+.lrow{display:grid;grid-template-columns:92px minmax(0,1fr) auto;gap:12px;align-items:center;padding:10px 2px;border-bottom:1px solid var(--line)}
+.lrow:last-child{border-bottom:0}.lrow .amt{font-weight:700;white-space:nowrap;font-variant-numeric:tabular-nums}
 .login{max-width:380px;margin:60px auto;padding:0 16px}
-.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:10px;z-index:9;max-width:90vw}
-.flag{padding:10px 12px;border-radius:10px;background:var(--warn-soft);color:var(--warn)}
-@media(max-width:600px){main{padding:10px}.kpi b{font-size:22px}}
-.vpb{display:inline-flex;align-items:center;gap:8px;background:transparent;border:1px solid #ccc;border-radius:999px;padding:4px 14px 4px 6px;font:inherit;color:inherit;cursor:pointer}@media (prefers-color-scheme:dark){.vpi{filter:brightness(0) invert(1)}}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:12px;z-index:40;max-width:90vw}
+.flag{padding:10px 12px;border-radius:12px;background:var(--warn-soft);color:var(--warn)}
+.vpb{display:inline-flex;align-items:center;gap:8px;background:transparent;border:1px solid var(--line);border-radius:999px;padding:4px 14px 4px 6px;font:inherit;color:inherit;cursor:pointer}@media (prefers-color-scheme:dark){.vpi{filter:brightness(0) invert(1)}}
+/* телефон: меню снизу, сверху короткая шапка */
+@media (max-width:860px){
+ .ks{grid-template-columns:minmax(0,1fr)}.kside{display:none}
+ .ktop{display:flex;align-items:center;gap:10px;position:sticky;top:0;z-index:20;background:#123a33;color:#e8f1ed;padding:10px 14px}
+ .ktop b{font-size:16px}.ktop .sp{flex:1}.ktop button{background:transparent;color:#e8f1ed;border:1px solid rgba(255,255,255,.3);padding:6px 11px;font-size:13px}
+ .kbot{display:flex;position:fixed;left:10px;right:10px;bottom:calc(10px + env(safe-area-inset-bottom,0px));z-index:20;background:#123a33;border-radius:22px;padding:6px 4px;box-shadow:0 10px 30px rgba(10,16,30,.35)}
+ .kbot button{flex:1;border:0;background:transparent;color:#a9c2b9;font-size:11px;font-weight:600;padding:8px 2px;border-radius:14px;position:relative;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+ .kbot button.on{color:var(--sun);background:rgba(255,255,255,.08)}
+ .kbot i{position:absolute;top:2px;right:8px;font-style:normal;background:var(--sun);color:var(--sun-ink);border-radius:8px;font-size:10px;padding:0 5px;font-weight:800}
+ main{padding:14px 12px 110px}
+ .ktitle h1{font-size:26px}.kact{width:100%}.kact button{flex:1 1 140px}
+ .khero b{font-size:34px}.kpi b{font-size:23px}.kpi .small{overflow-wrap:anywhere;hyphens:auto}
+ .kpis{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .kseg{border-radius:18px}.kseg button{flex:1 1 30%;padding:8px 8px}
+ .lrow{grid-template-columns:minmax(0,1fr) auto}.lrow .when{grid-column:1/-1;font-size:12px}
+}
+@media (prefers-color-scheme:dark){.ktop,.kbot{background:#0a2420}}
 </style>
 </head>
 <body>
@@ -66,7 +112,7 @@ td.n,th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
 var C=window.AREV_CONFIG||{};
 var sb=window.supabase.createClient(C.SUPABASE_URL,C.SUPABASE_ANON_KEY,{auth:{persistSession:true,autoRefreshToken:true,storageKey:'arev-kassa-login',storage:(function(){try{var L=window.localStorage;L.setItem('_t','1');L.removeItem('_t');try{var o=window.sessionStorage.getItem('arev-kassa-auth');if(o&&!L.getItem('arev-kassa-login'))L.setItem('arev-kassa-login',o);L.removeItem('arev-kassa-auth')}catch(_){}return L}catch(_){return undefined}})()}});   // вход хранится в браузере: закрытие вкладки или браузера больше не разлогинивает
 var DOMAIN='staff.arevservice.app';
-var S={sess:null,me:null,cash:[],people:[],bal:null,purposes:[],hours:24,form:{},busy:false,flt:{who:'',per:'today',st:'',from:'',to:''},step:null,dispute:null,voidId:null,loaded:false,err:'',shifts:null,pin:null,tasks:null,last:Date.now()};
+var S={sess:null,me:null,cash:[],people:[],bal:null,purposes:[],hours:24,form:{},busy:false,flt:{who:'',per:'today',st:'',from:'',to:''},view:null,lper:'week',panel:null,step:null,dispute:null,voidId:null,loaded:false,err:'',shifts:null,pin:null,tasks:null,last:Date.now()};
 var $=function(s){return document.querySelector(s)};
 var h=function(x){return String(x==null?'':x).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})};
 var NOAPP=[['__office','Офис'],['__boss','Директор'],['__labor','Рабочие (подённая работа)'],['__machine','Машины и механизмы'],['__crew','Строительная бригада']];   // получатели без приложения: подтверждения от них нет
@@ -91,7 +137,7 @@ function stat(x){
   if(x.status==='pending'){var late=Date.now()-ms(x.at)>S.hours*36e5;return '<span class="chip '+(late?'c-bad':'c-warn')+'">ждёт подтверждения</span>'}
   return '<span class="chip c-ok">получено</span><div class="tiny muted">'+fT(ms(x.confirmed_at))+(x.confirmed_by_admin?' · подтвердил администратор':'')+'</div>'}
 function dayMs(v,end){if(!/^\d{4}-\d\d-\d\d$/.test(v||''))return null;var d=new Date(v+'T00:00:00');return d.getTime()+(end?864e5:0)}
-function perTo(){if(S.flt.per==='prev'){var t=new Date();t.setHours(0,0,0,0);t.setDate(1);return t.getTime()}return S.flt.per==='range'?(dayMs(S.flt.to,true)||Infinity):Infinity}
+function perTo(p){p=p||S.flt.per;if(p==='prev'){var t=new Date();t.setHours(0,0,0,0);t.setDate(1);return t.getTime()}return p==='range'?(dayMs(S.flt.to,true)||Infinity):Infinity}
 function perFrom(p){var t=new Date();t.setHours(0,0,0,0);if(p==='range')return dayMs(S.flt.from)||0;if(p==='today')return t.getTime();if(p==='week')return t.getTime()-6*864e5;if(p==='prev'){t.setDate(1);t.setMonth(t.getMonth()-1);return t.getTime()}if(p==='month'){t.setDate(1);return t.getTime()}return 0}
 
 async function load(){
@@ -162,13 +208,14 @@ function topupForm(){
    '<button class="in" data-a="topup"'+(S.busy?' disabled':'')+'><img class="bi" src="../icons/cash-in.png" alt=""><span>Принять в кассу</span></button></div></section>'}
 
 function ledger(){
-  var from=perFrom(S.flt.per);
-  var sk=function(x){return x.backfilled?Math.max(ms(x.confirmed_at)||0,ms(x.at)):ms(x.at)};var rows=S.cash.filter(function(x){var t=sk(x);if(t<from||t>=perTo())return false;if(S.flt.who&&x.staff_id!==S.flt.who)return false;
+  var LP=S.lper||'week',from=perFrom(LP),lto=perTo(LP);
+  var sk=function(x){return x.backfilled?Math.max(ms(x.confirmed_at)||0,ms(x.at)):ms(x.at)};var rows=S.cash.filter(function(x){var t=sk(x);if(t<from||t>=lto)return false;if(S.flt.who&&x.staff_id!==S.flt.who)return false;
     if(S.flt.st==='pending')return x.kind==='issue'&&x.status==='pending'&&!x.voided_at;if(S.flt.st==='disputed')return x.status==='disputed'&&!x.voided_at;if(S.flt.st==='void')return !!x.voided_at;return true});rows.sort(function(p,q){return sk(q)-sk(p)});
-  var live=rows.filter(function(x){var t=ms(x.at);return !x.voided_at&&t>=from&&t<perTo()&&x.note!=='Начальный остаток'});
+  var live=rows.filter(function(x){var t=ms(x.at);return !x.voided_at&&t>=from&&t<lto&&x.note!=='Начальный остаток'});
   var out=live.filter(function(x){return x.kind==='issue'}).reduce(function(a,x){return a+x.amount},0),inn=live.filter(function(x){return x.kind==='topup'}).reduce(function(a,x){return a+x.amount},0);
   var names={};S.cash.forEach(function(x){if(x.staff_id)names[x.staff_id]=x.staff_name||'—'});
   return '<section class="card"><div class="row between"><h2 style="margin:0">Журнал кассы</h2><button class="sm" data-a="csv">Скачать для Excel</button></div>'+
+   '<div class="fpanel" style="margin-top:12px">'+fg('Период',seg([['today','Сегодня'],['week','7 дней'],['prev','Прошлый месяц'],['all','Общий'],['range','Свой период']],LP,'lper'))+(LP==='range'?fg('Начало',dateIn('from'))+fg('Конец',dateIn('to')):'')+'</div>'+
    '<div class="row" style="margin:10px 0">'+
    '<select data-fl="who" style="width:auto"><option value="">Все сотрудники</option>'+Object.keys(names).map(function(id){return '<option value="'+h(id)+'"'+(S.flt.who===id?' selected':'')+'>'+h(names[id])+'</option>'}).join('')+'</select>'+
    '<select data-fl="st" style="width:auto">'+[['','Все записи'],['pending','Ждут подтверждения'],['disputed','Оспоренные'],['void','Отменённые']].map(function(x){return '<option value="'+x[0]+'"'+(S.flt.st===x[0]?' selected':'')+'>'+x[1]+'</option>'}).join('')+'</select>'+
@@ -331,7 +378,7 @@ function reqSplit(){
   return {pay:g(['approved']),fresh:fresh,nw:g(['new']),boss:g(['forwarded','waiting']),done:g(['paid','rejected','cancelled']).filter(function(r){return fresh.indexOf(r)<0}).slice(0,50)}}
 function reqCol(a){return '<div style="display:flex;flex-direction:column;gap:8px">'+a.map(function(r){return rRow(r,'cashier')}).join('')+'</div>'}
 function reqCashier(){
-  if(S.reqs===null||!S.me||!S.me.is_cashier)return '';
+  if(S.reqs===null||!S.me||!S.me.is_cashier)return {top:'',pend:'',mid:''};
   var q=reqSplit(),pay=q.pay,nw=q.nw,boss=q.boss;
   var sec=function(t,a){return a.length?'<h3 style="margin:12px 0 6px;font-size:15px">'+t+' ('+a.length+')</h3>'+reqCol(a):''};
   var bl=bfList();
@@ -342,10 +389,10 @@ function reqCashier(){
   var wn=nw.length+boss.length;
   var wsum=boss.reduce(function(a,r){return a+(+r.amount_asked||0)},0)+(S.bf||[]).filter(function(x){return x.status==='wait'&&x.kind!=='topup'}).reduce(function(a,x){return a+(+x.amount||0)},0);
   var mid=(wn||bl)?'<section class="card" style="border:2px dashed var(--warn,#b86d06)"><div class="row between" style="align-items:baseline;gap:10px"><h2 style="margin:0">Ещё не одобрено директором</h2><div style="font-size:20px;font-weight:800;white-space:nowrap"><span class="small muted" style="font-weight:400">у директора</span> <span data-noi18n>'+money(wsum)+'</span></div></div>'+sec('Новые: нужно передать директору',nw)+sec('У директора или ждут',boss)+(bl?'<h3 style="margin:12px 0 6px;font-size:15px">Прошлые операции</h3>'+bl:'')+'</section>':'';
-  return top+pend+mid}
+  return {top:top,pend:pend,mid:mid}}
 function reqClosed(){
   if(S.reqs===null||!S.me||!S.me.is_cashier)return '';var done=reqSplit().done;
-  return done.length?'<section class="card"><details><summary class="small muted">Закрытые запросы ('+done.length+')</summary><div style="margin-top:8px">'+reqCol(done)+'</div></details></section>':''}
+  return done.length?'<section class="card"><h2>Закрытые запросы ('+done.length+')</h2>'+reqCol(done)+'</section>':''}
 async function loadRlog(id){
   var r=await sb.from('cash_request_log').select('at,actor_role,kind,code,body,path').eq('request_id',id).order('at').order('id');
   var L=r.error?[]:(r.data||[]);S.rurls=S.rurls||{};
@@ -374,28 +421,74 @@ function tasksBlock(){
    (done.length?'<details style="margin-top:10px"><summary class="small muted">Недавно выполненные ('+done.length+')</summary>'+done.map(function(x){return '<div class="small" style="padding:6px 0">✓ '+hu(x.title)+' <span class="muted">· '+fT(ms(x.done_at))+'</span></div>'}).join('')+'</details>':'')+'</section>';
 }
 
+// ---------- общие кусочки оформления (как в админке) ----------
+function seg(items,cur,act){return '<div class="kseg">'+items.map(function(x){return '<button class="'+(cur===x[0]?'on':'')+'" data-a="'+act+'" data-v="'+x[0]+'">'+x[1]+'</button>'}).join('')+'</div>'}
+function fg(l,x){return '<div class="fgrp"><span class="fglab">'+l+'</span>'+x+'</div>'}
+function dateIn(k){return '<input type="date" data-fl="'+k+'" value="'+h(S.flt[k]||'')+'">'}
+function title(t,act){return '<div class="ktitle"><h1>'+t+'</h1>'+(act||'')+'</div>'}
+// остаток крупно и плитки за период
+function cashSummary(){
+  var from=perFrom(S.flt.per),to=perTo();
+  var rows=S.cash.filter(function(x){var t=ms(x.at);return t>=from&&t<to&&!x.voided_at&&x.note!=='Начальный остаток'});
+  var sum=function(a){return a.reduce(function(m,x){return m+x.amount},0)};
+  var inn=rows.filter(function(x){return x.kind==='topup'}),out=rows.filter(function(x){return x.kind==='issue'});
+  var pend=S.cash.filter(function(x){return x.kind==='issue'&&x.status==='pending'&&!x.voided_at});
+  var rv=(S.reqs||[]).filter(function(r){return r.status==='approved'}).reduce(function(m,r){return m+(+r.amount_approved||+r.amount_asked||0)},0);
+  var q=S.reqs?reqSplit():{boss:[]};var boss=q.boss||[];
+  var bsum=boss.reduce(function(a,r){return a+(+r.amount_asked||0)},0)+(S.bf||[]).filter(function(x){return x.status==='wait'&&x.kind!=='topup'}).reduce(function(a,x){return a+(+x.amount||0)},0);
+  var ex=(S.exp||[]).filter(function(x){return x.kind==='cash'}).reduce(function(m,x){return m+x.amount},0);
+  return '<section class="card"><div class="fpanel">'+fg('Период',seg([['today','Сегодня'],['week','7 дней'],['prev','Прошлый месяц'],['all','Общий'],['range','Свой период']],S.flt.per,'per'))+(S.flt.per==='range'?fg('Начало',dateIn('from'))+fg('Конец',dateIn('to')):'')+'</div></section>'+
+   '<div class="khero'+(S.bal!=null&&S.bal<0?' neg':'')+'"><span class="hl">Остаток в кассе сейчас</span><b data-noi18n>'+money(S.bal)+'</b>'+((rv||pend.length)?'<div class="sub">'+(rv&&S.bal!=null?'<span>одобрено к выдаче: <b data-noi18n style="display:inline;font-size:inherit">'+money(rv)+'</b></span><span>в ящике сейчас: <b data-noi18n style="display:inline;font-size:inherit">'+money(S.bal+rv)+'</b></span>':'')+(pend.length?'<span>ждут подтверждения работником: '+pend.length+' · <span data-noi18n>'+money(sum(pend))+'</span></span>':'')+'</div>':'')+'</div>'+
+   '<div class="kpis">'+
+   '<button class="kpi" data-a="nav" data-v="log"><span class="muted small">Приход за период</span><b style="color:var(--ok)" data-noi18n>+'+money(sum(inn))+'</b><span class="tiny muted">записей: '+inn.length+'</span><span class="more">Журнал →</span></button>'+
+   '<button class="kpi" data-a="nav" data-v="log"><span class="muted small">Расход за период</span><b style="color:var(--bad)" data-noi18n>−'+money(sum(out))+'</b><span class="tiny muted">записей: '+out.length+'</span><span class="more">Журнал →</span></button>'+
+   '<button class="kpi" data-a="nav" data-v="req"><span class="muted small">У директора</span><b data-noi18n>'+money(bsum)+'</b><span class="tiny muted">запросов: '+boss.length+'</span><span class="more">Запросы →</span></button>'+
+   '<button class="kpi" data-a="nav" data-v="exp"><span class="muted small">Ожидается наличными</span><b data-noi18n>'+money(ex)+'</b><span class="tiny muted">в остаток не входит</span><span class="more">Ожидаемые приходы →</span></button>'+
+   '</div>'}
+// последние записи: всегда, независимо от периода — чтобы список не выглядел пустым
+function recent(){
+  var L=S.cash.slice().sort(function(a,b){return ms(b.at)-ms(a.at)}).slice(0,10);
+  return '<section class="card"><div class="row between"><h2 style="margin:0">Последние записи</h2><button class="sm" data-a="nav" data-v="log">Весь журнал →</button></div><div style="margin-top:6px">'+
+   (L.length?L.map(function(x){var tp=x.kind==='topup';return '<div class="lrow"><span class="when muted small">'+fT(ms(x.at))+'</span><div style="min-width:0"><b>'+(tp?hu(puT(x.purpose||'Приход')):hu(x.staff_name||'—'))+'</b>'+(tp?'':'<span class="small muted"> · '+hu(puT(x.purpose||''))+'</span>')+'<div class="tiny">'+stat(x)+'</div></div><span class="amt" style="color:'+(x.voided_at?'var(--muted)':tp?'var(--ok)':'var(--bad)')+(x.voided_at?';text-decoration:line-through':'')+'" data-noi18n>'+(tp?'+':'−')+money(x.amount)+'</span></div>'}).join(''):'<p class="muted">Записей пока нет.</p>')+'</div></section>'}
+// меню: что видит кассир, что — офисный сотрудник
+function menu(){
+  var m=S.me,cs=m.is_cashier,off=m.kind==='office',L=[];
+  var nt=(S.tasks||[]).filter(function(x){return x.status==='new'}).length;
+  if(cs){var q=S.reqs?reqSplit():{nw:[],pay:[]};
+    L.push(['cash','Касса','Касса',0]);L.push(['req','Запросы','Запросы',q.nw.length+q.pay.length]);L.push(['exp','Ожидаемые приходы','Ожидаемые',(S.exp||[]).length]);L.push(['log','Журнал кассы','Журнал',0])}
+  if(off)L.push(['tasks','Мои задачи','Задачи',nt]);
+  if(!cs)L.push(['money','Мои деньги','Деньги',0]);
+  return L}
+function curView(){var L=menu(),v=S.view;if(!L.some(function(x){return x[0]===v}))v=L[0][0];return v}
+function shell(body){
+  var L=menu(),v=curView(),m=S.me;
+  var lang='<button data-a="lang" data-v="'+(window.ARLANG==='hy'?'ru':'hy')+'">'+(window.ARLANG==='hy'?'Русский':'Հայերեն')+'</button>';
+  return '<div class="ks"><aside class="kside"><div class="kbrand"><span class="ksun"></span><div style="min-width:0"><b>'+(m.is_cashier?'Arev Касса':'Arev')+'</b><small>'+hu(m.name)+'</small></div></div>'+
+   '<nav class="knav">'+L.map(function(x){return '<button class="'+(v===x[0]?'on':'')+'" data-a="nav" data-v="'+x[0]+'"><span>'+x[1]+'</span>'+(x[3]?'<span class="cnt">'+x[3]+'</span>':'')+'</button>'}).join('')+'</nav>'+
+   '<div class="kfoot">'+lang+'<button data-a="reload">Обновить</button><button data-a="logout">Выйти</button></div></aside>'+
+   '<div style="min-width:0"><div class="ktop"><span class="ksun"></span><b>'+(m.is_cashier?'Arev Касса':'Arev')+'</b><span class="sp"></span>'+lang+'<button data-a="logout">Выйти</button></div><main>'+body+'</main></div></div>'+
+   (L.length>1?'<nav class="kbot">'+L.map(function(x){return '<button class="'+(v===x[0]?'on':'')+'" data-a="nav" data-v="'+x[0]+'">'+x[2]+(x[3]?'<i>'+x[3]+'</i>':'')+'</button>'}).join('')+'</nav>':'')}
+function cashView(){
+  var r=reqCashier(),pn=S.step?'out':S.panel;
+  var act='<div class="kact"><button class="out'+(pn==='out'?' on':'')+'" data-a="panel" data-v="out"><img class="bi" src="../icons/cash-out.png" alt=""><span>Расход из кассы</span></button><button class="in'+(pn==='in'?' on':'')+'" data-a="panel" data-v="in"><img class="bi" src="../icons/cash-in.png" alt=""><span>Приход в кассу</span></button><button data-a="lockcash">Заблокировать кассу</button></div>';
+  return title('Касса',act)+(pn==='out'?issueForm():pn==='in'?topupForm():'')+totpBlock()+r.top+cashSummary()+r.pend+recent()}
 function mainView(){
   if(!S.loaded)return header()+'<main>'+(S.loadErr?'<div class="flag"><span>Не удалось загрузить данные.</span> <span data-noi18n>'+h(S.loadErr)+'</span><div class="row" style="margin-top:8px"><button class="p" onclick="location.reload()">Обновить</button></div></div>':'<p class="muted">Загрузка…</p>')+'</main>';
   if(!S.me)return header()+'<main><div class="flag">Этот номер ещё не зарегистрирован как сотрудник. Выйдите и зарегистрируйтесь на странице входа.</div></main>';
   if(S.me.status!=='approved')return header()+'<main><div class="flag">Анкета ещё не принята администратором.</div></main>';
   if(!S.me.web_access)return header()+'<main><div class="flag">Вход с компьютера не разрешён. Попросите администратора включить «Вход с компьютера» в вашей карточке сотрудника.</div></main>';
-  var s=header()+'<main>';
+  var s='';
   if(S.err)s+='<div class="flag">Касса не готова: администратору нужно выполнить обновление базы (файл ALL.sql).</div>';
-  var split=S.me.is_cashier&&S.me.kind==='office',tab=S.tab||'cash';
-  s+=shiftBlock();
-  if(split)s+='<div class="modebar">'+(tab==='tasks'?'Задачи':'Касса')+'</div>';
-  if(split&&tab==='tasks')return s+tasksBlock()+'</main>';
-  if(!split)s+=tasksBlock();
-  s+=recvBlock();
-  s+=reqWorker();
-  if(S.me.is_cashier&&!(S.pin&&S.pin.unlocked))s+=lockView();
-  else if(S.me.is_cashier){
-    var pend=S.cash.filter(function(x){return x.kind==='issue'&&x.status==='pending'&&!x.voided_at});
-    s+=reqCashier();
-    s+=periodBar()+flowTiles();
-    s+=totpBlock()+backBlock()+issueForm()+topupForm()+expBlock()+ledger()+reqClosed();
-  }else s+=myHistory();
-  return s+'</main>'}
+  var v=curView(),cs=S.me.is_cashier,locked=cs&&!(S.pin&&S.pin.unlocked);
+  document.title=(cs?'Arev Касса':'Arev');
+  if(v==='tasks')s+=title('Мои задачи')+shiftBlock()+tasksBlock();
+  else if(v==='money')s+=title('Мои деньги')+shiftBlock()+recvBlock()+reqWorker()+myHistory();
+  else if(locked)s+=title('Касса')+(v==='cash'?shiftBlock()+recvBlock():'')+lockView();
+  else if(v==='req'){var r=reqCashier();s+=title('Запросы')+r.top+r.mid+r.pend+reqClosed()}
+  else if(v==='exp')s+=title('Ожидаемые приходы')+expBlock();
+  else if(v==='log')s+=title('Журнал')+ledger()+backBlock();
+  else s+=shiftBlock()+recvBlock()+cashView();
+  return shell(s)}
 
 function render(){
   var a=document.activeElement,id=a&&a.id,pos=a&&a.selectionStart;
@@ -492,7 +585,11 @@ var A={
     var e=errOf(r);if(e)return toast(e);
     S.form.tsay='';S.tfile=null;toast('Отправлено');await loadLog(d.id)})},
   taskdoneopen:function(d){S.doneId=d.id;S.form.tdn='';render()},
-  tab:function(d){S.tab=d.v;render();window.scrollTo(0,0)},
+  tab:function(d){S.view=d.v;render();window.scrollTo(0,0)},
+  nav:function(d){S.view=d.v;S.panel=null;render();window.scrollTo(0,0)},
+  panel:function(d){S.step=null;S.panel=S.panel===d.v?null:d.v;render()},
+  per:function(d){S.flt.per=d.v;render()},
+  lper:function(d){S.lper=d.v;render()},
   taskdoneno:function(){S.doneId=null;render()},
   taskmoveopen:function(d){S.moveId=S.moveId===d.id?null:d.id;S.form.tmd='';S.form.tmr='';render()},
   taskmoveno:function(){S.moveId=null;render()},
@@ -532,7 +629,7 @@ var A={
     if(!a)return toast('Введите сумму');if(!String(f.tn||'').trim())return toast('Впишите, откуда деньги');
     if(!confirm(puT('Внести в кассу')+': '+money(a)+'?'))return;
     var r=await sb.rpc('cash_topup',{p_amount:a,p_note:String(f.tn).trim(),p_device:'web'});var e=errOf(r);if(e)return toast(e);
-    S.form.ta='';S.form.tn='';toast('Приход записан');await load()})},
+    S.form.ta='';S.form.tn='';S.panel=null;toast('Приход записан');await load()})},
   backadd:function(){return run(async function(){var f=S.form,a=parseInt(String(f.ba||'').replace(/\D/g,''),10);
     if(!a)return toast('Введите сумму');if(!String(f.bp||'').trim())return toast('Впишите, на что или откуда');
     var r=await sb.rpc('cash_backfill',{p_kind:f.bk||'issue',p_amount:a,p_date:f.bd||(S.cfg||{}).cash_backfill_from,p_purpose:String(f.bp).trim(),p_who:String(f.bw||'').trim()||null,p_device:'web'});var e=errOf(r);if(e)return toast(e);
@@ -550,12 +647,12 @@ var A={
     var r=await sb.rpc('exp_close',{p_id:d.id,p_received:false,p_device:'web'});var e=errOf(r);if(e)return toast(e);await load()})},
   issueback:function(){S.step=null;render()},
   issueok:function(){return run(async function(){var st=S.step;var r=await sb.rpc('req_cashier_create',{p_staff:st.staff,p_amount:st.amount,p_purpose:st.purpose,p_note:st.note||null,p_device:'web',p_boss:!!st.boss,p_cat:st.cat||null});var e=errOf(r);if(e)return toast(e);
-    S.step=null;S.form.ia='';S.form.is='';S.form.ip='';S.form.in='';toast('Отправлено директору. Выдать можно после его одобрения.');await load()})},
+    S.step=null;S.panel=null;S.form.ia='';S.form.is='';S.form.ip='';S.form.in='';toast('Отправлено директору. Выдать можно после его одобрения.');await load()})},
   voidopen:function(d){S.voidId=d.id;S.form.vr='';render()},
   voidno:function(){S.voidId=null;render()},
   voidok:function(d){return run(async function(){if(!String(S.form.vr||'').trim())return toast('Впишите причину');var r=await sb.rpc('cash_void',{p_id:d.id,p_reason:S.form.vr});var e=errOf(r);if(e)return toast(e);S.voidId=null;toast('Выдача отменена');await load()})},
   csv:function(){
-    var from=perFrom(S.flt.per);var to=perTo();var rows=S.cash.filter(function(x){return ms(x.at)>=from&&ms(x.at)<to&&(!S.flt.who||x.staff_id===S.flt.who)});
+    var LP=S.lper||'week';var from=perFrom(LP);var to=perTo(LP);var rows=S.cash.filter(function(x){return ms(x.at)>=from&&ms(x.at)<to&&(!S.flt.who||x.staff_id===S.flt.who)});
     var q=function(v){return '"'+String(v==null?'':v).replace(/"/g,'""')+'"'};
     var out=['Дата;Тип;Кому;Сумма;Цель;Комментарий;Кто внёс;Статус;Подтверждено;Отменено'];
     rows.forEach(function(x){var d=new Date(x.at);var st=x.voided_at?'отменено':x.kind==='topup'?'пополнение':x.status==='confirmed'?'получено':x.status==='disputed'?'оспорено':'ждёт подтверждения';
