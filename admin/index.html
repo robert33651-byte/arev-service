@@ -608,6 +608,18 @@ button.rtile{font:inherit;color:inherit;text-align:left;cursor:pointer;transitio
 .irow2 .itxt{display:block;font-size:14.5px;line-height:1.4;margin:2px 0}
 .irow2 .iarr{color:var(--muted);align-self:center}
 @media(max-width:760px){.rtiles.k5{grid-template-columns:repeat(2,minmax(0,1fr))}.igrid{grid-template-columns:1fr}}
+
+/* карточка сотрудника: компактный ряд показателей и свёрнутые настройки */
+.kgrid.k5c{grid-template-columns:repeat(5,minmax(0,1fr))!important;gap:10px}
+.kgrid.k5c .kpi{padding:12px 14px}.kgrid.k5c .kpi b{font-size:22px!important}.kgrid.k5c .kpi .kmore{margin-top:6px;padding:3px 9px;font-size:11px}.kpi.alert b{color:var(--bad)}
+.setfold{border-radius:22px;background:var(--surface);box-shadow:var(--sh,none);border:1px solid var(--line)}
+[data-skin="soft"] .setfold{border:0}
+.setfold>summary{list-style:none;cursor:pointer;display:flex;align-items:center;gap:10px;padding:16px 20px;font-weight:600}
+.setfold>summary::-webkit-details-marker{display:none}.setfold>summary svg{width:20px;height:20px}.setfold>summary i{margin-left:auto;font-style:normal;color:var(--muted)}
+.setfold[open]>summary i{transform:rotate(180deg)}
+.setbody{padding:0 10px 10px;display:flex;flex-direction:column;gap:12px}
+.setbody .card{box-shadow:none!important;background:var(--surface-2)}
+@media(max-width:760px){.kgrid.k5c{grid-template-columns:repeat(2,minmax(0,1fr))!important}}
 </style>
 </head>
 <body>
