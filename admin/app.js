@@ -773,7 +773,7 @@ function logChanges(x){const c=x.changes;if(!c||typeof c!=='object')return '';if
 /* ---------- касса: выдачи наличных, подтверждение получателем, остаток ---------- */
 const CPUR=()=>{const a=S.cfg&&S.cfg.cash_purposes;return Array.isArray(a)&&a.length?a:['Закупка материалов','Командировка','Топливо','Зарплата / аванс','Прочее']};
 const cashLive=()=>(S.cash||[]).filter(x=>!x.voided_at);
-const cashBal=()=>typeof S.cashBalSrv==='number'&&!isNaN(S.cashBalSrv)?S.cashBalSrv:cashLive().reduce((a,x)=>a+(x.kind==='topup'?x.amount:-x.amount),0);
+const cashBal=()=>typeof S.cashBalSrv==='number'&&!isNaN(S.cashBalSrv)?S.cashBalSrv:cashLive().reduce((a,x)=>a+(x.kind==='topup'?x.amount:-x.amount),0)-(S.reqs||[]).filter(r=>r.status==='approved').reduce((a,r)=>a+(+r.amount_approved||+r.amount_asked||0),0);
 const cashPend=()=>cashLive().filter(x=>x.kind==='issue'&&x.status==='pending');
 const cashLate=()=>cashPend().filter(x=>Date.now()-x.at>(+S.cfg.cash_confirm_hours||24)*36e5);
 const CERR={BAD_AMOUNT:'Неверная сумма',NEED_NOTE:'Впишите причину',NOT_FOUND:'Запись не найдена или уже обработана',CANNOT_VOID:'Эту запись отменить нельзя',NOT_CASHIER:'Нет прав кассира'};
@@ -783,29 +783,32 @@ function cashChip(x){if(x.kind==='topup')return '<span class="chip c-ok">поп�
  if(x.status==='disputed')return '<span class="chip c-bad">оспорено</span><div class="tiny" style="color:var(--bad)">'+hu(x.dispute_note||'')+'</div>';
  if(x.status==='pending'){const late=Date.now()-x.at>(+S.cfg.cash_confirm_hours||24)*36e5;return '<span class="chip '+(late?'c-bad':'c-warn')+'">ждёт подтверждения</span><div class="tiny muted">'+ago(x.at)+'</div>'}
  return '<span class="chip c-ok">получено</span><div class="tiny muted">'+fT(x.cAt)+(x.confirmed_by_admin?' · подтвердил администратор':'')+'</div>'}
-function vCash(){const from=perFrom(S.per);const flt=S.cashSt||'';const empN=S.empF?((S.staff.find(m=>m.id===S.empF)||{}).name||''):'';
+const CPERS=[['today','Сегодня'],['week','7 дней'],['prev','Прошлый месяц'],['all','Общий']];
+const cashRange=()=>{const p=S.cashPer||'today',t0=dayStart(Date.now()),d=new Date();return p==='week'?[t0-6*864e5,Infinity]:p==='prev'?[new Date(d.getFullYear(),d.getMonth()-1,1).getTime(),monthStart()]:p==='all'?[0,Infinity]:[t0,Infinity]};
+const cashResv=()=>(S.reqs||[]).filter(r=>r.status==='approved').reduce((a,r)=>a+(+r.amount_approved||+r.amount_asked||0),0);   // директор одобрил, кассир ещё не выдал: уже вычтено из остатка
+function vCash(){const [from,to]=cashRange();const flt=S.cashSt||'';const empN=S.empF?((S.staff.find(m=>m.id===S.empF)||{}).name||''):'';
  const cashiers=S.staff.filter(m=>m.is_cashier&&m.status==='approved');
- const inPer=(S.cash||[]).filter(x=>(x.at>=from||(x.backfilled&&(ms(x.confirmed_at)||0)>=from))&&(!S.empF||x.staff_id===S.empF||(!x.staff_id&&empN&&x.staff_name===empN)));
- const list=inPer.filter(x=>flt===''?true:flt==='pending'?(x.kind==='issue'&&x.status==='pending'&&!x.voided_at):flt==='disputed'?(x.status==='disputed'&&!x.voided_at):flt==='void'?!!x.voided_at:true);
- const live=inPer.filter(x=>!x.voided_at&&x.at>=from&&x.note!=='Начальный остаток');const out=live.filter(x=>x.kind==='issue').reduce((a,x)=>a+x.amount,0),inn=live.filter(x=>x.kind==='topup').reduce((a,x)=>a+x.amount,0);
+ const inPer=(S.cash||[]).filter(x=>((x.at>=from&&x.at<to)||(x.backfilled&&(ms(x.confirmed_at)||0)>=from&&(ms(x.confirmed_at)||0)<to))&&(!S.empF||x.staff_id===S.empF||(!x.staff_id&&empN&&x.staff_name===empN)));
+ const list=inPer.filter(x=>flt===''?true:flt==='in'?(x.kind==='topup'&&!x.voided_at):flt==='out'?(x.kind==='issue'&&!x.voided_at):flt==='disputed'?(x.status==='disputed'&&!x.voided_at):flt==='void'?!!x.voided_at:true);const hasDisp=(S.cash||[]).some(x=>x.status==='disputed'&&!x.voided_at);
+ const live=inPer.filter(x=>!x.voided_at&&x.at>=from&&x.at<to&&x.note!=='Начальный остаток');const out=live.filter(x=>x.kind==='issue').reduce((a,x)=>a+x.amount,0),inn=live.filter(x=>x.kind==='topup').reduce((a,x)=>a+x.amount,0);
  const pend=cashPend(),late=cashLate(),bal=cashBal();
  const wrq=(S.reqs||[]).filter(r=>(r.status==='forwarded'||r.status==='waiting')&&(!S.empF||r.requester_id===S.empF)),wbf=bfWait().filter(x=>x.kind!=='topup'&&(!S.empF||(empN&&x.who===empN)));const wcnt=wrq.length+wbf.length,wsum=wrq.reduce((a,r)=>a+(+r.amount_asked||0),0)+wbf.reduce((a,x)=>a+(+x.amount||0),0);
- const asked=(S.reqs||[]).filter(r=>r.at>=from&&r.status!=='cancelled'&&r.origin!=='cashier'&&r.origin!=='self'&&!cashiers.some(m=>m.id===r.requester_id)&&(!S.empF||r.requester_id===S.empF)).reduce((a,r)=>a+(+r.amount_asked||0),0);
+ const asked=(S.reqs||[]).filter(r=>r.at>=from&&r.at<to&&r.status!=='cancelled'&&r.origin!=='cashier'&&r.origin!=='self'&&!cashiers.some(m=>m.id===r.requester_id)&&(!S.empF||r.requester_id===S.empF)).reduce((a,r)=>a+(+r.amount_asked||0),0);
  let s=atop('Касса','<div class="row wrapx"><button class="btn primary sm" data-act="cashtop">Пополнить кассу</button></div>');
  if(S.cashMissing)s+='<div class="flag warn">'+I.alert+'<span>Выполните в Supabase файл ALL.sql: без него касса не работает.</span></div>';
  if(!cashiers.length)s+='<div class="flag warn">'+I.alert+'<span>Кассир не назначен. Откройте сотрудника → «Настройки контроля» → «Кассир».</span></div>';
  const allLive=(S.cash||[]).filter(x=>!x.voided_at),op=allLive.filter(x=>x.note==='Начальный остаток').reduce((a,x)=>a+(x.kind==='topup'?x.amount:-x.amount),0),tIn=allLive.filter(x=>x.kind==='topup'&&x.note!=='Начальный остаток').reduce((a,x)=>a+x.amount,0),tOut=allLive.filter(x=>x.kind==='issue'&&x.note!=='Начальный остаток').reduce((a,x)=>a+x.amount,0);
  const dm=t=>{const d=new Date(t);return '<span data-noi18n>'+String(d.getDate()).padStart(2,'0')+'.'+String(d.getMonth()+1).padStart(2,'0')+'</span>'};
- const askL=(S.reqs||[]).filter(r=>r.at>=from&&r.status!=='cancelled'&&r.origin!=='cashier'&&r.origin!=='self'&&!cashiers.some(m=>m.id===r.requester_id)&&(!S.empF||r.requester_id===S.empF));
+ const askL=(S.reqs||[]).filter(r=>r.at>=from&&r.at<to&&r.status!=='cancelled'&&r.origin!=='cashier'&&r.origin!=='self'&&!cashiers.some(m=>m.id===r.requester_id)&&(!S.empF||r.requester_id===S.empF));
  s+=kgridX('cash',[
-  {key:'bal',v:money(bal),l:'остаток кассы',alert:bal<0,body:()=>xline('Начальный остаток','',money(op))+xline('Приход всего','','<span style="color:var(--ok)">+'+money(tIn)+'</span>')+xline('Выдано всего','','<span style="color:var(--bad)">−'+money(tOut)+'</span>')+xline('Остаток кассы','',money(bal))},
+  {key:'bal',v:money(bal),l:'остаток кассы',alert:bal<0,body:()=>xline('Начальный остаток','',money(op))+xline('Приход всего','','<span style="color:var(--ok)">+'+money(tIn)+'</span>')+xline('Выдано всего','','<span style="color:var(--bad)">−'+money(tOut)+'</span>')+(cashResv()?xline('Одобрено, ещё не выдано','вычитается сразу после одобрения','<span style="color:var(--bad)">−'+money(cashResv())+'</span>'):'')+xline('Остаток кассы','',money(bal))},
   {key:'wait',v:money(wsum),l:'запросы ждут подтверждения'+(wcnt?' · '+wcnt:''),alert:wcnt>0,body:()=>wrq.map(r=>xline(hu(r.requester_name||'—'),hu(r.purpose||''),money(r.amount_asked))).join('')+wbf.map(x=>xline(hu(x.who||x.by_name||'—'),hu(x.purpose||''),money(x.amount))).join('')},
   {key:'out',v:'<em style="font-style:normal;color:var(--bad)">−'+money(out)+'</em>',l:'выдано за период',body:()=>byWho(live.filter(x=>x.kind==='issue'),x=>x.staff_name,x=>x.amount,'bad')},
   {key:'in',v:'<em style="font-style:normal;color:var(--ok)">+'+money(inn)+'</em>',l:'пополнено за период',body:()=>live.filter(x=>x.kind==='topup').map(x=>xline(hu(x.purpose||'—'),dm(x.at)+(x.staff_name?' · '+hu(x.staff_name):''),'<span style="color:var(--ok)">+'+money(x.amount)+'</span>')).join('')},
   {key:'ask',v:money(asked),l:'запрошено работниками за период',body:()=>byWho(askL,r=>r.requester_name,r=>r.amount_asked)}
  ]);s+=expTiles();
  if(cashiers.length)s+='<p class="small muted" style="margin:0">Кассир: '+cashiers.map(m=>hu(m.name)).join(', ')+'</p>';
- s+='<div class="row wrapx">'+empSel()+perSeg()+'</div><div class="filters">'+[['','Все'],['pending','Ждут подтверждения'],['disputed','Оспоренные'],['void','Отменённые']].map(x=>'<button class="'+(flt===x[0]?'on':'')+'" data-act="cashst" data-v="'+x[0]+'">'+x[1]+'</button>').join('')+'</div>';
+ s+='<div class="row wrapx">'+empSel()+'<div class="seg" style="width:min(100%,480px)">'+CPERS.map(x=>'<button class="'+((S.cashPer||'today')===x[0]?'on':'')+'" data-act="cashper" data-v="'+x[0]+'">'+x[1]+'</button>').join('')+'</div></div><div class="filters">'+[['','Все'],['in','Приход'],['out','Выход из кассы'],['void','Отменённые']].concat(hasDisp?[['disputed','Оспоренные']]:[]).map(x=>'<button class="'+(flt===x[0]?'on':'')+'" data-act="cashst" data-v="'+x[0]+'">'+x[1]+'</button>').join('')+'</div>';
  s+='<section class="card"><div class="tblw flat"><table class="tbl"><thead><tr><th>Когда</th><th class="l">Кому</th><th>Сумма</th><th class="l">Цель</th><th class="l">Кто внёс</th><th class="l">Статус</th><th></th></tr></thead><tbody>'+
   (list.length?list.slice(0,400).map(x=>{const nm=x.kind==='topup'?'<span class="muted">Касса</span>':hu(x.staff_name||(tech(x.staff_id)||{}).name||'—');
    const acts=x.voided_at?'':'<div class="row" style="justify-content:flex-end;gap:6px">'+(x.kind==='issue'&&x.status!=='confirmed'?'<button class="btn ghost sm" data-act="cashconf" data-id="'+h(x.id)+'">Подтвердить</button>':'')+'<button class="btn ghost sm" data-act="cashvoid" data-id="'+h(x.id)+'">Отменить</button></div>';
@@ -1252,6 +1255,7 @@ const ACT={
   toast(m.name+' удалён'+(r.data&&r.data.files?', файлов: '+r.data.files:''));await load();go('a-staff')},
  dlok(){const i=document.getElementById('dl-in');closeSheet(i?i.value.trim().toUpperCase():'')},
  cashst(d){S.cashSt=d.v||'';render(true)},
+ cashper(d){S.cashPer=d.v;render(true)},
  async cashtop(){S.form.ca='';S.form.cn='';const r=await sheet('<h2>Пополнить кассу</h2><p class="small">Впишите сумму, которую передали кассиру наличными.</p><div class="field"><label for="c-a">Сумма, ֏</label><input id="c-a" class="inp num" inputmode="numeric" data-f="ca" placeholder="100000"></div><div class="field"><label for="c-n">Комментарий (необязательно)</label><input id="c-n" class="inp" data-f="cn" placeholder="Например: от директора"></div><button class="btn primary block" data-act="sheet" data-v="y">Пополнить</button><button class="btn ghost block" data-act="sheet" data-v="">Отмена</button>');
   if(r!=='y')return;const a=parseInt(String(S.form.ca||'').replace(/\D/g,''),10);if(!a)return toast('Введите сумму');
   const x=await sb.rpc('cash_topup',{p_amount:a,p_note:S.form.cn||''});const e=cashErr(x);if(e)return toast(e);toast('Касса пополнена на '+money(a));await load()},

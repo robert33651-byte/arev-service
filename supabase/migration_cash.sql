@@ -55,7 +55,7 @@ end $$;
 
 do $$ declare f record; begin
   for f in select p.oid::regprocedure sig from pg_proc p join pg_namespace n on n.oid = p.pronamespace
-           where n.nspname = 'public' and p.proname in ('cash_issue','cash_confirm','cash_void','cash_admin_confirm','cash_topup','cash_balance','cash_people','_cash_bal','_cash_guard','cash_pin_state','cash_set_pin','cash_unlock','cash_lock','cash_pin_reset','_cash_pin_hash','_has_totp','cash_unlock_totp','cash_totp_reset','web_task_add','web_task_done','web_task_cancel')
+           where n.nspname = 'public' and p.proname in ('cash_issue','cash_confirm','cash_void','cash_admin_confirm','cash_topup','cash_balance','cash_people','_cash_bal','_cash_box','_cash_guard','cash_pin_state','cash_set_pin','cash_unlock','cash_lock','cash_pin_reset','_cash_pin_hash','_has_totp','cash_unlock_totp','cash_totp_reset','web_task_add','web_task_done','web_task_cancel')
   loop execute 'drop function ' || f.sig || ' cascade'; end loop;
 end $$;
 
@@ -77,10 +77,20 @@ begin
 end $$;
 
 -- остаток кассы
-create function public._cash_bal() returns bigint language sql stable security definer set search_path = public as $$
+-- сколько денег физически лежит в кассе (по журналу)
+create function public._cash_box() returns bigint language sql stable security definer set search_path = public as $$
   select coalesce(sum(case when kind = 'topup' then amount else -amount end), 0)
     from public.cash_ledger where voided_at is null
 $$;
+-- остаток кассы: вычет происходит в момент одобрения директором, поэтому из денег в ящике вычитаем одобренные, но ещё не выданные запросы
+create function public._cash_bal() returns bigint language plpgsql stable security definer set search_path = public as $$
+declare r bigint := 0;
+begin
+  if to_regclass('public.cash_requests') is not null then
+    execute 'select coalesce(sum(coalesce(amount_approved, amount_asked)), 0) from public.cash_requests where status = ''approved''' into r;
+  end if;
+  return public._cash_box() - coalesce(r, 0);
+end $$;
 
 -- остаток видят кассир и администратор
 create function public.cash_balance() returns bigint
@@ -119,7 +129,7 @@ begin
   e := public._cash_guard(s, p_device); if e is not null then return jsonb_build_object('error', e); end if;
   if p_amount is null or p_amount <= 0 or p_amount > 100000000 then return jsonb_build_object('error', 'BAD_AMOUNT'); end if;
   if coalesce(trim(p_purpose), '') = '' then return jsonb_build_object('error', 'NEED_PURPOSE'); end if;
-  bal := public._cash_bal();
+  bal := public._cash_box();   -- для предупреждения «выдача больше остатка» сравниваем с деньгами в ящике
   if p_staff is null then
     -- расход на нужды офиса: получателя нет, подтверждать некому, запись сразу считается выданной
     insert into public.cash_ledger(kind, amount, staff_id, staff_name, cashier_id, by_name, purpose, note, task_id, status, confirmed_at)

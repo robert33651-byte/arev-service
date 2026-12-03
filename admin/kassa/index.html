@@ -66,7 +66,7 @@ td.n,th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
 var C=window.AREV_CONFIG||{};
 var sb=window.supabase.createClient(C.SUPABASE_URL,C.SUPABASE_ANON_KEY,{auth:{persistSession:true,autoRefreshToken:true,storageKey:'arev-kassa-login',storage:(function(){try{var L=window.localStorage;L.setItem('_t','1');L.removeItem('_t');try{var o=window.sessionStorage.getItem('arev-kassa-auth');if(o&&!L.getItem('arev-kassa-login'))L.setItem('arev-kassa-login',o);L.removeItem('arev-kassa-auth')}catch(_){}return L}catch(_){return undefined}})()}});   // вход хранится в браузере: закрытие вкладки или браузера больше не разлогинивает
 var DOMAIN='staff.arevservice.app';
-var S={sess:null,me:null,cash:[],people:[],bal:null,purposes:[],hours:24,form:{},busy:false,flt:{who:'',per:'month',st:'',from:'',to:''},step:null,dispute:null,voidId:null,loaded:false,err:'',shifts:null,pin:null,tasks:null,last:Date.now()};
+var S={sess:null,me:null,cash:[],people:[],bal:null,purposes:[],hours:24,form:{},busy:false,flt:{who:'',per:'today',st:'',from:'',to:''},step:null,dispute:null,voidId:null,loaded:false,err:'',shifts:null,pin:null,tasks:null,last:Date.now()};
 var $=function(s){return document.querySelector(s)};
 var h=function(x){return String(x==null?'':x).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})};
 var SRV_X=['Офис','По запросу','Пополнение кассы','Приход (внёс кассир)','Куплено за свои','Куплено за свои, возврат через кассу','Тестовая корректировка остатка','Внесено задним числом','Начальный остаток','Закупка материалов','Командировка','Топливо','Заправка','Зарплата / аванс','Прочее','Инструмент'],SRV_P=['Начальный остаток на ','Возврат за покупку: ','Доп. задача: ','К запросу: ','Ожидаемый приход: '];
@@ -90,8 +90,8 @@ function stat(x){
   if(x.status==='pending'){var late=Date.now()-ms(x.at)>S.hours*36e5;return '<span class="chip '+(late?'c-bad':'c-warn')+'">ждёт подтверждения</span>'}
   return '<span class="chip c-ok">получено</span><div class="tiny muted">'+fT(ms(x.confirmed_at))+(x.confirmed_by_admin?' · подтвердил администратор':'')+'</div>'}
 function dayMs(v,end){if(!/^\d{4}-\d\d-\d\d$/.test(v||''))return null;var d=new Date(v+'T00:00:00');return d.getTime()+(end?864e5:0)}
-function perTo(){return S.flt.per==='range'?(dayMs(S.flt.to,true)||Infinity):Infinity}
-function perFrom(p){var t=new Date();t.setHours(0,0,0,0);if(p==='range')return dayMs(S.flt.from)||0;if(p==='week')return t.getTime()-6*864e5;if(p==='month'){t.setDate(1);return t.getTime()}return 0}
+function perTo(){if(S.flt.per==='prev'){var t=new Date();t.setHours(0,0,0,0);t.setDate(1);return t.getTime()}return S.flt.per==='range'?(dayMs(S.flt.to,true)||Infinity):Infinity}
+function perFrom(p){var t=new Date();t.setHours(0,0,0,0);if(p==='range')return dayMs(S.flt.from)||0;if(p==='today')return t.getTime();if(p==='week')return t.getTime()-6*864e5;if(p==='prev'){t.setDate(1);t.setMonth(t.getMonth()-1);return t.getTime()}if(p==='month'){t.setDate(1);return t.getTime()}return 0}
 
 async function load(){
   var u=S.sess.user.id;
@@ -224,7 +224,7 @@ function totpBlock(){
   return '<section class="card"><div class="row" style="justify-content:space-between;gap:12px"><div><b>Google Authenticator не подключён</b><div class="small muted">После подключения: 15 минут без действий — нужен PIN, больше часа — код из приложения на телефоне.</div></div><button data-a="totpenroll"'+(S.busy?' disabled':'')+'>Подключить</button></div></section>'}
 function periodBar(){
   return '<section class="card"><div class="row" style="align-items:center"><b>Период</b>'+
-   '<select data-fl="per" style="width:auto">'+[['week','7 дней'],['month','Месяц'],['all','Всё время'],['range','Свой период']].map(function(x){return '<option value="'+x[0]+'"'+(S.flt.per===x[0]?' selected':'')+'>'+x[1]+'</option>'}).join('')+'</select>'+
+   '<select data-fl="per" style="width:auto">'+[['today','Сегодня'],['week','7 дней'],['prev','Прошлый месяц'],['all','Общий'],['range','Свой период']].map(function(x){return '<option value="'+x[0]+'"'+(S.flt.per===x[0]?' selected':'')+'>'+x[1]+'</option>'}).join('')+'</select>'+
    (S.flt.per==='range'?'<label class="small muted">с <input type="date" data-fl="from" value="'+h(S.flt.from||'')+'" style="width:auto"></label><label class="small muted">по <input type="date" data-fl="to" value="'+h(S.flt.to||'')+'" style="width:auto"></label>':'')+
    '<span class="sp"></span><button class="sm" data-a="lockcash">Заблокировать кассу</button></div></section>';
 }
@@ -261,7 +261,7 @@ function flowTiles(){
   return '<div class="kpis">'+
    '<div class="kpi"><span class="muted small">Приход за период</span><b style="color:var(--ok,#2e7d32)">'+money(sum(inn))+'</b><span class="tiny muted">записей: '+inn.length+'</span></div>'+
    '<div class="kpi"><span class="muted small">Расход за период</span><b>'+money(sum(out))+'</b><span class="tiny muted">записей: '+out.length+'</span></div>'+
-   '<div class="kpi'+(S.bal!=null&&S.bal<0?' neg':'')+'"><span class="muted small">Остаток в кассе сейчас</span><b>'+money(S.bal)+'</b>'+(pend.length?'<span class="tiny muted">ждут подтверждения: '+pend.length+' · '+money(sum(pend))+'</span>':'')+'</div></div>';
+   '<div class="kpi'+(S.bal!=null&&S.bal<0?' neg':'')+'"><span class="muted small">Остаток в кассе сейчас</span><b>'+money(S.bal)+'</b>'+(function(){var rv=(S.reqs||[]).filter(function(r){return r.status==='approved'}).reduce(function(m,r){return m+(+r.amount_approved||+r.amount_asked||0)},0);return rv&&S.bal!=null?'<span class="tiny muted">одобрено к выдаче: '+money(rv)+' · в ящике сейчас: '+money(S.bal+rv)+'</span>':''})()+(pend.length?'<span class="tiny muted">ждут подтверждения: '+pend.length+' · '+money(sum(pend))+'</span>':'')+'</div></div>';
 }
 
 function thread(x){
