@@ -71,7 +71,12 @@ const S={session:null,isAdmin:false,loaded:false,view:{name:'a-dash',p:{}},form:
 const tech=id=>S.staff.find(m=>m.id===id);
 const approved=()=>S.staff.filter(m=>m.status==='approved');
 const kindOk=id=>{if(!S.kindF)return true;const m=S.staff.find(x=>x.id===id);return !!m&&(m.kind==='office'?'office':'field')===S.kindF};
-const kindSeg=()=>'<div class="filters" style="margin:0">'+[['','Все'],['office','Офис'],['field','Выездные']].map(x=>'<button class="'+((S.kindF||'')===x[0]?'on':'')+'" data-act="kindf" data-v="'+x[0]+'">'+x[1]+'</button>').join('')+'</div>';
+// панель фильтров: у каждой группы своя подпись, чтобы было ясно, что к чему относится
+const segOf=(items,cur,act)=>'<div class="seg">'+items.map(x=>'<button class="'+(cur===x[0]?'on':'')+'" data-act="'+act+'" data-v="'+h(x[0])+'">'+x[1]+'</button>').join('')+'</div>';
+const chipsOf=(items,cur,act)=>'<div class="filters" style="margin:0">'+items.map(x=>'<button class="'+(cur===x[0]?'on':'')+'" data-act="'+act+'" data-v="'+h(x[0])+'">'+x[1]+'</button>').join('')+'</div>';
+const fgrp=(l,x)=>'<div class="fgrp'+(/class="filters"/.test(x)?' wide':'')+'"><span class="fglab">'+l+'</span>'+x+'</div>';
+const fbar=g=>'<section class="card tight fbar"><div class="fpanel">'+g.map(x=>fgrp(x[0],x[1])).join('')+'</div></section>';
+const kindSeg=()=>segOf([['','Все'],['office','Офис'],['field','Выездные']],S.kindF||'','kindf');
 const T=id=>S.tickets.find(t=>t.id===id);
 const fuelUnit=m=>m&&m.fuel_type==='gas'?'кг':'л';   // метан считаем в килограммах, бензин, пропан и дизель — в литрах
 const FUELT=[['petrol','Бензин, л'],['lpg','Пропан, л'],['gas','Метан, кг'],['diesel','Дизель, л']];
@@ -345,8 +350,8 @@ function issueList(a){if(!a.length)return '<div class="empty" style="padding:18p
  return '<div class="ilist">'+a.map(i=>{const m=tech(i.who);return '<button class="irow" data-act="ago" data-v="'+i.go[0]+'" data-id="'+h(i.go[1]||'')+'"><span class="sev '+(i.lv==='bad'?'bad':'warn')+'"></span><span class="grow"><b>'+ft(i)+'</b><span class="tiny muted" style="display:block">'+h(m?m.name:'—')+' · '+h(i.kind)+' · '+fDay(i.at)+'</span></span></button>'}).join('')+'</div>'}
 const PERS=[['today','Сегодня'],['week','7 дней'],['month','Месяц']];
 const perFrom=p=>{const t0=dayStart(Date.now());return p==='today'?t0:p==='week'?t0-6*864e5:monthStart()};
-const perSeg=()=>'<div class="seg" style="width:min(100%,360px)">'+PERS.map(x=>'<button class="'+(S.per===x[0]?'on':'')+'" data-act="per" data-v="'+x[0]+'">'+x[1]+'</button>').join('')+'</div>';
-const empSel=()=>'<select class="inp" id="f-emp" data-act="emp" style="width:min(100%,260px);padding:9px 12px;font-size:14px"><option value="">Все сотрудники</option>'+approved().map(m=>'<option value="'+h(m.id)+'"'+(S.empF===m.id?' selected':'')+'>'+h(m.name)+'</option>').join('')+'</select>';
+const perSeg=()=>'<div class="seg">'+PERS.map(x=>'<button class="'+(S.per===x[0]?'on':'')+'" data-act="per" data-v="'+x[0]+'">'+x[1]+'</button>').join('')+'</div>';
+const empSel=()=>'<select class="inp" id="f-emp" data-act="emp" style="width:100%;padding:9px 12px;font-size:14px"><option value="">Все сотрудники</option>'+approved().map(m=>'<option value="'+h(m.id)+'"'+(S.empF===m.id?' selected':'')+'>'+h(m.name)+'</option>').join('')+'</select>';
 const officeWarn=()=>office()?'':'<div class="flag warn">'+I.alert+'<span>Не задана точка офиса. Откройте «Настройки» и укажите координаты, иначе приход и уход не проверяются.</span><button class="btn primary sm" style="flex:none" data-act="nav" data-v="a-settings">Открыть настройки</button></div>';
 
 const ANAV=[['a-dash','Сводка','chart'],['a-live','Где все сейчас','map'],['a-report','Отчёт','chart'],['a-day','Маршрут дня','route'],['a-tasks','Задачи','check'],['a-photos','Фото работ','camera'],['a-talks','Разговоры','mic'],['a-buys','Закупки','box'],['a-cash','Касса','cash'],['a-req','Запросы денег','cash'],['a-appeals','Обращения','alert'],['a-places','Объекты','pin'],['a-fuel','Топливо','fuel'],['a-shifts','Рабочие дни','clock'],['a-staff','Сотрудники','team'],['a-log','Журнал','book'],['a-settings','Настройки','cog']];
@@ -444,7 +449,7 @@ function shiftRows(list,showName){if(!list.length)return '<div class="empty">Р�
    '</div></details></div></article>'}).join('')+'</div>'}
 function aiBar(){return '<div class="card tight aibar"><div class="row between wrapx"><div><b>Проверка фото ИИ</b><div class="small muted">ИИ читает пробег на фото одометра и данные чеков, ищет фото экрана вместо реальной панели и сравнивает с тем, что ввёл сотрудник.</div></div><button class="btn dark sm" data-act="ai"'+(S.busy?' disabled':'')+'>'+(S.busy==='ai'?'Проверяю…':'Проверить новые фото')+'</button></div></div>'}
 function vShifts(){const from=perFrom(S.per);const list=S.shifts.filter(x=>x.startAt>=from&&(!S.empF||x.masterId===S.empF)&&kindOk(x.masterId)).sort((a,b)=>b.startAt-a.startAt);
- return atop('Рабочие дни','<div class="row wrapx">'+empSel()+kindSeg()+perSeg()+'</div>')+officeWarn()+shiftTop(list)+aiBar()+(S.shF?'<div class="row between"><b>'+(S.shF==='late'?'Только дни с опозданием':'Только дни с отклонениями')+'</b><button class="btn ghost sm" data-act="shf" data-v="">Показать всё</button></div>':'')+shiftRows(list.filter(x=>!S.shF||(S.shF==='late'?shiftFlags(x).some(q=>/Опоздание/.test(q.t)):shiftFlags(x).length>0)),true)}
+ return atop('Рабочие дни')+fbar([['Сотрудник',empSel()],['Тип работы',kindSeg()],['Период',perSeg()]])+officeWarn()+shiftTop(list)+aiBar()+(S.shF?'<div class="row between"><b>'+(S.shF==='late'?'Только дни с опозданием':'Только дни с отклонениями')+'</b><button class="btn ghost sm" data-act="shf" data-v="">Показать всё</button></div>':'')+shiftRows(list.filter(x=>!S.shF||(S.shF==='late'?shiftFlags(x).some(q=>/Опоздание/.test(q.t)):shiftFlags(x).length>0)),true)}
 // Верх экрана «Рабочие дни»: четыре показателя с кольцами и столбики часов за последние 7 дней
 const ring=(part,col)=>{const r=16,c=2*Math.PI*r,p=Math.max(0,Math.min(1,part||0));return '<svg class="ring" viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="'+r+'" fill="none" stroke="var(--mute-soft)" stroke-width="5"/><circle cx="20" cy="20" r="'+r+'" fill="none" stroke="'+col+'" stroke-width="5" stroke-linecap="round" stroke-dasharray="'+(c*p).toFixed(1)+' '+c.toFixed(1)+'" transform="rotate(-90 20 20)"/></svg>'};
 function shiftTop(list){const now=Date.now(),t0=dayStart(now);const staff=approved().filter(m=>(!S.empF||m.id===S.empF)&&kindOk(m.id));
@@ -481,7 +486,7 @@ function impPanel(){const im=S.imp;if(!im)return '';const F=[['date','Дата']
  '<div class="tblw flat"><table class="tbl"><thead><tr><th>Дата</th><th>Карта</th><th>Объём</th><th>Сумма</th><th class="l">АЗС</th><th class="l">Товар</th></tr></thead><tbody>'+(prev.length?prev.map(t=>'<tr><td>'+fT(t.at)+'</td><td>'+h(t.card)+'</td><td>'+n1(t.liters)+'</td><td>'+money(t.amount)+'</td><td class="l">'+h(t.station)+'</td><td class="l">'+h(t.product)+'</td></tr>').join(''):'<tr><td colspan="6" class="l" style="color:var(--bad)">Не удалось разобрать строки. Укажите столбцы даты и объёма.</td></tr>')+'</tbody></table></div>'+
  '<button class="btn primary" style="align-self:flex-start" data-act="impsave"'+(prev.length&&!S.busy?'':' disabled')+'>Загрузить '+im.rows.length+' строк</button></section>'}
 function vFuel(){const from=perFrom(S.per);const staff=fieldStaff().filter(m=>!S.empF||m.id===S.empF);const rows=staff.map(m=>Object.assign({m},fuelBal(m.id,from)));const tot=rows.reduce((a,r)=>a+r.sum,0);const tr=txRange();
- let s=atop('Топливо','<div class="row wrapx">'+empSel()+perSeg()+'</div>');
+ let s=atop('Топливо')+fbar([['Сотрудник',empSel()],['Период',perSeg()]]);
  const FRE=/топлив|бензин|заправ|газ|վառել|բենզ|լիցք/i;const toF=Date.now()+864e5;
  const mrows=rows.map(r=>{const rate=fuelRate(r.m);const base=r.gk>=1?r.gk:r.rk;const due=rate?Math.round(base*rate/100):null;const got=(S.cash||[]).filter(x=>x.kind==='issue'&&!x.voided_at&&x.staff_id===r.m.id&&x.at>=from&&x.at<toF&&FRE.test(x.purpose||'')).reduce((a,x)=>a+x.amount,0);return{r,rate,base,due,got,diff:due==null?null:got-due}});
  s+='<section class="card"><h2>Топливо деньгами</h2><div class="tblw flat"><table class="tbl"><thead><tr><th>Сотрудник</th><th>Км за период</th><th>Драм за 1 км</th><th>Положено</th><th>Получил на топливо</th><th>Разница</th></tr></thead><tbody>'+mrows.map(x=>'<tr class="click" data-act="ago" data-v="a-emp" data-id="'+h(x.r.m.id)+'"><td><b>'+h(x.r.m.name)+'</b></td><td>'+n1(x.base)+'</td><td>'+(x.rate?'<span data-noi18n>'+n1(x.rate/100)+' ֏</span><div class="tiny muted">'+(+x.r.m.fuel_rate?'задано вручную':'расход × цена')+'</div>':'<span style="color:var(--warn)">не задано</span>')+'</td><td>'+(x.due!=null?money(x.due):'—')+'</td><td>'+money(x.got)+'</td><td class="'+(x.diff!=null&&x.diff>Math.max(1000,x.due*0.2)?'over':'okv')+'">'+(x.diff!=null?(x.diff>0?'+':'')+money(x.diff):'—')+'</td></tr>').join('')+'<tr class="tot"><td>Итого</td><td colspan="2"></td><td>'+money(mrows.reduce((a,x)=>a+(x.due||0),0))+'</td><td>'+money(mrows.reduce((a,x)=>a+x.got,0))+'</td><td></td></tr></tbody></table></div><p class="tiny muted">Положено = км по GPS за рабочие дни × драм на 100 км. «Получил на топливо» — выдачи из кассы, где в цели указано топливо. Ставка задаётся в карточке сотрудника.</p></section>';
@@ -584,7 +589,7 @@ function vBuys(){const f=S.bf;let list=S.buys.filter(b=>!S.empF||b.masterId===S.
  list=list.slice().sort((a,b)=>b.at-a.at);
  const F=[['open','Не сданы'],['accept','На приёмке'],['flags','С отклонениями'],['all','Все']];
  const sumOpen=S.buys.filter(b=>['bought','partial'].includes(b.status)).reduce((a,b)=>a+(+b.amount||0),0);const sumMonth=S.buys.filter(b=>b.at>=monthStart()&&b.status!=='cancelled').reduce((a,b)=>a+(+b.amount||0),0);
- return atop('Закупки','<div class="row wrapx">'+empSel()+'<div class="filters">'+F.map(x=>'<button class="'+(f===x[0]?'on':'')+'" data-act="bfilter" data-v="'+x[0]+'">'+x[1]+'</button>').join('')+'</div></div>')+
+ return atop('Закупки')+fbar([['Сотрудник',empSel()],['Статус',chipsOf(F,f,'bfilter')]])+
   '<div class="kgrid">'+kpi(money(sumOpen),'куплено и не сдано',sumOpen>0)+kpi(S.buys.filter(b=>b.status==='delivered').length,'ждут приёмки')+kpi(money(sumMonth),'закупок за месяц')+kpi(S.buys.filter(b=>b.shortage&&b.accAt>=monthStart()).length,'недостач за месяц',S.buys.some(b=>b.shortage&&b.accAt>=monthStart()))+'</div>'+
   '<div class="card tight"><p class="small" style="margin:0">Каждая покупка должна дойти до склада или до объекта. Сотрудник отмечает это фото на месте, телефон записывает координаты. Материал на объект нельзя отметить, пока сотрудник не нажал «Я на месте», а заказ не закроется, пока материал не отмечен. Остаток после объекта сотрудник обязан сдать на склад. При приёмке пересчитайте товар: недостача будет видна в отклонениях. Материал на объекте сверьте по фото и при звонке клиенту.</p></div>'+
   aiBar()+buyRows(list,true)}
@@ -688,7 +693,7 @@ function vPhotos(){const from=perFrom(S.per);const list=S.wph.filter(w=>w.at>=fr
  const g={};list.forEach(w=>{const k=w.masterId+'|'+dayStart(w.at)+'|'+String(w.object||'').trim().toLowerCase();(g[k]=g[k]||[]).push(w)});
  const groups=Object.values(g).sort((a,b)=>b[0].at-a[0].at);
  const shs=S.shifts.filter(x=>x.startAt>=from&&x.endAt&&(!S.empF||x.masterId===S.empF)&&x.endAt-x.startAt>3*36e5);const empty=shs.filter(sh=>!S.wph.some(w=>w.masterId===sh.masterId&&w.at>=sh.startAt&&w.at<=sh.endAt));
- let s=atop('Фото работ','<div class="row wrapx">'+empSel()+perSeg()+'</div>');
+ let s=atop('Фото работ')+fbar([['Сотрудник',empSel()],['Период',perSeg()]]);
  s+='<div class="kgrid">'+kpi(list.length,'фото')+kpi(groups.length,'объектов по дням')+kpi(empty.length,'раб. дней без фото работ',empty.length>0)+kpi(groups.filter(x=>!x.some(w=>w.kind==='after')).length,'объектов без фото «после»',groups.some(x=>!x.some(w=>w.kind==='after')))+'</div>';
  if(empty.length)s+='<section class="card tight"><span class="label">Рабочие дни без фото работ</span>'+empty.map(sh=>'<div class="row between"><span class="small">'+h((tech(sh.masterId)||{}).name||'—')+' · '+fDay(sh.startAt)+' '+fHM(sh.startAt)+'–'+fHM(sh.endAt)+'</span><button class="lnk" data-act="dayopen" data-id="'+h(sh.masterId)+'" data-v="'+ymd(sh.startAt)+'">маршрут</button></div>').join('')+'</section>';
  s+='<section class="card">'+(groups.length?groups.map(gr=>{const w0=gr[gr.length-1];const m=tech(w0.masterId);const pts=gr.filter(w=>w.loc);let spread=0;pts.forEach(x=>pts.forEach(y=>{const d=distM(x.loc,y.loc);if(d>spread)spread=d}));
@@ -707,7 +712,7 @@ function vIssues(){const lv=S.ilv||'bad',per=S.iper||'week',cat=S.icat||'';const
  const list=base.filter(i=>(!S.empF||i.who===S.empF)&&(!cat||icat(i)===cat)).sort((a,b)=>b.at-a.at);
  const nb=allIssues(from).filter(i=>i.lv==='bad'&&(!S.empF||i.who===S.empF)).length;
  let s=back('Сводка','a-dash')+atop('Отклонения','');
- s+='<section class="card tight"><div class="row wrapx" style="align-items:center">'+empSel()+'<div class="seg">'+[['today','Сегодня'],['week','7 дней'],['month','Месяц']].map(x=>'<button class="'+(per===x[0]?'on':'')+'" data-act="iper" data-v="'+x[0]+'">'+x[1]+'</button>').join('')+'</div><div class="filters"><button class="'+(lv==='bad'?'on':'')+'" data-act="ilv" data-v="bad">Серьёзные ('+nb+')</button><button class="'+(lv==='all'?'on':'')+'" data-act="ilv" data-v="all">Все</button></div>'+kindSeg()+'</div></section>';
+ s+=fbar([['Сотрудник',empSel()],['Период',segOf([['today','Сегодня'],['week','7 дней'],['month','Месяц']],per,'iper')],['Какие отклонения',segOf([['bad','Серьёзные ('+nb+')'],['all','Все']],lv,'ilv')],['Тип работы',kindSeg()]]);
  // плитки по видам — нажимаются, работают как фильтр
  s+='<div class="rtiles k5">'+ICATS.map(c=>{const n=byCat.filter(i=>icat(i)===c[0]).length;return '<button class="rtile ibtn'+(cat===c[0]?' on':'')+'" data-act="icat" data-v="'+c[0]+'" style="--ic:'+c[2]+'"><span class="idot"></span><div style="min-width:0"><b data-noi18n>'+n+'</b><span>'+c[1]+'</span></div></button>'}).join('')+'</div>';
  // короткая сводка: у кого сколько
@@ -781,7 +786,7 @@ function vTalks(){const from=perFrom(S.per);const tf=S.tf||'all';let list=(S.tal
  const nFlag=list.filter(t=>talkFlags(t).some(f=>f.lv==='bad')).length;const nNeg=list.filter(t=>(S.talkAi[t.id]||{}).mood==='negative').length;const mins=list.reduce((a,t)=>a+(t.duration_s||0),0)/60;
  if(tf==='flags')list=list.filter(t=>talkFlags(t).length);else if(tf==='err')list=list.filter(t=>t.status!=='done');
  const F=[['all','Все'],['flags','С флагами'],['err','Без отчёта']];
- let s=atop('Разговоры с клиентами','<div class="row wrapx">'+empSel()+perSeg()+'<div class="filters">'+F.map(x=>'<button class="'+(tf===x[0]?'on':'')+'" data-act="tfilter" data-v="'+x[0]+'">'+x[1]+'</button>').join('')+'</div></div>');
+ let s=atop('Разговоры с клиентами')+fbar([['Сотрудник',empSel()],['Период',perSeg()],['Показать',chipsOf(F,tf,'tfilter')]]);
  if(S.talksMissing)return s+'<div class="flag warn">'+I.alert+'<span>Раздел ещё не включён на сервере. Выполните в Supabase файл migration_talks.sql и разверните функцию talk-ai.</span></div>';
  s+='<div class="kgrid">'+kpi(list.length,'записей')+kpi(Math.round(mins),'минут разговоров')+kpi(nFlag,'с серьёзными флагами',nFlag>0)+kpi(nNeg,'клиент недоволен',nNeg>0)+'</div>';
  s+='<div class="card tight"><p class="small" style="margin:0">Сотрудник записывает разговор на объекте только после того, как отметил согласие клиента. ИИ распознаёт армянскую речь, переводит на русский и делает отчёт. Флаги: работа или оплата мимо компании, несогласованные обещания, недовольство клиента. Распознавание бывает с ошибками — спорные места проверяйте по записи.</p></div>';

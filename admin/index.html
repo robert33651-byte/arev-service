@@ -649,6 +649,14 @@ img.imgbad{outline:2px dashed var(--bad);outline-offset:-2px;min-width:46px;min-
 .trip2 .t2hr{display:flex;gap:10px;font-size:13px}.trip2 .t2hr i{font-style:normal;font-weight:700;flex:none;min-width:44px}
 @media(max-width:900px){.daysplit{grid-template-columns:1fr}.daysplit .daymap{height:340px;order:-1}.triplist{max-height:none}}
 .apimg{display:block;max-width:100%;max-height:380px;border-radius:12px;margin-top:6px;cursor:zoom-in;object-fit:contain;background:var(--surface-2)}
+/* панель фильтров с подписями групп */
+.fpanel{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:12px 18px;align-items:end}
+.fgrp{display:flex;flex-direction:column;gap:6px;min-width:0}
+.fglab{font-size:12px;font-weight:600;color:var(--muted);letter-spacing:.02em}
+.fgrp .seg,[data-skin="soft"] .fgrp .seg{width:100%!important;display:flex;flex:none}
+.fgrp .seg button,[data-skin="soft"] .fgrp .seg button{flex:1 1 auto;min-width:0;padding-inline:10px;font-size:13px;white-space:nowrap}
+.fgrp.wide{grid-column:span 2}@media(max-width:760px){.fgrp.wide{grid-column:auto}}
+.fgrp select.inp{width:100%}
 </style>
 </head>
 <body>
