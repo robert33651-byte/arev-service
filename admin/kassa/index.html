@@ -64,7 +64,7 @@ td.n,th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
 (function(){
 'use strict';
 var C=window.AREV_CONFIG||{};
-var sb=window.supabase.createClient(C.SUPABASE_URL,C.SUPABASE_ANON_KEY,{auth:{persistSession:true,autoRefreshToken:true,storageKey:'arev-kassa-auth',storage:(function(){try{window.sessionStorage.setItem('_t','1');window.sessionStorage.removeItem('_t');return window.sessionStorage}catch(_){return undefined}})()}});
+var sb=window.supabase.createClient(C.SUPABASE_URL,C.SUPABASE_ANON_KEY,{auth:{persistSession:true,autoRefreshToken:true,storageKey:'arev-kassa-login',storage:(function(){try{var L=window.localStorage;L.setItem('_t','1');L.removeItem('_t');try{var o=window.sessionStorage.getItem('arev-kassa-auth');if(o&&!L.getItem('arev-kassa-login'))L.setItem('arev-kassa-login',o);L.removeItem('arev-kassa-auth')}catch(_){}return L}catch(_){return undefined}})()}});   // вход хранится в браузере: закрытие вкладки или браузера больше не разлогинивает
 var DOMAIN='staff.arevservice.app';
 var S={sess:null,me:null,cash:[],people:[],bal:null,purposes:[],hours:24,form:{},busy:false,flt:{who:'',per:'month',st:'',from:'',to:''},step:null,dispute:null,voidId:null,loaded:false,err:'',shifts:null,pin:null,tasks:null,last:Date.now()};
 var $=function(s){return document.querySelector(s)};

@@ -78,6 +78,10 @@ async function pages(mk,max){let out=[];for(let i=0;i<(max||100000);i+=1000){con
 // быстрая постраничная загрузка: по 6 страниц одновременно (последовательная занимала десятки секунд)
 async function pagesPar(mk,n){let out=[];for(let i=0;;i+=1000*(n||6)){const rs=await Promise.all(Array.from({length:n||6},(_,k)=>mk().range(i+k*1000,i+k*1000+999)));
  for(const r of rs){if(r.error)return{error:r.error,data:out};const d=r.data||[];out=out.concat(d);if(d.length<1000)return{data:out}}}}
+function trkApply(d){const t8=Date.now()-2*864e5;S.trkRaw=(S.trkRaw||[]).filter(p=>ms(p.at)>=t8).concat(d||[]);(d||[]).forEach(p=>{if(p.id>(S.trkMax||0))S.trkMax=p.id});
+ S.track={};(S.trkRaw||[]).forEach(p=>{(S.track[p.staff_id]=S.track[p.staff_id]||[]).push({lat:p.lat,lng:p.lng,acc:p.acc,at:ms(p.device_at||p.at),mocked:p.mocked,what:'трек'})});
+ Object.values(S.track).forEach(a=>a.sort((x,y)=>x.at-y.at))}
+async function loadTrack(trkMin,from8){S.trkLoading=true;try{const r=await pagesPar(()=>{let x=sb.from('track_points').select('id,staff_id,at,device_at,lat,lng,acc,mocked');if(trkMin)x=x.gte('id',trkMin);else x=x.gte('at',from8);return x.order('id')},3);if(!r.error&&!S.trkMax){trkApply(r.data||[]);if(!document.querySelector('#scrim')){const ae=document.activeElement;if(!(ae&&/INPUT|TEXTAREA|SELECT/.test(ae.tagName)))render(true)}}}catch(e){}S.trkLoading=false}
 async function load(){
  const from=new Date(Date.now()-62*864e5).toISOString();const from7=new Date(Date.now()-7*864e5).toISOString();
  const from8=new Date(Date.now()-2*864e5).toISOString();
@@ -93,7 +97,7 @@ async function load(){
   pages(()=>sb.from('alerts').select('*').gte('at',from).order('at',{ascending:false})),
   pages(()=>sb.from('ai_checks').select('*').order('photo')),
   pages(()=>sb.from('card_tx').select('*').gte('at',from).order('at',{ascending:false})),
-  pagesPar(()=>{let x=sb.from('track_points').select('id,staff_id,at,device_at,lat,lng,acc,mocked');if(S.trkMax)x=x.gt('id',S.trkMax);else if(trkMin)x=x.gte('id',trkMin);else x=x.gte('at',from8);return x.order('id')}),  // после первой загрузки читаем только новые точки
+  S.trkMax?pagesPar(()=>sb.from('track_points').select('id,staff_id,at,device_at,lat,lng,acc,mocked').gt('id',S.trkMax).order('id')):Promise.resolve({data:[]}),  // первая загрузка трека идёт в фоне (loadTrack), чтобы админка открывалась сразу  // после первой загрузки читаем только новые точки
   pages(()=>sb.from('purchases').select('*').or('created_at.gte.'+from+',status.in.(bought,partial,delivered)').order('created_at',{ascending:false})),
   pages(()=>sb.from('work_photos').select('*').gte('at',from).order('at',{ascending:false})),
   pages(()=>sb.from('places').select('*').order('name')),
@@ -118,9 +122,7 @@ async function load(){
  S.alerts=(q[5].data||[]).map(x=>({...x,at:ms(x.at)}));
  S.checks={};(q[6].data||[]).forEach(c=>S.checks[c.photo]=c);
  S.tx=(q[7].data||[]).map(x=>({...x,at:ms(x.at)}));
- if(!q[8].error){const t8=Date.now()-2*864e5;S.trkRaw=(S.trkRaw||[]).filter(p=>ms(p.at)>=t8).concat(q[8].data||[]);(q[8].data||[]).forEach(p=>{if(p.id>(S.trkMax||0))S.trkMax=p.id})}
- S.track={};(S.trkRaw||[]).forEach(p=>{(S.track[p.staff_id]=S.track[p.staff_id]||[]).push({lat:p.lat,lng:p.lng,acc:p.acc,at:ms(p.device_at||p.at),mocked:p.mocked,what:'трек'})});
- Object.values(S.track).forEach(a=>a.sort((x,y)=>x.at-y.at));
+ if(!q[8].error)trkApply(q[8].data||[]);
  S.wph=(q[10].data||[]).map(x=>({...x,masterId:x.staff_id,at:ms(x.taken_at||x.at),sentAt:ms(x.at),offline:!!x.taken_at&&ms(x.at)-ms(x.taken_at)>10*60000,loc:x.lat!=null?{lat:x.lat,lng:x.lng}:null}));
  S.equip=q[15].data||[];S.alog=(q[16].data||[]).map(x=>({...x,at:ms(x.at)}));S.live=(Array.isArray(q[17].data)?q[17].data:[]).map(x=>({...x,at:ms(x.at)}));S.registryMissing=!!(q[15].error||q[17].error);
  S.talks=(q[13].data||[]).map(x=>({...x,masterId:x.staff_id,at:ms(x.at),loc:x.lat!=null?{lat:x.lat,lng:x.lng}:null}));S.talkAi={};(q[14].data||[]).forEach(a=>S.talkAi[a.talk_id]=a);S.talksMissing=!!(q[13].error);
@@ -131,7 +133,7 @@ async function load(){
  const ids=S.tickets.map(t=>t.id);S.tphotos={};
  if(ids.length){for(let i=0;i<ids.length;i+=150){const r=await sb.from('ticket_photos').select('*').in('ticket_id',ids.slice(i,i+150));(r.data||[]).forEach(p=>{(S.tphotos[p.ticket_id]=S.tphotos[p.ticket_id]||[]).push({...p,at:ms(p.at)})})}}
  S.cash=(q[18].data||[]).map(x=>({...x,at:ms(x.at),cAt:ms(x.confirmed_at),vAt:ms(x.voided_at)}));S.cashMissing=!!q[18].error;S.reqMissing=!!(q[19]&&q[19].error);S.reqs=S.reqMissing?[]:((q[19]&&q[19].data)||[]).map(x=>({...x,at:ms(x.created_at)}));
- S.loaded=true;render(true);rqLoadMsgs();loadExp();loadTpl();loadBf();
+ S.loaded=true;render(true);rqLoadMsgs();loadExp();loadTpl();loadBf();if(!S.trkMax&&!S.trkLoading)loadTrack(trkMin,from8);
  // раз в день — очистка старых данных по срокам из настроек
  if(LS.get('clean','')!==ymd(Date.now())){LS.set('clean',ymd(Date.now()));ACT.cleanup()}}
 
