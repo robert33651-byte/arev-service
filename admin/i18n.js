@@ -29,23 +29,40 @@
   Object.keys(IDX).forEach(function (w) { IDX[w].sort(function (a, b) { return b.k.length - a.k.length; }); });
   // Длинные фразы переводятся всегда. Короткие слова (в, с, из, мин, км…) — только рядом с цифрами
   // или в тексте, где уже нашлась фраза интерфейса: иначе они портили бы имена и тексты сотрудников.
+  // Все подходящие фразы собираются сразу, затем выбирается набор без пересечений, который покрывает
+  // больше всего русского текста. Иначе короткая фраза («мин назад») съедала начало длинной
+  // («назад, новых данных с телефона нет»), и остаток переводился по словам — получалась каша.
   function pass(s, shortOk) {
-    var out = '', last = 0, hit = false, m, i, c, st, en;
+    var C = [], m, i, c, st, en;
     WORD.lastIndex = 0;
     while ((m = WORD.exec(s))) {
       var list = IDX[m[0]]; if (!list) continue;
       for (i = 0; i < list.length; i++) {
         c = list[i]; if (c.short !== shortOk) continue;
-        st = m.index - c.pre; if (st < last) continue;
+        st = m.index - c.pre; if (st < 0) continue;
         if (!s.startsWith(c.k, st)) continue;
         en = st + c.k.length;
         if (c.b0 && st > 0 && CY.test(s[st - 1])) continue;
         if (c.b1 && en < s.length && CY.test(s[en])) continue;
-        out += s.slice(last, st) + D[c.k]; last = en; hit = true; WORD.lastIndex = Math.max(en, m.index + 1);
-        break;
+        C.push({ st: st, en: en, w: letters(c.k) * 100 - 1, r: D[c.k] });
       }
     }
-    return hit ? out + s.slice(last) : s;
+    if (!C.length) return s;
+    C.sort(function (a, b) { return a.en - b.en || a.st - b.st; });
+    // best[j] — лучший вес среди первых j кандидатов; pick — как к нему пришли
+    var n = C.length, best = [0], pick = [null], j, k, lo, hi, take;
+    for (j = 1; j <= n; j++) {
+      c = C[j - 1]; lo = 0; hi = j - 1;
+      while (lo < hi) { k = (lo + hi + 1) >> 1; if (C[k - 1].en <= c.st) lo = k; else hi = k - 1; }
+      take = best[lo] + c.w;
+      if (take > best[j - 1]) { best[j] = take; pick[j] = [lo, c]; } else { best[j] = best[j - 1]; pick[j] = null; }
+    }
+    var chosen = []; j = n;
+    while (j > 0) { if (pick[j]) { chosen.push(pick[j][1]); j = pick[j][0]; } else j--; }
+    chosen.reverse();
+    var out = '', last = 0;
+    for (i = 0; i < chosen.length; i++) { out += s.slice(last, chosen[i].st) + chosen[i].r; last = chosen[i].en; }
+    return out + s.slice(last);
   }
   var cache = Object.create(null), cacheN = 0;
   function t(s) {
