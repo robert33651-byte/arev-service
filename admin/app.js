@@ -1577,14 +1577,14 @@ document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest
  document.addEventListener('touchend',end,{passive:true});document.addEventListener('touchcancel',()=>{y0=null;if(el)set(0)},{passive:true});
 })();
 
-// 15 минут без действий: админка закрывается. В приложении на телефоне — выход из приложения (при входе снова спросит отпечаток),
+// 15 минут без действий: админка закрывается. В приложении на телефоне — блокировка отпечатком поверх (старые версии приложения просто закрываются),
 // в браузере — выход из аккаунта только на этом устройстве (scope local), другие устройства директора не трогаем.
 (function(){const LIM=15*60*1000;let last=Date.now(),done=false;
  const hit=()=>{last=Date.now()};
  ['pointerdown','keydown','touchstart','wheel','scroll'].forEach(ev=>document.addEventListener(ev,hit,{passive:true,capture:true}));
  let mm=0;document.addEventListener('mousemove',()=>{const n=Date.now();if(n-mm>5000){mm=n;last=n}},{passive:true});
  const kick=async()=>{if(done||!S.session)return;done=true;
-  if(window.ReactNativeWebView){try{window.ReactNativeWebView.postMessage('exit')}catch(e){}setTimeout(()=>{done=false;last=Date.now()},3000);return}
+  if(window.ReactNativeWebView){try{window.ReactNativeWebView.postMessage(window.AREV_LOCKABLE?'lock':'exit')}catch(e){}setTimeout(()=>{done=false;last=Date.now()},3000);return}
   try{await sb.auth.signOut({scope:'local'})}catch(e){}done=false;last=Date.now();try{toast('Вы вышли: 15 минут без действий')}catch(e){}};
  const chk=()=>{if(S.session&&Date.now()-last>=LIM)kick()};
  setInterval(chk,20000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)chk()});window.addEventListener('focus',chk);

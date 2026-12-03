@@ -38,6 +38,7 @@ export default function AdminApp() {
   const canBack = useRef(false);
   const bgAt = useRef(0);
   const busy = useRef(false);
+  const opened = useRef(false); // админка уже загружалась: дальше блокируем поверх, не перезагружая страницу
 
   const unlock = useCallback(async () => {
     if (busy.current) return;
@@ -54,7 +55,7 @@ export default function AdminApp() {
         cancelLabel: tr('Отмена'),
         disableDeviceFallback: false,
       });
-      if (r.success) setLocked(false);
+      if (r.success) { opened.current = true; setLocked(false); }
       else setMsg(tr('Не удалось подтвердить личность. Нажмите «Войти» и повторите.'));
     } catch (e) {
       setMsg(tr('Ошибка проверки: ') + String(e && e.message || e));
@@ -95,7 +96,8 @@ export default function AdminApp() {
     return () => h.remove();
   }, [locked]);
 
-  if (locked || token === undefined) {
+  // первый вход: отдельный экран; потом блокировка — накрытием поверх открытой админки
+  if ((locked && !opened.current) || token === undefined) {
     return (
       <SafeAreaView style={s.lock}>
         <StatusBar barStyle="light-content" backgroundColor="#123a33" />
@@ -110,7 +112,7 @@ export default function AdminApp() {
     );
   }
 
-  const inject = 'window.AREV_NATIVE=true;' + (token ? 'window.AREV_PUSH=' + JSON.stringify(token) + ';' : '') + 'true;';
+  const inject = 'window.AREV_NATIVE=true;window.AREV_LOCKABLE=true;' + (token ? 'window.AREV_PUSH=' + JSON.stringify(token) + ';' : '') + 'true;';
   return (
     <SafeAreaView style={s.root}>
       <StatusBar barStyle="light-content" backgroundColor="#123a33" />
@@ -119,7 +121,7 @@ export default function AdminApp() {
         source={{ uri: URL_ }}
         injectedJavaScriptBeforeContentLoaded={inject}
         onNavigationStateChange={(n) => { canBack.current = !!n.canGoBack; }}
-        onMessage={(e) => { if (e.nativeEvent && e.nativeEvent.data === 'exit') BackHandler.exitApp(); }}
+        onMessage={(e) => { const d = e.nativeEvent && e.nativeEvent.data; if (d === 'exit') BackHandler.exitApp(); else if (d === 'lock') { setLocked(true); setTimeout(unlock, 200); } }}
         javaScriptEnabled
         domStorageEnabled
         pullToRefreshEnabled
@@ -135,6 +137,13 @@ export default function AdminApp() {
         )}
         style={{ flex: 1 }}
       />
+      {locked ? (
+        <View style={[StyleSheet.absoluteFillObject, s.lock]}>
+          <Text style={s.logo}>Arev Admin</Text>
+          {!!msg && <Text style={s.msg}>{msg}</Text>}
+          <Pressable style={s.btn} onPress={unlock}><Text style={s.btnT}>{tr('Войти')}</Text></Pressable>
+        </View>
+      ) : null}
     </SafeAreaView>
   );
 }
