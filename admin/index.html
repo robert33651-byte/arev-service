@@ -549,6 +549,11 @@ button.dayb{display:block;width:100%;text-align:left;font:inherit;color:inherit;
 .shflags{display:flex;flex-direction:column;gap:6px}
 .shflag{border-radius:12px;padding:8px 12px;font-size:13.5px;line-height:1.35}
 .shflag.warn{background:var(--warn-soft);color:var(--warn)}.shflag.bad{background:var(--bad-soft);color:var(--bad)}
+.shtop{display:flex;flex-direction:column;gap:12px}.shtop.go{cursor:pointer;margin:-8px -10px;padding:8px 10px;border-radius:16px;transition:background .15s}.shtop.go:hover{background:var(--surface-2)}.shtop.go:hover .shst{background:var(--surface)}
+.shopen{font-size:12.5px;font-weight:600;color:var(--info)}
+.shstats.k4{grid-template-columns:repeat(4,minmax(0,1fr))}.shstats.k4 .shst i{min-height:2.4em}
+.shline{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;font-size:13.5px}
+@media(max-width:760px){.shstats.k4{grid-template-columns:repeat(2,minmax(0,1fr))}.shstats.k4 .shst i{min-height:0}}
 .shmore summary{cursor:pointer;list-style:none;display:inline-block;font-size:12px;font-weight:600;border:1px solid var(--line);border-radius:999px;padding:5px 12px;background:var(--surface-2)}
 .shmore summary::-webkit-details-marker{display:none}.shmore[open] summary{background:var(--pine);color:var(--pine-ink);border-color:var(--pine)}
 .shdet{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:12px}.shdet b{font-size:16px}
