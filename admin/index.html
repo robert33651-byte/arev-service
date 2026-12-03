@@ -559,6 +559,21 @@ button.dayb{display:block;width:100%;text-align:left;font:inherit;color:inherit;
 .shdet{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:12px}.shdet b{font-size:16px}
 [data-skin="soft"] .shc{border:0}
 @media(max-width:760px){.shgrid{grid-template-columns:1fr}.shst b{font-size:18px}}
+
+/* показатели с кольцами и столбики часов по дням */
+.rtiles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.rtile{display:flex;align-items:center;gap:12px;background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:14px 16px;min-width:0;box-shadow:var(--sh,none)}
+[data-skin="soft"] .rtile{border:0}
+.rtile .ring{width:46px;height:46px;flex:none}
+.rtile b{display:block;font-size:26px;font-weight:600;line-height:1.1;white-space:nowrap}.rtile span{font-size:12.5px;color:var(--muted)}.rtile b span{font-size:inherit;color:inherit}
+.hbars{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:10px;align-items:end;margin-top:6px}
+.hbar{display:flex;flex-direction:column;align-items:center;gap:4px;min-width:0}
+.hbar .hv{font-size:12px;font-weight:600;min-height:16px}
+.hbar .hcol{width:100%;max-width:54px;height:120px;border-radius:12px;background:var(--mute-soft);display:flex;align-items:flex-end;overflow:hidden}
+.hbar .hcol i{display:block;width:100%;background:var(--info);border-radius:12px;min-height:0}
+.hbar.td .hcol i{background:var(--pine)}.hbar.td .hd{font-weight:700;color:var(--ink)}
+.hbar .hd{font-size:12px;color:var(--muted)}.hbar .hn{font-size:11px;color:var(--muted)}
+@media(max-width:760px){.rtiles{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.rtile{padding:12px}.rtile b{font-size:20px}.rtile .ring{width:38px;height:38px}.hbar .hcol{height:90px}.hbars{gap:6px}}
 </style>
 </head>
 <body>

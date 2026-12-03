@@ -432,7 +432,18 @@ function shiftRows(list,showName){if(!list.length)return '<div class="empty">Р�
    '</div></details></div></article>'}).join('')+'</div>'}
 function aiBar(){return '<div class="card tight aibar"><div class="row between wrapx"><div><b>Проверка фото ИИ</b><div class="small muted">ИИ читает пробег на фото одометра и данные чеков, ищет фото экрана вместо реальной панели и сравнивает с тем, что ввёл сотрудник.</div></div><button class="btn dark sm" data-act="ai"'+(S.busy?' disabled':'')+'>'+(S.busy==='ai'?'Проверяю…':'Проверить новые фото')+'</button></div></div>'}
 function vShifts(){const from=perFrom(S.per);const list=S.shifts.filter(x=>x.startAt>=from&&(!S.empF||x.masterId===S.empF)).sort((a,b)=>b.startAt-a.startAt);
- return atop('Рабочие дни','<div class="row wrapx">'+empSel()+perSeg()+'</div>')+officeWarn()+aiBar()+shiftRows(list,true)}
+ return atop('Рабочие дни','<div class="row wrapx">'+empSel()+perSeg()+'</div>')+officeWarn()+shiftTop(list)+aiBar()+shiftRows(list,true)}
+// Верх экрана «Рабочие дни»: четыре показателя с кольцами и столбики часов за последние 7 дней
+const ring=(part,col)=>{const r=16,c=2*Math.PI*r,p=Math.max(0,Math.min(1,part||0));return '<svg class="ring" viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="'+r+'" fill="none" stroke="var(--mute-soft)" stroke-width="5"/><circle cx="20" cy="20" r="'+r+'" fill="none" stroke="'+col+'" stroke-width="5" stroke-linecap="round" stroke-dasharray="'+(c*p).toFixed(1)+' '+c.toFixed(1)+'" transform="rotate(-90 20 20)"/></svg>'};
+function shiftTop(list){const now=Date.now(),t0=dayStart(now);const staff=approved().filter(m=>!S.empF||m.id===S.empF);
+ const onNow=staff.filter(m=>S.shifts.some(x=>x.masterId===m.id&&x.startAt>=t0&&!x.endAt)).length;
+ const fl=list.map(x=>shiftFlags(x));const late=fl.filter(f=>f.some(q=>/Опоздание/.test(q.t))).length,dev=fl.filter(f=>f.length).length;
+ const hrs=x=>((x.endAt||(x.startAt>=t0?now:x.startAt))-x.startAt)/36e5;const tot=list.reduce((a,x)=>a+hrs(x),0);
+ const days=[];for(let i=6;i>=0;i--){const a=t0-i*864e5,b=a+864e5;const L=S.shifts.filter(x=>x.startAt>=a&&x.startAt<b&&(!S.empF||x.masterId===S.empF));days.push({a,h:L.reduce((q,x)=>q+hrs(x),0),n:L.length,today:i===0})}
+ const mx=Math.max(1,...days.map(d=>d.h));
+ const tile=(rg,v,l)=>'<div class="rtile">'+rg+'<div style="min-width:0"><b>'+v+'</b><span>'+l+'</span></div></div>';
+ return '<div class="rtiles">'+tile(ring(staff.length?onNow/staff.length:0,'var(--ok)'),'<span data-noi18n>'+onNow+' / '+staff.length+'</span>','сейчас на работе')+tile(ring(list.length?late/list.length:0,'#f0a31a'),late,'опозданий за период')+tile(ring(list.length?dev/list.length:0,'var(--bad)'),'<span data-noi18n>'+dev+' / '+list.length+'</span>','дней с отклонениями')+tile(ring(1,'var(--info)'),n1(tot),'часов за период')+'</div>'+
+  '<section class="card tight"><div class="row between"><b>Часы по дням, последние 7 дней</b><span class="small muted">'+(S.empF?hu((tech(S.empF)||{}).name||''):'все сотрудники')+'</span></div><div class="hbars">'+days.map(d=>'<div class="hbar'+(d.today?' td':'')+'"><span class="hv" data-noi18n>'+(d.h?n1(d.h):'')+'</span><div class="hcol"><i style="height:'+Math.round(d.h/mx*100)+'%"></i></div><span class="hd">'+WD[new Date(d.a).getDay()]+'</span><span class="hn" data-noi18n>'+new Date(d.a).getDate()+'</span></div>').join('')+'</div></section>'}
 
 /* --- выписка --- */
 const KEYS={date:/дата|date/i,time:/^время|time/i,card:/карт|card|pan/i,liters:/литр|кол-?во|количеств|объ[её]м|qty|quantit|volume|liter/i,sum:/сумм|amount|стоимост|total|sum/i,station:/азс|станц|station|адрес|точк|место/i,product:/товар|продукт|вид топлива|услуг|product|наименов|номенкл/i};
