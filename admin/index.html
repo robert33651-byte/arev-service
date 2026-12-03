@@ -185,7 +185,7 @@ body{overscroll-behavior-y:contain}
 .kpi.exptile .kgo{opacity:1;font-size:13px}
 .kpi .kmore{font-style:normal;align-self:flex-start;margin-top:8px;font-size:12px;font-weight:600;color:var(--sun);border:1px solid var(--sun);border-radius:999px;padding:3px 10px;background:var(--sun-soft)}.kpi .kmore em{font-style:normal}.kpi.on .kmore{background:var(--sun);color:#111}
 .kgrid.k1{grid-template-columns:1fr!important}.kgrid.k1 .kpi b{font-size:34px}.kgrid.k3{grid-template-columns:repeat(3,minmax(0,1fr))!important}
-.cfilt{position:sticky;top:0;z-index:5}
+.cfilt{position:static}.dayb{margin-top:-6px}@keyframes dflash{from{background:var(--sun-soft)}to{background:var(--surface)}}.dayb.fl{animation:dflash .9s ease-out}
 @media(max-width:640px){.kgrid.k3{grid-template-columns:1fr!important}.cfilt{position:static}}.kpi.exptile.on{border-color:var(--sun)}
 .filters{display:flex;gap:8px;overflow-x:auto;padding-bottom:2px;scrollbar-width:none}
 .filters button{border:1px solid var(--line);background:var(--surface);border-radius:999px;padding:7px 13px;font-size:13px;white-space:nowrap;cursor:pointer}
@@ -252,7 +252,7 @@ button.brand{border:0;background:none;color:inherit;font:inherit;text-align:left
 .flow button b{font-family:var(--f-display);font-size:24px;font-weight:600;white-space:nowrap;color:var(--fc)}.flow button span{font-size:12px;color:var(--muted)}
 .flow .f1{--fc:var(--warn)}.flow .f2{--fc:#5aa2e0}.flow .f3{--fc:#a48be0}
 .bwd summary{list-style:none;cursor:pointer}.bwd summary::-webkit-details-marker{display:none}.bwd[open]>summary{background:rgba(128,128,128,.08)}.bwl{padding:2px 0 8px 14px;border-left:3px solid var(--line);margin:0 0 6px 4px}.bwi{display:flex;justify-content:space-between;gap:12px;padding:8px 0;border-bottom:1px dashed var(--line);font-size:15px}.bwi .hamt{font-weight:700;white-space:nowrap}
-button.dayb{display:block;width:100%;text-align:left;font:inherit;color:inherit;cursor:pointer;border:1px solid var(--line);background:var(--surface)}button.dayb:hover{border-color:var(--sun)}.dayrow{display:grid;grid-template-columns:54px minmax(0,1fr) auto auto;gap:12px;align-items:baseline;padding:8px 0;border-bottom:1px dashed var(--line);font-size:15px}.dayrow .rb{font-size:12px;color:var(--muted);white-space:nowrap;min-width:96px;text-align:right}@media(max-width:640px){.dayrow{grid-template-columns:44px minmax(0,1fr) auto}.dayrow .rb{display:none}}
+button.dayb{display:block;width:100%;text-align:left;font:inherit;color:inherit;cursor:pointer;border:1px solid var(--line);background:var(--surface)}button.dayb:hover{border-color:var(--sun)}.dayrow{display:grid;grid-template-columns:auto minmax(0,1fr) auto auto;gap:12px;align-items:baseline;padding:8px 0;border-bottom:1px dashed var(--line);font-size:15px}.dayrow .rb{font-size:12px;color:var(--muted);white-space:nowrap;min-width:96px;text-align:right}@media(max-width:640px){.dayrow{grid-template-columns:44px minmax(0,1fr) auto}.dayrow .rb{display:none}}
 .daysum{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}.daysum i{display:block;font-style:normal;font-size:12px;opacity:.7}.daysum b{font-size:18px;white-space:nowrap}@media(max-width:640px){.daysum{grid-template-columns:1fr 1fr}}
 .flowsum{margin-top:8px;padding:10px 14px;border-radius:12px;font-weight:700;display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}
 .flowsum.ok{background:var(--ok-soft);color:var(--ok)}.flowsum.bad{background:var(--bad-soft);color:var(--bad)}
