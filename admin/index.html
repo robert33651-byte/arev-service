@@ -463,8 +463,8 @@ button.dayb{display:block;width:100%;text-align:left;font:inherit;color:inherit;
 [data-skin="soft"] .filters button.on{background:var(--sun);color:var(--sun-ink);border-color:transparent;font-weight:600}
 [data-skin="soft"] .cfilt{background:#f6f8fc}
 /* левая колонка */
-[data-skin="soft"] .adm{grid-template-columns:248px minmax(0,1fr)}
-[data-skin="soft"] .side{margin:12px 0 12px 12px;height:calc(100vh - 24px);top:12px;border-radius:26px;padding-inline:12px;box-shadow:0 14px 34px rgba(22,32,60,.18)}
+@media(min-width:861px){[data-skin="soft"] .adm{grid-template-columns:248px minmax(0,1fr)}
+[data-skin="soft"] .side{margin:12px 0 12px 12px;height:calc(100vh - 24px);top:12px;border-radius:26px;padding-inline:12px;box-shadow:0 14px 34px rgba(22,32,60,.18)}}
 [data-skin="soft"] .nav button{border-radius:999px;padding:10px 14px}
 [data-skin="soft"] .nav button.on{background:var(--sun);color:var(--sun-ink);box-shadow:none;opacity:1}
 [data-skin="soft"] .nav .cnt{background:#fff;color:#15171b}
@@ -482,13 +482,32 @@ button.dayb{display:block;width:100%;text-align:left;font:inherit;color:inherit;
 [data-skin="soft"] .bootlogo{color:#1d1f23}[data-skin="soft"] .bootdot{border-top-color:#1d1f23}
 [data-skin="soft"] .stars button.on{color:#e9a11b}
 [data-skin="soft"] .scrim .sheet,[data-skin="soft"] .scrim .card{box-shadow:0 20px 60px rgba(10,16,30,.35)}
+@media(max-width:860px){
+ [data-skin="soft"] .side{margin:0;height:auto;border-radius:0;box-shadow:none}
+}
 @media(max-width:760px){
  [data-skin="soft"] .mnav{background:#1d1f23;border-top:0;margin:0 10px calc(10px + env(safe-area-inset-bottom,0px));border-radius:22px;padding:6px 4px;left:0;right:0;box-shadow:0 10px 30px rgba(10,16,30,.35)}
  [data-skin="soft"] .mnav button{color:#aab0b9}
  [data-skin="soft"] .mnav button.on{color:var(--sun)}
+ [data-skin="soft"] .amain{padding-bottom:calc(110px + env(safe-area-inset-bottom,0px))}
  [data-skin="soft"] .atop h1{font-size:26px}
- [data-skin="soft"] .chero b{font-size:36px}
- [data-skin="soft"] .kpi b,[data-skin="soft"] .kgrid .kpi b{font-size:22px}[data-skin="soft"] .kgrid.k1 .kpi b{font-size:34px}
+ [data-skin="soft"] .card{padding:16px}
+ [data-skin="soft"] .chero{padding:20px}[data-skin="soft"] .chero b{font-size:36px}
+ [data-skin="soft"] .kpi{padding:14px 16px}
+ [data-skin="soft"] .kpi b,[data-skin="soft"] .kgrid .kpi b{font-size:22px;overflow-wrap:normal;word-break:normal}
+ [data-skin="soft"] .kgrid.k1 .kpi b{font-size:34px}
+ [data-skin="soft"] .kpi span{overflow-wrap:normal;word-break:normal}
+ /* переключатель периода: во всю ширину, кнопки делят место поровну */
+ [data-skin="soft"] .seg{width:100%!important;flex:1 1 100%}
+ [data-skin="soft"] .seg button{flex:1 1 auto;padding:9px 6px;font-size:12px;white-space:normal;line-height:1.15;min-width:0;overflow-wrap:anywhere}
+ [data-skin="soft"] .cfilt .row{gap:10px}[data-skin="soft"] .cfilt select.inp{width:100%}
+ /* три плитки: цифра сверху, подпись под ней, на всю ширину */
+ [data-skin="soft"] .flow{grid-template-columns:1fr;gap:10px}
+ [data-skin="soft"] .flow button{flex-direction:column;align-items:flex-start;justify-content:flex-start;gap:2px;padding:14px 16px 14px 20px}
+ [data-skin="soft"] .flow button b{font-size:24px}
+ [data-skin="soft"] .flow button span{font-size:13px}
+ [data-skin="soft"] .flowsum{border-radius:18px;font-size:14px}
+ [data-skin="soft"] .daysum b{font-size:18px}
 }
 </style>
 </head>
