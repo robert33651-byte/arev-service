@@ -82,7 +82,7 @@ var ms=function(x){return x?new Date(x).getTime():null};
 var toast=function(t){document.querySelectorAll('.toast').forEach(function(x){x.remove()});var e=document.createElement('div');e.className='toast';e.textContent=window.tr?window.tr(t):t;document.body.appendChild(e);setTimeout(function(){e.remove()},3500)};
 function normPhone(raw){var d=String(raw||'').replace(/\D/g,'');if(d.indexOf('00')===0)d=d.slice(2);if(d.length===9&&d[0]==='0')d='374'+d.slice(1);if(d.length===8)d='374'+d;return d}
 var ERR={BACKFILL_OFF:'Ввод прошлых операций выключен',BAD_DATE:'Неверная дата',NOT_RECURRING:'Срок можно перенести только у регулярной задачи',NEED_APPROVAL:'Выдать можно только после одобрения директора',LOCKED:'Касса заблокирована: введите кассовый PIN',NO_PIN:'Сначала задайте кассовый PIN',PIN_LOCKED:'Касса заблокирована на 15 минут из-за неверных PIN',BAD_PIN_FORMAT:'PIN — от 4 до 6 цифр',PIN_WRONG:'Неверный PIN',NEED_TITLE:'Впишите название задачи',NOT_FOUND:'Запись не найдена',SHIFT_ALREADY_OPEN:'Приход уже отмечен',NO_OPEN_SHIFT:'Приход ещё не отмечен',NOT_OFFICE:'Отметка с компьютера доступна только офисным сотрудникам',BAD_AMOUNT:'Неверная сумма',NEED_PURPOSE:'Выберите цель выдачи',BAD_RECIPIENT:'Выберите получателя',NOT_CASHIER:'Нет прав кассира',NEED_NOTE:'Впишите причину',NOT_FOUND:'Запись не найдена или уже обработана',CANNOT_VOID:'Эту запись отменить нельзя',WEB_NOT_ALLOWED:'Вход с компьютера не разрешён администратором',OTHER_DEVICE:'Действие с другого устройства запрещено',NOT_APPROVED:'Анкета ещё не принята администратором',NOT_REGISTERED:'Сотрудник не найден',CASHIER_CANNOT:'Кассир запрашивает деньги через директора',REQ_CLOSED:'Запрос уже закрыт',BAD_DECISION:'Неверное решение',TASK_CLOSED:'Задача уже закрыта',PHOTO_NOT_FOUND:'Файл не загрузился, повторите',PHOTO_TOO_OLD:'Файл устарел, выберите заново',NEED_FILE:'Выберите файл',EMPTY:'Напишите текст',NOT_YOUR_TASK:'Это не ваша задача'};
-function errOf(r){var m=r&&r.error?r.error.message:(r&&r.data&&r.data.error)||'';if(!m)return '';if((m==='LOCKED'||m==='NO_PIN')&&S.pin){S.pin.unlocked=false;S.pin.set=m==='LOCKED';render()}if(m==='PIN_WRONG'&&r.data&&r.data.left!=null)return 'Неверный PIN. Осталось попыток: '+r.data.left;for(var k in ERR)if(String(m).indexOf(k)>=0)return ERR[k];return 'Ошибка: '+m}
+function errOf(r){var m=r&&r.error?r.error.message:(r&&r.data&&r.data.error)||'';if(!m)return '';if(m==='NEED_TOTP'&&S.pin){S.pin.unlocked=false;S.pin.need_totp=true;render();return 'Нужен код из Google Authenticator'}if((m==='LOCKED'||m==='NO_PIN')&&S.pin){S.pin.unlocked=false;S.pin.set=m==='LOCKED';render()}if(m==='PIN_WRONG'&&r.data&&r.data.left!=null)return 'Неверный PIN. Осталось попыток: '+r.data.left;for(var k in ERR)if(String(m).indexOf(k)>=0)return ERR[k];return 'Ошибка: '+m}
 function stat(x){
   if(x.kind==='topup')return '<span class="chip c-ok">пополнение</span>';
   if(x.voided_at)return '<span class="chip">отменено</span><div class="tiny muted">'+hu((x.void_by||'')+': '+(x.void_reason||''))+'</div>';
@@ -201,15 +201,27 @@ function lockView(){
   var st=S.pin||{};var f=S.form;
   var until=st.locked_until?new Date(st.locked_until):null;
   if(until&&until>new Date())return '<section class="card"><h2>Касса заблокирована</h2><p class="muted">Слишком много неверных PIN. Попробуйте после '+p2(until.getHours())+':'+p2(until.getMinutes())+' или попросите администратора сбросить кассовый PIN.</p></section>';
-  if(!st.set)return '<section class="card"><h2>Задайте кассовый PIN</h2><p class="muted small">Этот PIN (4–6 цифр) открывает кассу на компьютере. Он отличается от PIN для входа. Через 10 минут без действий касса блокируется, PIN понадобится снова.</p>'+
+  if(!st.set)return '<section class="card"><h2>Задайте кассовый PIN</h2><p class="muted small">Этот PIN (4–6 цифр) открывает кассу на компьютере. Он отличается от PIN для входа. Через 15 минут без действий касса блокируется, PIN понадобится снова.</p>'+
    '<div class="row" style="align-items:flex-end"><div class="field"><label for="k1">Новый кассовый PIN</label><input id="k1" data-f="k1" type="password" inputmode="numeric" maxlength="6" autocomplete="off" value="'+h(f.k1||'')+'"></div>'+
    '<div class="field"><label for="k2">Повторите PIN</label><input id="k2" data-f="k2" type="password" inputmode="numeric" maxlength="6" autocomplete="off" value="'+h(f.k2||'')+'"></div>'+
    '<button class="p" data-a="pinset"'+(S.busy?' disabled':'')+'>Сохранить</button></div></section>';
+  if(st.need_totp)return '<section class="card"><h2>Касса заблокирована</h2><p class="muted small">Прошло больше часа без действий. Введите 6 цифр из приложения Google Authenticator.</p>'+
+   '<div class="row" style="align-items:flex-end"><div class="field"><label for="g0">Код из Google Authenticator</label><input id="g0" data-f="g0" inputmode="numeric" maxlength="6" autocomplete="one-time-code" placeholder="000000" value="'+h(f.g0||'')+'"></div>'+
+   '<button class="p" data-a="totpgo"'+(S.busy?' disabled':'')+'>Открыть кассу</button></div></section>';
   return '<section class="card"><h2>Касса заблокирована</h2><p class="muted small">Введите кассовый PIN, чтобы открыть кассу.</p>'+
    '<div class="row" style="align-items:flex-end"><div class="field"><label for="k0">Кассовый PIN</label><input id="k0" data-f="k0" type="password" inputmode="numeric" maxlength="6" autocomplete="off" value="'+h(f.k0||'')+'"></div>'+
    '<button class="p" data-a="pinunlock"'+(S.busy?' disabled':'')+'>Открыть кассу</button></div></section>';
 }
 
+function totpBlock(){
+  var st=S.pin||{},e=S.totp;
+  if(e&&e.qr)return '<section class="card" style="border:2px solid var(--warn,#b86d06)"><h2>Подключение Google Authenticator</h2><p class="muted small">1. Откройте приложение Google Authenticator на своём телефоне. 2. Нажмите «+» и «Сканировать QR-код». 3. Наведите камеру на этот код. 4. Введите ниже 6 цифр, которые покажет приложение.</p>'+
+   '<div style="background:#fff;display:inline-block;padding:10px;border-radius:12px"><img src="'+h(e.qr)+'" alt="QR" style="width:200px;height:200px;display:block"></div>'+
+   '<p class="small muted" style="margin:8px 0">Если камера не читает код, введите ключ вручную: <b data-noi18n style="user-select:all">'+h(e.secret||'')+'</b></p>'+
+   '<div class="row" style="align-items:flex-end"><div class="field"><label for="g1">Код из приложения</label><input id="g1" data-f="g1" inputmode="numeric" maxlength="6" autocomplete="off" placeholder="000000" value="'+h(S.form.g1||'')+'"></div>'+
+   '<button class="p" data-a="totpverify"'+(S.busy?' disabled':'')+'>Подключить</button><button data-a="totpcancel">Отмена</button></div></section>';
+  if(st.totp)return '';
+  return '<section class="card"><div class="row" style="justify-content:space-between;gap:12px"><div><b>Google Authenticator не подключён</b><div class="small muted">После подключения: 15 минут без действий — нужен PIN, больше часа — код из приложения на телефоне.</div></div><button data-a="totpenroll"'+(S.busy?' disabled':'')+'>Подключить</button></div></section>'}
 function periodBar(){
   return '<section class="card"><div class="row" style="align-items:center"><b>Период</b>'+
    '<select data-fl="per" style="width:auto">'+[['week','7 дней'],['month','Месяц'],['all','Всё время'],['range','Свой период']].map(function(x){return '<option value="'+x[0]+'"'+(S.flt.per===x[0]?' selected':'')+'>'+x[1]+'</option>'}).join('')+'</select>'+
@@ -373,7 +385,7 @@ function mainView(){
     var pend=S.cash.filter(function(x){return x.kind==='issue'&&x.status==='pending'&&!x.voided_at});
     s+=reqCashier();
     s+=periodBar()+flowTiles();
-    s+=backBlock()+issueForm()+topupForm()+expBlock()+ledger()+reqClosed();
+    s+=totpBlock()+backBlock()+issueForm()+topupForm()+expBlock()+ledger()+reqClosed();
   }else s+=myHistory();
   return s+'</main>'}
 
@@ -408,6 +420,19 @@ var A={
     if(r.data&&r.data.error==='PIN_LOCKED'){S.pin=Object.assign({},S.pin,{locked_until:r.data.until})}
     if(e)return toast(e);S.last=Date.now();await load()})},
   lockcash:function(){return doLock()},
+  totpenroll:function(){return run(async function(){
+    try{var l=await sb.auth.mfa.listFactors();var all=(l.data&&l.data.all)||[];for(var i=0;i<all.length;i++){if(all[i].factor_type==='totp'&&all[i].status!=='verified')await sb.auth.mfa.unenroll({factorId:all[i].id})}}catch(_){}
+    var r=await sb.auth.mfa.enroll({factorType:'totp',friendlyName:'Arev kassa '+Date.now()});
+    if(r.error||!r.data||!r.data.totp)return toast('Не удалось начать подключение: '+((r.error&&r.error.message)||''));
+    S.totp={id:r.data.id,qr:r.data.totp.qr_code,secret:r.data.totp.secret};S.form.g1='';render()})},
+  totpcancel:function(){return run(async function(){var e=S.totp;S.totp=null;if(e&&e.id)try{await sb.auth.mfa.unenroll({factorId:e.id})}catch(_){}render()})},
+  totpverify:function(){return run(async function(){var e=S.totp;if(!e)return;var c=String(S.form.g1||'').replace(/\D/g,'');if(c.length!==6)return toast('Введите 6 цифр из приложения');
+    var r=await sb.auth.mfa.challengeAndVerify({factorId:e.id,code:c});if(r.error)return toast('Код не подошёл. Проверьте время на телефоне и попробуйте новый код.');
+    S.totp=null;S.form.g1='';await sb.rpc('cash_unlock_totp');toast('Google Authenticator подключён');S.last=Date.now();await load()})},
+  totpgo:function(){return run(async function(){var c=String(S.form.g0||'').replace(/\D/g,'');if(c.length!==6)return toast('Введите 6 цифр из приложения');
+    var l=await sb.auth.mfa.listFactors();var f=l.data&&l.data.totp&&l.data.totp[0];if(!f)return toast('Google Authenticator не подключён');
+    var r=await sb.auth.mfa.challengeAndVerify({factorId:f.id,code:c});S.form.g0='';if(r.error)return toast('Код не подошёл. Попробуйте новый код.');
+    var u=await sb.rpc('cash_unlock_totp');var e=errOf(u);if(e)return toast(e);S.last=Date.now();await load()})},
   taskadd:function(){return run(async function(){var t=String(S.form.tt||'').trim();if(!t)return toast('Впишите название задачи');
     var r=await sb.rpc('web_task_add',{p_title:t,p_note:null,p_day:S.form.td||null});var e=errOf(r);if(e)return toast(e);
     S.form.tt='';toast('Задача добавлена');await load()})},
@@ -564,7 +589,7 @@ function onSession(s){S.sess=s;S.loaded=false;S.me=null;if(s){if(!S.registering)
 
 async function doLock(){try{await sb.rpc('cash_lock')}catch(_){}if(S.pin){S.pin.unlocked=false}S.bal=null;S.people=[];render()}
 ['click','keydown','mousemove','touchstart','scroll'].forEach(function(ev){document.addEventListener(ev,function(){S.last=Date.now()},{passive:true})});
-setInterval(function(){if(S.sess&&S.pin&&S.pin.unlocked&&Date.now()-S.last>10*60*1000){doLock();toast('Касса заблокирована: 10 минут без действий')}},15000);
+setInterval(function(){if(S.sess&&S.pin&&S.pin.unlocked&&Date.now()-S.last>15*60*1000){doLock();toast('Касса заблокирована: 15 минут без действий')}},15000);
 sb.auth.getSession().then(function(r){onSession(r.data.session||null)});
 sb.auth.onAuthStateChange(function(ev,s){if(ev==='SIGNED_IN'&&!S.sess)onSession(s);if(ev==='SIGNED_OUT')onSession(null)});
 var seenN={},baseT=document.title,newCnt=0;

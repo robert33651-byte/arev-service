@@ -1853,6 +1853,8 @@ alter table public.staff add column if not exists is_cashier boolean not null de
 -- вход с компьютера (веб-страница кассы): разрешает администратор в карточке сотрудника
 alter table public.staff add column if not exists web_access boolean not null default false;
 alter table public.staff add column if not exists cash_pin_hash text;
+-- последнее действие кассира на компьютере: если прошло больше часа и подключён Google Authenticator, PIN уже не подходит — нужен код из приложения
+alter table public.staff add column if not exists cash_last_act timestamptz;
 alter table public.staff add column if not exists cash_pin_fails int not null default 0;
 alter table public.staff add column if not exists cash_pin_locked_until timestamptz;
 alter table public.staff add column if not exists cash_unlock_until timestamptz;
@@ -1897,7 +1899,7 @@ end $$;
 
 do $$ declare f record; begin
   for f in select p.oid::regprocedure sig from pg_proc p join pg_namespace n on n.oid = p.pronamespace
-           where n.nspname = 'public' and p.proname in ('cash_issue','cash_confirm','cash_void','cash_admin_confirm','cash_topup','cash_balance','cash_people','_cash_bal','_cash_guard','cash_pin_state','cash_set_pin','cash_unlock','cash_lock','cash_pin_reset','_cash_pin_hash','web_task_add','web_task_done','web_task_cancel')
+           where n.nspname = 'public' and p.proname in ('cash_issue','cash_confirm','cash_void','cash_admin_confirm','cash_topup','cash_balance','cash_people','_cash_bal','_cash_guard','cash_pin_state','cash_set_pin','cash_unlock','cash_lock','cash_pin_reset','_cash_pin_hash','_has_totp','cash_unlock_totp','cash_totp_reset','web_task_add','web_task_done','web_task_cancel')
   loop execute 'drop function ' || f.sig || ' cascade'; end loop;
 end $$;
 
@@ -1907,11 +1909,11 @@ language plpgsql security definer set search_path = public as $$
 begin
   if p_device = 'web' then
     if not s.web_access then return 'WEB_NOT_ALLOWED'; end if;
-    -- кассир на компьютере: нужен разблокированный сеанс (кассовый PIN); действие продлевает его на 10 минут
+    -- кассир на компьютере: нужен разблокированный сеанс (кассовый PIN); действие продлевает его на 15 минут
     if s.is_cashier then
       if s.cash_pin_hash is null then return 'NO_PIN'; end if;
       if s.cash_unlock_until is null or s.cash_unlock_until < now() then return 'LOCKED'; end if;
-      update public.staff set cash_unlock_until = now() + interval '10 minutes' where id = s.id;
+      update public.staff set cash_unlock_until = now() + interval '15 minutes', cash_last_act = now() where id = s.id;
     end if;
     return null;
   end if;
@@ -2110,13 +2112,24 @@ grant execute on function public.web_shift to authenticated;
 create function public._cash_pin_hash(p_salt text, p_pin text) returns text
 language sql immutable as $$ select encode(sha256(convert_to(p_salt || ':' || p_pin, 'UTF8')), 'hex') $$;
 
+-- подключён ли у пользователя Google Authenticator (подтверждённый TOTP-фактор Supabase Auth)
+create function public._has_totp(p_uid uuid) returns boolean
+language sql stable security definer set search_path = public as $$
+  select exists(select 1 from auth.mfa_factors f where f.user_id = p_uid and f.factor_type::text = 'totp' and f.status::text = 'verified')
+$$;
+
 create function public.cash_pin_state() returns jsonb
 language plpgsql security definer set search_path = public as $$
-declare s public.staff;
+declare s public.staff; tt boolean; un boolean;
 begin
   s := public._staff();
+  tt := public._has_totp(s.id);
+  un := s.cash_unlock_until is not null and s.cash_unlock_until > now();
   return jsonb_build_object('set', s.cash_pin_hash is not null,
-    'unlocked', s.cash_unlock_until is not null and s.cash_unlock_until > now(),
+    'unlocked', un,
+    'totp', tt,
+    -- больше часа без действий: PIN не подходит, нужен код из Google Authenticator
+    'need_totp', tt and not un and (s.cash_last_act is null or s.cash_last_act < now() - interval '1 hour'),
     'locked_until', case when s.cash_pin_locked_until > now() then s.cash_pin_locked_until end);
 end $$;
 
@@ -2136,7 +2149,7 @@ begin
   end if;
   salt := replace(gen_random_uuid()::text, '-', '');
   update public.staff set cash_pin_hash = salt || '$' || public._cash_pin_hash(salt, p_pin), cash_pin_fails = 0,
-         cash_pin_locked_until = null, cash_unlock_until = now() + interval '10 minutes' where id = s.id;
+         cash_pin_locked_until = null, cash_unlock_until = now() + interval '15 minutes', cash_last_act = now() where id = s.id;
   return jsonb_build_object('ok', true);
 end $$;
 
@@ -2148,8 +2161,11 @@ begin
   if not s.is_cashier or not s.web_access then return jsonb_build_object('error', 'NOT_CASHIER'); end if;
   if s.cash_pin_hash is null then return jsonb_build_object('error', 'NO_PIN'); end if;
   if s.cash_pin_locked_until > now() then return jsonb_build_object('error', 'PIN_LOCKED', 'until', s.cash_pin_locked_until); end if;
+  if public._has_totp(s.id) and (s.cash_last_act is null or s.cash_last_act < now() - interval '1 hour') then
+    return jsonb_build_object('error', 'NEED_TOTP');
+  end if;
   if split_part(s.cash_pin_hash, '$', 2) = public._cash_pin_hash(split_part(s.cash_pin_hash, '$', 1), coalesce(p_pin, '')) then
-    update public.staff set cash_pin_fails = 0, cash_unlock_until = now() + interval '10 minutes' where id = s.id;
+    update public.staff set cash_pin_fails = 0, cash_unlock_until = now() + interval '15 minutes', cash_last_act = now() where id = s.id;
     return jsonb_build_object('ok', true);
   end if;
   fails := s.cash_pin_fails + 1;
@@ -2167,6 +2183,33 @@ create function public.cash_lock() returns jsonb
 language plpgsql security definer set search_path = public as $$
 begin
   update public.staff set cash_unlock_until = null where id = auth.uid();
+  return jsonb_build_object('ok', true);
+end $$;
+
+-- открыть кассу кодом из Google Authenticator: код проверяет Supabase Auth (страница вызывает mfa.challengeAndVerify),
+-- здесь проверяем, что в токене есть свежая (не старше 3 минут) отметка о проверке TOTP
+create function public.cash_unlock_totp() returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare s public.staff; ts bigint;
+begin
+  s := public._staff();
+  if not s.is_cashier or not s.web_access then return jsonb_build_object('error', 'NOT_CASHIER'); end if;
+  if s.cash_pin_hash is null then return jsonb_build_object('error', 'NO_PIN'); end if;
+  if not public._has_totp(s.id) then return jsonb_build_object('error', 'NO_TOTP'); end if;
+  if coalesce(auth.jwt()->>'aal', '') <> 'aal2' then return jsonb_build_object('error', 'TOTP_REQUIRED'); end if;
+  select max((a->>'timestamp')::bigint) into ts from jsonb_array_elements(coalesce(auth.jwt()->'amr', '[]'::jsonb)) a where a->>'method' = 'totp';
+  if ts is null or ts < extract(epoch from now())::bigint - 180 then return jsonb_build_object('error', 'TOTP_REQUIRED'); end if;
+  update public.staff set cash_pin_fails = 0, cash_pin_locked_until = null, cash_unlock_until = now() + interval '15 minutes', cash_last_act = now() where id = s.id;
+  return jsonb_build_object('ok', true);
+end $$;
+
+-- администратор отвязывает Google Authenticator (кассир потерял или сменил телефон)
+create function public.cash_totp_reset(p_staff uuid) returns jsonb
+language plpgsql security definer set search_path = public as $$
+begin
+  if not public.is_admin() then return jsonb_build_object('error', 'FORBIDDEN'); end if;
+  delete from auth.mfa_factors where user_id = p_staff;
+  update public.staff set cash_unlock_until = null where id = p_staff;
   return jsonb_build_object('ok', true);
 end $$;
 
@@ -2231,6 +2274,9 @@ revoke all on function public.cash_pin_state, public.cash_set_pin, public.cash_u
 grant execute on function public.cash_pin_state, public.cash_set_pin, public.cash_unlock, public.cash_lock, public.cash_pin_reset,
   public.web_task_add, public.web_task_done, public.web_task_cancel to authenticated;
 revoke all on function public._cash_pin_hash from public, anon, authenticated;
+revoke all on function public._has_totp(uuid), public.cash_unlock_totp(), public.cash_totp_reset(uuid) from public, anon;
+revoke all on function public._has_totp(uuid) from authenticated;
+grant execute on function public.cash_unlock_totp(), public.cash_totp_reset(uuid) to authenticated;
 
 -- ===================================================================
 -- >>> migration_task_files.sql
