@@ -1415,3 +1415,7 @@ document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest
  setInterval(chk,20000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)chk()});window.addEventListener('focus',chk);
 })();
 document.addEventListener('focusin',e=>{if(e.target&&e.target.dataset&&e.target.dataset.act==='cashday')window.__cdF=Date.now()});
+
+// Подписи для ячеек таблиц (на телефоне строка показывается карточкой «подпись: значение»)
+(function(){let t=null;const run=()=>{document.querySelectorAll('table.tbl').forEach(tb=>{const hs=[...tb.querySelectorAll('thead th')].map(th=>(th.textContent||'').trim());if(!hs.length)return;tb.querySelectorAll('tbody tr').forEach(tr=>{let i=0;[...tr.children].forEach(td=>{const sp=td.colSpan||1;if(sp===1&&hs[i]){if(td.getAttribute('data-l')!==hs[i])td.setAttribute('data-l',hs[i])}i+=sp})})})};
+ const kick=()=>{clearTimeout(t);t=setTimeout(run,80)};try{new MutationObserver(kick).observe(document.getElementById('root')||document.body,{childList:true,subtree:true,characterData:true})}catch(e){}kick()})();

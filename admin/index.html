@@ -509,6 +509,29 @@ button.dayb{display:block;width:100%;text-align:left;font:inherit;color:inherit;
  [data-skin="soft"] .flowsum{border-radius:18px;font-size:14px}
  [data-skin="soft"] .daysum b{font-size:18px}
 }
+
+/* ===== Телефон: таблицы без прокрутки вбок — каждая строка становится карточкой «подпись: значение» ===== */
+@media(max-width:760px){
+ .tblw{overflow:visible}
+ table.tbl{min-width:0;display:block;font-size:15px}
+ table.tbl thead{display:none}
+ table.tbl tbody{display:flex;flex-direction:column;gap:10px}
+ table.tbl tr{display:flex;flex-direction:column;gap:6px;padding:14px;border-radius:16px;background:var(--surface-2);border:1px solid var(--line)}
+ table.tbl td,table.tbl th{display:flex;justify-content:space-between;align-items:flex-start;gap:14px;padding:0;border:0!important;white-space:normal;text-align:right!important;min-width:0;background:none!important;overflow-wrap:anywhere}
+ table.tbl td::before{content:attr(data-l);flex:none;max-width:42%;text-align:left;color:var(--muted);font-size:12px;font-weight:400;line-height:1.5}
+ table.tbl td:not([data-l])::before{content:none}
+ table.tbl td:empty{display:none}
+ table.tbl td:first-child{font-weight:700;font-size:16px}
+ table.tbl td.wrapc{min-width:0;font-size:14px}
+ table.tbl td{flex-wrap:wrap}table.tbl td>div{text-align:right;flex:1 1 100%}table.tbl td>div.row{flex:1 1 100%}
+ table.tbl td .row{justify-content:flex-end;flex-wrap:wrap}
+ table.tbl td[colspan]{justify-content:flex-start;text-align:left!important;font-weight:400}
+ .tblw.flat{margin-inline:0}
+ /* кнопки-фильтры переносятся на новую строку, а не уезжают за край */
+ .filters{flex-wrap:wrap;overflow:visible}
+ [data-skin="soft"] .card:has(>.tblw){padding:12px}
+ [data-skin="soft"] .card:has(>.tblw) table.tbl tr{background:#2a2d32;border-color:#373a40}
+}
 </style>
 </head>
 <body>
