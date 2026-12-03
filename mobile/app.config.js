@@ -18,7 +18,7 @@ module.exports = ({ config }) => {
     const android = Object.assign({}, config.android, {
       package: t ? 'am.arevservice.admin.test' : 'am.arevservice.admin',
       permissions: ['POST_NOTIFICATIONS', 'RECORD_AUDIO', 'USE_BIOMETRIC'],
-      versionCode: 1,
+      versionCode: 2,
     });
     // пакеты am.arevservice.admin и .admin.test добавлены в Firebase (google-services.json), push включены
     const out = Object.assign({}, config, {
