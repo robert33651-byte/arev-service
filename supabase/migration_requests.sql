@@ -314,15 +314,28 @@ begin
   return jsonb_build_object('ok', true);
 end $$;
 
--- напоминания: директору каждый час, пока запрос не решён; кассиру — пока одобренное не выдано
-create function public.req_reminders() returns int
+-- Напоминания директору о нерешённых запросах — каждые 3 часа.
+-- «Подождать» (waiting): не напоминаем, пока кассир не напишет ответ после решения директора;
+-- как только мяч снова на стороне директора (кассир написал последним) — тоже напоминаем каждые 3 часа.
+-- Кассиру про одобренное, но не выданное — каждый час.
+create or replace function public.req_reminders() returns int
 language plpgsql security definer set search_path = public as $$
-declare r record; n int := 0;
+declare r record; n int := 0; last_cashier timestamptz; last_admin timestamptz;
 begin
   for r in select * from public.cash_requests
-            where status in ('forwarded','waiting') and coalesce(last_reminded_at, created_at) < now() - interval '1 hour'
+            where status in ('forwarded','waiting') and coalesce(last_reminded_at, created_at) < now() - interval '3 hours'
   loop
-    perform public._notify(null, true, 'Напоминание: запрос денег ждёт решения ⏰', r.requester_name || ', ' || r.amount_asked || ' ֏', null);
+    if r.status = 'waiting' then
+      select max(at) into last_cashier from public.cash_request_log
+        where request_id = r.id and actor_role = 'cashier' and kind in ('text','voice');
+      select max(at) into last_admin from public.cash_request_log
+        where request_id = r.id and actor_role = 'admin';
+      -- директор сказал «подождать» и кассир ничего нового не написал — молчим
+      if last_cashier is null or last_cashier <= coalesce(last_admin, r.decided_at) then continue; end if;
+      perform public._notify(null, true, 'Напоминание: кассир ответил по запросу ⏰', r.requester_name || ', ' || r.amount_asked || ' ֏', null);
+    else
+      perform public._notify(null, true, 'Напоминание: запрос денег ждёт решения ⏰', r.requester_name || ', ' || r.amount_asked || ' ֏', null);
+    end if;
     perform public._req_log(r.id, null, 'system', 'event', 'reminder', null, null);
     update public.cash_requests set last_reminded_at = now() where id = r.id; n := n + 1;
   end loop;
