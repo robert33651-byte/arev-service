@@ -282,7 +282,7 @@ begin
     into topen, tover, trep from public.tasks where archived_at is null and status in ('new', 'report');
   perform public._notify(null, true,
     'Ամփոփում՝ ' || hh,
-    'Դրամարկղ՝ ' || bal || ' ֏ · Հայտեր՝ ' || nw || ' (' || sw || ' ֏), տրամադրման ենթակա՝ ' || np || ' (' || sp || ' ֏)' || E'\n' ||
+    'Դրամարկղ՝ ' || replace(to_char(bal, 'FM999,999,999,990'), ',', ' ') || ' ֏ · Հայտեր՝ ' || nw || ' (' || replace(to_char(sw, 'FM999,999,999,990'), ',', ' ') || ' ֏), տրամադրման ենթակա՝ ' || np || ' (' || replace(to_char(sp, 'FM999,999,999,990'), ',', ' ') || ' ֏)' || E'\n' ||
     'Աշխատանքի են՝ ' || onw || ' / ' || tot || ', չեն նշվել՝ ' || absn || E'\n' ||
     'Առաջադրանքներ՝ ընթացքում ' || topen || ', ժամկետանց ' || tover || ', ստուգման սպասող ' || trep, null);
 end $$;
