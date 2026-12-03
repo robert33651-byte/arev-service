@@ -664,14 +664,17 @@ function initDayMap(){const el=document.getElementById('daymap');if(S.map){try{S
    L.polyline(line,{color:'#fff',weight:on?8:4,opacity:on?.9:.25}).addTo(map);L.polyline(line,{color:t.c,weight:on?5:3,opacity:on?.95:.3}).addTo(map);ll.push(...line);if(sel===t.i)fit=line;
    if(!on)return;
    // стрелки направления и номер поездки
-   const n=t.pts.length;const at=n>=12?[Math.floor(n*.2),Math.floor(n*.5),Math.floor(n*.8)]:n>=4?[Math.floor(n*.5)]:[];
-   at.forEach(i=>{const p0=t.pts[Math.max(0,i-1)],p1=t.pts[Math.min(n-1,i+1)];const ang=Math.atan2((p1.lng-p0.lng)*Math.cos(p0.lat*Math.PI/180),p1.lat-p0.lat)*180/Math.PI;
-    L.marker([t.pts[i].lat,t.pts[i].lng],{interactive:false,icon:L.divIcon({className:'',html:'<div class="arrow" style="transform:rotate('+ang.toFixed(0)+'deg);color:'+t.c+'">▲</div>',iconSize:[18,18],iconAnchor:[9,9]})}).addTo(map)});
+   // стрелки ставим по пройденному расстоянию, а не по числу точек: на длинной поездке их больше, и они идут ровно
+   const n=t.pts.length;const cum=[0];for(let k=1;k<n;k++)cum.push(cum[k-1]+(distM(t.pts[k-1],t.pts[k])||0));const tot=cum[n-1];
+   const cnt=tot<150?0:Math.max(2,Math.min(sel===t.i?26:12,Math.round(tot/(sel===t.i?350:700))));
+   for(let a=1,k=1;a<=cnt;a++){const d=tot*a/(cnt+1);while(k<n-1&&cum[k]<d)k++;let i0=k-1,i1=k;while(i0>0&&distM(t.pts[i0],t.pts[i1])<25)i0--;while(i1<n-1&&distM(t.pts[i0],t.pts[i1])<25)i1++;
+    const p0=t.pts[i0],p1=t.pts[i1];if(!(distM(p0,p1)>5))continue;const ang=Math.atan2((p1.lng-p0.lng)*Math.cos(p0.lat*Math.PI/180),p1.lat-p0.lat)*180/Math.PI;
+    L.marker([t.pts[k].lat,t.pts[k].lng],{interactive:false,icon:L.divIcon({className:'',html:'<div class="arrow" style="transform:rotate('+ang.toFixed(0)+'deg);background:'+t.c+'"><svg viewBox="0 0 16 16" width="12" height="12"><path d="M8 2 13.5 13H2.5z" fill="#fff"/></svg></div>',iconSize:[20,20],iconAnchor:[10,10]}),zIndexOffset:100}).addTo(map)}
    if(t.far)L.marker([t.far.lat,t.far.lng],{icon:L.divIcon({className:'',html:'<div class="mk" style="background:#fff;color:'+t.c+';border-color:'+t.c+'">↩ '+fHM(t.far.at)+'</div>',iconSize:null,iconAnchor:[11,11]}),zIndexOffset:400}).bindTooltip('Дальняя точка поездки '+(t.i+1)+': '+fHM(t.far.at)+', '+fDist(t.farD)+' от старта').addTo(map);
    (t.short||[]).forEach(z=>L.marker([z.lat,z.lng],{icon:L.divIcon({className:'',html:'<div class="mk sm" style="background:'+t.c+'">'+Math.round(z.dur/60000)+uMin()+'</div>',iconSize:null,iconAnchor:[9,9]}),zIndexOffset:350}).bindTooltip('Остановка '+fDur(z.dur)+' ('+fHM(z.at)+'–'+fHM(z.end)+')').addTo(map));
    const mid=t.pts[Math.floor(n*.35)];L.marker([mid.lat,mid.lng],{icon:L.divIcon({className:'',html:'<div class="mk" style="background:'+t.c+'">'+(t.i+1)+'</div>',iconSize:null,iconAnchor:[11,11]}),zIndexOffset:300}).bindTooltip(fHM(t.from)+'–'+(t.live?'сейчас':fHM(t.to))+' · '+h(t.fromT)+' → '+h(t.toT)+' · '+n1(t.km)+' км').addTo(map)})}
  else if(c.pts.length>1){const line=c.pts.map(p=>[p.lat,p.lng]);L.polyline(line,{color:'#2c67a6',weight:4,opacity:.75}).addTo(map);ll.push(...line)}
- if(c.live&&c.pts.length){const lp=c.pts[c.pts.length-1];L.marker([lp.lat,lp.lng],{icon:L.divIcon({className:'',html:'<div class="nowdot'+(Date.now()-lp.at<6*60000?'':' old')+'"></div>',iconSize:[18,18],iconAnchor:[9,9]}),zIndexOffset:2000}).bindTooltip(Date.now()-lp.at<6*60000?'Сейчас здесь · '+fHM(lp.at):'Последняя точка '+fHM(lp.at)+' · '+fDur(Date.now()-lp.at)+' назад, новых данных с телефона нет',{permanent:true,direction:'top',offset:[0,-8]}).addTo(map)}
+ if(c.live&&c.pts.length){const lp=c.pts[c.pts.length-1];L.marker([lp.lat,lp.lng],{icon:L.divIcon({className:'',html:'<div class="nowdot'+(Date.now()-lp.at<6*60000?'':' old')+'"></div>',iconSize:[20,20],iconAnchor:[10,10]}),zIndexOffset:2000}).bindTooltip(Date.now()-lp.at<6*60000?'Сейчас здесь · '+fHM(lp.at):'Последняя точка '+fHM(lp.at)+' · '+fDur(Date.now()-lp.at)+' назад, новых данных с телефона нет',{permanent:true,direction:'top',offset:[0,-8]}).addTo(map)}
  c.bad.forEach(p=>L.circleMarker([p.lat,p.lng],{radius:5,color:'#c23d2c',fillOpacity:.8}).bindTooltip('Подмена GPS, '+fHM(p.at)).addTo(map));
  c.ev.filter(e=>e.lat!=null).forEach(e=>{const mk=L.marker([e.lat,e.lng],{icon:L.divIcon({className:'',html:'<div class="mk" style="background:'+e.c+'">'+h(e.lbl)+'</div>',iconSize:null,iconAnchor:[11,11]}),zIndexOffset:e.bad?1000:e.stop?500:0}).addTo(map);
   mk.bindPopup(()=>'<b>'+fHM(e.at)+'</b> '+h(e.t)+(e.u?hu(e.u):'')+(e.photo&&S.urls[e.photo]?'<img src="'+h(S.urls[e.photo])+'" alt="Фото">':''));ll.push([e.lat,e.lng])});
@@ -840,7 +843,7 @@ function initLiveMap(){const el=document.getElementById('livemap');if(S.map){try
  const o=office();if(o)L.circle([o.lat,o.lng],{radius:+S.cfg.office_radius||150,color:'#e9a11b',weight:2,fillOpacity:.15}).bindTooltip('Офис').addTo(map);
  S.places.filter(x=>x.kind==='client').forEach(x=>L.circle([x.lat,x.lng],{radius:+x.radius||200,color:'#2c8a57',weight:1,fillOpacity:.08}).bindTooltip(h(x.name)).addTo(map));
  const ll=[];liveRows().filter(r=>r.p&&r.sh).forEach(r=>{const c=LST[r.st][2];
-  L.marker([r.p.lat,r.p.lng],{icon:L.divIcon({className:'',html:'<div class="mk" style="background:'+c+';height:26px;font-size:12px">'+h(initials(r.m.name))+'</div>',iconSize:null,iconAnchor:[14,13]}),zIndexOffset:r.st==='lost'?1000:0}).addTo(map)
+  L.marker([r.p.lat,r.p.lng],{icon:L.divIcon({className:'',html:'<div class="mk'+(r.st==='lost'?'':' mkp')+'" style="background:'+c+';--pc:'+(c[0]==='#'&&c.length===7?[1,3,5].map(k=>parseInt(c.substr(k,2),16)).join(','):'44,138,87')+';height:26px;font-size:12px">'+h(initials(r.m.name))+'</div>',iconSize:null,iconAnchor:[14,13]}),zIndexOffset:r.st==='lost'?1000:0}).addTo(map)
    .bindPopup('<b>'+h(r.m.name)+'</b><br>'+LST[r.st][0]+', '+fHM(r.p.at)+(r.pl?'<br>'+h(r.pl.t):'')+(r.km!=null?'<br>'+n1(r.km)+' км сегодня':''));ll.push([r.p.lat,r.p.lng])});
  if(S.liveView&&S.liveView.c)map.setView(S.liveView.c,S.liveView.z);else if(ll.length)map.fitBounds(ll,{padding:[40,40],maxZoom:15});else map.setView(o?[o.lat,o.lng]:[40.18,44.51],12)}
 

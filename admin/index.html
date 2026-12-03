@@ -392,11 +392,12 @@ button.dayb{display:block;width:100%;text-align:left;font:inherit;color:inherit;
 .trip .tt{flex:1;min-width:0;font-size:13.5px;overflow-wrap:anywhere}
 .trip .tk{flex:none;font-size:12.5px;color:var(--muted);white-space:nowrap}
 .mk.sm{height:18px;font-size:10px;padding:0 4px;opacity:.95}
-.arrow{font-size:15px;line-height:18px;text-align:center;text-shadow:0 0 2px #fff,0 0 2px #fff,0 0 3px #fff}
-.nowdot{width:18px;height:18px;border-radius:50%;background:#e03131;border:3px solid #fff;box-shadow:0 0 0 0 rgba(224,49,49,.6);animation:nowp 1.6s infinite}
-.nowdot.old{background:#7c8a85;animation:none}
-@keyframes nowp{0%{box-shadow:0 0 0 0 rgba(224,49,49,.6)}100%{box-shadow:0 0 0 14px rgba(224,49,49,0)}}
-@media (prefers-reduced-motion:reduce){.nowdot{animation:none}}
+.arrow{width:20px;height:20px;border-radius:50%;display:flex;align-items:center;justify-content:center;border:2px solid #fff;box-shadow:0 1px 3px rgba(0,0,0,.4)}
+.nowdot{width:20px;height:20px;border-radius:50%;background:#e03131;border:3px solid #fff;--pc:224,49,49}
+.nowdot,.mkp{animation:nowp 1.6s ease-out infinite}
+.nowdot.old{background:#7c8a85;--pc:124,138,133;animation-duration:3.2s}
+@keyframes nowp{0%{box-shadow:0 1px 4px rgba(0,0,0,.4),0 0 0 0 rgba(var(--pc),.75),0 0 0 0 rgba(var(--pc),.45)}70%{box-shadow:0 1px 4px rgba(0,0,0,.4),0 0 0 12px rgba(var(--pc),.12),0 0 0 22px rgba(var(--pc),0)}100%{box-shadow:0 1px 4px rgba(0,0,0,.4),0 0 0 14px rgba(var(--pc),0),0 0 0 24px rgba(var(--pc),0)}}
+@media (prefers-reduced-motion:reduce){.nowdot,.mkp{animation:none}}
 .chip.pj{background:transparent;border:1px solid;font-weight:700}
 .filters.pjf{margin-top:-4px}
 /* подписи статусов и показателей всегда с заглавной буквы */
