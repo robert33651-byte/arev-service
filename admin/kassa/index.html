@@ -69,7 +69,8 @@ var DOMAIN='staff.arevservice.app';
 var S={sess:null,me:null,cash:[],people:[],bal:null,purposes:[],hours:24,form:{},busy:false,flt:{who:'',per:'today',st:'',from:'',to:''},step:null,dispute:null,voidId:null,loaded:false,err:'',shifts:null,pin:null,tasks:null,last:Date.now()};
 var $=function(s){return document.querySelector(s)};
 var h=function(x){return String(x==null?'':x).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})};
-var SRV_X=['Офис','По запросу','Пополнение кассы','Приход (внёс кассир)','Куплено за свои','Куплено за свои, возврат через кассу','Тестовая корректировка остатка','Внесено задним числом','Начальный остаток','Закупка материалов','Командировка','Топливо','Заправка','Зарплата / аванс','Прочее','Инструмент'],SRV_P=['Начальный остаток на ','Возврат за покупку: ','Доп. задача: ','К запросу: ','Ожидаемый приход: '];
+var NOAPP=[['__office','Офис'],['__boss','Директор'],['__labor','Рабочие (подённая работа)'],['__machine','Машины и механизмы'],['__crew','Строительная бригада']];   // получатели без приложения: подтверждения от них нет
+var SRV_X=['Директор','Рабочие (подённая работа)','Машины и механизмы','Строительная бригада','Офис','По запросу','Пополнение кассы','Приход (внёс кассир)','Куплено за свои','Куплено за свои, возврат через кассу','Тестовая корректировка остатка','Внесено задним числом','Начальный остаток','Закупка материалов','Командировка','Топливо','Заправка','Зарплата / аванс','Прочее','Инструмент'],SRV_P=['Начальный остаток на ','Возврат за покупку: ','Доп. задача: ','К запросу: ','Ожидаемый приход: '];
 var srvT=function(s){if(window.ARLANG!=='hy'||s==null)return s;s=String(s);var D=window.HY_DICT||{};if(SRV_X.indexOf(s)>=0&&D[s])return D[s];for(var i=0;i<SRV_P.length;i++){var p=SRV_P[i];if(s.indexOf(p)===0&&D[p])return D[p]+s.slice(p.length)}return s};
 var hu=function(x){return '<span data-noi18n>'+h(srvT(x))+'</span>'};
 var puT=function(x){return window.ARLANG==='hy'&&window.HY_DICT&&window.HY_DICT[x]?window.HY_DICT[x]:x};
@@ -145,10 +146,10 @@ function recvBlock(){
 
 function issueForm(){
   var f=S.form;
-  if(S.step){var p=S.step.staff?(S.people.find(function(x){return x.id===S.step.staff})||{}):{name:S.step.boss?'Директор':'Офис'};
+  if(S.step){var p=S.step.staff?(S.people.find(function(x){return x.id===S.step.staff})||{}):{name:S.step.catName||(S.step.boss?'Директор':'Офис')};
     return '<section class="card"><h2>Проверьте выдачу</h2><p class="muted small" style="margin:0 0 8px">Выдача уйдёт директору на подтверждение.</p><p style="font-size:18px;margin:0 0 6px"><b>'+money(S.step.amount)+'</b> → '+hu(p.name||'')+'</p><p class="muted" style="margin:0 0 12px">'+hu(puT(S.step.purpose))+(S.step.note?' · '+S.step.note:'')+'</p><div class="row"><button class="out" data-a="issueok"'+(S.busy?' disabled':'')+'>Отправить директору</button><button data-a="issueback">Изменить</button></div></section>'}
   return '<section class="card"><h2 class="hh"><span class="hic o"><img src="../icons/cash-out.png" alt=""></span><span>Расход из кассы</span></h2><p class="muted small" style="margin:0 0 10px">Любая выдача сначала подтверждается директором. После одобрения она появится выше в блоке «К выдаче».</p><div class="row" style="align-items:flex-end">'+
-   '<div class="field"><label for="i-s">Кому</label><select id="i-s" data-f="is"><option value="">— выберите —</option><option value="__office"'+(f.is==='__office'?' selected':'')+'>Офис</option><option value="__boss"'+(f.is==='__boss'?' selected':'')+'>Директор</option>'+S.people.map(function(x){return '<option value="'+h(x.id)+'"'+(f.is===x.id?' selected':'')+'>'+h(x.name)+'</option>'}).join('')+'</select></div>'+
+   '<div class="field"><label for="i-s">Кому</label><select id="i-s" data-f="is"><option value="">— выберите —</option>'+NOAPP.map(function(c){return '<option value="'+c[0]+'"'+(f.is===c[0]?' selected':'')+'>'+c[1]+'</option>'}).join('')+S.people.map(function(x){return '<option value="'+h(x.id)+'"'+(f.is===x.id?' selected':'')+'>'+h(x.name)+'</option>'}).join('')+'</select></div>'+
    '<div class="field"><label for="i-a">Сумма, ֏</label><input id="i-a" data-f="ia" inputmode="numeric" placeholder="50000" value="'+h(f.ia||'')+'"></div>'+
    '<div class="field" style="flex:2;min-width:240px"><label for="i-p">За что выданы деньги</label><input id="i-p" data-f="ip" maxlength="200" placeholder="впишите вручную" value="'+h(f.ip||'')+'"></div>'+
    '<button class="out" data-a="issue"><img class="bi" src="../icons/cash-out.png" alt=""><span>Запросить выдачу</span></button></div></section>'}
@@ -331,10 +332,13 @@ function reqCashier(){
   var sec=function(t,a){return a.length?'<h3 style="margin:12px 0 6px;font-size:15px">'+t+' ('+a.length+')</h3>'+reqCol(a):''};
   var bl=bfList();
   var top=(pay.length||q.fresh.length)?'<section class="card" style="border:2px solid var(--ok,#1a7f4b)"><h2>Директор одобрил</h2>'+sec('К выдаче',pay)+sec('Выдано за последние 24 часа',q.fresh)+'</section>':'';
+  var pc=S.cash.filter(function(x){return x.kind==='issue'&&x.status==='pending'&&!x.voided_at});
+  var pcs=pc.reduce(function(m,x){return m+x.amount},0);
+  var pend=pc.length?'<section class="card" style="border:2px solid #6b4fb3"><div class="row between" style="align-items:baseline;gap:10px"><h2 style="margin:0">Выдано, работник ещё не подтвердил ('+pc.length+')</h2><div style="font-size:20px;font-weight:800;white-space:nowrap" data-noi18n>'+money(pcs)+'</div></div><div style="overflow:auto;margin-top:8px"><table><tbody>'+pc.map(function(x){return '<tr><td><b>'+hu(x.staff_name||'—')+'</b><div class="tiny muted">'+fT(ms(x.at))+'</div></td><td>'+hu(puT(x.purpose||''))+'</td><td class="n"><b>'+money(x.amount)+'</b></td></tr>'}).join('')+'</tbody></table></div></section>':'';
   var wn=nw.length+boss.length;
   var wsum=boss.reduce(function(a,r){return a+(+r.amount_asked||0)},0)+(S.bf||[]).filter(function(x){return x.status==='wait'&&x.kind!=='topup'}).reduce(function(a,x){return a+(+x.amount||0)},0);
   var mid=(wn||bl)?'<section class="card" style="border:2px dashed var(--warn,#b86d06)"><div class="row between" style="align-items:baseline;gap:10px"><h2 style="margin:0">Ещё не одобрено директором</h2><div style="font-size:20px;font-weight:800;white-space:nowrap"><span class="small muted" style="font-weight:400">у директора</span> <span data-noi18n>'+money(wsum)+'</span></div></div>'+sec('Новые: нужно передать директору',nw)+sec('У директора или ждут',boss)+(bl?'<h3 style="margin:12px 0 6px;font-size:15px">Прошлые операции</h3>'+bl:'')+'</section>':'';
-  return top+mid}
+  return top+pend+mid}
 function reqClosed(){
   if(S.reqs===null||!S.me||!S.me.is_cashier)return '';var done=reqSplit().done;
   return done.length?'<section class="card"><details><summary class="small muted">Закрытые запросы ('+done.length+')</summary><div style="margin-top:8px">'+reqCol(done)+'</div></details></section>':''}
@@ -519,7 +523,7 @@ var A={
   disp:function(d){return run(async function(){var r=await sb.rpc('cash_confirm',{p_id:d.id,p_ok:false,p_note:S.form.dn||'',p_device:'web'});var e=errOf(r);if(e)return toast(e);S.dispute=null;toast('Администратор увидит ваше замечание');await load()})},
   issue:function(){var f=S.form,a=parseInt(String(f.ia||'').replace(/\D/g,''),10);
     if(!f.is)return toast('Выберите получателя или «Офис»');if(!a)return toast('Введите сумму');if(!String(f.ip||'').trim())return toast('Впишите, за что выданы деньги');
-    S.step={staff:(f.is==='__office'||f.is==='__boss')?null:f.is,boss:f.is==='__boss',amount:a,purpose:String(f.ip).trim(),note:''};render()},
+    var na=NOAPP.find(function(c){return c[0]===f.is});S.step={staff:na?null:f.is,boss:f.is==='__boss',cat:na&&f.is!=='__office'&&f.is!=='__boss'?f.is.slice(2):null,catName:na?na[1]:null,amount:a,purpose:String(f.ip).trim(),note:''};render()},
   topup:function(){return run(async function(){var f=S.form,a=parseInt(String(f.ta||'').replace(/\D/g,''),10);
     if(!a)return toast('Введите сумму');if(!String(f.tn||'').trim())return toast('Впишите, откуда деньги');
     if(!confirm(puT('Внести в кассу')+': '+money(a)+'?'))return;
@@ -541,7 +545,7 @@ var A={
   expno:function(d){return run(async function(){if(!confirm(puT('Убрать этот ожидаемый приход?')))return;
     var r=await sb.rpc('exp_close',{p_id:d.id,p_received:false,p_device:'web'});var e=errOf(r);if(e)return toast(e);await load()})},
   issueback:function(){S.step=null;render()},
-  issueok:function(){return run(async function(){var st=S.step;var r=await sb.rpc('req_cashier_create',{p_staff:st.staff,p_amount:st.amount,p_purpose:st.purpose,p_note:st.note||null,p_device:'web',p_boss:!!st.boss});var e=errOf(r);if(e)return toast(e);
+  issueok:function(){return run(async function(){var st=S.step;var r=await sb.rpc('req_cashier_create',{p_staff:st.staff,p_amount:st.amount,p_purpose:st.purpose,p_note:st.note||null,p_device:'web',p_boss:!!st.boss,p_cat:st.cat||null});var e=errOf(r);if(e)return toast(e);
     S.step=null;S.form.ia='';S.form.is='';S.form.ip='';S.form.in='';toast('Отправлено директору. Выдать можно после его одобрения.');await load()})},
   voidopen:function(d){S.voidId=d.id;S.form.vr='';render()},
   voidno:function(){S.voidId=null;render()},

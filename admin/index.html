@@ -236,6 +236,15 @@ a.chip{text-decoration:none}
 .adm{display:grid;grid-template-columns:236px minmax(0,1fr);min-height:100vh}
 .side{background:var(--pine);color:var(--pine-ink);display:flex;flex-direction:column;gap:6px;position:sticky;top:0;height:100vh;padding-block:18px;padding-left:max(12px,env(safe-area-inset-left,0px));padding-right:12px}
 .side .brand{padding:2px 8px 18px;flex:none}
+.side{overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin}.side .nav{flex:none}
+button.brand{border:0;background:none;color:inherit;font:inherit;text-align:left;cursor:pointer;display:flex;align-items:center;gap:10px;width:100%;border-radius:10px}button.brand:hover{background:rgba(255,255,255,.07)}
+.flow{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.flow button{border:0;border-radius:16px;padding:14px 16px;text-align:left;cursor:pointer;font:inherit;color:#fff;display:flex;flex-direction:column;gap:2px;min-width:0}
+.flow button b{font-size:22px;font-weight:800;white-space:nowrap}.flow button span{font-size:13px;opacity:.92}.flow button i{font-style:normal;font-size:12px;opacity:.85}
+.flow .f1{background:#b86d06}.flow .f2{background:#1f6fb5}.flow .f3{background:#6b4fb3}
+.flowsum{margin-top:8px;padding:10px 14px;border-radius:12px;font-weight:700;display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.flowsum.ok{background:var(--ok-soft);color:var(--ok)}.flowsum.bad{background:var(--bad-soft);color:var(--bad)}
+@media(max-width:640px){.flow{grid-template-columns:1fr}.flow button{flex-direction:row;align-items:baseline;justify-content:space-between;gap:10px}.flow button i{display:none}}
 .nav{display:flex;flex-direction:column;gap:2px}
 .nav button{display:flex;align-items:center;gap:11px;border:0;background:none;color:inherit;opacity:.76;padding:10px 12px;border-radius:10px;cursor:pointer;font-size:14.5px;text-align:left;white-space:nowrap}
 .nav button svg{width:19px;height:19px;flex:none}

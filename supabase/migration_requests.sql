@@ -377,7 +377,7 @@ revoke all on function public.req_reimb from public, anon;
 grant execute on function public.req_reimb to authenticated;
 
 -- кассир сам предлагает выдачу (сотруднику или на нужды офиса): запрос сразу уходит директору, без его одобрения выдать нельзя
-create function public.req_cashier_create(p_staff uuid, p_amount int, p_purpose text, p_note text default null, p_device text default null, p_boss boolean default false)
+create function public.req_cashier_create(p_staff uuid, p_amount int, p_purpose text, p_note text default null, p_device text default null, p_boss boolean default false, p_cat text default null)
 returns jsonb language plpgsql security definer set search_path = public as $$
 declare s public.staff; t public.staff; e text; r public.cash_requests; nm text;
 begin
@@ -386,7 +386,13 @@ begin
   e := public._cash_guard(s, p_device); if e is not null then return jsonb_build_object('error', e); end if;
   if p_amount is null or p_amount <= 0 or p_amount > 100000000 then return jsonb_build_object('error', 'BAD_AMOUNT'); end if;
   if coalesce(trim(p_purpose), '') = '' then return jsonb_build_object('error', 'NEED_PURPOSE'); end if;
-  if p_staff is null then nm := case when coalesce(p_boss, false) then 'Директор' else 'Офис' end;   -- Директор: кассир оформляет выдачу на имя директора
+  if p_staff is null then
+    -- получатель без приложения: подтверждать некому, выдача идёт так же через одобрение директора
+    nm := case when coalesce(p_boss, false) then 'Директор'
+               when p_cat = 'labor' then 'Рабочие (подённая работа)'
+               when p_cat = 'machine' then 'Машины и механизмы'
+               when p_cat = 'crew' then 'Строительная бригада'
+               else 'Офис' end;
   else
     select * into t from public.staff where id = p_staff and status = 'approved';
     if t.id is null or t.id = s.id then return jsonb_build_object('error', 'BAD_RECIPIENT'); end if;
