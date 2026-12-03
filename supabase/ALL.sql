@@ -2747,7 +2747,13 @@ begin
     res := public.cash_topup(part, 'Ожидаемый приход: ' || x.source || case when part < x.amount then ' (часть)' else '' end, p_device);
     if res ? 'error' then return res; end if;
   end if;
-  if p_received then insert into public.cash_expected_log(exp_id, amount, by_name) values (x.id, part, who); end if;
+  if p_received then
+    insert into public.cash_expected_log(exp_id, amount, by_name) values (x.id, part, who);
+    -- директору: кто, сколько и от кого принял из ожидаемых
+    perform public._notify(null, true,
+      case when x.kind = 'cash' then 'Приход в кассу: ' else 'Пришло на банк: ' end || part || ' ֏',
+      x.source || ' · принял(а) ' || who || case when part < x.amount then ' · осталось ' || (x.amount - part) || ' ֏' else ' · получено полностью' end, null);
+  end if;
   if p_received and part < x.amount then
     update public.cash_expected set amount = amount - part where id = x.id returning * into x;
     return to_jsonb(x) || jsonb_build_object('partial', part);
