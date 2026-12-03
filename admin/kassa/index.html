@@ -626,6 +626,11 @@ async function pollNew(){
   if(!document.activeElement.matches('input,select'))load();
 }
 window.addEventListener('focus',function(){newCnt=0;document.title=baseT});
+// Живое обновление: изменения в кассе, запросах и ожидаемых приходах приходят сразу, без ожидания минуты.
+var rtCh=null,rtT=null;
+function rtHit(){clearTimeout(rtT);rtT=setTimeout(function go(){if(!S.sess||!S.loaded)return;if(S.busy||S.step||S.dispute||S.voidId||S.totp||document.activeElement.matches('input,select,textarea')){rtT=setTimeout(go,4000);return}load()},1200)}
+function rtSub(){if(rtCh||!S.sess)return;try{rtCh=sb.channel('arev-cash-kassa');['cash_ledger','cash_requests','cash_expected','cash_backfill_req'].forEach(function(t){rtCh.on('postgres_changes',{event:'*',schema:'public',table:t},rtHit)});rtCh.subscribe()}catch(e){rtCh=null}}
+setInterval(function(){if(S.sess&&S.loaded)rtSub()},5000);
 setInterval(pollNew,45000);
 setInterval(function(){if(S.sess&&S.loaded&&!S.step&&!S.dispute&&!S.voidId&&document.visibilityState==='visible'&&!document.activeElement.matches('input,select'))load()},60000);
 render();

@@ -253,3 +253,14 @@ do $$ begin
     perform cron.schedule('shifts-autoclose', '0 17 * * *', 'select public.shifts_autoclose()');  -- 21:00 по Еревану
   end if;
 end $$;
+
+-- Живое обновление экранов кассы: изменения этих таблиц рассылаются открытым страницам (с учётом прав доступа).
+do $$ declare t text; begin
+  if exists(select 1 from pg_publication where pubname = 'supabase_realtime') then
+    foreach t in array array['cash_ledger','cash_requests','cash_expected','cash_backfill_req'] loop
+      if not exists(select 1 from pg_publication_tables where pubname = 'supabase_realtime' and schemaname = 'public' and tablename = t) then
+        execute format('alter publication supabase_realtime add table public.%I', t);
+      end if;
+    end loop;
+  end if;
+end $$;

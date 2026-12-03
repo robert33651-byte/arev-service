@@ -82,12 +82,17 @@ function trkApply(d){const t8=Date.now()-2*864e5;S.trkRaw=(S.trkRaw||[]).filter(
  S.track={};(S.trkRaw||[]).forEach(p=>{(S.track[p.staff_id]=S.track[p.staff_id]||[]).push({lat:p.lat,lng:p.lng,acc:p.acc,at:ms(p.device_at||p.at),mocked:p.mocked,what:'трек'})});
  Object.values(S.track).forEach(a=>a.sort((x,y)=>x.at-y.at))}
 async function loadTrack(trkMin,from8){S.trkLoading=true;try{const r=await pagesPar(()=>{let x=sb.from('track_points').select('id,staff_id,at,device_at,lat,lng,acc,mocked');if(trkMin)x=x.gte('id',trkMin);else x=x.gte('at',from8);return x.order('id')},3);if(!r.error&&!S.trkMax){trkApply(r.data||[]);if(!document.querySelector('#scrim')){const ae=document.activeElement;if(!(ae&&/INPUT|TEXTAREA|SELECT/.test(ae.tagName)))render(true)}}}catch(e){}S.trkLoading=false}
+// Живое обновление: как только в кассе, запросах или ожидаемых приходах что-то меняется, экран перечитывает данные сам (через 1–2 секунды).
+let rtCh=null,rtT=null;
+function rtHit(){clearTimeout(rtT);rtT=setTimeout(function go(){if(!S.isAdmin)return;if(S.busy||document.querySelector('#scrim')||document.querySelector('#root input:focus,#root textarea:focus,#root select:focus')){rtT=setTimeout(go,4000);return}load()},1200)}
+function rtSub(){if(rtCh)return;try{rtCh=sb.channel('arev-cash-admin');['cash_ledger','cash_requests','cash_expected','cash_backfill_req'].forEach(t=>rtCh.on('postgres_changes',{event:'*',schema:'public',table:t},rtHit));rtCh.subscribe()}catch(e){rtCh=null}}
 async function load(){
  const from=new Date(Date.now()-62*864e5).toISOString();const from7=new Date(Date.now()-7*864e5).toISOString();
  const from8=new Date(Date.now()-2*864e5).toISOString();
  // Первая загрузка трека: сначала находим номер первой точки за 2 дня (быстро, по индексу времени) и читаем по номеру.
  // Иначе база на каждую страницу перебирала всю таблицу точек, и вход в админку занимал десятки секунд.
  let trkMin=0;if(!S.trkMax){try{const r0=await sb.from('track_points').select('id').gte('at',from8).order('at').limit(1);if(!r0.error&&r0.data&&r0.data[0])trkMin=r0.data[0].id}catch(e){}}
+ const balP=sb.rpc('cash_balance');   // остаток считает сервер — та же цифра, что у кассира
  const q=await Promise.all([
   sb.from('config').select('*').eq('id',1).maybeSingle(),
   pages(()=>sb.from('staff').select('*').order('created_at')),
@@ -133,7 +138,8 @@ async function load(){
  const ids=S.tickets.map(t=>t.id);S.tphotos={};
  if(ids.length){for(let i=0;i<ids.length;i+=150){const r=await sb.from('ticket_photos').select('*').in('ticket_id',ids.slice(i,i+150));(r.data||[]).forEach(p=>{(S.tphotos[p.ticket_id]=S.tphotos[p.ticket_id]||[]).push({...p,at:ms(p.at)})})}}
  S.cash=(q[18].data||[]).map(x=>({...x,at:ms(x.at),cAt:ms(x.confirmed_at),vAt:ms(x.voided_at)}));S.cashMissing=!!q[18].error;S.reqMissing=!!(q[19]&&q[19].error);S.reqs=S.reqMissing?[]:((q[19]&&q[19].data)||[]).map(x=>({...x,at:ms(x.created_at)}));
- S.loaded=true;render(true);rqLoadMsgs();loadExp();loadTpl();loadBf();if(!S.trkMax&&!S.trkLoading)loadTrack(trkMin,from8);
+ try{const b=await balP;if(!b.error&&b.data!=null)S.cashBalSrv=Number(b.data)}catch(e){}
+ S.loaded=true;render(true);rqLoadMsgs();loadExp();loadTpl();loadBf();rtSub();if(!S.trkMax&&!S.trkLoading)loadTrack(trkMin,from8);
  // раз в день — очистка старых данных по срокам из настроек
  if(LS.get('clean','')!==ymd(Date.now())){LS.set('clean',ymd(Date.now()));ACT.cleanup()}}
 
@@ -767,7 +773,7 @@ function logChanges(x){const c=x.changes;if(!c||typeof c!=='object')return '';if
 /* ---------- касса: выдачи наличных, подтверждение получателем, остаток ---------- */
 const CPUR=()=>{const a=S.cfg&&S.cfg.cash_purposes;return Array.isArray(a)&&a.length?a:['Закупка материалов','Командировка','Топливо','Зарплата / аванс','Прочее']};
 const cashLive=()=>(S.cash||[]).filter(x=>!x.voided_at);
-const cashBal=()=>cashLive().reduce((a,x)=>a+(x.kind==='topup'?x.amount:-x.amount),0);
+const cashBal=()=>typeof S.cashBalSrv==='number'&&!isNaN(S.cashBalSrv)?S.cashBalSrv:cashLive().reduce((a,x)=>a+(x.kind==='topup'?x.amount:-x.amount),0);
 const cashPend=()=>cashLive().filter(x=>x.kind==='issue'&&x.status==='pending');
 const cashLate=()=>cashPend().filter(x=>Date.now()-x.at>(+S.cfg.cash_confirm_hours||24)*36e5);
 const CERR={BAD_AMOUNT:'Неверная сумма',NEED_NOTE:'Впишите причину',NOT_FOUND:'Запись не найдена или уже обработана',CANNOT_VOID:'Эту запись отменить нельзя',NOT_CASHIER:'Нет прав кассира'};
