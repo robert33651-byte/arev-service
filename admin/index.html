@@ -627,6 +627,12 @@ button.rtile{font:inherit;color:inherit;text-align:left;cursor:pointer;transitio
 img.imgbad{outline:2px dashed var(--bad);outline-offset:-2px;min-width:46px;min-height:46px;cursor:pointer;font-size:10px;color:var(--bad)}
 @keyframes jflash{0%{box-shadow:0 0 0 3px var(--sun)}100%{box-shadow:0 0 0 3px transparent}}.jflash{animation:jflash 1.4s ease-out}
 .kpi .kgo{display:none}
+.plgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(340px,1fr));gap:12px}
+.plc{background:var(--surface);border:1px solid var(--line);border-radius:20px;padding:16px;display:flex;flex-direction:column;gap:10px;min-width:0;box-shadow:var(--sh,none)}
+[data-skin="soft"] .plc{border:0}
+.plbtns{display:flex;flex-wrap:wrap;gap:6px}
+.maplink.del{color:var(--bad)!important;border-color:color-mix(in srgb,var(--bad) 40%,var(--line))}.maplink.del:hover{background:var(--bad);color:#fff!important;border-color:var(--bad)}
+@media(max-width:760px){.plgrid{grid-template-columns:1fr}}
 </style>
 </head>
 <body>
