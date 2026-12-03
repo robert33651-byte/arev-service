@@ -14,6 +14,7 @@ import { addToBox, flushBox, boxCount, isNetErr } from './src/outbox';
 import TasksScreen from './src/TasksScreen';
 import RequestsScreen from './src/RequestsScreen';
 import OrdersScreen from './src/OrdersScreen';
+import AppealsScreen from './src/AppealsScreen';
 import { tr, loc, getLang, setLang, loadLang, onLang } from './src/i18n';
 import { startTalk, stopTalk, uploadTalk, requestTalkAi, talkRecording, TALK_MAX_MS, saveTalkPending, loadTalkPending, clearTalkPending } from './src/talk';
 import { registerPush, onTaskNotificationTap, lastTaskTap } from './src/tasks';
@@ -125,7 +126,7 @@ function Auth() {
 
 /* ---------------- основное приложение ---------------- */
 const TAB_TITLE = { home: 'Arev Service', tasks: 'Задачи', day: 'Мой день', history: 'История', profile: 'Профиль' };
-const SUB_TITLE = { order: 'Взял заказ', shift: 'Рабочий день', fuel: 'Заправка', ticket: 'Заказ', purchase: 'Купил за свои', take: 'Со склада', deliver: 'Сдать материал', work: 'Фото работ', talk: 'Разговор с клиентом', cash: 'Касса', req: 'Запрос денег', task: 'Задача', help: 'Как пользоваться', perms: 'Разрешения' };
+const SUB_TITLE = { appeal: 'Директору', order: 'Новый заказ', shift: 'Рабочий день', fuel: 'Заправка', ticket: 'Заказ', purchase: 'Купил за свои', take: 'Со склада', deliver: 'Сдать материал', work: 'Фото работ', talk: 'Разговор с клиентом', cash: 'Касса', req: 'Запрос денег', task: 'Задача', help: 'Как пользоваться', perms: 'Разрешения' };
 
 function Main({ session }) {
   const uid = session.user.id;
@@ -275,6 +276,7 @@ function Main({ session }) {
     else if (view.name === 'cash') body = <CashScreen ctx={ctx} />;
     else if (view.name === 'req') body = <RequestsScreen ctx={ctx} />;
     else if (view.name === 'order') body = <OrdersScreen ctx={ctx} />;
+    else if (view.name === 'appeal') body = <AppealsScreen ctx={ctx} />;
     else if (view.name === 'help') body = <Help ctx={ctx} />;
     else if (view.name === 'talk') body = <TalkScreen ctx={ctx} />;
     else if (view.name === 'perms') body = <Page><PermCard always office={st.staff.kind === 'office'} /><NotifyCard /></Page>;
@@ -540,7 +542,8 @@ function Home({ ctx }) {
       </View>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
         <Action icon="wallet" title={tr('Открыть запрос')} kind="primary" onPress={() => nav('req')} />
-        <Action icon="briefcase" title={tr('Взял заказ')} sub={tr('цена → в ожидаемые приходы')} onPress={() => nav('order')} />
+        <Action icon="chatbubble-ellipses" title={tr('Директору')} sub={tr('проблема или чертёж')} onPress={() => nav('appeal')} />
+        <Action icon="briefcase" title={tr('Новый заказ')} sub={tr('цена, фото, место')} onPress={() => nav('order')} />
         <Action icon="receipt" title={tr('Купил за свои')} sub={tr('чек → вернуть деньги')} onPress={() => nav('purchase')} />
         <Action icon="cash" title={tr('Деньги')} sub={st.cashPend ? tr('подтвердите получение') : st.staff.is_cashier ? tr('касса') : tr('сколько получено')} kind={st.cashPend ? 'primary' : undefined} onPress={() => nav('cash')} />
         {isOff ? null : <Action icon="camera" title={tr('Фото работ')} sub={tr('по желанию')} onPress={() => nav('work')} />}

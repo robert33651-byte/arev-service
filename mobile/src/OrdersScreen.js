@@ -1,13 +1,18 @@
 // «Взял заказ»: работник договорился с клиентом о цене → сумма сразу попадает кассиру и директору в ожидаемые приходы.
 // Работник видит только свои заказы: сумму, сколько уже получено и статус.
+// По желанию — фото и место: сразу при создании или позже, из списка «Мои заказы».
 import React, { useCallback, useEffect, useState } from 'react';
 import { ScrollView, View, Text, Pressable, RefreshControl, Alert } from 'react-native';
 import { supabase, rpc, errText } from './supabase';
 import { C, Btn, Card, H2, Label, Muted, T, Field, Chip } from './ui';
 import { tr, loc } from './i18n';
+import { CameraSheet, uploadPhoto } from './photo';
+import { getFix } from './device';
+import { signedUrls } from './tasks';
+import { Image, Linking } from 'react-native';
 
 const money = (n) => (n == null ? '—' : Math.round(n).toLocaleString('ru-RU') + ' ֏');
-const ERR = { BAD_AMOUNT: 'Неверная сумма', NEED_NOTE: 'Впишите клиента и работу', NO_RATE: 'Курс доллара не задан. Впишите сумму в драмах.', DUPLICATE: 'Такой заказ вы только что уже отправили', NOT_FOUND: 'Заказ не найден', HAS_PAYMENTS: 'По заказу уже получены деньги — убрать его может только кассир или директор' };
+const ERR = { FILE_NOT_FOUND: 'Фото не загрузилось, попробуйте ещё раз', BAD_AMOUNT: 'Неверная сумма', NEED_NOTE: 'Впишите клиента и работу', NO_RATE: 'Курс доллара не задан. Впишите сумму в драмах.', DUPLICATE: 'Такой заказ вы только что уже отправили', NOT_FOUND: 'Заказ не найден', HAS_PAYMENTS: 'По заказу уже получены деньги — убрать его может только кассир или директор' };
 const eText = (e) => { const m = (e && (e.error || e.message)) || ''; for (const k of Object.keys(ERR)) if (m.includes(k)) return tr(ERR[k]); return errText(e); };
 const fmt = (iso) => new Date(iso).toLocaleDateString(loc(), { day: 'numeric', month: 'short' });
 const ST = { open: ['Ожидается оплата', 'warn'], received: ['Оплачено полностью', 'ok'], cancelled: ['Отменён', 'note'] };
@@ -36,9 +41,18 @@ export default function OrdersScreen({ ctx }) {
   const [what, setWhat] = useState('');
   const [busy, setBusy] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
+  const [photoUri, setPhotoUri] = useState(null);   // снимок к новому заказу (ещё не загружен)
+  const [fix, setFix] = useState(null);             // место нового заказа
+  const [cam, setCam] = useState(null);             // 'new' или id заказа, к которому снимаем фото
+  const [geoBusy, setGeoBusy] = useState(null);     // 'new' или id заказа
+  const [urls, setUrls] = useState({});
+  const uid = ctx.uid;
   const refresh = useCallback(async () => {
     const r = await supabase.rpc('exp_my');
-    setRows(r.error ? [] : r.data || []);
+    const list = r.error ? [] : r.data || [];
+    setRows(list);
+    const ph = list.map((x) => x.photo).filter(Boolean);
+    if (ph.length) { try { setUrls(await signedUrls(ph)); } catch (e) {} }
   }, []);
   useEffect(() => { refresh(); }, [refresh]);
   const sum = parseFloat(String(amount).replace(/\s/g, '').replace(',', '.')) || 0;
@@ -51,13 +65,30 @@ export default function OrdersScreen({ ctx }) {
       { text: tr('Отправить'), onPress: async () => {
         setBusy(true);
         try {
-          await rpc('exp_worker_add', { p_amount: sum, p_cur: cur, p_what: what.trim(), p_kind: kind, p_due: null });
-          setAmount(''); setWhat(''); await refresh();
+          const ph = photoUri ? (await uploadPhoto(photoUri, uid, 'order')).path : null;
+          await rpc('exp_worker_add', { p_amount: sum, p_cur: cur, p_what: what.trim(), p_kind: kind, p_due: null, p_photo: ph, p_lat: fix ? fix.lat : null, p_lng: fix ? fix.lng : null });
+          setAmount(''); setWhat(''); setPhotoUri(null); setFix(null); await refresh();
           Alert.alert(tr('Заказ отправлен'), tr('Кассир и директор уже видят его в ожидаемых приходах.'));
         } catch (e) { Alert.alert(tr('Не получилось'), eText(e)); } finally { setBusy(false); }
       } },
     ]);
   };
+  // место: сейчас, где стоит работник
+  const takeGeo = async (target) => {
+    setGeoBusy(target);
+    try {
+      const f = await getFix();
+      if (target === 'new') setFix(f);
+      else { await rpc('exp_worker_update', { p_id: target, p_photo: null, p_lat: f.lat, p_lng: f.lng }); await refresh(); Alert.alert(tr('Место добавлено')); }
+    } catch (e) { Alert.alert(tr('Не получилось'), eText(e)); } finally { setGeoBusy(null); }
+  };
+  const onShot = async (uri) => {
+    const target = cam; setCam(null);
+    if (target === 'new') { setPhotoUri(uri); return; }
+    try { const ph = (await uploadPhoto(uri, uid, 'order')).path; await rpc('exp_worker_update', { p_id: target, p_photo: ph, p_lat: null, p_lng: null }); await refresh(); Alert.alert(tr('Фото добавлено')); }
+    catch (e) { Alert.alert(tr('Не получилось'), eText(e)); }
+  };
+  const openMap = (r) => Linking.openURL('https://www.google.com/maps?q=' + r.lat + ',' + r.lng).catch(() => {});
   const cancel = (r) => Alert.alert(tr('Убрать заказ?'), money(r.amount_total) + ' · ' + r.source, [
     { text: tr('Нет'), style: 'cancel' },
     { text: tr('Убрать'), style: 'destructive', onPress: async () => { try { await rpc('exp_worker_cancel', { p_id: r.id }); await refresh(); } catch (e) { Alert.alert(tr('Не получилось'), eText(e)); } } },
@@ -73,6 +104,13 @@ export default function OrdersScreen({ ctx }) {
         <Field label={tr('Клиент и работа')} value={what} onChangeText={setWhat} maxLength={170} placeholder={tr('Например: Армен, Аван — мойка панелей')} />
         <Label>{tr('Как клиент заплатит')}</Label>
         <Seg value={kind} onChange={setKind} items={[['cash', tr('Наличными')], ['bank', tr('Переводом')]]} />
+        <Label>{tr('По желанию')}</Label>
+        <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>
+          <Btn title={(photoUri ? '✓ ' : '📷 ') + (photoUri ? tr('Фото добавлено') : tr('Добавить фото'))} kind="ghost" onPress={() => setCam('new')} />
+          <Btn title={(fix ? '✓ ' : '📍 ') + (fix ? tr('Место добавлено') : tr('Добавить место'))} kind="ghost" busy={geoBusy === 'new'} onPress={() => takeGeo('new')} />
+        </View>
+        {photoUri ? <Image source={{ uri: photoUri }} style={{ width: '100%', height: 180, borderRadius: 12 }} resizeMode="cover" /> : null}
+        <Muted>{tr('Фото и место можно добавить и позже — в списке «Мои заказы».')}</Muted>
         <Btn title={tr('Отправить заказ')} onPress={send} busy={busy} big />
         <Muted>{tr('Заказ сразу увидят кассир и директор. Когда клиент заплатит, кассир отметит оплату, и здесь изменится статус.')}</Muted>
       </Card>
@@ -86,10 +124,18 @@ export default function OrdersScreen({ ctx }) {
             <T>{r.source}</T>
             <Muted>{fmt(r.created_at)} · {r.kind === 'cash' ? tr('Наличными') : tr('Переводом')}</Muted>
             <Chip kind={got > 0 && r.status === 'open' ? 'info' : s[1]}>{got > 0 && r.status === 'open' ? tr('Получено') + ' ' + money(got) + ' · ' + tr('осталось') + ' ' + money(r.amount) : tr(s[0])}</Chip>
+            {r.photo && urls[r.photo] ? <Image source={{ uri: urls[r.photo] }} style={{ width: '100%', height: 160, borderRadius: 12 }} resizeMode="cover" /> : null}
+            {r.status !== 'cancelled' ? (
+              <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>
+                {r.photo ? null : <Btn title={'📷 ' + tr('Добавить фото')} kind="ghost" onPress={() => setCam(r.id)} />}
+                {r.lat != null ? <Btn title={'📍 ' + tr('Место на карте')} kind="ghost" onPress={() => openMap(r)} /> : <Btn title={'📍 ' + tr('Добавить место')} kind="ghost" busy={geoBusy === r.id} onPress={() => takeGeo(r.id)} />}
+              </View>
+            ) : null}
             {r.status === 'open' && got === 0 ? <Btn title={tr('Убрать заказ')} kind="ghost" onPress={() => cancel(r)} /> : null}
           </Card>
         );
       })}
+      <CameraSheet visible={!!cam} title={tr('Фото к заказу')} onClose={() => setCam(null)} onShot={onShot} />
     </ScrollView>
   );
 }
