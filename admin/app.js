@@ -93,7 +93,7 @@ async function loadTrack(trkMin,from8){S.trkLoading=true;try{const r=await pages
 // Живое обновление: как только в кассе, запросах или ожидаемых приходах что-то меняется, экран перечитывает данные сам (через 1–2 секунды).
 let rtCh=null,rtT=null;
 function rtHit(){clearTimeout(rtT);rtT=setTimeout(function go(){if(!S.isAdmin)return;if(S.busy||document.querySelector('#scrim')||document.querySelector('#root input:focus,#root textarea:focus,#root select:focus')){rtT=setTimeout(go,4000);return}load()},1200)}
-function rtSub(){if(rtCh)return;try{rtCh=sb.channel('arev-cash-admin');['cash_ledger','cash_requests','cash_expected','cash_backfill_req'].forEach(t=>rtCh.on('postgres_changes',{event:'*',schema:'public',table:t},rtHit));rtCh.subscribe()}catch(e){rtCh=null}}
+function rtSub(){if(rtCh)return;try{rtCh=sb.channel('arev-cash-admin');['cash_ledger','cash_requests','cash_expected','cash_backfill_req','appeals'].forEach(t=>rtCh.on('postgres_changes',{event:'*',schema:'public',table:t},rtHit));rtCh.subscribe()}catch(e){rtCh=null}}
 async function load(){
  const from=new Date(Date.now()-62*864e5).toISOString();const from7=new Date(Date.now()-7*864e5).toISOString();
  const from8=new Date(Date.now()-2*864e5).toISOString();
@@ -147,7 +147,7 @@ async function load(){
  if(ids.length){for(let i=0;i<ids.length;i+=150){const r=await sb.from('ticket_photos').select('*').in('ticket_id',ids.slice(i,i+150));(r.data||[]).forEach(p=>{(S.tphotos[p.ticket_id]=S.tphotos[p.ticket_id]||[]).push({...p,at:ms(p.at)})})}}
  S.cash=(q[18].data||[]).map(x=>({...x,at:ms(x.at),cAt:ms(x.confirmed_at),vAt:ms(x.voided_at)}));S.cashMissing=!!q[18].error;S.reqMissing=!!(q[19]&&q[19].error);S.reqs=S.reqMissing?[]:((q[19]&&q[19].data)||[]).map(x=>({...x,at:ms(x.created_at)}));
  try{const b=await balP;if(!b.error&&b.data!=null)S.cashBalSrv=Number(b.data)}catch(e){}
- S.loaded=true;render(true);rqLoadMsgs();loadExp();loadTpl();loadBf();rtSub();if(!S.trkMax&&!S.trkLoading)loadTrack(trkMin,from8);
+ S.loaded=true;render(true);rqLoadMsgs();loadExp();loadAppeals();loadTpl();loadBf();rtSub();if(!S.trkMax&&!S.trkLoading)loadTrack(trkMin,from8);
  // раз в день — очистка старых данных по срокам из настроек
  if(LS.get('clean','')!==ymd(Date.now())){LS.set('clean',ymd(Date.now()));ACT.cleanup()}}
 
@@ -349,9 +349,9 @@ const perSeg=()=>'<div class="seg" style="width:min(100%,360px)">'+PERS.map(x=>'
 const empSel=()=>'<select class="inp" id="f-emp" data-act="emp" style="width:min(100%,260px);padding:9px 12px;font-size:14px"><option value="">Все сотрудники</option>'+approved().map(m=>'<option value="'+h(m.id)+'"'+(S.empF===m.id?' selected':'')+'>'+h(m.name)+'</option>').join('')+'</select>';
 const officeWarn=()=>office()?'':'<div class="flag warn">'+I.alert+'<span>Не задана точка офиса. Откройте «Настройки» и укажите координаты, иначе приход и уход не проверяются.</span><button class="btn primary sm" style="flex:none" data-act="nav" data-v="a-settings">Открыть настройки</button></div>';
 
-const ANAV=[['a-dash','Сводка','chart'],['a-live','Где все сейчас','map'],['a-report','Отчёт','chart'],['a-day','Маршрут дня','route'],['a-tasks','Задачи','check'],['a-photos','Фото работ','camera'],['a-talks','Разговоры','mic'],['a-buys','Закупки','box'],['a-cash','Касса','cash'],['a-req','Запросы денег','cash'],['a-places','Объекты','pin'],['a-fuel','Топливо','fuel'],['a-shifts','Рабочие дни','clock'],['a-staff','Сотрудники','team'],['a-log','Журнал','book'],['a-settings','Настройки','cog']];
+const ANAV=[['a-dash','Сводка','chart'],['a-live','Где все сейчас','map'],['a-report','Отчёт','chart'],['a-day','Маршрут дня','route'],['a-tasks','Задачи','check'],['a-photos','Фото работ','camera'],['a-talks','Разговоры','mic'],['a-buys','Закупки','box'],['a-cash','Касса','cash'],['a-req','Запросы денег','cash'],['a-appeals','Обращения','alert'],['a-places','Объекты','pin'],['a-fuel','Топливо','fuel'],['a-shifts','Рабочие дни','clock'],['a-staff','Сотрудники','team'],['a-log','Журнал','book'],['a-settings','Настройки','cog']];
 function shell(body){const n=S.view.name;const cur={'a-issues':'a-dash','a-emp':'a-staff','a-place':'a-places','a-order':'a-orders','a-new':'a-orders'}[n]||n;
- const cnt={'a-staff':S.staff.filter(m=>m.status==='pending').length,'a-req':(S.reqs||[]).filter(r=>r.status==='forwarded'||r.status==='waiting').length+bfWait().length,'a-orders':S.tickets.filter(t=>t.status==='new').length,'a-dash':todayIssues(),'a-tasks':S.tasks.filter(t=>!t.archived_at&&t.disc_status==='open'&&(t.status==='new'||t.status==='report')).length,'a-buys':S.buys.filter(b=>['bought','partial','delivered'].includes(b.status)&&buyFlags(b).some(f=>f.lv==='bad')||b.status==='delivered').length};
+ const cnt={'a-appeals':apWait().length,'a-staff':S.staff.filter(m=>m.status==='pending').length,'a-req':(S.reqs||[]).filter(r=>r.status==='forwarded'||r.status==='waiting').length+bfWait().length,'a-orders':S.tickets.filter(t=>t.status==='new').length,'a-dash':todayIssues(),'a-tasks':S.tasks.filter(t=>!t.archived_at&&t.disc_status==='open'&&(t.status==='new'||t.status==='report')).length,'a-buys':S.buys.filter(b=>['bought','partial','delivered'].includes(b.status)&&buyFlags(b).some(f=>f.lv==='bad')||b.status==='delivered').length};
  const MN=[['a-dash','Сводка','chart'],['a-req','Запросы','cash'],['a-tasks','Задачи','check','Առաջադր․'],['a-cash','Касса','cash']];const inMN=MN.some(x=>x[0]===cur);
  const title=(ANAV.find(x=>x[0]===cur)||['','Arev Admin'])[1];
  const top='<header class="mtop"><button data-act="nav" data-v="a-dash" aria-label="На главную" style="border:0;background:none;padding:0;display:flex;cursor:pointer"><span class="sunmark" aria-hidden="true"></span></button><b class="grow">'+h(title)+'</b>'+(installable()?'<button class="mtbtn" data-act="install">Установить</button>':'')+'<button class="mtbtn ic" data-act="reload" aria-label="Обновить данные">'+I.refresh+'</button><button class="mtbtn ic" data-act="nav" data-v="a-settings" aria-label="Настройки">'+I.cog+'</button></header>';
@@ -390,6 +390,7 @@ function bossTop(){const all=S.reqs||[];const wait=all.filter(r=>r.status==='for
  let s='<button class="chero'+(bal<0?' neg':'')+'" data-act="nav" data-v="a-cash"><span class="hl">Касса сейчас</span><b class="num">'+money(bal)+'</b><div class="hrow"><div><i>сегодня пришло</i><em>+'+money(tin)+'</em></div><div><i>сегодня выдано</i><em>−'+money(tout)+'</em></div>'+(pend.length?'<div><i>не подтверждено</i><em>'+pend.length+' · '+money(pend.reduce((a,x)=>a+x.amount,0))+'</em></div>':'')+'</div></button>';s+=flowStrip();s+=expTiles();
  s+=bfBlock();
  s+='<div class="qa"><button class="qbtn" data-act="hometask">'+I.check+'<span>Дать задачу</span></button><button class="qbtn" data-act="rqnew">'+I.cash+'<span>Выдать деньги</span></button></div>';
+ s+=apDash();
  if(wait.length)s+='<section class="card hreq"><div class="row between"><h2 style="margin:0">Ждут вашего решения</h2><span class="chip c-bad" data-noi18n>'+wait.length+' · '+money(wait.reduce((a,r)=>a+(+r.amount_asked||0),0))+'</span></div>'+wait.slice(0,3).map(r=>'<button class="hreqrow" data-act="nav" data-v="a-req"><div><b>'+hu(r.requester_name||'—')+'</b><div class="small">'+hu(r.purpose||'')+'</div>'+rqMsgs(r,true)+'</div><div class="hamt">'+rqAmt(r)+'</div></button>').join('')+(wait.length>3?'<button class="btn ghost block" data-act="nav" data-v="a-req">Все запросы</button>':'')+'</section>';
  s+='<div class="hchips"><button data-act="nav" data-v="a-req"><b>'+(nw.length+hold.length)+'</b><span>запросы у кассира</span></button><button data-act="nav" data-v="a-req"><b>'+pay.length+'</b><span>к выдаче</span></button><button data-act="nav" data-v="a-tasks"><b>'+tOpen+'</b><span>задач в работе</span></button><button data-act="nav" data-v="a-tasks" class="'+(tRep?'al':'')+'"><b>'+tRep+'</b><span>ждут приёмки</span></button></div>';
  return s}
@@ -1224,8 +1225,64 @@ async function rqUpload(){const R=S.rqVoice;if(!R||!R.blob)return null;const pat
 function rqClear(){if(S.rqVoice&&S.rqVoice.url)try{URL.revokeObjectURL(S.rqVoice.url)}catch(e){}S.rqVoice=null;rqRec=null}
 const RQERR={BAD_AMOUNT:'Неверная сумма',NEED_PURPOSE:'Впишите, на что деньги',NOT_FOUND:'Запрос не найден',FORBIDDEN:'Нет прав',BAD_DECISION:'Неверное решение',BAD_RECIPIENT:'Сотрудник не подходит',REQ_CLOSED:'Запрос уже закрыт',EMPTY:'Впишите сообщение или запишите голос'};
 const rqErr=e=>RQERR[e&&e.message]||('Ошибка: '+(e&&e.message||e));
+/* ---------- обращения сотрудников к директору ---------- */
+const AP_ST={new:['новое','chip c-bad'],seen:['просмотрено, ждёт решения','chip c-warn'],approved:['одобрено','chip c-ok'],rejected:['отклонено','chip c-bad'],changes:['отправлено на правки','chip c-warn'],noted:['принято к сведению','chip c-ok']};
+const AP_K={problem:'Проблема',approve:'На согласование'};
+const AP_EV={created:'Обращение отправлено',seen:'Директор открыл',approved:'Одобрено',rejected:'Отклонено',changes:'Нужны правки',noted:'Принято к сведению',resubmitted:'Сотрудник прислал исправленное',reminder:'Напоминание'};
+const AP_ERR={EMPTY:'Впишите текст, запишите голос или приложите файл',FORBIDDEN:'Нет прав',NOT_FOUND:'Обращение не найдено',BAD_DECISION:'Неверное решение',FILE_NOT_FOUND:'Файл не загрузился, попробуйте ещё раз'};
+const apErr=e=>AP_ERR[e&&e.message]||('Ошибка: '+(e&&e.message||e));
+const apWait=()=>(S.appeals||[]).filter(a=>a.status==='new'||a.status==='seen');
+async function loadAppeals(){try{const since=new Date(Date.now()-180*864e5).toISOString();
+ const r=await sb.from('appeals').select('*').or('status.in.(new,seen,changes),created_at.gte.'+since).order('created_at',{ascending:false}).limit(500);
+ if(r.error){S.apMissing=true;return}S.apMissing=false;S.appeals=r.data||[];render(true)}catch(e){}}
+function apDash(){const w=apWait();if(!w.length)return '';
+ return '<section class="card hreq"><div class="row between"><h2 style="margin:0">Обращения сотрудников</h2><span class="chip c-bad" data-noi18n>'+w.length+'</span></div>'+w.slice(0,3).map(a=>'<button class="hreqrow" data-act="apgo" data-id="'+h(a.id)+'"><div><b>'+hu(a.staff_name||'—')+'</b> <span class="chip '+(a.kind==='approve'?'c-info':'c-warn')+'">'+AP_K[a.kind]+'</span><div class="small">'+hu(a.body||'вложения')+'</div></div><div class="tiny muted">'+fT(ms(a.created_at))+'</div></button>').join('')+(w.length>3?'<button class="btn ghost block" data-act="nav" data-v="a-appeals">Все обращения</button>':'')+'</section>'}
+function apFile(m){const nm=m.code||'файл';const pdf=/\.pdf$/i.test(nm);
+ return '<button class="btn ghost sm" data-act="apfile" data-path="'+h(m.path)+'" data-v="'+h(nm)+'">📎 <span data-noi18n>'+h(nm)+'</span>'+(pdf?' · PDF':'')+'</button>'}
+function apThread(){const L=S.apLog;if(L==null)return '<div class="small muted">Загрузка…</div>';
+ return L.length?L.map(m=>{const who=m.actor_role==='admin'?'Вы':m.actor_role==='worker'?hu(m.actor_name||'Сотрудник'):'Система';
+  const body=m.kind==='text'?'<div data-noi18n style="white-space:pre-wrap">'+h(m.body||'')+'</div>':m.kind==='photo'?thumb(m.path,'apimg'):m.kind==='file'?apFile(m):m.kind==='voice'?audioEl(m.path):'<span class="muted">'+(AP_EV[m.code]||hu(m.code||''))+'</span>';
+  return '<div class="small" style="padding:6px 0;border-bottom:1px dashed var(--line)"><span class="tiny muted">'+fT(ms(m.at))+' · '+who+'</span>'+body+'</div>'}).join(''):'<div class="small muted">Пусто.</div>'}
+function apCard(a){const open=S.apOpen===a.id;const st=AP_ST[a.status]||[a.status,'chip'];const tk=a.task_id&&(S.tasks||[]).find(t=>t.id===a.task_id);
+ const nk='apn_'+a.id;const live=a.status==='new'||a.status==='seen';
+ const btns=a.kind==='approve'?'<button class="btn primary ok" data-act="apdo" data-id="'+h(a.id)+'" data-v="approved">✓ Одобрить</button><button class="btn ghost" data-act="apdo" data-id="'+h(a.id)+'" data-v="changes">✏️ Нужны правки</button><button class="btn danger" data-act="apdo" data-id="'+h(a.id)+'" data-v="rejected">✕ Отклонить</button>':'<button class="btn primary ok" data-act="apdo" data-id="'+h(a.id)+'" data-v="noted">✓ Принято к сведению</button>';
+ const dec='<div class="rqdec"><input class="inp rqnote" data-f="'+nk+'" maxlength="1000" placeholder="Ваш ответ сотруднику (необязательно)" value="'+h(S.form[nk]||'')+'">'+
+  '<div class="rqtools">'+rqVoiceBox(a.id)+'</div>'+
+  '<div class="rqbtns">'+(live?btns:'')+'<button class="btn ghost" data-act="apsay" data-id="'+h(a.id)+'">💬 Только ответить</button></div></div>';
+ return '<section class="card tight rqcard"><div class="rqhead"><b>'+hu(a.staff_name||'—')+'</b><span class="chip '+(a.kind==='approve'?'c-info':'c-warn')+'">'+AP_K[a.kind]+'</span></div>'+
+  (a.body?'<div class="rqpurp" data-noi18n style="white-space:pre-wrap">'+h(a.body)+'</div>':'')+
+  '<div class="tiny muted">'+fT(ms(a.created_at))+(tk?' · задача: <span data-noi18n>'+h(tk.title)+'</span>':'')+' · <span class="'+st[1]+'">'+st[0]+'</span>'+(a.decided_by&&!live?' · '+hu(a.decided_by):'')+'</div>'+
+  '<div style="margin-top:8px"><button class="btn ghost sm" data-act="apopen" data-id="'+h(a.id)+'">'+(open?'Скрыть':'Открыть: файлы, голосовые, переписка')+'</button></div>'+
+  (open?'<div style="margin-top:8px;border-top:1px solid var(--line);padding-top:4px">'+apThread()+'</div>'+dec:'')+'</section>'}
+const apActions={
+ async apopen(d){if(S.apOpen===d.id&&!d.keep){S.apOpen=null;render(true);return}S.apOpen=d.id;S.apLog=null;render(true);
+  const a=(S.appeals||[]).find(x=>x.id===d.id);
+  if(a&&a.status==='new'){try{await sb.rpc('appeal_seen',{p_id:d.id});a.status='seen'}catch(e){}}
+  const r=await sb.from('appeal_log').select('at,actor_role,actor_name,kind,code,body,path').eq('appeal_id',d.id).order('at').order('id');
+  if(S.apOpen===d.id){S.apLog=r.error?[]:(r.data||[]);render(true)}},
+ async send(id,decision){if(S.busy)return;const a=(S.appeals||[]).find(x=>x.id===id);if(!a)return;const nk='apn_'+id;const note=String(S.form[nk]||'').trim()||null;
+  const hasVoice=S.rqVoice&&S.rqVoice.id===id;
+  if(!decision&&!note&&!hasVoice)return toast('Впишите ответ или запишите голос');
+  if(decision==='rejected'&&await confirmBox('Отклонить?',hu((a.staff_name||'')+': '+(a.body||'')).slice(0,160),'Отклонить')!=='y')return;
+  S.busy=true;try{const vp=hasVoice?await rqUpload():null;
+   const x=decision?await sb.rpc('appeal_decide',{p_id:id,p_decision:decision,p_note:note,p_voice:vp}):await sb.rpc('appeal_say',{p_id:id,p_body:note,p_voice:vp,p_files:[]});
+   if(x.error)throw x.error;if(x.data&&x.data.error)throw new Error(x.data.error);
+   if(hasVoice)rqClear();delete S.form[nk];
+   toast(decision==='approved'?'Одобрено, сотрудник получит уведомление':decision==='rejected'?'Отклонено':decision==='changes'?'Отправлено на правки':decision==='noted'?'Отмечено: принято к сведению':'Ответ отправлен');
+   S.busy=false;await loadAppeals();await apActions.apopen({id,keep:1})}catch(e){S.busy=false;toast(apErr(e))}}};
+function vAppeals(){const f=S.apF||'wait',k=S.apK||'';const all=S.appeals||[];
+ const wait=apWait(),ch=all.filter(a=>a.status==='changes'),done=all.filter(a=>['approved','rejected','noted'].includes(a.status));
+ const base=f==='wait'?wait:f==='changes'?ch:f==='done'?done:all;const lst=k?base.filter(a=>a.kind===k):base;
+ let s=atop('Обращения сотрудников');
+ if(S.apMissing)s+='<div class="flag warn">'+I.alert+'<span>В базе нет таблицы обращений: выполните в Supabase файл migration_appeals.sql.</span></div>';
+ s+='<div class="kgrid">'+kpiFl(wait.length,'ждут вашего решения',wait.length>0,'apf','wait',f==='wait')+kpiFl(ch.length,'отправлены на правки',false,'apf','changes',f==='changes')+kpiFl(done.length,'решены',false,'apf','done',f==='done')+'</div>';
+ s+='<div class="filters">'+[['','Все'],['problem','Проблемы'],['approve','На согласование']].map(x=>'<button class="'+(k===x[0]?'on':'')+'" data-act="apk" data-v="'+x[0]+'">'+x[1]+'</button>').join('')+'</div>';
+ s+=lst.length?lst.map(apCard).join(''):'<div class="empty">'+(f==='wait'?'Новых обращений нет.':'Обращений нет.')+'</div>';
+ s+='<p class="small muted">Сотрудник пишет из приложения: о проблеме или присылает чертёж на согласование. Видите только вы. Пока решение не принято, напоминание приходит раз в 3 часа.</p>';
+ return s}
 
-const VIEWS={'a-req':vReq,'a-cash':vCash,'a-report':vReport,'a-dash':vDash,'a-staff':vStaff,'a-emp':vEmp,'a-shifts':vShifts,'a-fuel':vFuel,'a-orders':vOrders,'a-new':vNew,'a-order':vOrder,'a-buys':vBuys,'a-day':vDay,'a-place':vPlace,'a-live':vLive,'a-log':vLog,'a-tasks':vTasks,'a-places':vPlaces,'a-issues':vIssues,'a-photos':vPhotos,'a-talks':vTalks,'a-settings':vSettings};
+
+const VIEWS={'a-appeals':vAppeals,'a-req':vReq,'a-cash':vCash,'a-report':vReport,'a-dash':vDash,'a-staff':vStaff,'a-emp':vEmp,'a-shifts':vShifts,'a-fuel':vFuel,'a-orders':vOrders,'a-new':vNew,'a-order':vOrder,'a-buys':vBuys,'a-day':vDay,'a-place':vPlace,'a-live':vLive,'a-log':vLog,'a-tasks':vTasks,'a-places':vPlaces,'a-issues':vIssues,'a-photos':vPhotos,'a-talks':vTalks,'a-settings':vSettings};
 function render(keep){const y=window.scrollY;const root=document.getElementById('root');
  if(!CFG.SUPABASE_URL||/ВАШ_ПРОЕКТ/.test(CFG.SUPABASE_URL)){root.innerHTML='<div class="loginwrap"><div class="card"><h2>Админка не настроена</h2><p class="small">Откройте файл config.js и вставьте адрес проекта Supabase и ключ anon public.</p></div></div>';return}
  if(S.boot||S.checking)root.innerHTML='<div class="bootsplash"><div class="bootlogo">Arev</div><div class="bootdot"></div></div>';else if(!S.session)root.innerHTML=vLogin();else if(!S.isAdmin)root.innerHTML=vClaim();else if(!S.loaded)root.innerHTML=shell('<div class="empty">Загрузка…</div>');else{let body;try{body=(VIEWS[S.view.name]||vDash)()}catch(e){console.error(e);body='<div class="card"><h2>Не удалось показать страницу</h2><p class="small">Сообщите разработчику текст ошибки: '+h(String(e&&e.message||e))+'</p></div>'}root.innerHTML=shell(body)}
@@ -1429,6 +1486,13 @@ const ACT={
   const r=await sb.from('config').update(patch).eq('id',1);if(r.error)return toast('Ошибка: '+r.error.message);toast('Настройки сохранены');S.form={};await load()}
 };
 Object.assign(ACT,{
+ apf(d){S.apF=(S.apF||'wait')===d.v?'all':d.v;render(true)},
+ apk(d){S.apK=d.v||'';render(true)},
+ apgo(d){S.apF='wait';S.apOpen=null;go('a-appeals');apActions.apopen(d)},
+ async apfile(d){try{const u=await sb.storage.from('photos').createSignedUrl(d.path,3600,{download:d.v||true});if(u.error)throw u.error;window.open(u.data.signedUrl,'_blank')}catch(e){toast('Не удалось открыть файл')}},
+ async apopen(d){return apActions.apopen(d)},
+ async apdo(d){return apActions.send(d.id,d.v)},
+ async apsay(d){return apActions.send(d.id,null)},
  rqf(d){S.rqF=d.v||'wait';render(true)},
  async rqopen(d){if(S.rqOpen===d.id){S.rqOpen=null;render(true);return}S.rqOpen=d.id;S.rqLog=null;render(true);
   const r=await sb.from('cash_request_log').select('at,actor_role,kind,code,body,path').eq('request_id',d.id).order('at').order('id');const L=r.error?[]:(r.data||[]);S.rqUrls=S.rqUrls||{};
