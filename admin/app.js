@@ -233,9 +233,10 @@ function shiftFlags(sh){const c=S.cfg;const f=[];const s=sh.start,e=sh.end;const
  if(sh.endAt){const sc2=schedOf(sh.endAt);const early=sc2?Math.round((hmToTs(sh.endAt,sc2.e)-sh.endAt)/60000):0;if(sc2&&early>g)f.push({lv:'warn',t:'Ушёл раньше на '+fDur(early*60000)});
   if(e.dist!=null&&e.dist>rad)f.push({lv:'warn',t:'Рабочий день закончен не в офисе: '+fDist(e.dist)+' от офиса (место — на карте маршрута, метка «К»)'});
   if(c.office_wifi&&e.wifi===false)f.push({lv:'warn',t:'При уходе телефон не видел офисный Wi-Fi'});
-  const ok=off?null:odoKm(sh),rk=off?0:routeKm(sh),gk=off?null:shiftGps(sh);if(ok!=null&&ok>rk*1.3+10)f.push({lv:'bad',t:'Пробег за рабочий день '+ok+' км, по заказам '+n1(rk)+' км'});
+  const ok=off?null:odoKm(sh),rk=off?0:routeKm(sh),gk=off?null:shiftGps(sh);/* сравнение с заказами — только если в этот день заказы были: сейчас заказы не ведутся, и без этого условия любой пробег считался серьёзным отклонением */
+  if(rk>0&&ok!=null&&ok>rk*1.3+10)f.push({lv:'bad',t:'Пробег за рабочий день '+ok+' км, по заказам '+n1(rk)+' км'});
   if(ok!=null&&gk!=null&&gk>=1&&ok>gk*1.25+10)f.push({lv:'bad',t:'По одометру '+ok+' км, а по GPS '+n1(gk)+' км'});
-  if(gk!=null&&gk>rk*1.5+15&&!(ok!=null&&ok>rk*1.3+10))f.push({lv:'warn',t:'По GPS '+n1(gk)+' км, по заказам '+n1(rk)+' км'});
+  if(rk>0&&gk!=null&&gk>rk*1.5+15&&!(ok!=null&&ok>rk*1.3+10))f.push({lv:'warn',t:'По GPS '+n1(gk)+' км, по заказам '+n1(rk)+' км'});
   if(!off&&sh.endAt-sh.startAt>3*36e5&&!S.wph.some(w=>w.masterId===sh.masterId&&w.at>=sh.startAt&&w.at<=sh.endAt)&&!Object.values(S.tphotos).some(a=>a.some(p=>p.staff_id===sh.masterId&&p.at>=sh.startAt&&p.at<=sh.endAt)))f.push({lv:'warn',t:'За рабочий день нет фото работ'});
   f.push(...aiOdo(e));
  }else if(dayStart(sh.startAt)<dayStart(Date.now()))f.push({lv:'warn',t:'Рабочий день не закрыт'});
@@ -429,7 +430,7 @@ function shiftRows(list,showName){if(!list.length)return '<div class="empty">Р�
    (ff.length?'<div class="shflags">'+ff.map(f=>'<div class="shflag '+(f.lv==='bad'?'bad':'warn')+'"><span>'+ft(f)+'</span>'+mapBtn(f)+'</div>').join('')+'</div>':'')+(showName?'<span class="shopen">Задачи, проблемы и карточка сотрудника →</span>':'')+'</div>'+
    '<details class="shmore"><summary>Подробнее</summary><div class="shdet">'+
     '<div><i>Одометр утром</i>'+odoB(x.start)+'</div><div><i>Одометр вечером</i>'+(x.end?odoB(x.end):'<b>—</b>')+'</div>'+
-    (off?'':'<div><i>Км по заказам</i><b>'+n1(routeKm(x))+'</b></div><div><i>Км по GPS</i><b>'+(gps!=null?n1(gps):'—')+'</b></div><div><i>Км по одометру</i><b>'+(odo!=null?odo:'—')+'</b></div>')+
+    (off?'':(routeKm(x)>0?'<div><i>Км по заказам</i><b>'+n1(routeKm(x))+'</b></div>':'')+'<div><i>Км по GPS</i><b>'+(gps!=null?n1(gps):'—')+'</b></div><div><i>Км по одометру</i><b>'+(odo!=null?odo:'—')+'</b></div>')+
    '</div></details></div></article>'}).join('')+'</div>'}
 function aiBar(){return '<div class="card tight aibar"><div class="row between wrapx"><div><b>Проверка фото ИИ</b><div class="small muted">ИИ читает пробег на фото одометра и данные чеков, ищет фото экрана вместо реальной панели и сравнивает с тем, что ввёл сотрудник.</div></div><button class="btn dark sm" data-act="ai"'+(S.busy?' disabled':'')+'>'+(S.busy==='ai'?'Проверяю…':'Проверить новые фото')+'</button></div></div>'}
 function vShifts(){const from=perFrom(S.per);const list=S.shifts.filter(x=>x.startAt>=from&&(!S.empF||x.masterId===S.empF)).sort((a,b)=>b.startAt-a.startAt);
