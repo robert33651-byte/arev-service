@@ -258,11 +258,11 @@ function shiftFlags(sh){const c=S.cfg;const f=[];const s=sh.start,e=sh.end;const
  const tk=S.tickets.filter(t=>t.techId===sh.masterId&&t.times.enroute>=sh.startAt&&t.times.enroute<=(sh.endAt||Date.now())).sort((a,b)=>a.times.enroute-b.times.enroute);
  for(let i=1;i<tk.length;i++){const d=tk[i-1].times.done;if(d&&tk[i].times.enroute-d>(+c.max_idle_min||120)*60000)f.push({lv:'warn',t:'Пауза '+fDur(tk[i].times.enroute-d)+' между заказами '+tk[i-1].num+' и '+tk[i].num})}
  const tr=(S.track[sh.masterId]||[]).filter(p=>p.at>=sh.startAt&&p.at<=(sh.endAt||Date.now()));
- longStops(sh).forEach(x=>f.push({lv:x.dur>=90*60000?'bad':'warn',t:'Стоянка '+fDur(x.dur)+' в неизвестном месте ('+fHM(x.at)+'–'+fHM(x.end)+')'+(x.gap?', возможно, пропал сигнал':''),loc:{lat:x.lat,lng:x.lng}}));
-  if(tr.length>=3&&sh.startAt>Date.now()-7*864e5){const ts=tr.map(p=>p.at).sort((a,b)=>a-b);ts.unshift(sh.startAt);ts.push(sh.endAt||Date.now());let tot=0,big=0,b0=0,b1=0;
+ if(!off)longStops(sh).forEach(x=>f.push({lv:x.dur>=90*60000?'bad':'warn',t:'Стоянка '+fDur(x.dur)+' в неизвестном месте ('+fHM(x.at)+'–'+fHM(x.end)+')'+(x.gap?', возможно, пропал сигнал':''),loc:{lat:x.lat,lng:x.lng}}));
+  if(!off&&tr.length>=3&&sh.startAt>Date.now()-7*864e5){const ts=tr.map(p=>p.at).sort((a,b)=>a-b);ts.unshift(sh.startAt);ts.push(sh.endAt||Date.now());let tot=0,big=0,b0=0,b1=0;
    for(let i=1;i<ts.length;i++){const g=ts[i]-ts[i-1];if(g>=25*60000){tot+=g;if(g>big){big=g;b0=ts[i-1];b1=ts[i]}}}
    if(tot)f.push({lv:tot>=60*60000?'bad':'warn',t:'Маршрут не записывался '+fDur(tot)+' ('+fHM(b0)+'–'+fHM(b1)+'): не было связи, GPS или приложение было закрыто'})}
-  if(tr.length>=3&&sh.startAt>Date.now()-7*864e5){const q=tr.slice().sort((a,b)=>a.at-b.at);let sp=0;
+  if(!off&&tr.length>=3&&sh.startAt>Date.now()-7*864e5){const q=tr.slice().sort((a,b)=>a.at-b.at);let sp=0;
    for(let i=1;i<q.length;i++){const g=q[i].at-q[i-1].at;if(g>=5*60000&&g<25*60000&&distM(q[i-1],q[i])>=500)sp+=g}
    if(sp>=30*60000)f.push({lv:'warn',t:'Маршрут писался редко (раз в 5–10 минут) в течение '+fDur(sp)+': слабый интернет или приложение на телефоне было закрыто'})}
   if(!off&&sh.endAt&&sh.endAt-sh.startAt>2*36e5&&tr.length<3&&S.shifts.length)f.push({lv:'warn',t:'Маршрут рабочего дня почти не записан (нет разрешения «всегда» или выключен GPS)'});
@@ -859,10 +859,10 @@ function vPlace(){const x=S.places.find(p=>p.id===S.view.p.id);if(!x)return back
 
 /* ---------- живая карта: где все сейчас ---------- */
 function liveRows(){const t0=dayStart(Date.now());return approved().map(m=>{const sh=S.shifts.find(x=>x.masterId===m.id&&!x.endAt);const p=S.live.find(x=>x.staff_id===m.id);const age=p?Date.now()-p.at:null;
- const st=!sh?'off':!p||age>20*60000?'lost':age>5*60000?'stale':'ok';
+ const st=!sh?'off':isOff(m.id)?'office':!p||age>20*60000?'lost':age>5*60000?'stale':'ok';
  const pl=p?placeOf(m.id,p):null;const km=sh?shiftGps(sh):null;
  return{m,sh,p,age,st,pl,km,flags:sh?shiftFlags(sh).filter(f=>f.lv==='bad'):[]}})}
-const LST={ok:['на связи','c-ok','#2c8a57'],stale:['давно не было точек','c-warn','#b86d06'],lost:['связь потеряна','c-bad','#c23d2c'],off:['не на работе','c-muted','#7c8a85']};
+const LST={ok:['на связи','c-ok','#2c8a57'],stale:['давно не было точек','c-warn','#b86d06'],lost:['связь потеряна','c-bad','#c23d2c'],office:['в офисе (отметка с компьютера)','c-info','#2c67a6'],off:['не на работе','c-muted','#7c8a85']};
 function vLive(){const rows=liveRows();const on=rows.filter(r=>r.sh);const lost=on.filter(r=>r.st==='lost').length;
  let s=atop('Где все сейчас','<span class="muted small">обновляется каждую минуту · '+fHM(Date.now())+'</span>');
  if(S.registryMissing)s+='<div class="flag warn">'+I.alert+'<span>Выполните в Supabase файл migration_registry.sql — без него карта и журнал не работают.</span></div>';
