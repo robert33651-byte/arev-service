@@ -102,6 +102,8 @@ td.n,th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
 .fchip{display:inline-flex;align-items:center;gap:6px;background:var(--surface-2);border:1px solid var(--line);border-radius:999px;padding:2px 4px 2px 10px;font-size:13px}.fchip button.sm{padding:2px 8px;border-radius:999px}.flink{color:var(--pine);text-decoration:none;font-weight:600}.flink:hover{text-decoration:underline}
 .prow{display:flex;gap:14px;align-items:flex-start;padding:12px 0;border-top:1px solid var(--line)}.prow:first-child{border-top:0}.pside{text-align:right;display:flex;flex-direction:column;gap:6px;align-items:flex-end;flex:none;max-width:52%}.pamt{font-size:17px;color:var(--ok)}.phist{margin-top:8px;padding:4px 12px;background:var(--surface-2);border-radius:12px}
 @media (max-width:640px){.prow{flex-direction:column}.pside{align-items:flex-start;text-align:left;max-width:none}.pside .row{justify-content:flex-start!important}}
+.ordbox{margin-top:12px;padding:12px 14px;border:1px dashed var(--line);border-radius:14px;background:var(--surface-2)}.ordh{font-weight:700;margin-bottom:8px}.ordl{margin-top:6px;padding:6px 10px;border-radius:10px;background:var(--ok-soft,#e1f2e8)}
+.ordinl{padding:0 0 12px}
 </style>
 </head>
 <body>
@@ -308,7 +310,7 @@ function bfList(){var L=(S.bf||[]).filter(function(x){return x.status!=='ok'}).s
 function expBlock(){
   if(S.exp==null)return '';var f=S.form;var k=f.xk||'cash';
   var sum=function(t){return S.exp.filter(function(x){return x.kind===t}).reduce(function(m,x){return m+x.amount},0)};
-  var rows=S.exp.map(function(x){return '<tr><td>'+(x.kind==='cash'?'<span class="chip c-ok">Наличными</span>':'<span class="chip">Банк</span>')+'</td><td class="n"><b>'+money(x.amount)+'</b></td><td>'+hu(x.source||'')+(x.staff_id&&x.by_name?'<div class="tiny muted">Заказ работника: '+h(x.by_name)+'</div>':'')+(x.lat!=null?'<div class="tiny"><a href="https://www.google.com/maps?q='+(+x.lat).toFixed(6)+','+(+x.lng).toFixed(6)+'" target="_blank" rel="noopener">📍 Место на карте</a></div>':'')+(x.due?'<div class="tiny muted">'+h(String(x.due).split('-').reverse().join('.'))+'</div>':'')+'</td><td><div class="row" style="gap:6px"><button class="in" data-a="expok" data-id="'+h(x.id)+'">'+(x.kind==='cash'?'↑ Получено, в кассу':'Получено')+'</button><button data-a="expno" data-id="'+h(x.id)+'">Отменить</button></div></td></tr>'}).join('');
+  var rows=S.exp.map(function(x){return '<tr><td>'+(x.kind==='cash'?'<span class="chip c-ok">Наличными</span>':'<span class="chip">Банк</span>')+'</td><td class="n"><b>'+money(x.amount)+'</b></td><td>'+hu(x.source||'')+(x.staff_id?'<div class="tiny muted">'+((x.origin||'worker')==='worker'?'Заказ работника: <span data-noi18n>'+h(x.by_name||pname(x.staff_id))+'</span>':'Принёс работу: <span data-noi18n>'+h(pname(x.staff_id)||'—')+'</span> · записал(а): <span data-noi18n>'+h(x.by_name||'')+'</span>')+'</div>':(x.by_name?'<div class="tiny muted">записал(а): <span data-noi18n>'+h(x.by_name)+'</span></div>':''))+(x.lat!=null?'<div class="tiny"><a href="https://www.google.com/maps?q='+(+x.lat).toFixed(6)+','+(+x.lng).toFixed(6)+'" target="_blank" rel="noopener">📍 Место на карте</a></div>':'')+(x.due?'<div class="tiny muted">'+h(String(x.due).split('-').reverse().join('.'))+'</div>':'')+'</td><td><div class="row" style="gap:6px"><button class="in" data-a="expok" data-id="'+h(x.id)+'">'+(x.kind==='cash'?'↑ Получено, в кассу':'Получено')+'</button><button data-a="expno" data-id="'+h(x.id)+'">Отменить</button></div></td></tr>'}).join('');
   return '<section class="card"><h2>Предстоящие приходы</h2><p class="muted small" style="margin:0 0 10px">Ожидаемые деньги считаются отдельно и в остаток кассы не входят.</p>'+
    '<div class="kpis" style="margin-bottom:12px"><div class="kpi"><span class="muted small">Ожидается наличными</span><b>'+money(sum('cash'))+'</b></div><div class="kpi"><span class="muted small">Ожидается на банк</span><b>'+money(sum('bank'))+'</b></div></div>'+
    (rows?'<div style="overflow:auto"><table><tbody>'+rows+'</tbody></table></div>':'<p class="muted">Ожидаемых приходов нет.</p>')+
@@ -439,7 +441,7 @@ function tasksBlock(){
 }
 
 // ---------- общие кусочки оформления (как в админке) ----------
-function seg(items,cur,act){return '<div class="kseg">'+items.map(function(x){return '<button class="'+(cur===x[0]?'on':'')+'" data-a="'+act+'" data-v="'+x[0]+'">'+x[1]+'</button>'}).join('')+'</div>'}
+function seg(items,cur,act,id){return '<div class="kseg">'+items.map(function(x){return '<button class="'+(cur===x[0]?'on':'')+'" data-a="'+act+'" data-v="'+x[0]+'"'+(id?' data-id="'+id+'"':'')+'>'+x[1]+'</button>'}).join('')+'</div>'}
 function fg(l,x){return '<div class="fgrp"><span class="fglab">'+l+'</span>'+x+'</div>'}
 function dateIn(k){return '<input type="date" data-fl="'+k+'" value="'+h(S.flt[k]||'')+'">'}
 function title(t,act){return '<div class="ktitle"><h1>'+t+'</h1>'+(act||'')+'</div>'}
@@ -501,26 +503,45 @@ function objForm(){var f=S.form,ll=parseLL(f.ol),short=/goo\.gl|maps\.app/i.test
   if(fix)return '<section class="card"><h2>Место для объекта</h2><p style="margin:-4px 0 12px"><b data-noi18n>'+h(fix.name)+'</b></p>'+locField(f,ll,short)+
    '<div class="row" style="margin-top:12px"><button class="p" data-a="objloc"'+(S.busy?' disabled':'')+'>Сохранить место</button><button data-a="objclear">Отмена</button></div></section>';
   var inp=function(k,l,ph,extra){return '<div class="field"'+(extra||'')+'><label for="o-'+k+'">'+l+'</label><input id="o-'+k+'" data-f="'+k+'" maxlength="200" placeholder="'+(ph||'')+'" value="'+h(f[k]||'')+'"></div>'};
-  return '<section class="card"><h2>Новый объект</h2><p class="small muted" style="margin:-4px 0 12px">Объект сразу появится у директора в админке. Когда работник остановится у объекта, на маршруте будет его название, а не «неизвестное место».</p>'+
+  return '<section class="card"><h2>Новый объект / заказ</h2><p class="small muted" style="margin:-4px 0 12px">Объект сразу появится у директора в админке. Если вписать сумму — она сразу станет ожидаемым приходом в кассе и в админке.</p>'+
    '<div class="row" style="align-items:flex-end">'+inp('on','Название объекта','например: Արմեն, Էրեբունի — 10 կՎտ',' style="flex:2;min-width:240px"')+inp('oc','Клиент','имя клиента')+inp('op','Телефон','+374 …')+'</div>'+
    '<div class="row" style="align-items:flex-end;margin-top:10px">'+inp('oa','Адрес','улица, дом',' style="flex:2;min-width:240px"')+'</div>'+
    locField(f,ll,short)+
    '<div class="row" style="margin-top:10px">'+inp('ox','Заметка','как найти, ориентир',' style="flex:1;min-width:240px"')+'</div>'+
-   '<p class="tiny muted" style="margin:10px 0 0">Можно заполнить не всё: место и остальное потом можно добавить.</p>'+
+   ordFields('o')+
+   '<p class="tiny muted" style="margin:10px 0 0">Можно заполнить не всё: место, сумму и остальное потом можно добавить.</p>'+
    '<div class="row" style="margin-top:12px"><button class="p" data-a="objsave"'+(S.busy?' disabled':'')+'>Добавить объект</button>'+(f.on||f.ol||f.oc||f.oa||f.op?'<button data-a="objclear">Очистить</button>':'')+'</div></section>'}
+// заказ: сумма, валюта, как заплатят, кто принёс работу, когда ждём. p — префикс полей формы
+function ordFields(p){var f=S.form,cur=f[p+'cur']||'AMD',kd=f[p+'kd']||'cash';
+  return '<div class="ordbox"><div class="ordh">💰 Заказ — ожидаемая оплата</div><div class="row" style="align-items:flex-end;flex-wrap:wrap">'+
+   '<div class="field" style="min-width:150px"><label for="'+p+'-am">Сумма</label><input id="'+p+'-am" data-f="'+p+'am" inputmode="decimal" placeholder="например 1500000" value="'+h(f[p+'am']||'')+'"></div>'+
+   '<div class="field" style="flex:0 0 auto"><label>Валюта</label>'+seg([['AMD','֏'],['USD','$']],cur,'ordcur',p)+'</div>'+
+   '<div class="field" style="flex:0 0 auto"><label>Как заплатят</label>'+seg([['cash','Наличными'],['bank','Банк']],kd,'ordkd',p)+'</div></div>'+
+   '<div class="row" style="align-items:flex-end;flex-wrap:wrap;margin-top:10px">'+
+   '<div class="field" style="min-width:200px"><label for="'+p+'-st">Кто принёс работу</label><select id="'+p+'-st" data-f="'+p+'st"><option value="">— никто / клиент сам —</option>'+(S.people||[]).map(function(x){return '<option value="'+h(x.id)+'"'+(f[p+'st']===x.id?' selected':'')+'>'+h(x.name)+'</option>'}).join('')+'</select></div>'+
+   '<div class="field" style="min-width:170px"><label for="'+p+'-du">Когда ждём оплату</label><input id="'+p+'-du" type="date" data-f="'+p+'du" value="'+h(f[p+'du']||'')+'"></div></div>'+
+   (cur==='USD'?'<p class="tiny muted" style="margin:8px 0 0">Доллары пересчитаются в драмы по курсу из настроек директора.</p>':'')+'</div>'}
+function pname(id){var x=(S.people||[]).filter(function(p){return p.id===id})[0];return x?x.name:(S.me&&S.me.id===id?S.me.name:'')}
+function ordArgs(p){var f=S.form,raw=String(f[p+'am']||'').replace(/\s/g,'').replace(',','.');var a=raw?parseFloat(raw):null;
+  return {amount:a,args:{p_amount:a,p_cur:f[p+'cur']||'AMD',p_kind:f[p+'kd']||'cash',p_due:f[p+'du']||null,p_staff:f[p+'st']||null,p_device:'web'}}}
+function ordErr(e){return e==='NO_RATE'?'Курс доллара не задан — попросите директора вписать его в настройках или впишите сумму в драмах':e==='BAD_AMOUNT'?'Проверьте сумму':e==='NOT_FOUND'?'Объект не найден':e}
 function locField(f,ll,short){return '<div class="row" style="align-items:flex-end;margin-top:10px"><div class="field" style="flex:3;min-width:260px"><label for="o-ol">Место — ссылка из Google Maps или координаты</label><input id="o-ol" data-f="ol" placeholder="https://www.google.com/maps/…  или  40.1772, 44.5035" value="'+h(f.ol||'')+'"></div>'+
    '<button data-a="objhere"'+(S.busy?' disabled':'')+'>📍 Я сейчас здесь</button></div>'+
    (ll?'<p class="small" style="margin:8px 0 0;color:var(--ok)">✓ Место определено: <span data-noi18n>'+ll.lat.toFixed(6)+', '+ll.lng.toFixed(6)+'</span> · <a href="https://www.google.com/maps?q='+ll.lat.toFixed(6)+','+ll.lng.toFixed(6)+'" target="_blank" rel="noopener">проверить на карте</a></p>':
     f.ol?'<p class="small" style="margin:8px 0 0;color:var(--bad)">'+(short?'Короткая ссылка (maps.app.goo.gl) не подходит: откройте её, в Google Maps нажмите правой кнопкой на точку и скопируйте цифры координат.':'Не удалось найти координаты в этом тексте.')+'</p>':
     '<p class="tiny muted" style="margin:8px 0 0">Как взять координаты: в Google Maps нажмите правой кнопкой на объект → первая строка с цифрами копируется сама. Или откройте место и скопируйте адрес страницы.</p>')}
+// открытые заказы объекта (ожидаемые приходы)
+function objOrders(x){var L=(S.exp||[]).filter(function(e){return e.place_id===x.id});if(!L.length)return '';
+  return '<div class="ordl">'+L.map(function(e){return '<div class="small"><b style="color:var(--ok)">'+money(e.amount)+'</b> <span class="muted">ждём'+(e.kind==='bank'?' на банк':' наличными')+'</span>'+(e.staff_id?' · <span class="muted">принёс:</span> <b data-noi18n>'+h(pname(e.staff_id)||'—')+'</b>':'')+(e.due?' · <span class="muted">срок</span> <span data-noi18n>'+h(String(e.due).split('-').reverse().join('.'))+'</span>':'')+'</div>'}).join('')+'</div>'}
 function objList(){if(S.places==null)return '<section class="card"><p class="muted">Список объектов недоступен.</p></section>';
   var q=String(S.form.oq||'').trim().toLowerCase();var L=S.places.filter(function(x){return !q||[x.name,x.client_name,x.address,x.phone].join(' ').toLowerCase().indexOf(q)>=0});
   var ORG={admin:'директор',cashier:'касса',worker:'работник'};
   var nol=S.places.filter(function(x){return x.lat==null}).length;
   return '<section class="card"><div class="row between"><h2 style="margin:0">Все объекты · <span data-noi18n>'+S.places.length+'</span></h2><input style="max-width:280px" data-f="oq" placeholder="поиск: название, клиент, адрес" value="'+h(S.form.oq||'')+'"></div>'+(nol?'<p class="small" style="margin:8px 0 0;color:var(--warn)">Без места: <span data-noi18n>'+nol+'</span>. Пока место не указано, объект не появится на маршрутах работников.</p>':'')+'<div style="margin-top:6px">'+
    (L.length?L.slice(0,300).map(function(x){return '<div class="lrow" style="grid-template-columns:minmax(0,1fr) auto"><div style="min-width:0"><b data-noi18n>'+h(x.name)+'</b>'+(x.client_name?'<span class="small muted" data-noi18n> · '+h(x.client_name)+'</span>':'')+
-     '<div class="small muted">'+(x.address?'<span data-noi18n>'+h(x.address)+'</span> · ':'')+(x.phone?'<span data-noi18n>'+h(x.phone)+'</span> · ':'')+'добавил(а): '+(x.created_by_name?'<span data-noi18n>'+h(x.created_by_name)+'</span>':(ORG[x.origin]||'директор'))+' · '+fT(ms(x.created_at))+'</div></div>'+
-     (x.lat==null?'<button class="sm" style="white-space:nowrap;border-color:var(--warn);color:var(--warn)" data-a="objfix" data-id="'+h(x.id)+'">📍 Указать место</button>':'<a class="sm" style="white-space:nowrap" href="https://www.google.com/maps?q='+(+x.lat).toFixed(6)+','+(+x.lng).toFixed(6)+'" target="_blank" rel="noopener">📍 На карте</a>')+'</div>'}).join(''):'<p class="muted">Ничего не найдено.</p>')+'</div>'+
+     '<div class="small muted">'+(x.address?'<span data-noi18n>'+h(x.address)+'</span> · ':'')+(x.phone?'<span data-noi18n>'+h(x.phone)+'</span> · ':'')+'добавил(а): '+(x.created_by_name?'<span data-noi18n>'+h(x.created_by_name)+'</span>':(ORG[x.origin]||'директор'))+' · '+fT(ms(x.created_at))+'</div>'+
+     objOrders(x)+'</div>'+
+     '<div class="row" style="flex-direction:column;align-items:flex-end;gap:6px">'+(x.lat==null?'<button class="sm" style="white-space:nowrap;border-color:var(--warn);color:var(--warn)" data-a="objfix" data-id="'+h(x.id)+'">📍 Указать место</button>':'<a class="sm" style="white-space:nowrap" href="https://www.google.com/maps?q='+(+x.lat).toFixed(6)+','+(+x.lng).toFixed(6)+'" target="_blank" rel="noopener">📍 На карте</a>')+(S.oord===x.id?'':'<button class="sm in" style="white-space:nowrap" data-a="ordopen" data-id="'+h(x.id)+'">💰 + Заказ</button>')+'</div></div>'+(S.oord===x.id?'<div class="ordinl">'+'<div style="margin-top:8px">'+ordFields('z')+'<div class="row" style="margin-top:10px"><button class="p" data-a="ordsave" data-id="'+h(x.id)+'"'+(S.busy?' disabled':'')+'>Добавить заказ</button><button data-a="ordopen" data-id="'+h(x.id)+'">Отмена</button></div></div>'+'</div>':'')}).join(''):'<p class="muted">Ничего не найдено.</p>')+'</div>'+
    '<p class="tiny muted" style="margin:10px 0 0">Исправить или удалить объект может директор в админке.</p></section>'}
 // меню: что видит кассир, что — офисный сотрудник
 function menu(){
@@ -682,12 +703,21 @@ var A={
   objsave:function(d){return run(async function(){var f=S.form,ll=parseLL(f.ol);
     // место вписано, но координат в нём нет — не теряем текст: он уйдёт в заметку
     var note=String(f.ox||'').trim();if(!ll&&String(f.ol||'').trim())note=(note?note+'\n':'')+'Место: '+String(f.ol).trim();
-    var args={p_name:f.on||null,p_lat:ll?ll.lat:null,p_lng:ll?ll.lng:null,p_client_name:f.oc||null,p_phone:f.op||null,p_address:f.oa||null,p_note:note||null,p_kind:'client',p_radius:200,p_force:!!(d&&d.force)};
-    var r=await sb.rpc('place_add',args);var x=r.data||{};
-    if(!r.error&&x.error==='NEAR'){if(!confirm((window.tr||String)('Рядом уже есть объект')+' ('+x.dist+' m): «'+x.name+'». '+(window.tr||String)('Всё равно добавить новый?')))return;args.p_force=true;r=await sb.rpc('place_add',args);x=r.data||{}}
+    var oa=ordArgs('o');if(String(f.oam||'').trim()&&!(oa.amount>0))return toast('Проверьте сумму');
+    var args=Object.assign({p_name:f.on||null,p_lat:ll?ll.lat:null,p_lng:ll?ll.lng:null,p_client_name:f.oc||null,p_phone:f.op||null,p_address:f.oa||null,p_note:note||null,p_force:!!(d&&d.force)},oa.amount>0?oa.args:{p_device:'web'});
+    var r=await sb.rpc('obj_add',args);var x=r.data||{};
+    if(!r.error&&x.error==='NEAR'){if(!confirm((window.tr||String)('Рядом уже есть объект')+' ('+x.dist+' m): «'+x.name+'». '+(window.tr||String)('Всё равно добавить новый?')))return;args.p_force=true;r=await sb.rpc('obj_add',args);x=r.data||{}}
     if(r.error)return toast('Ошибка: '+r.error.message);
-    if(x.error)return toast(x.error==='BAD_LOCATION'?'Координаты не похожи на Армению — проверьте, не перепутаны ли цифры':x.error==='EMPTY'?'Форма пустая — впишите хоть что-нибудь об объекте':'Ошибка: '+x.error);
-    ['on','oc','op','oa','ol','ox'].forEach(function(k){delete S.form[k]});toast(x.no_location?'Объект сохранён без места: '+x.name:'Объект добавлен: '+x.name);await load()})},
+    if(x.error)return toast(x.error==='BAD_LOCATION'?'Координаты не похожи на Армению — проверьте, не перепутаны ли цифры':x.error==='EMPTY'?'Форма пустая — впишите хоть что-нибудь об объекте':'Ошибка: '+ordErr(x.error));
+    ['on','oc','op','oa','ol','ox','oam','ocur','okd','ost','odu'].forEach(function(k){delete S.form[k]});
+    if(x.order_error){toast('Объект добавлен, но заказ не записан: '+ordErr(x.order_error));await load();return}
+    toast(x.order?'Объект и заказ добавлены: '+x.name+' — '+money(x.order.amount)+' ждём':x.no_location?'Объект сохранён без места: '+x.name:'Объект добавлен: '+x.name);await load()})},
+  ordcur:function(d){S.form[d.id+'cur']=d.v;render()},
+  ordkd:function(d){S.form[d.id+'kd']=d.v;render()},
+  ordopen:function(d){S.oord=S.oord===d.id?null:d.id;['zam','zcur','zkd','zst','zdu'].forEach(function(k){delete S.form[k]});render()},
+  ordsave:function(d){return run(async function(){var oa=ordArgs('z');if(!(oa.amount>0))return toast('Впишите сумму');
+    var r=await sb.rpc('obj_order_add',Object.assign({p_place:d.id},oa.args));var e=r.error?r.error.message:(r.data&&r.data.error);if(e)return toast('Ошибка: '+ordErr(e));
+    S.oord=null;['zam','zcur','zkd','zst','zdu'].forEach(function(k){delete S.form[k]});toast('Заказ добавлен: '+money(r.data.amount)+' ждём');await load()})},
   nav:function(d){S.view=d.v;S.panel=null;render();window.scrollTo(0,0)},
   panel:function(d){S.step=null;S.panel=S.panel===d.v?null:d.v;render()},
   per:function(d){S.flt.per=d.v;render()},
