@@ -152,7 +152,7 @@ async function load(){
     sb.from('cash_requests').select('*').order('created_at',{ascending:false}).limit(500),
     sb.from('cash_expected').select('*').eq('status','open').order('created_at',{ascending:true}).limit(300),
     sb.from('cash_backfill_req').select('*').order('created_at',{ascending:false}).limit(60),
-    sb.from('places').select('id,name,kind,lat,lng,client_name,phone,address,note,created_by_name,origin,created_at').eq('active',true).order('created_at',{ascending:false}).limit(1000)
+    sb.from('places').select('id,name,kind,lat,lng,client_name,phone,address,note,created_by_name,origin,created_at').or('active.eq.true,lat.is.null').order('created_at',{ascending:false}).limit(1000)
   ]);
   S.places=q[8]&&!q[8].error?(q[8].data||[]):null;
   S.bf=q[7]&&!q[7].error?(q[7].data||[]):[];
@@ -458,24 +458,30 @@ function recent(){
 function parseLL(v){v=String(v||'').trim();if(!v)return null;var m=v.match(/!3d(-?\d+\.\d+)!4d(-?\d+\.\d+)/)||v.match(/@(-?\d+\.\d+),\s*(-?\d+\.\d+)/)||v.match(/[?&](?:q|query|ll|destination)=(-?\d+\.\d+)(?:,|%2C)\s*(-?\d+\.\d+)/i)||v.match(/(-?\d{1,2}[.,]\d{3,})\s*[,; ]\s*(-?\d{1,3}[.,]\d{3,})/);
   if(!m)return null;var a=parseFloat(m[1].replace(',','.')),b=parseFloat(m[2].replace(',','.'));if(!isFinite(a)||!isFinite(b))return null;return {lat:a,lng:b}}
 function objForm(){var f=S.form,ll=parseLL(f.ol),short=/goo\.gl|maps\.app/i.test(f.ol||'');
+  var fix=f.oid&&S.places?S.places.filter(function(x){return x.id===f.oid})[0]:null;
+  if(fix)return '<section class="card"><h2>Место для объекта</h2><p style="margin:-4px 0 12px"><b data-noi18n>'+h(fix.name)+'</b></p>'+locField(f,ll,short)+
+   '<div class="row" style="margin-top:12px"><button class="p" data-a="objloc"'+(S.busy?' disabled':'')+'>Сохранить место</button><button data-a="objclear">Отмена</button></div></section>';
   var inp=function(k,l,ph,extra){return '<div class="field"'+(extra||'')+'><label for="o-'+k+'">'+l+'</label><input id="o-'+k+'" data-f="'+k+'" maxlength="200" placeholder="'+(ph||'')+'" value="'+h(f[k]||'')+'"></div>'};
   return '<section class="card"><h2>Новый объект</h2><p class="small muted" style="margin:-4px 0 12px">Объект сразу появится у директора в админке. Когда работник остановится у объекта, на маршруте будет его название, а не «неизвестное место».</p>'+
-   '<div class="row" style="align-items:flex-end">'+inp('on','Название объекта *','например: Արմեն, Էրեբունի — 10 կՎտ',' style="flex:2;min-width:240px"')+inp('oc','Клиент','имя клиента')+inp('op','Телефон','+374 …')+'</div>'+
+   '<div class="row" style="align-items:flex-end">'+inp('on','Название объекта','например: Արմեն, Էրեբունի — 10 կՎտ',' style="flex:2;min-width:240px"')+inp('oc','Клиент','имя клиента')+inp('op','Телефон','+374 …')+'</div>'+
    '<div class="row" style="align-items:flex-end;margin-top:10px">'+inp('oa','Адрес','улица, дом',' style="flex:2;min-width:240px"')+'</div>'+
-   '<div class="row" style="align-items:flex-end;margin-top:10px"><div class="field" style="flex:3;min-width:260px"><label for="o-ol">Место * — ссылка из Google Maps или координаты</label><input id="o-ol" data-f="ol" placeholder="https://www.google.com/maps/…  или  40.1772, 44.5035" value="'+h(f.ol||'')+'"></div>'+
+   locField(f,ll,short)+
+   '<div class="row" style="margin-top:10px">'+inp('ox','Заметка','как найти, ориентир',' style="flex:1;min-width:240px"')+'</div>'+
+   '<p class="tiny muted" style="margin:10px 0 0">Можно заполнить не всё: место и остальное потом можно добавить.</p>'+
+   '<div class="row" style="margin-top:12px"><button class="p" data-a="objsave"'+(S.busy?' disabled':'')+'>Добавить объект</button>'+(f.on||f.ol||f.oc||f.oa||f.op?'<button data-a="objclear">Очистить</button>':'')+'</div></section>'}
+function locField(f,ll,short){return '<div class="row" style="align-items:flex-end;margin-top:10px"><div class="field" style="flex:3;min-width:260px"><label for="o-ol">Место — ссылка из Google Maps или координаты</label><input id="o-ol" data-f="ol" placeholder="https://www.google.com/maps/…  или  40.1772, 44.5035" value="'+h(f.ol||'')+'"></div>'+
    '<button data-a="objhere"'+(S.busy?' disabled':'')+'>📍 Я сейчас здесь</button></div>'+
    (ll?'<p class="small" style="margin:8px 0 0;color:var(--ok)">✓ Место определено: <span data-noi18n>'+ll.lat.toFixed(6)+', '+ll.lng.toFixed(6)+'</span> · <a href="https://www.google.com/maps?q='+ll.lat.toFixed(6)+','+ll.lng.toFixed(6)+'" target="_blank" rel="noopener">проверить на карте</a></p>':
     f.ol?'<p class="small" style="margin:8px 0 0;color:var(--bad)">'+(short?'Короткая ссылка (maps.app.goo.gl) не подходит: откройте её, в Google Maps нажмите правой кнопкой на точку и скопируйте цифры координат.':'Не удалось найти координаты в этом тексте.')+'</p>':
-    '<p class="tiny muted" style="margin:8px 0 0">Как взять координаты: в Google Maps нажмите правой кнопкой на объект → первая строка с цифрами копируется сама. Или откройте место и скопируйте адрес страницы.</p>')+
-   '<div class="row" style="margin-top:10px">'+inp('ox','Заметка','как найти, ориентир',' style="flex:1;min-width:240px"')+'</div>'+
-   '<div class="row" style="margin-top:12px"><button class="p" data-a="objsave"'+(S.busy?' disabled':'')+'>Добавить объект</button>'+(f.on||f.ol?'<button data-a="objclear">Очистить</button>':'')+'</div></section>'}
+    '<p class="tiny muted" style="margin:8px 0 0">Как взять координаты: в Google Maps нажмите правой кнопкой на объект → первая строка с цифрами копируется сама. Или откройте место и скопируйте адрес страницы.</p>')}
 function objList(){if(S.places==null)return '<section class="card"><p class="muted">Список объектов недоступен.</p></section>';
   var q=String(S.form.oq||'').trim().toLowerCase();var L=S.places.filter(function(x){return !q||[x.name,x.client_name,x.address,x.phone].join(' ').toLowerCase().indexOf(q)>=0});
   var ORG={admin:'директор',cashier:'касса',worker:'работник'};
-  return '<section class="card"><div class="row between"><h2 style="margin:0">Все объекты · <span data-noi18n>'+S.places.length+'</span></h2><input style="max-width:280px" data-f="oq" placeholder="поиск: название, клиент, адрес" value="'+h(S.form.oq||'')+'"></div><div style="margin-top:6px">'+
+  var nol=S.places.filter(function(x){return x.lat==null}).length;
+  return '<section class="card"><div class="row between"><h2 style="margin:0">Все объекты · <span data-noi18n>'+S.places.length+'</span></h2><input style="max-width:280px" data-f="oq" placeholder="поиск: название, клиент, адрес" value="'+h(S.form.oq||'')+'"></div>'+(nol?'<p class="small" style="margin:8px 0 0;color:var(--warn)">Без места: <span data-noi18n>'+nol+'</span>. Пока место не указано, объект не появится на маршрутах работников.</p>':'')+'<div style="margin-top:6px">'+
    (L.length?L.slice(0,300).map(function(x){return '<div class="lrow" style="grid-template-columns:minmax(0,1fr) auto"><div style="min-width:0"><b data-noi18n>'+h(x.name)+'</b>'+(x.client_name?'<span class="small muted" data-noi18n> · '+h(x.client_name)+'</span>':'')+
      '<div class="small muted">'+(x.address?'<span data-noi18n>'+h(x.address)+'</span> · ':'')+(x.phone?'<span data-noi18n>'+h(x.phone)+'</span> · ':'')+'добавил(а): '+(x.created_by_name?'<span data-noi18n>'+h(x.created_by_name)+'</span>':(ORG[x.origin]||'директор'))+' · '+fT(ms(x.created_at))+'</div></div>'+
-     '<a class="sm" style="white-space:nowrap" href="https://www.google.com/maps?q='+(+x.lat).toFixed(6)+','+(+x.lng).toFixed(6)+'" target="_blank" rel="noopener">📍 На карте</a></div>'}).join(''):'<p class="muted">Ничего не найдено.</p>')+'</div>'+
+     (x.lat==null?'<button class="sm" style="white-space:nowrap;border-color:var(--warn);color:var(--warn)" data-a="objfix" data-id="'+h(x.id)+'">📍 Указать место</button>':'<a class="sm" style="white-space:nowrap" href="https://www.google.com/maps?q='+(+x.lat).toFixed(6)+','+(+x.lng).toFixed(6)+'" target="_blank" rel="noopener">📍 На карте</a>')+'</div>'}).join(''):'<p class="muted">Ничего не найдено.</p>')+'</div>'+
    '<p class="tiny muted" style="margin:10px 0 0">Исправить или удалить объект может директор в админке.</p></section>'}
 // меню: что видит кассир, что — офисный сотрудник
 function menu(){
@@ -614,17 +620,24 @@ var A={
     S.form.tsay='';S.tfile=null;toast('Отправлено');await loadLog(d.id)})},
   taskdoneopen:function(d){S.doneId=d.id;S.form.tdn='';render()},
   tab:function(d){S.view=d.v;render();window.scrollTo(0,0)},
-  objclear:function(){['on','oc','op','oa','ol','ox'].forEach(function(k){delete S.form[k]});render()},
+  objclear:function(){['on','oc','op','oa','ol','ox','oid'].forEach(function(k){delete S.form[k]});render()},
+  objfix:function(d){S.form.oid=d.id;delete S.form.ol;render();window.scrollTo(0,0)},
+  objloc:function(){return run(async function(){var f=S.form,ll=parseLL(f.ol);if(!ll)return toast('Укажите место: ссылку Google Maps, координаты или «Я сейчас здесь»');
+    var r=await sb.rpc('place_set_location',{p_id:f.oid,p_lat:ll.lat,p_lng:ll.lng});var x=r.data||{};if(r.error)return toast('Ошибка: '+r.error.message);
+    if(x.error)return toast(x.error==='BAD_LOCATION'?'Координаты не похожи на Армению — проверьте, не перепутаны ли цифры':'Ошибка: '+x.error);
+    delete f.oid;delete f.ol;toast('Место сохранено');await load()})},
   objhere:function(){if(!navigator.geolocation)return toast('Браузер не умеет определять место');S.busy=true;render();
     navigator.geolocation.getCurrentPosition(function(p){S.busy=false;S.form.ol=p.coords.latitude.toFixed(6)+', '+p.coords.longitude.toFixed(6);if(p.coords.accuracy>150)toast('Место определено неточно (±'+Math.round(p.coords.accuracy)+' м). Лучше вставить координаты из Google Maps.');render()},
       function(){S.busy=false;toast('Не удалось определить место: разрешите доступ к местоположению в браузере');render()},{enableHighAccuracy:true,timeout:15000,maximumAge:0})},
-  objsave:function(d){return run(async function(){var f=S.form,ll=parseLL(f.ol);if(!String(f.on||'').trim())return toast('Впишите название объекта');if(!ll)return toast('Укажите место: ссылку Google Maps, координаты или «Я сейчас здесь»');
-    var args={p_name:f.on,p_lat:ll.lat,p_lng:ll.lng,p_client_name:f.oc||null,p_phone:f.op||null,p_address:f.oa||null,p_note:f.ox||null,p_kind:'client',p_radius:200,p_force:!!(d&&d.force)};
+  objsave:function(d){return run(async function(){var f=S.form,ll=parseLL(f.ol);
+    // место вписано, но координат в нём нет — не теряем текст: он уйдёт в заметку
+    var note=String(f.ox||'').trim();if(!ll&&String(f.ol||'').trim())note=(note?note+'\n':'')+'Место: '+String(f.ol).trim();
+    var args={p_name:f.on||null,p_lat:ll?ll.lat:null,p_lng:ll?ll.lng:null,p_client_name:f.oc||null,p_phone:f.op||null,p_address:f.oa||null,p_note:note||null,p_kind:'client',p_radius:200,p_force:!!(d&&d.force)};
     var r=await sb.rpc('place_add',args);var x=r.data||{};
-    if(!r.error&&x.error==='NEAR'){if(!confirm('Рядом ('+x.dist+' м) уже есть объект «'+x.name+'». Всё равно добавить новый?'))return;args.p_force=true;r=await sb.rpc('place_add',args);x=r.data||{}}
+    if(!r.error&&x.error==='NEAR'){if(!confirm((window.tr||String)('Рядом уже есть объект')+' ('+x.dist+' m): «'+x.name+'». '+(window.tr||String)('Всё равно добавить новый?')))return;args.p_force=true;r=await sb.rpc('place_add',args);x=r.data||{}}
     if(r.error)return toast('Ошибка: '+r.error.message);
-    if(x.error)return toast(x.error==='BAD_LOCATION'?'Координаты не похожи на Армению — проверьте, не перепутаны ли цифры':x.error==='NEED_NAME'?'Впишите название объекта':'Ошибка: '+x.error);
-    ['on','oc','op','oa','ol','ox'].forEach(function(k){delete S.form[k]});toast('Объект добавлен: '+x.name);await load()})},
+    if(x.error)return toast(x.error==='BAD_LOCATION'?'Координаты не похожи на Армению — проверьте, не перепутаны ли цифры':x.error==='EMPTY'?'Форма пустая — впишите хоть что-нибудь об объекте':'Ошибка: '+x.error);
+    ['on','oc','op','oa','ol','ox'].forEach(function(k){delete S.form[k]});toast(x.no_location?'Объект сохранён без места: '+x.name:'Объект добавлен: '+x.name);await load()})},
   nav:function(d){S.view=d.v;S.panel=null;render();window.scrollTo(0,0)},
   panel:function(d){S.step=null;S.panel=S.panel===d.v?null:d.v;render()},
   per:function(d){S.flt.per=d.v;render()},
