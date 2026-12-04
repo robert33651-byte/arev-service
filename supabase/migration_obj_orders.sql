@@ -1,12 +1,16 @@
 -- Объект = заказ (наш CRM): кассир регистрирует объект с суммой и тем, кто принёс работу →
 -- сразу ожидаемый приход в кассе и в админке. Заказ можно добавить и к уже существующему объекту.
--- Когда деньги приходят, приход в кассу записывается с партнёром = клиент объекта.
+-- Объект — это клиент, которому ставим станцию. Партнёры (покупатели) сюда не относятся.
 -- Можно запускать повторно.
 alter table public.cash_expected add column if not exists place_id uuid references public.places(id) on delete set null;
 alter table public.cash_expected add column if not exists partner text;
 alter table public.cash_expected add column if not exists origin text;     -- worker | cashier | admin
 update public.cash_expected set origin = case when staff_id is not null then 'worker' else 'cashier' end where origin is null;
 create index if not exists cash_expected_place on public.cash_expected(place_id);
+-- способ оплаты может быть ещё не известен: «банк или наличными»
+alter table public.cash_expected drop constraint if exists cash_expected_kind_check;
+alter table public.cash_expected add constraint cash_expected_kind_check check (kind in ('cash','bank','any'));
+update public.cash_expected set partner = null where partner is not null and place_id is not null;
 
 -- заказ (ожидаемая сумма) к объекту: кассир или директор
 create or replace function public.obj_order_add(p_place uuid, p_amount numeric, p_cur text default 'AMD', p_kind text default 'cash',
@@ -23,7 +27,7 @@ begin
   end if;
   select * into pl from public.places where id = p_place;
   if pl.id is null then return jsonb_build_object('error', 'NOT_FOUND'); end if;
-  if coalesce(p_kind, 'cash') not in ('cash','bank') then return jsonb_build_object('error', 'BAD_KIND'); end if;
+  if coalesce(p_kind, 'any') not in ('cash','bank','any') then return jsonb_build_object('error', 'BAD_KIND'); end if;
   if p_amount is null or p_amount <= 0 then return jsonb_build_object('error', 'BAD_AMOUNT'); end if;
   if p_staff is not null and not exists(select 1 from public.staff where id = p_staff) then return jsonb_build_object('error', 'BAD_STAFF'); end if;
   src := left(pl.name || coalesce(' · ' || nullif(trim(coalesce(p_what, '')), ''), ''), 170);
@@ -36,8 +40,8 @@ begin
   end if;
   if amt <= 0 or amt > 100000000 then return jsonb_build_object('error', 'BAD_AMOUNT'); end if;
   insert into public.cash_expected(kind, amount, amount_total, source, due, by_name, staff_id, lat, lng, place_id, partner, origin)
-  values (coalesce(p_kind, 'cash'), amt, amt, src, p_due, who, p_staff, pl.lat, pl.lng, pl.id,
-          coalesce(pl.client_name, pl.name), case when adm then 'admin' else 'cashier' end)
+  values (coalesce(p_kind, 'any'), amt, amt, src, p_due, who, p_staff, pl.lat, pl.lng, pl.id,
+          null, case when adm then 'admin' else 'cashier' end)
   returning * into x;
   return to_jsonb(x);
 end $$;
@@ -96,7 +100,7 @@ begin
   return jsonb_build_object('ok', true);
 end $$;
 
--- деньги по заказу пришли → приход в кассу с партнёром (клиент объекта)
+-- закрытие ожидаемого прихода целиком (старый способ; оплаты по частям — exp_pay в migration_obj_pay.sql)
 create or replace function public.exp_close(p_id uuid, p_received boolean, p_device text default null, p_amount int default null)
 returns jsonb language plpgsql security definer set search_path = public as $$
 declare s public.staff; e text; who text; x public.cash_expected; res jsonb; part int;
@@ -113,7 +117,7 @@ begin
   part := coalesce(p_amount, x.amount);
   if p_received and (part <= 0 or part > x.amount) then return jsonb_build_object('error', 'BAD_AMOUNT'); end if;
   if p_received and x.kind = 'cash' then
-    res := public.cash_topup(part, 'Ожидаемый приход: ' || x.source || case when part < x.amount then ' (часть)' else '' end, p_device, x.partner, null);
+    res := public.cash_topup(part, 'Ожидаемый приход: ' || x.source || case when part < x.amount then ' (часть)' else '' end, p_device);
     if res ? 'error' then return res; end if;
   end if;
   if p_received then
