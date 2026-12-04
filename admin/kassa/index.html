@@ -98,6 +98,7 @@ td.n,th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
  .lrow{grid-template-columns:minmax(0,1fr) auto}.lrow .when{grid-column:1/-1;font-size:12px}
 }
 @media (prefers-color-scheme:dark){.ktop,.kbot{background:#0a2420}}
+.fuelq{background:var(--sun-soft,#fdf1d8);border:1px solid #f0d49a;border-radius:14px;padding:12px 14px;margin:0 0 12px}.fuelq button.sm{padding:6px 12px;font-size:13px}
 </style>
 </head>
 <body>
@@ -115,6 +116,7 @@ var DOMAIN='staff.arevservice.app';
 var S={sess:null,me:null,cash:[],people:[],bal:null,purposes:[],hours:24,form:{},busy:false,flt:{who:'',per:'today',st:'',from:'',to:''},view:null,lper:'week',panel:null,step:null,dispute:null,voidId:null,loaded:false,err:'',shifts:null,pin:null,tasks:null,last:Date.now()};
 var $=function(s){return document.querySelector(s)};
 var h=function(x){return String(x==null?'':x).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})};
+var FUEL_RE=/топлив|бензин|заправ|газ|дизел|пропан|метан|վառել|բենզ|լիցք|գազ|դիզել|պրոպան|մեթան|benzin|gaz|fuel/i;   // слова, по которым выдача считается деньгами на топливо (так же в админке)
 var NOAPP=[['__office','Офис'],['__boss','Директор'],['__labor','Рабочие (подённая работа)'],['__machine','Машины и механизмы'],['__crew','Строительная бригада']];   // получатели без приложения: подтверждения от них нет
 var SRV_X=['Директор','Рабочие (подённая работа)','Машины и механизмы','Строительная бригада','Офис','По запросу','Пополнение кассы','Приход (внёс кассир)','Куплено за свои','Куплено за свои, возврат через кассу','Тестовая корректировка остатка','Внесено задним числом','Начальный остаток','Закупка материалов','Командировка','Топливо','Заправка','Зарплата / аванс','Прочее','Инструмент'],SRV_P=['Начальный остаток на ','Возврат за покупку: ','Доп. задача: ','К запросу: ','Ожидаемый приход: '];
 var srvT=function(s){if(window.ARLANG!=='hy'||s==null)return s;s=String(s);var D=window.HY_DICT||{};if(SRV_X.indexOf(s)>=0&&D[s])return D[s];for(var i=0;i<SRV_P.length;i++){var p=SRV_P[i];if(s.indexOf(p)===0&&D[p])return D[p]+s.slice(p.length)}return s};
@@ -195,7 +197,7 @@ function recvBlock(){
 function issueForm(){
   var f=S.form;
   if(S.step){var p=S.step.staff?(S.people.find(function(x){return x.id===S.step.staff})||{}):{name:S.step.catName||(S.step.boss?'Директор':'Офис')};
-    return '<section class="card"><h2>Проверьте выдачу</h2><p class="muted small" style="margin:0 0 8px">Выдача уйдёт директору на подтверждение.</p><p style="font-size:18px;margin:0 0 6px"><b>'+money(S.step.amount)+'</b> → '+hu(p.name||'')+'</p><p class="muted" style="margin:0 0 12px">'+hu(puT(S.step.purpose))+(S.step.note?' · '+S.step.note:'')+'</p><div class="row"><button class="out" data-a="issueok"'+(S.busy?' disabled':'')+'>Отправить директору</button><button data-a="issueback">Изменить</button></div></section>'}
+    return '<section class="card"><h2>Проверьте выдачу</h2><p class="muted small" style="margin:0 0 8px">Выдача уйдёт директору на подтверждение.</p><p style="font-size:18px;margin:0 0 6px"><b>'+money(S.step.amount)+'</b> → '+hu(p.name||'')+'</p><p class="muted" style="margin:0 0 12px">'+hu(puT(S.step.purpose))+(S.step.note?' · '+S.step.note:'')+'</p>'+(!S.step.staff&&FUEL_RE.test(S.step.purpose)?'<div class="fuelq"><b>Похоже, это деньги на топливо.</b><div class="small">Чтобы они засчитались сотруднику в расчёте топлива, выберите, кому выданы:</div><div class="row" style="margin-top:8px;flex-wrap:wrap;gap:6px">'+S.people.map(function(x){return '<button class="sm" data-a="fuelwho" data-id="'+h(x.id)+'" data-noi18n>'+h(x.name)+'</button>'}).join('')+'</div><div class="tiny muted" style="margin-top:6px">Если это не топливо сотрудника, просто нажмите «Отправить директору».</div></div>':'')+'<div class="row"><button class="out" data-a="issueok"'+(S.busy?' disabled':'')+'>Отправить директору</button><button data-a="issueback">Изменить</button></div></section>'}
   return '<section class="card"><h2 class="hh"><span class="hic o"><img src="../icons/cash-out.png" alt=""></span><span>Расход из кассы</span></h2><p class="muted small" style="margin:0 0 10px">Любая выдача сначала подтверждается директором. После одобрения она появится выше в блоке «К выдаче».</p><div class="row" style="align-items:flex-end">'+
    '<div class="field"><label for="i-s">Кому</label><select id="i-s" data-f="is"><option value="">— выберите —</option>'+NOAPP.map(function(c){return '<option value="'+c[0]+'"'+(f.is===c[0]?' selected':'')+'>'+c[1]+'</option>'}).join('')+S.people.map(function(x){return '<option value="'+h(x.id)+'"'+(f.is===x.id?' selected':'')+'>'+h(x.name)+'</option>'}).join('')+'</select></div>'+
    '<div class="field"><label for="i-a">Сумма, ֏</label><input id="i-a" data-f="ia" inputmode="numeric" placeholder="50000" value="'+h(f.ia||'')+'"></div>'+
@@ -698,6 +700,7 @@ var A={
   expno:function(d){return run(async function(){if(!confirm(puT('Убрать этот ожидаемый приход?')))return;
     var r=await sb.rpc('exp_close',{p_id:d.id,p_received:false,p_device:'web'});var e=errOf(r);if(e)return toast(e);await load()})},
   issueback:function(){S.step=null;render()},
+  fuelwho:function(d){if(!S.step)return;S.step.staff=d.id;S.step.boss=false;S.step.cat=null;S.step.catName=null;S.form.is=d.id;render()},
   issueok:function(){return run(async function(){var st=S.step;var r=await sb.rpc('req_cashier_create',{p_staff:st.staff,p_amount:st.amount,p_purpose:st.purpose,p_note:st.note||null,p_device:'web',p_boss:!!st.boss,p_cat:st.cat||null});var e=errOf(r);if(e)return toast(e);
     S.step=null;S.panel=null;S.form.ia='';S.form.is='';S.form.ip='';S.form.in='';toast('Отправлено директору. Выдать можно после его одобрения.');await load()})},
   voidopen:function(d){S.voidId=d.id;S.form.vr='';render()},
