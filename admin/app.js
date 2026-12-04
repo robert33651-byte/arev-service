@@ -700,7 +700,8 @@ function initDayMap(){const el=document.getElementById('daymap');if(S.map){try{S
 function vPhotos(){const from=perFrom(S.per);const list=S.wph.filter(w=>w.at>=from&&(!S.empF||w.masterId===S.empF)).sort((a,b)=>b.at-a.at);
  const g={};list.forEach(w=>{const k=w.masterId+'|'+dayStart(w.at)+'|'+String(w.object||'').trim().toLowerCase();(g[k]=g[k]||[]).push(w)});
  const groups=Object.values(g).sort((a,b)=>b[0].at-a[0].at);
- const shs=S.shifts.filter(x=>x.startAt>=from&&x.endAt&&(!S.empF||x.masterId===S.empF)&&x.endAt-x.startAt>3*36e5);const empty=shs.filter(sh=>!S.wph.some(w=>w.masterId===sh.masterId&&w.at>=sh.startAt&&w.at<=sh.endAt));
+ // офисные фото работ не делают — их дни здесь не считаем
+ const shs=S.shifts.filter(x=>x.startAt>=from&&x.endAt&&(!S.empF||x.masterId===S.empF)&&x.endAt-x.startAt>3*36e5&&(tech(x.masterId)||{}).kind!=='office');const empty=shs.filter(sh=>!S.wph.some(w=>w.masterId===sh.masterId&&w.at>=sh.startAt&&w.at<=sh.endAt));
  let s=atop('Фото работ')+fbar([['Сотрудник',empSel()],['Период',perSeg()]]);
  s+='<div class="kgrid">'+kpi(list.length,'фото')+kpi(groups.length,'объектов по дням')+kpi(empty.length,'раб. дней без фото работ',empty.length>0)+kpi(groups.filter(x=>!x.some(w=>w.kind==='after')).length,'объектов без фото «после»',groups.some(x=>!x.some(w=>w.kind==='after')))+'</div>';
  if(empty.length)s+='<section class="card tight"><span class="label">Рабочие дни без фото работ</span>'+empty.map(sh=>'<div class="row between"><span class="small">'+h((tech(sh.masterId)||{}).name||'—')+' · '+fDay(sh.startAt)+' '+fHM(sh.startAt)+'–'+fHM(sh.endAt)+'</span><button class="lnk" data-act="dayopen" data-id="'+h(sh.masterId)+'" data-v="'+ymd(sh.startAt)+'">маршрут</button></div>').join('')+'</section>';
