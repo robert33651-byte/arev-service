@@ -478,7 +478,7 @@ function reportRows(d, mode) {
   return rows;
 }
 function renderReport(d, mode) {
-  const sh = prepare(mode === 'week' ? SH_WEEK : SH_MONTH, mode === 'week' ? '📈 ՇԱԲԱԹԱԿԱՆ ՀԱՇՎԵՏՎՈՒԹՅՈՒՆ' : '📈 ԱՄՍԱԿԱՆ ՀԱՇՎԵՏՎՈՒԹՅՈՒՆ', REPORT_H, [150, 150, 90, 80, 100, 110, 100, 100, 130, 110, 110, 90, 100, 100]);
+  const sh = prepare(mode === 'week' ? SH_WEEK : SH_MONTH, mode === 'week' ? '📈 ՇԱԲԱԹԱԿԱՆ ՀԱՇՎԵՏՎՈՒԹՅՈՒՆ' : '📈 ԱՄՍԱԿԱՆ ՀԱՇՎԵՏՎՈՒԹՅՈՒՆ', REPORT_H, [150, 160, 115, 70, 110, 120, 100, 100, 130, 160, 120, 90, 100, 110]);
   const rows = reportRows(d, mode);
   if (rows.length) sh.getRange(DATA, 1, rows.length, 1).setNumberFormat('@');   // «2026-12» — текст, а не дата (для фильтра)
   put(sh, rows, REPORT_H.length);
