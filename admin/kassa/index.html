@@ -100,6 +100,8 @@ td.n,th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
 @media (prefers-color-scheme:dark){.ktop,.kbot{background:#0a2420}}
 .fuelq{background:var(--sun-soft,#fdf1d8);border:1px solid #f0d49a;border-radius:14px;padding:12px 14px;margin:0 0 12px}.fuelq button.sm{padding:6px 12px;font-size:13px}
 .fchip{display:inline-flex;align-items:center;gap:6px;background:var(--surface-2);border:1px solid var(--line);border-radius:999px;padding:2px 4px 2px 10px;font-size:13px}.fchip button.sm{padding:2px 8px;border-radius:999px}.flink{color:var(--pine);text-decoration:none;font-weight:600}.flink:hover{text-decoration:underline}
+.prow{display:flex;gap:14px;align-items:flex-start;padding:12px 0;border-top:1px solid var(--line)}.prow:first-child{border-top:0}.pside{text-align:right;display:flex;flex-direction:column;gap:6px;align-items:flex-end;flex:none;max-width:52%}.pamt{font-size:17px;color:var(--ok)}.phist{margin-top:8px;padding:4px 12px;background:var(--surface-2);border-radius:12px}
+@media (max-width:640px){.prow{flex-direction:column}.pside{align-items:flex-start;text-align:left;max-width:none}.pside .row{justify-content:flex-start!important}}
 </style>
 </head>
 <body>
@@ -155,8 +157,10 @@ async function load(){
     sb.from('cash_requests').select('*').order('created_at',{ascending:false}).limit(500),
     sb.from('cash_expected').select('*').eq('status','open').order('created_at',{ascending:true}).limit(300),
     sb.from('cash_backfill_req').select('*').order('created_at',{ascending:false}).limit(60),
-    sb.from('places').select('id,name,kind,lat,lng,client_name,phone,address,note,created_by_name,origin,created_at').or('active.eq.true,lat.is.null').order('created_at',{ascending:false}).limit(1000)
+    sb.from('places').select('id,name,kind,lat,lng,client_name,phone,address,note,created_by_name,origin,created_at').or('active.eq.true,lat.is.null').order('created_at',{ascending:false}).limit(1000),
+    sb.from('partners').select('*').order('name').limit(2000)
   ]);
+  S.partners=q[9]&&!q[9].error?(q[9].data||[]):null;
   S.places=q[8]&&!q[8].error?(q[8].data||[]):null;
   S.bf=q[7]&&!q[7].error?(q[7].data||[]):[];
   S.exp=q[6]&&!q[6].error?(q[6].data||[]):null;
@@ -215,7 +219,7 @@ function topupForm(){
    (S.tpf&&S.tpf.length?S.tpf.map(function(x,i){return '<span class="fchip"><span data-noi18n>'+h(x.name)+'</span><button class="sm" data-a="tpdel" data-v="'+i+'" aria-label="Убрать файл">✕</button></span>'}).join(''):'<span class="small muted">договор, счёт, фото чека — по желанию</span>')+
    '<span style="flex:1"></span><button class="in" data-a="topup"'+(S.busy?' disabled':'')+'><img class="bi" src="../icons/cash-in.png" alt=""><span>Принять в кассу</span></button></div></section>'}
 // партнёры, которые уже встречались в приходах — подсказка в поле
-function partners(){var seen={},out=[];(S.cash||[]).forEach(function(x){var p=String(x.partner||'').trim();if(p&&!seen[p.toLowerCase()]){seen[p.toLowerCase()]=1;out.push(p)}});return out.sort().slice(0,300)}
+function partners(){var seen={},out=[];(S.partners||[]).forEach(function(x){var p=String(x.name||'').trim();if(p&&!seen[p.toLowerCase()]){seen[p.toLowerCase()]=1;out.push(p)}});(S.cash||[]).forEach(function(x){var p=String(x.partner||'').trim();if(p&&!seen[p.toLowerCase()]){seen[p.toLowerCase()]=1;out.push(p)}});return out.sort().slice(0,300)}
 // партнёр и файлы у записи (приход)
 function extraOf(x){var s='';if(x.partner)s+='<div class="small"><span class="muted">Партнёр: </span><b data-noi18n>'+h(x.partner)+'</b></div>';
   if(Array.isArray(x.files)&&x.files.length)s+='<div class="small" style="display:flex;flex-wrap:wrap;gap:4px 10px">'+x.files.map(function(f){return '<a href="#" data-a="fopen" data-v="'+h(f.path)+'" class="flink">📎 <span data-noi18n>'+h(f.name||'файл')+'</span></a>'}).join('')+'</div>';return s}
@@ -464,6 +468,30 @@ function recent(){
   return '<section class="card"><div class="row between"><h2 style="margin:0">Последние записи</h2><button class="sm" data-a="nav" data-v="log">Весь журнал →</button></div><div style="margin-top:6px">'+
    (L.length?L.map(function(x){var tp=x.kind==='topup';return '<div class="lrow"><span class="when muted small">'+fT(ms(x.at))+'</span><div style="min-width:0"><b>'+(tp?'Приход в кассу':hu(x.staff_name||'—'))+'</b>'+(tp?(x.by_name?'<span class="small muted"> · принял(а): '+hu(x.by_name)+'</span>':''):'<span class="small muted"> · '+hu(puT(x.purpose||''))+'</span>')+(tp?extraOf(x):'')+(x.note&&x.note!=='Начальный остаток'?'<div class="small" style="white-space:pre-wrap;overflow-wrap:anywhere">'+(tp?'<span class="muted">Откуда: </span>':'')+'<span data-noi18n>'+h(x.note)+'</span></div>':'')+'<div class="tiny">'+stat(x)+'</div></div><span class="amt" style="color:'+(x.voided_at?'var(--muted)':tp?'var(--ok)':'var(--bad)')+(x.voided_at?';text-decoration:line-through':'')+'" data-noi18n>'+(tp?'+':'−')+money(x.amount)+'</span></div>'}).join(''):'<p class="muted">Записей пока нет.</p>')+'</div></section>'}
 
+// ---------- партнёры (Գործընկերներ): кто платит в кассу ----------
+function prtOps(p){return (S.cash||[]).filter(function(x){return x.kind==='topup'&&!x.voided_at&&(x.partner_id===p.id||(!x.partner_id&&x.partner&&x.partner.trim().toLowerCase()===String(p.name).trim().toLowerCase()))})}
+function prtForm(){var f=S.form,ed=f.pid&&S.partners?S.partners.filter(function(x){return x.id===f.pid})[0]:null;
+  return '<section class="card"><h2>'+(ed?'Изменить партнёра':'Новый партнёр')+'</h2><div class="row" style="align-items:flex-end;flex-wrap:wrap">'+
+   '<div class="field" style="flex:2;min-width:220px"><label for="p-n">Название или имя</label><input id="p-n" data-f="pn" maxlength="120" placeholder="фирма или человек" value="'+h(f.pn||'')+'"></div>'+
+   '<div class="field" style="min-width:160px"><label for="p-ph">Телефон</label><input id="p-ph" data-f="pph" maxlength="40" inputmode="tel" value="'+h(f.pph||'')+'"></div>'+
+   '<div class="field" style="min-width:140px"><label for="p-t">ՀՎՀՀ</label><input id="p-t" data-f="ptx" maxlength="40" inputmode="numeric" value="'+h(f.ptx||'')+'"></div></div>'+
+   '<div class="field" style="margin-top:10px"><label for="p-no">Примечание</label><input id="p-no" data-f="pno" maxlength="500" placeholder="по желанию" value="'+h(f.pno||'')+'"></div>'+
+   '<div class="row" style="margin-top:12px"><button class="p" data-a="prtsave"'+(S.busy?' disabled':'')+'>'+(ed?'Сохранить':'Добавить партнёра')+'</button>'+(ed||f.pn||f.pph||f.ptx||f.pno?'<button data-a="prtclear">Отмена</button>':'')+'</div></section>'}
+function prtList(){if(S.partners==null)return '<section class="card"><p class="muted">Список партнёров недоступен: администратору нужно обновить базу.</p></section>';
+  var q=String(S.form.pq||'').trim().toLowerCase();
+  var L=S.partners.map(function(p){var ops=prtOps(p);return {p:p,ops:ops,sum:ops.reduce(function(a,x){return a+x.amount},0),last:ops.reduce(function(a,x){return Math.max(a,ms(x.at))},0)}})
+   .filter(function(r){return !q||[r.p.name,r.p.phone,r.p.tax_id,r.p.note].join(' ').toLowerCase().indexOf(q)>=0})
+   .sort(function(a,b){return (b.last-a.last)||String(a.p.name).localeCompare(String(b.p.name))});
+  return '<section class="card"><div class="row between" style="flex-wrap:wrap;gap:8px"><h2 style="margin:0">Все партнёры <span class="muted small" data-noi18n>'+S.partners.length+'</span></h2><input id="p-q" data-f="pq" placeholder="Поиск: имя, телефон, ՀՎՀՀ" value="'+h(S.form.pq||'')+'" style="max-width:280px"></div><div style="margin-top:8px">'+
+   (L.length?L.map(function(r){var p=r.p,op=S.popen===p.id;
+     return '<div class="prow"><div style="min-width:0;flex:1"><b data-noi18n>'+h(p.name)+'</b>'+
+      '<div class="small muted">'+[p.phone?'<span data-noi18n>'+h(p.phone)+'</span>':'',p.tax_id?'ՀՎՀՀ <span data-noi18n>'+h(p.tax_id)+'</span>':''].filter(Boolean).join(' · ')+'</div>'+
+      (p.note?'<div class="small" data-noi18n>'+h(p.note)+'</div>':'')+
+      '<div class="tiny muted">'+(r.ops.length?'Приходов: <span data-noi18n>'+r.ops.length+'</span> · последний '+fT(r.last):'Приходов пока нет')+'</div>'+
+      (op?'<div class="phist">'+(r.ops.length?r.ops.slice().sort(function(a,b){return ms(b.at)-ms(a.at)}).map(function(x){return '<div class="lrow"><span class="when muted small">'+fT(ms(x.at))+'</span><div style="min-width:0">'+(x.note?'<div class="small" data-noi18n>'+h(x.note)+'</div>':'')+extraOf({files:x.files})+'<div class="tiny muted">принял(а): '+hu(x.by_name||'—')+'</div></div><span class="amt" style="color:var(--ok)">+'+money(x.amount)+'</span></div>'}).join(''):'<p class="muted small">Приходов пока нет.</p>')+'</div>':'')+
+      '</div><div class="pside"><b class="pamt" data-noi18n>'+money(r.sum)+'</b><div class="row" style="justify-content:flex-end;gap:6px;flex-wrap:wrap"><button class="sm" data-a="prtopen" data-id="'+h(p.id)+'">'+(op?'Скрыть':'История')+'</button><button class="sm" data-a="prtedit" data-id="'+h(p.id)+'">Изменить</button><button class="sm in" data-a="prtin" data-id="'+h(p.id)+'">+ Приход</button></div></div></div>'}).join(''):'<p class="muted">'+(q?'Ничего не найдено.':'Партнёров пока нет. Добавьте первого выше — или он появится сам, когда в приходе в кассу впишете нового партнёра.')+'</p>')+
+   '</div></section>'}
+
 // ---------- объекты: кассир добавляет, админка подхватывает сразу ----------
 // место: ссылка Google Maps (длинная), цифры координат или «Я сейчас здесь»
 function parseLL(v){v=String(v||'').trim();if(!v)return null;var m=v.match(/!3d(-?\d+\.\d+)!4d(-?\d+\.\d+)/)||v.match(/@(-?\d+\.\d+),\s*(-?\d+\.\d+)/)||v.match(/[?&](?:q|query|ll|destination)=(-?\d+\.\d+)(?:,|%2C)\s*(-?\d+\.\d+)/i)||v.match(/(-?\d{1,2}[.,]\d{3,})\s*[,; ]\s*(-?\d{1,3}[.,]\d{3,})/);
@@ -499,7 +527,7 @@ function menu(){
   var m=S.me,cs=m.is_cashier,off=m.kind==='office',L=[];
   var nt=(S.tasks||[]).filter(function(x){return x.status==='new'}).length;
   if(cs){var q=S.reqs?reqSplit():{nw:[],pay:[]};
-    L.push(['cash','Касса','Касса',0]);L.push(['req','Запросы','Запросы',q.nw.length+q.pay.length]);L.push(['exp','Ожидаемые приходы','Ожидаемые',(S.exp||[]).length]);L.push(['log','Журнал кассы','Журнал',0]);L.push(['obj','Объекты','Объекты',0])}
+    L.push(['cash','Касса','Касса',0]);L.push(['req','Запросы','Запросы',q.nw.length+q.pay.length]);L.push(['exp','Ожидаемые приходы','Ожидаемые',(S.exp||[]).length]);L.push(['log','Журнал кассы','Журнал',0]);L.push(['prt','Партнёры','Партнёры',0]);L.push(['obj','Объекты','Объекты',0])}
   if(off)L.push(['tasks','Мои задачи','Задачи',nt]);
   if(!cs)L.push(['money','Мои деньги','Деньги',0]);
   return L}
@@ -532,6 +560,7 @@ function mainView(){
   else if(v==='exp')s+=title('Ожидаемые приходы')+expBlock();
   else if(v==='log')s+=title('Журнал')+ledger()+backBlock();
   else if(v==='obj')s+=title('Объекты')+objForm()+objList();
+  else if(v==='prt')s+=title('Партнёры')+prtForm()+prtList();
   else s+=shiftBlock()+recvBlock()+cashView();
   return shell(s)}
 
@@ -632,6 +661,15 @@ var A={
     S.form.tsay='';S.tfile=null;toast('Отправлено');await loadLog(d.id)})},
   taskdoneopen:function(d){S.doneId=d.id;S.form.tdn='';render()},
   tab:function(d){S.view=d.v;render();window.scrollTo(0,0)},
+  prtclear:function(){['pn','pph','ptx','pno','pid'].forEach(function(k){delete S.form[k]});render()},
+  prtedit:function(d){var p=(S.partners||[]).filter(function(x){return x.id===d.id})[0];if(!p)return;S.form.pid=p.id;S.form.pn=p.name||'';S.form.pph=p.phone||'';S.form.ptx=p.tax_id||'';S.form.pno=p.note||'';render();window.scrollTo(0,0)},
+  prtopen:function(d){S.popen=S.popen===d.id?null:d.id;render()},
+  prtin:function(d){var p=(S.partners||[]).filter(function(x){return x.id===d.id})[0];if(!p)return;S.form.tp=p.name;S.view='cash';S.step=null;S.panel='in';render();window.scrollTo(0,0)},
+  prtsave:function(){return run(async function(){var f=S.form,n=String(f.pn||'').trim();if(!n)return toast('Впишите название или имя партнёра');
+    var args={p_name:n,p_phone:String(f.pph||'').trim()||null,p_tax:String(f.ptx||'').trim()||null,p_note:String(f.pno||'').trim()||null};
+    var r=f.pid?await sb.rpc('partner_update',Object.assign({p_id:f.pid},args)):await sb.rpc('partner_add',args);
+    var d=r&&r.data;if(d&&d.error==='EXISTS')return toast('Такой партнёр уже есть в списке');var e=errOf(r);if(e)return toast(e);
+    ['pn','pph','ptx','pno','pid'].forEach(function(k){delete S.form[k]});toast(f.pid?'Сохранено':'Партнёр добавлен');await load()})},
   objclear:function(){['on','oc','op','oa','ol','ox','oid'].forEach(function(k){delete S.form[k]});render()},
   objfix:function(d){S.form.oid=d.id;delete S.form.ol;render();window.scrollTo(0,0)},
   objloc:function(){return run(async function(){var f=S.form,ll=parseLL(f.ol);if(!ll)return toast('Укажите место: ссылку Google Maps, координаты или «Я сейчас здесь»');
@@ -745,7 +783,7 @@ document.addEventListener('click',function(e){var b=e.target.closest&&e.target.c
 document.addEventListener('click',function(e){var b=e.target.closest('[data-a]');if(!b)return;if(b.tagName==='A')e.preventDefault();var f=A[b.dataset.a];if(f)f({id:b.dataset.id,v:b.dataset.v})});
 document.addEventListener('input',function(e){var el=e.target;if(el.dataset.f)S.form[el.dataset.f]=el.value});
 // место объекта и поиск: показать результат, когда закончили ввод (без потери фокуса на каждой букве)
-document.addEventListener('change',function(e){var el=e.target;if(el.dataset.f==='ol'||el.dataset.f==='oq')render()});
+document.addEventListener('change',function(e){var el=e.target;if(el.dataset.f==='ol'||el.dataset.f==='oq'||el.dataset.f==='pq')render()});
 document.addEventListener('change',function(e){var el=e.target;if(el.dataset.fl){S.flt[el.dataset.fl]=el.value;if(el.type==='date'&&document.activeElement===el){if(!el._bl){el._bl=1;el.addEventListener('blur',function(){render()},{once:true})}}else render()}else if(el.dataset.f&&el.tagName==='SELECT'){S.form[el.dataset.f]=el.value}});
 document.addEventListener('keydown',function(e){
   if(e.key!=='Enter'||e.isComposing||!e.target||!e.target.dataset||!e.target.dataset.f||S.busy)return;
