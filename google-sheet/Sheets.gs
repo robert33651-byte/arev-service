@@ -5,7 +5,7 @@
  * Менеджер может работать прямо в таблице:
  *   • изменить Առաջադրանք / Կատարող / Ավարտ / վիճակ / Առաջնահերթություն в существующей строке
  *   • добавить новую задачу строкой: название + исполнитель (и срок, если нужен)
- * Остальные листы (обсуждения, архив, поездки, топливо, закупки) только для чтения.
+ * Остальные листы (обсуждения, архив, поездки, топливо, закупки) только для чтения; над ними — фильтры (жёлтые ячейки).
  *
  * УСТАНОВКА: Расширения → Apps Script → вставить этот файл → заполнить API_URL и SECRET ниже →
  * выбрать функцию setup → Выполнить → разрешить доступ.
@@ -111,6 +111,7 @@ function plainRich(t) { return SpreadsheetApp.newRichTextValue().setText(t == nu
 function prepare(name, title, headers, widths) {
   let sh = ss().getSheetByName(name);
   if (!sh) sh = ss().insertSheet(name);
+  roSave(sh);
   try { sh.getBandings().forEach(function (b) { b.remove(); }); } catch (e) { /* нет */ }
   sh.clearConditionalFormatRules();
   sh.clear();
@@ -132,7 +133,74 @@ function put(sh, rows, ncols) {
   sh.getRange(DATA, 1, rows.length, ncols).setWrap(true).setVerticalAlignment('top');
   try { sh.getRange(DATA, 1, rows.length, ncols).applyRowBanding(SpreadsheetApp.BandingTheme.LIGHT_GREEN, false, false); } catch (e) { /* уже есть */ }
 }
-function lockedNote(sh, ncols) { sh.getRange(2, 1).setValue('Только для чтения: данные приходят из базы автоматически').setFontColor('#777777').setFontSize(9); }
+function lockedNote(sh, ncols) {
+  if (RO_F[sh.getName()]) { roFilters(sh, ncols); return; }
+  sh.getRange(2, 1).setValue(RO_NOTE).setFontColor('#777777').setFontSize(9);
+}
+const RO_NOTE = 'Միայն կարդալու համար. տվյալները գալիս են բազայից ինքնաշխատ';
+
+// ---------- фильтры на листах только для чтения (сотрудник, период, статус) ----------
+// f: колонки с фильтрами; who — колонка с именем сотрудника (если имя в двух колонках — also); clear — колонка с галочкой «очистить»
+const RO_F = {};
+RO_F[SH_WEEK]  = { f: [[1, 'Շաբաթ', 'vals'], [2, 'Աշխատակից', 'emp']], clear: 3 };
+RO_F[SH_MONTH] = { f: [[1, 'Ամիս', 'vals'], [2, 'Աշխատակից', 'emp']], clear: 3 };
+RO_F[SH_TRIPS] = { f: [[2, 'Աշխատակից', 'emp']], clear: 3 };
+RO_F[SH_FUEL]  = { f: [[3, 'Աշխատակից', 'emp']], clear: 4 };
+RO_F[SH_BUYS]  = { f: [[2, 'Աշխատակից', 'emp'], [5, 'Կարգավիճակ', 'buy']], clear: 3 };
+RO_F[SH_ARCH]  = { f: [[3, 'Կատարող', 'emp']], clear: 4 };
+RO_F[SH_DISC]  = { f: [[4, 'Աշխատակից', 'emp', 6]], clear: 5 };
+const RO_SAVED = {};
+function roSave(sh) {
+  const cfg = RO_F[sh.getName()]; if (!cfg) return;
+  try { RO_SAVED[sh.getName()] = cfg.f.map(function (x) { return sh.getMaxColumns() >= x[0] ? sh.getRange(F_ROW, x[0]).getValue() : ''; }); } catch (e) { RO_SAVED[sh.getName()] = []; }
+  try { if (sh.getFilter()) sh.getFilter().remove(); } catch (e) { /* нет */ }
+}
+function roFilters(sh, ncols) {
+  const cfg = RO_F[sh.getName()], saved = RO_SAVED[sh.getName()] || [];
+  sh.setRowHeight(2, 22); sh.setRowHeight(F_ROW, 30);
+  const mk = function (arr, inv) { return SpreadsheetApp.newDataValidation().requireValueInList(arr, true).setAllowInvalid(!!inv).build(); };
+  const last = sh.getLastRow();
+  let maxc = cfg.clear;
+  cfg.f.forEach(function (x, i) {
+    const c = x[0]; maxc = Math.max(maxc, c);
+    sh.getRange(2, c).setValue('🔎 ' + x[1]).setFontSize(9).setFontWeight('bold').setFontColor(GREEN);
+    const cell = sh.getRange(F_ROW, c);
+    cell.setBackground('#FFF4C2').setBorder(true, true, true, true, false, false, '#E0B000', SpreadsheetApp.BorderStyle.SOLID).setFontWeight('bold');
+    if (x[2] === 'emp') {
+      const emp = ss().getSheetByName(SH_EMP);
+      if (emp) cell.setDataValidation(SpreadsheetApp.newDataValidation().requireValueInRange(emp.getRange(DATA, 1, 300, 1), true).setAllowInvalid(true).build());
+    } else if (x[2] === 'buy') cell.setDataValidation(mk(Object.keys(BUY_STATUS).map(function (k) { return BUY_STATUS[k]; })));
+    else if (x[2] === 'vals' && last >= DATA) {
+      const seen = {}, list = [];
+      sh.getRange(DATA, c, last - DATA + 1, 1).getDisplayValues().forEach(function (r) { const v = String(r[0]).trim(); if (v && !seen[v]) { seen[v] = 1; list.push(v); } });
+      if (list.length) cell.setDataValidation(mk(list.slice(0, 400), true));
+    }
+    cell.setValue(saved[i] != null ? saved[i] : '');
+  });
+  sh.getRange(2, cfg.clear).setValue('✖ Մաքրել').setFontSize(9).setFontColor('#555555');
+  sh.getRange(F_ROW, cfg.clear).insertCheckboxes().setValue(false).setNote('Նշեք՝ բոլոր ֆիլտրերը մաքրելու համար');
+  if (maxc + 1 <= ncols) sh.getRange(2, maxc + 1).setValue('Ընտրեք դեղին վանդակում (դատարկ = բոլորը) · ' + RO_NOTE).setFontColor('#777777').setFontSize(9);
+  roApply(sh);
+}
+function roApply(sh) {
+  const cfg = RO_F[sh.getName()]; if (!cfg) return;
+  try { if (sh.getFilter()) sh.getFilter().remove(); } catch (e) { /* нет */ }
+  const last = sh.getLastRow(), ncols = sh.getLastColumn();
+  if (last < DATA) return;
+  const f = sh.getRange(HEAD, 1, last - HEAD + 1, ncols).createFilter();
+  cfg.f.forEach(function (x) {
+    const v = String(sh.getRange(F_ROW, x[0]).getDisplayValue() || '').trim();
+    if (!v) return;
+    let crit;
+    if (x[3]) {      // имя может быть в одной из двух колонок (от кого / кому)
+      const q = v.replace(/"/g, '""'), a = colL(x[0]) + DATA, b = colL(x[3]) + DATA;
+      crit = SpreadsheetApp.newFilterCriteria().whenFormulaSatisfied('=OR(ISNUMBER(SEARCH("' + q + '",' + a + ')),ISNUMBER(SEARCH("' + q + '",' + b + ')))');
+    } else if (x[2] === 'vals') crit = SpreadsheetApp.newFilterCriteria().whenTextEqualTo(v);
+    else crit = SpreadsheetApp.newFilterCriteria().whenTextContains(v);
+    f.setColumnFilterCriteria(x[0], crit.build());
+  });
+}
+function colL(c) { let s = ''; while (c > 0) { const m = (c - 1) % 26; s = String.fromCharCode(65 + m) + s; c = (c - m - 1) / 26; } return s; }
 
 // ==================== СИНХРОНИЗАЦИЯ ====================
 function syncAll() {
@@ -359,8 +427,8 @@ function weekLabel(mon) {
   const f = function (x) { return ('0' + x.getUTCDate()).slice(-2) + '.' + ('0' + (x.getUTCMonth() + 1)).slice(-2); };
   return f(s) + ' – ' + f(e) + '.' + e.getUTCFullYear();
 }
-const REPORT_H = ['Շրջան', 'Աշխատակից', 'Հերթափոխ', 'Ժամ', 'Կմ (հոդաչափ)', 'Առաջադրանք տրված', 'Կատարված', 'Ժամկետում', 'Ժամկետանց (չկատարված)',
-  'Բացում, ր (միջին)', 'Աշխատանքի ֆոտո', 'Գնումներ', 'Գումար ֏', 'Չհանձնված'];
+const REPORT_H = ['Շրջան', 'Աշխատակից', 'Աշխատանքային օրեր', 'Ժամ', 'Կմ (օդոմետր)', 'Առաջադրանք տրված', 'Կատարված', 'Ժամկետում', 'Ժամկետանց (չկատարված)',
+  'Առաջադրանքը բացել է, միջինը՝ րոպե', 'Աշխատանքի ֆոտո', 'Գնումներ', 'Գումար ֏', 'Չհանձնված'];
 // mode: 'week' | 'month'. Возвращает строки: период по убыванию, внутри — по имени.
 function reportRows(d, mode) {
   const keyOf = function (iso) { const y = ymdOf(iso); return mode === 'week' ? weekKey(y) : y.slice(0, 7); };
@@ -412,6 +480,7 @@ function reportRows(d, mode) {
 function renderReport(d, mode) {
   const sh = prepare(mode === 'week' ? SH_WEEK : SH_MONTH, mode === 'week' ? '📈 ՇԱԲԱԹԱԿԱՆ ՀԱՇՎԵՏՎՈՒԹՅՈՒՆ' : '📈 ԱՄՍԱԿԱՆ ՀԱՇՎԵՏՎՈՒԹՅՈՒՆ', REPORT_H, [150, 150, 90, 80, 100, 110, 100, 100, 130, 110, 110, 90, 100, 100]);
   const rows = reportRows(d, mode);
+  if (rows.length) sh.getRange(DATA, 1, rows.length, 1).setNumberFormat('@');   // «2026-12» — текст, а не дата (для фильтра)
   put(sh, rows, REPORT_H.length);
   lockedNote(sh, REPORT_H.length);
 }
@@ -430,8 +499,8 @@ function renderStaff(d) {
 
 // ---------- Ճանապարհ ----------
 function renderTrips(d) {
-  const H = ['Ամսաթիվ', 'Աշխատակից', 'Սկիզբ', 'Ավարտ', 'Հոդ. սկիզբ', 'Հոդ. ավարտ', 'Կմ (հոդաչափ)', 'Կմ (պատվերներ)', 'Կմ (GPS)', 'Գրասենյակից սկզբում, մ'];
-  const sh = prepare(SH_TRIPS, '🚗 ՃԱՆԱՊԱՐՀ ԵՎ ՓՈԽԵՐ', H, [95, 160, 70, 70, 100, 100, 100, 110, 90, 130]);
+  const H = ['Ամսաթիվ', 'Աշխատակից', 'Սկիզբ', 'Ավարտ', 'Օդոմետր՝ սկիզբ', 'Օդոմետր՝ ավարտ', 'Կմ (օդոմետր)', 'Կմ (պատվերներ)', 'Կմ (GPS)', 'Գրասենյակից սկզբում, մ'];
+  const sh = prepare(SH_TRIPS, '🚗 ՃԱՆԱՊԱՐՀ ԵՎ ԱՇԽԱՏԱՆՔԱՅԻՆ ՕՐԵՐ', H, [95, 160, 70, 70, 100, 100, 100, 110, 90, 130]);
   const items = d.shifts.slice().sort(function (a, b) { return String(b.start_at).localeCompare(String(a.start_at)); });
   put(sh, items.map(function (s) {
     return [fd(s.start_at), s.who, fhm(s.start_at), s.end_at ? fhm(s.end_at) : 'ընթացքում', s.start_odo == null ? '' : s.start_odo, s.end_odo == null ? '' : s.end_odo,
@@ -467,7 +536,7 @@ function renderBuys(d) {
 
 // ---------- ՎԻՃԱԿԱԳՐՈՒԹՅՈՒՆ (по месяцам, считается автоматически) ----------
 function renderSummary(d) {
-  const H = ['Ամիս', 'Ստեղծված առաջադրանք', 'Կատարված', 'Ժամկետանց կատարված', 'Կմ (հոդաչափ)', 'Վառելիք, լ', 'Վառելիք, ֏', 'Գնումներ, ֏'];
+  const H = ['Ամիս', 'Ստեղծված առաջադրանք', 'Կատարված', 'Ժամկետանց կատարված', 'Կմ (օդոմետր)', 'Վառելիք, լ', 'Վառելիք, ֏', 'Գնումներ, ֏'];
   const sh = prepare(SH_STAT, '📊 ՎԻՃԱԿԱԳՐՈՒԹՅՈՒՆ (ԱՎՏՈՄԱՏ ՀԱՇՎԱՐԿ)', H, [100, 140, 110, 150, 120, 110, 120, 120]);
   const m = {};
   const key = function (iso) { return iso ? Utilities.formatDate(new Date(iso), TZ, 'yyyy-MM') : null; };
@@ -502,8 +571,18 @@ function splitNames(v) { return String(v || '').split(/[,;\n]/).map(function (x)
 function onEditInstalled(e) {
   if (!e || !e.range) return;
   const sh = e.range.getSheet();
-  if (sh.getName() !== SH_TASKS) return;
   const r0 = e.range.getRow(), nr = e.range.getNumRows(), c0 = e.range.getColumn(), nc = e.range.getNumColumns();
+  const ro = RO_F[sh.getName()];
+  if (ro) {
+    if (r0 !== F_ROW || nr !== 1) return;
+    if (c0 === ro.clear && e.range.getValue() === true) {
+      ro.f.forEach(function (x) { sh.getRange(F_ROW, x[0]).setValue(''); });
+      e.range.setValue(false);
+    }
+    if (c0 === ro.clear || ro.f.some(function (x) { return x[0] === c0; })) { roApply(sh); toast('🔎 Ֆիլտրը կիրառվեց'); }
+    return;
+  }
+  if (sh.getName() !== SH_TASKS) return;
   if (r0 === F_ROW && nr === 1) {
     if (c0 === F_CLEAR && e.range.getValue() === true) {
       FILTER_COLS.forEach(function (c) { sh.getRange(F_ROW, c).setValue(''); });
