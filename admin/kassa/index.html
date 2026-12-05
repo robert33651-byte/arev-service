@@ -536,23 +536,25 @@ function objForm(){var f=S.form,ll=parseLL(f.ol),short=/goo\.gl|maps\.app/i.test
 function ordFields(p){var f=S.form,kd=f[p+'kd']||'any';
   return '<div class="ordbox"><div class="ordh">💰 Заказ — ожидаемая оплата</div><div class="row" style="align-items:flex-end;flex-wrap:wrap">'+
    (kd==='mix'?'<div class="field" style="min-width:150px"><label for="'+p+'-ac">Наличными, ֏</label><input id="'+p+'-ac" data-f="'+p+'ac" inputmode="numeric" placeholder="например 1000000" value="'+h(f[p+'ac']||'')+'"></div>'+
-     '<div class="field" style="min-width:150px"><label for="'+p+'-ab">Переводом (банк), ֏</label><input id="'+p+'-ab" data-f="'+p+'ab" inputmode="numeric" placeholder="например 1500000" value="'+h(f[p+'ab']||'')+'"></div>'
+     '<div class="field" style="min-width:150px"><label for="'+p+'-dc">Наличные — до</label><input id="'+p+'-dc" type="date" data-f="'+p+'dc" value="'+h(f[p+'dc']||'')+'"></div>'+
+     '<div class="field" style="min-width:150px"><label for="'+p+'-ab">Переводом (банк), ֏</label><input id="'+p+'-ab" data-f="'+p+'ab" inputmode="numeric" placeholder="например 1500000" value="'+h(f[p+'ab']||'')+'"></div>'+
+     '<div class="field" style="min-width:150px"><label for="'+p+'-db">Перевод — до</label><input id="'+p+'-db" type="date" data-f="'+p+'db" value="'+h(f[p+'db']||'')+'"></div>'
     :'<div class="field" style="min-width:170px"><label for="'+p+'-am">Договорная сумма, ֏</label><input id="'+p+'-am" data-f="'+p+'am" inputmode="numeric" placeholder="например 2500000" value="'+h(f[p+'am']||'')+'"></div>')+
    '<div class="field" style="flex:0 0 auto"><label>Как заплатят</label>'+seg([['any','Банк или наличными'],['cash','Наличными'],['bank','Банк'],['mix','Часть так, часть так']],kd,'ordkd',p)+'</div></div>'+
    (kd==='mix'?'<div class="small" style="margin-top:6px"><span class="muted">Договорная сумма всего: </span><b id="'+p+'-sum" data-noi18n>'+money(ordNum(f[p+'ac'])+ordNum(f[p+'ab']))+'</b></div>':'')+
    '<div class="row" style="align-items:flex-end;flex-wrap:wrap;margin-top:10px">'+
    '<div class="field" style="min-width:200px"><label for="'+p+'-st">Кто принёс работу</label><select id="'+p+'-st" data-f="'+p+'st"><option value="">— никто / клиент сам —</option>'+bringers().map(function(x){return '<option value="'+h(x.id)+'"'+(f[p+'st']===x.id?' selected':'')+'>'+h(x.name)+'</option>'}).join('')+'</select></div>'+
-   '<div class="field" style="min-width:170px"><label for="'+p+'-du">Оплата до</label><input id="'+p+'-du" type="date" data-f="'+p+'du" value="'+h(f[p+'du']||'')+'"></div></div></div>'}
+   (kd==='mix'?'':'<div class="field" style="min-width:170px"><label for="'+p+'-du">Оплата до</label><input id="'+p+'-du" type="date" data-f="'+p+'du" value="'+h(f[p+'du']||'')+'"></div>')+'</div></div>'}
 // кто мог принести работу: директор, сам кассир, остальные сотрудники
 function bringers(){var L=(S.bosses||[]).slice();if(S.me)L.push({id:S.me.id,name:S.me.name});return L.concat(S.people||[])}
 function pname(id){var x=bringers().filter(function(p){return p.id===id})[0];return x?x.name:''}
 function bname(e){return e.staff_id?(pname(e.staff_id)||'—'):(e.brought_name||'')}
 function ordNum(v){return parseInt(String(v||'').replace(/\D/g,''),10)||0}
 // «часть наличными, часть переводом» записывается двумя ожидаемыми приходами: наличные и банк (bank — вторая часть)
-function ordArgs(p){var f=S.form,kd=f[p+'kd']||'any',a=ordNum(f[p+'am'])||null,bank=0,typed=String(f[p+'am']||'').trim();
-  if(kd==='mix'){var c=ordNum(f[p+'ac']),b=ordNum(f[p+'ab']);typed=String(f[p+'ac']||'')+String(f[p+'ab']||'');if(c&&b){a=c;kd='cash';bank=b}else if(c){a=c;kd='cash'}else if(b){a=b;kd='bank'}else{a=null;kd='any'}}
-  return {amount:a,bank:bank,typed:typed.trim(),args:{p_amount:a,p_cur:'AMD',p_kind:kd,p_due:f[p+'du']||null,p_staff:f[p+'st']||null,p_device:'web'}}}
-async function ordBank(place,oa){var r=await sb.rpc('obj_order_add',Object.assign({p_place:place},oa.args,{p_amount:oa.bank,p_kind:'bank'}));return r.error?r.error.message:(r.data&&r.data.error)||null}
+function ordArgs(p){var f=S.form,kd=f[p+'kd']||'any',a=ordNum(f[p+'am'])||null,bank=0,typed=String(f[p+'am']||'').trim(),due=f[p+'du']||null,dueB=null;
+  if(kd==='mix'){var c=ordNum(f[p+'ac']),b=ordNum(f[p+'ab']);typed=String(f[p+'ac']||'')+String(f[p+'ab']||'');due=f[p+'dc']||null;dueB=f[p+'db']||null;if(c&&b){a=c;kd='cash';bank=b}else if(c){a=c;kd='cash'}else if(b){a=b;kd='bank';due=dueB}else{a=null;kd='any'}}
+  return {amount:a,bank:bank,dueB:dueB,typed:typed.trim(),args:{p_amount:a,p_cur:'AMD',p_kind:kd,p_due:due,p_staff:f[p+'st']||null,p_device:'web'}}}
+async function ordBank(place,oa){var r=await sb.rpc('obj_order_add',Object.assign({p_place:place},oa.args,{p_amount:oa.bank,p_kind:'bank',p_due:oa.dueB}));return r.error?r.error.message:(r.data&&r.data.error)||null}
 function ordErr(e){return e==='NO_RATE'?'Курс доллара не задан — попросите директора вписать его в настройках или впишите сумму в драмах':e==='BAD_AMOUNT'?'Проверьте сумму':e==='NOT_FOUND'?'Объект не найден':e}
 function locField(f,ll,short){return '<div class="row" style="align-items:flex-end;margin-top:10px"><div class="field" style="flex:3;min-width:260px"><label for="o-ol">Место — ссылка из Google Maps или координаты</label><input id="o-ol" data-f="ol" placeholder="https://www.google.com/maps/…  или  40.1772, 44.5035" value="'+h(f.ol||'')+'"></div>'+
    '<button data-a="objhere"'+(S.busy?' disabled':'')+'>📍 Я сейчас здесь</button></div>'+
@@ -767,7 +769,7 @@ var A={
     if(!r.error&&x.error==='NEAR'){if(!confirm((window.tr||String)('Рядом уже есть объект')+' ('+x.dist+' m): «'+x.name+'». '+(window.tr||String)('Всё равно добавить новый?')))return;args.p_force=true;r=await sb.rpc('obj_add',args);x=r.data||{}}
     if(r.error)return toast('Ошибка: '+r.error.message);
     if(x.error)return toast(x.error==='BAD_LOCATION'?'Координаты не похожи на Армению — проверьте, не перепутаны ли цифры':x.error==='EMPTY'?'Форма пустая — впишите хоть что-нибудь об объекте':'Ошибка: '+ordErr(x.error));
-    ['on','oc','op','oa','ol','ox','oam','oac','oab','ocur','okd','ost','odu'].forEach(function(k){delete S.form[k]});
+    ['on','oc','op','oa','ol','ox','oam','oac','oab','odc','odb','ocur','okd','ost','odu'].forEach(function(k){delete S.form[k]});
     if(x.order&&oa.bank&&x.id){var be=await ordBank(x.id,oa);if(be){toast('Наличная часть записана, а банковская нет: '+ordErr(be));await load();return}
       toast('Объект и заказ добавлены: '+x.name+' — '+money(oa.amount)+' наличными + '+money(oa.bank)+' переводом');await load();return}
     if(x.order_error){toast('Объект добавлен, но заказ не записан: '+ordErr(x.order_error));await load();return}
@@ -777,7 +779,7 @@ var A={
   ordsave:function(d){return run(async function(){var oa=ordArgs('z');if(!(oa.amount>0))return toast('Впишите сумму');
     var r=await sb.rpc('obj_order_add',Object.assign({p_place:d.id},oa.args));var e=r.error?r.error.message:(r.data&&r.data.error);if(e)return toast('Ошибка: '+ordErr(e));
     if(oa.bank){var be=await ordBank(d.id,oa);if(be){toast('Наличная часть записана, а банковская нет: '+ordErr(be));await load();return}}
-    S.oord=null;['zam','zac','zab','zcur','zkd','zst','zdu'].forEach(function(k){delete S.form[k]});toast(oa.bank?'Заказ добавлен: '+money(oa.amount)+' наличными + '+money(oa.bank)+' переводом':'Заказ добавлен: '+money(r.data.amount)+' ждём');await load()})},
+    S.oord=null;['zam','zac','zab','zdc','zdb','zcur','zkd','zst','zdu'].forEach(function(k){delete S.form[k]});toast(oa.bank?'Заказ добавлен: '+money(oa.amount)+' наличными + '+money(oa.bank)+' переводом':'Заказ добавлен: '+money(r.data.amount)+' ждём');await load()})},
   nav:function(d){S.view=d.v;S.panel=null;render();window.scrollTo(0,0)},
   panel:function(d){S.step=null;S.panel=S.panel===d.v?null:d.v;render()},
   per:function(d){S.flt.per=d.v;render()},
