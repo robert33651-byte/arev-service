@@ -161,8 +161,10 @@ async function load(){
     sb.from('cash_expected').select('*').eq('status','open').order('created_at',{ascending:true}).limit(300),
     sb.from('cash_backfill_req').select('*').order('created_at',{ascending:false}).limit(60),
     sb.from('places').select('id,name,kind,lat,lng,client_name,phone,address,note,created_by_name,origin,created_at').or('active.eq.true,lat.is.null').order('created_at',{ascending:false}).limit(1000),
-    sb.from('partners').select('*').order('name').limit(2000)
+    sb.from('partners').select('*').order('name').limit(2000),
+    sb.from('leaves').select('*').eq('staff_id',u).order('created_at',{ascending:false}).limit(40)
   ]);
+  S.leaves=q[10]&&!q[10].error?(q[10].data||[]):null;
   S.partners=q[9]&&!q[9].error?(q[9].data||[]):null;
   S.places=q[8]&&!q[8].error?(q[8].data||[]):null;
   S.bf=q[7]&&!q[7].error?(q[7].data||[]):[];
@@ -472,6 +474,23 @@ function recent(){
   return '<section class="card"><div class="row between"><h2 style="margin:0">Последние записи</h2><button class="sm" data-a="nav" data-v="log">Весь журнал →</button></div><div style="margin-top:6px">'+
    (L.length?L.map(function(x){var tp=x.kind==='topup';return '<div class="lrow"><span class="when muted small">'+fT(ms(x.at))+'</span><div style="min-width:0"><b>'+(tp?'Приход в кассу':hu(x.staff_name||'—'))+'</b>'+(tp?(x.by_name?'<span class="small muted"> · принял(а): '+hu(x.by_name)+'</span>':''):'<span class="small muted"> · '+hu(puT(x.purpose||''))+'</span>')+(tp?extraOf(x):'')+(x.note&&x.note!=='Начальный остаток'?'<div class="small" style="white-space:pre-wrap;overflow-wrap:anywhere">'+(tp?'<span class="muted">Откуда: </span>':'')+'<span data-noi18n>'+h(x.note)+'</span></div>':'')+'<div class="tiny">'+stat(x)+'</div></div><span class="amt" style="color:'+(x.voided_at?'var(--muted)':tp?'var(--ok)':'var(--bad)')+(x.voided_at?';text-decoration:line-through':'')+'" data-noi18n>'+(tp?'+':'−')+money(x.amount)+'</span></div>'}).join(''):'<p class="muted">Записей пока нет.</p>')+'</div></section>'}
 
+// ---------- отпроситься на несколько часов (офисные) ----------
+var LV_ST={pending:['ждёт ответа директора','c-warn'],approved:['разрешено','c-ok'],refused:['отказано','c-bad'],cancelled:['отменено','']};
+function hm(t){return String(t||'').slice(0,5)}
+function leaveBlock(){var f=S.form,today=new Date(Date.now()+4*36e5).toISOString().slice(0,10);
+  if(S.leaves==null)return '<section class="card"><p class="muted">Раздел пока недоступен: администратору нужно обновить базу.</p></section>';
+  var s='<section class="card"><h2>Новая просьба</h2><p class="small muted" style="margin:-4px 0 12px">Директор получит уведомление и ответит: разрешить или нет. Ответ придёт сюда.</p><div class="row" style="align-items:flex-end;flex-wrap:wrap">'+
+   '<div class="field"><label for="l-d">День</label><input id="l-d" type="date" data-f="ld" min="'+today+'" value="'+h(f.ld||today)+'" style="width:auto"></div>'+
+   '<div class="field"><label for="l-a">С какого часа</label><input id="l-a" type="time" data-f="la" value="'+h(f.la||'')+'" style="width:auto"></div>'+
+   '<div class="field"><label for="l-b">До какого часа</label><input id="l-b" type="time" data-f="lb" value="'+h(f.lb||'')+'" style="width:auto"></div>'+
+   '<div class="field" style="flex:2;min-width:220px"><label for="l-r">Причина</label><input id="l-r" data-f="lr" maxlength="300" placeholder="например: к врачу" value="'+h(f.lr||'')+'"></div>'+
+   '<button class="p" data-a="leaveadd"'+(S.busy?' disabled':'')+'>Отправить директору</button></div></section>';
+  s+='<section class="card"><h2>Мои просьбы</h2>'+(S.leaves.length?S.leaves.map(function(x){var st=LV_ST[x.status]||LV_ST.pending;
+    return '<div class="lrow"><div style="min-width:0;flex:1"><b data-noi18n>'+h(String(x.day).split('-').reverse().join('.'))+', '+hm(x.t_from)+'–'+hm(x.t_to)+'</b>'+(x.reason?'<div class="small" data-noi18n>'+h(x.reason)+'</div>':'')+
+     (x.decide_note?'<div class="small"><span class="muted">Ответ директора: </span><span data-noi18n>'+h(x.decide_note)+'</span></div>':'')+'</div>'+
+     '<span class="chip '+st[1]+'">'+st[0]+'</span>'+((x.status==='pending'||x.status==='approved')&&x.day>=today?'<button class="sm" data-a="leavecancel" data-id="'+h(x.id)+'">Отменить</button>':'')+'</div>'}).join(''):'<p class="muted">Просьб пока нет.</p>')+'</section>';
+  return s}
+
 // ---------- партнёры (Գործընկերներ): кто платит в кассу ----------
 function prtOps(p){return (S.cash||[]).filter(function(x){return x.kind==='topup'&&!x.voided_at&&(x.partner_id===p.id||(!x.partner_id&&x.partner&&x.partner.trim().toLowerCase()===String(p.name).trim().toLowerCase()))})}
 function prtForm(){var f=S.form,ed=f.pid&&S.partners?S.partners.filter(function(x){return x.id===f.pid})[0]:null;
@@ -562,6 +581,7 @@ function menu(){
   if(cs){var q=S.reqs?reqSplit():{nw:[],pay:[]};
     L.push(['cash','Касса','Касса',0]);L.push(['req','Запросы','Запросы',q.nw.length+q.pay.length]);L.push(['exp','Ожидаемые приходы','Ожидаемые',(S.exp||[]).length]);L.push(['log','Журнал кассы','Журнал',0]);L.push(['prt','Партнёры','Партнёры',0]);L.push(['obj','Объекты','Объекты',0])}
   if(off)L.push(['tasks','Мои задачи','Задачи',nt]);
+  if(off)L.push(['leave','Отпроситься','Отпроситься',0]);
   if(!cs)L.push(['money','Мои деньги','Деньги',0]);
   return L}
 function curView(){var L=menu(),v=S.view;if(!L.some(function(x){return x[0]===v}))v=L[0][0];return v}
@@ -587,6 +607,7 @@ function mainView(){
   var v=curView(),cs=S.me.is_cashier,locked=cs&&!(S.pin&&S.pin.unlocked);
   document.title=(cs?'Arev Касса':'Arev');
   if(v==='tasks')s+=title('Мои задачи')+shiftBlock()+tasksBlock();
+  else if(v==='leave')s+=title('Отпроситься')+leaveBlock();
   else if(v==='money')s+=title('Мои деньги')+shiftBlock()+recvBlock()+reqWorker()+myHistory();
   else if(locked)s+=title('Касса')+(v==='cash'?shiftBlock()+recvBlock():'')+lockView();
   else if(v==='req'){var r=reqCashier();s+=title('Запросы')+r.top+r.mid+r.pend+reqClosed()}
@@ -694,6 +715,13 @@ var A={
     S.form.tsay='';S.tfile=null;toast('Отправлено');await loadLog(d.id)})},
   taskdoneopen:function(d){S.doneId=d.id;S.form.tdn='';render()},
   tab:function(d){S.view=d.v;render();window.scrollTo(0,0)},
+  leaveadd:function(){return run(async function(){var f=S.form,today=new Date(Date.now()+4*36e5).toISOString().slice(0,10);
+    if(!f.la||!f.lb)return toast('Укажите время: с какого и до какого часа');if(f.lb<=f.la)return toast('Время «до» должно быть позже времени «с»');
+    var r=await sb.rpc('leave_add',{p_day:f.ld||today,p_from:f.la,p_to:f.lb,p_reason:String(f.lr||'').trim()||null});var d=r.data||{};
+    if(r.error)return toast('Ошибка: '+r.error.message);
+    if(d.error)return toast(d.error==='OVERLAP'?'На это время уже есть просьба':d.error==='BAD_DAY'?'Проверьте день':d.error==='BAD_TIME'?'Время «до» должно быть позже времени «с»':'Ошибка: '+d.error);
+    ['ld','la','lb','lr'].forEach(function(k){delete S.form[k]});toast('Просьба отправлена директору');await load()})},
+  leavecancel:function(d){return run(async function(){if(!confirm(puT('Отменить эту просьбу?')))return;var r=await sb.rpc('leave_cancel',{p_id:d.id});var e=errOf(r);if(e)return toast(e);await load()})},
   prtclear:function(){['pn','pph','ptx','pno','pid'].forEach(function(k){delete S.form[k]});render()},
   prtedit:function(d){var p=(S.partners||[]).filter(function(x){return x.id===d.id})[0];if(!p)return;S.form.pid=p.id;S.form.pn=p.name||'';S.form.pph=p.phone||'';S.form.ptx=p.tax_id||'';S.form.pno=p.note||'';render();window.scrollTo(0,0)},
   prtopen:function(d){S.popen=S.popen===d.id?null:d.id;render()},

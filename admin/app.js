@@ -130,8 +130,10 @@ async function load(){
   sb.rpc('last_positions'),
   pages(()=>sb.from('cash_ledger').select('*').gte('at',new Date(Date.now()-400*864e5).toISOString()).order('at',{ascending:false}),5000),
   pages(()=>sb.from('cash_requests').select('*').order('created_at',{ascending:false}),2000),
-  sb.from('partners').select('*').order('name').limit(3000)
+  sb.from('partners').select('*').order('name').limit(3000),
+  sb.from('leaves').select('*').order('created_at',{ascending:false}).limit(300)
  ]);
+ S.leaves=q[21]&&!q[21].error?(q[21].data||[]):null;
  S.partners=q[20]&&!q[20].error?(q[20].data||[]):null;
  const err=q.slice(0,13).find(r=>r&&r.error);if(err){toast('Ошибка загрузки: '+err.error.message);if(S.loaded)return}  // при сбое связи оставляем прежние данные на экране
  S.cfg=q[0].data||{};S.staff=q[1].data||[];
@@ -359,9 +361,9 @@ const perSeg=()=>'<div class="seg">'+PERS.map(x=>'<button class="'+(S.per===x[0]
 const empSel=()=>'<select class="inp" id="f-emp" data-act="emp" style="width:100%;padding:9px 12px;font-size:14px"><option value="">Все сотрудники</option>'+approved().map(m=>'<option value="'+h(m.id)+'"'+(S.empF===m.id?' selected':'')+'>'+h(m.name)+'</option>').join('')+'</select>';
 const officeWarn=()=>office()?'':'<div class="flag warn">'+I.alert+'<span>Не задана точка офиса. Откройте «Настройки» и укажите координаты, иначе приход и уход не проверяются.</span><button class="btn primary sm" style="flex:none" data-act="nav" data-v="a-settings">Открыть настройки</button></div>';
 
-const ANAV=[['a-dash','Сводка','chart'],['a-live','Где все сейчас','map'],['a-report','Отчёт','chart'],['a-day','Маршрут дня','route'],['a-tasks','Задачи','check'],['a-photos','Фото работ','camera'],['a-talks','Разговоры','mic'],['a-buys','Закупки','box'],['a-cash','Касса','cash'],['a-partners','Партнёры','team'],['a-req','Запросы денег','cash'],['a-appeals','Обращения','alert'],['a-places','Объекты','pin'],['a-fuel','Топливо','fuel'],['a-shifts','Рабочие дни','clock'],['a-staff','Сотрудники','team'],['a-log','Журнал','book'],['a-settings','Настройки','cog']];
+const ANAV=[['a-dash','Сводка','chart'],['a-live','Где все сейчас','map'],['a-report','Отчёт','chart'],['a-day','Маршрут дня','route'],['a-tasks','Задачи','check'],['a-photos','Фото работ','camera'],['a-talks','Разговоры','mic'],['a-buys','Закупки','box'],['a-cash','Касса','cash'],['a-partners','Партнёры','team'],['a-req','Запросы денег','cash'],['a-appeals','Обращения','alert'],['a-places','Объекты','pin'],['a-fuel','Топливо','fuel'],['a-shifts','Рабочие дни','clock'],['a-leaves','Отпросились','clock'],['a-staff','Сотрудники','team'],['a-log','Журнал','book'],['a-settings','Настройки','cog']];
 function shell(body){const n=S.view.name;const cur={'a-issues':'a-dash','a-emp':'a-staff','a-place':'a-places','a-order':'a-orders','a-new':'a-orders'}[n]||n;
- const cnt={'a-appeals':apWait().length,'a-staff':S.staff.filter(m=>m.status==='pending').length,'a-req':(S.reqs||[]).filter(r=>r.status==='forwarded'||r.status==='waiting').length+bfWait().length,'a-orders':S.tickets.filter(t=>t.status==='new').length,'a-dash':todayIssues(),'a-tasks':S.tasks.filter(t=>!t.archived_at&&t.disc_status==='open'&&(t.status==='new'||t.status==='report')).length,'a-buys':S.buys.filter(b=>['bought','partial','delivered'].includes(b.status)&&buyFlags(b).some(f=>f.lv==='bad')||b.status==='delivered').length};
+ const cnt={'a-leaves':(S.leaves||[]).filter(x=>x.status==='pending').length,'a-appeals':apWait().length,'a-staff':S.staff.filter(m=>m.status==='pending').length,'a-req':(S.reqs||[]).filter(r=>r.status==='forwarded'||r.status==='waiting').length+bfWait().length,'a-orders':S.tickets.filter(t=>t.status==='new').length,'a-dash':todayIssues(),'a-tasks':S.tasks.filter(t=>!t.archived_at&&t.disc_status==='open'&&(t.status==='new'||t.status==='report')).length,'a-buys':S.buys.filter(b=>['bought','partial','delivered'].includes(b.status)&&buyFlags(b).some(f=>f.lv==='bad')||b.status==='delivered').length};
  const MN=[['a-dash','Сводка','chart'],['a-req','Запросы','cash'],['a-tasks','Задачи','check','Առաջադր․'],['a-cash','Касса','cash']];const inMN=MN.some(x=>x[0]===cur);
  const title=(ANAV.find(x=>x[0]===cur)||['','Arev Admin'])[1];
  const top='<header class="mtop"><button data-act="nav" data-v="a-dash" aria-label="На главную" style="border:0;background:none;padding:0;display:flex;cursor:pointer"><span class="sunmark" aria-hidden="true"></span></button><b class="grow">'+h(title)+'</b>'+(installable()?'<button class="mtbtn" data-act="install">Установить</button>':'')+'<button class="mtbtn ic" data-act="reload" aria-label="Обновить данные">'+I.refresh+'</button><button class="mtbtn ic" data-act="nav" data-v="a-settings" aria-label="Настройки">'+I.cog+'</button></header>';
@@ -906,6 +908,18 @@ const CERR={BAD_AMOUNT:'Неверная сумма',NEED_NOTE:'Впишите �
 const cashErr=r=>{const m=r.error?r.error.message:(r.data&&r.data.error)||'';return m?(CERR[m]||('Ошибка: '+m)):''};
 // файлы, прикреплённые кассиром к приходу (договор, счёт, фото чека)
 function cashFiles(x){return Array.isArray(x.files)&&x.files.length?'<div class="tiny" style="display:flex;flex-wrap:wrap;gap:2px 10px;margin-top:2px">'+x.files.map(f=>'<button class="linkbtn" data-act="fopen" data-path="'+h(f.path)+'">📎 <span data-noi18n>'+h(f.name||'файл')+'</span></button>').join('')+'</div>':''}
+/* ---------- отпросились на несколько часов (офисные) ---------- */
+const LV_ST={pending:['ждёт вашего ответа','c-warn'],approved:['разрешено','c-ok'],refused:['отказано','c-bad'],cancelled:['отменено сотрудником','c-muted']};
+function vLeaves(){let s=atop('Отпросились');
+ if(S.leaves==null)return s+'<div class="flag warn">'+I.alert+'<span>Выполните в Supabase файл migration_leaves.sql.</span></div>';
+ const hm=t=>String(t||'').slice(0,5),dd=d=>String(d).split('-').reverse().join('.');
+ const row=x=>{const st=LV_ST[x.status]||LV_ST.pending;return '<div class="prow"><div class="grow" style="min-width:0"><b data-noi18n>'+h(x.staff_name||(tech(x.staff_id)||{}).name||'—')+'</b> · <b data-noi18n>'+dd(x.day)+', '+hm(x.t_from)+'–'+hm(x.t_to)+'</b>'+(x.reason?'<div class="small" data-noi18n>'+h(x.reason)+'</div>':'')+
+   '<div class="tiny muted">отправлено '+fT(ms(x.created_at))+(x.decided_by?' · ответил(а): '+hu(x.decided_by)+(x.decide_note?' — <span data-noi18n>'+h(x.decide_note)+'</span>':''):'')+'</div></div>'+
+   '<div class="pside"><span class="chip '+st[1]+'">'+st[0]+'</span>'+(x.status==='pending'?'<div class="row" style="gap:6px"><button class="btn primary sm" data-act="lvok" data-id="'+h(x.id)+'">Разрешить</button><button class="btn ghost sm" data-act="lvno" data-id="'+h(x.id)+'">Отказать</button></div>':'')+'</div></div>'};
+ const P=S.leaves.filter(x=>x.status==='pending'),O=S.leaves.filter(x=>x.status!=='pending');
+ s+='<section class="card"><h2>Ждут ответа <span class="muted small" data-noi18n>'+P.length+'</span></h2>'+(P.length?P.map(row).join(''):'<p class="muted">Новых просьб нет.</p>')+'</section>';
+ s+='<section class="card"><h2>История</h2>'+(O.length?O.slice(0,100).map(row).join(''):'<p class="muted">Пока пусто.</p>')+'</section>';
+ return s}
 /* ---------- партнёры (Գործընկերներ): кто платит в кассу ---------- */
 function prtOps(p){const nm=String(p.name||'').trim().toLowerCase();return (S.cash||[]).filter(x=>x.kind==='topup'&&!x.voided_at&&(x.partner_id===p.id||(!x.partner_id&&x.partner&&x.partner.trim().toLowerCase()===nm)))}
 function vPartners(){const f=S.form;let s=atop('Партнёры');
@@ -1348,7 +1362,7 @@ function vAppeals(){const f=S.apF||'wait',k=S.apK||'';const all=S.appeals||[];
  return s}
 
 
-const VIEWS={'a-partners':vPartners,'a-appeals':vAppeals,'a-req':vReq,'a-cash':vCash,'a-report':vReport,'a-dash':vDash,'a-staff':vStaff,'a-emp':vEmp,'a-shifts':vShifts,'a-fuel':vFuel,'a-orders':vOrders,'a-new':vNew,'a-order':vOrder,'a-buys':vBuys,'a-day':vDay,'a-place':vPlace,'a-live':vLive,'a-log':vLog,'a-tasks':vTasks,'a-places':vPlaces,'a-issues':vIssues,'a-photos':vPhotos,'a-talks':vTalks,'a-settings':vSettings};
+const VIEWS={'a-partners':vPartners,'a-leaves':vLeaves,'a-appeals':vAppeals,'a-req':vReq,'a-cash':vCash,'a-report':vReport,'a-dash':vDash,'a-staff':vStaff,'a-emp':vEmp,'a-shifts':vShifts,'a-fuel':vFuel,'a-orders':vOrders,'a-new':vNew,'a-order':vOrder,'a-buys':vBuys,'a-day':vDay,'a-place':vPlace,'a-live':vLive,'a-log':vLog,'a-tasks':vTasks,'a-places':vPlaces,'a-issues':vIssues,'a-photos':vPhotos,'a-talks':vTalks,'a-settings':vSettings};
 function render(keep){const y=window.scrollY;const root=document.getElementById('root');
  if(!CFG.SUPABASE_URL||/ВАШ_ПРОЕКТ/.test(CFG.SUPABASE_URL)){root.innerHTML='<div class="loginwrap"><div class="card"><h2>Админка не настроена</h2><p class="small">Откройте файл config.js и вставьте адрес проекта Supabase и ключ anon public.</p></div></div>';return}
  if(S.boot||S.checking)root.innerHTML='<div class="bootsplash"><div class="bootlogo">Arev</div><div class="bootdot"></div></div>';else if(!S.session)root.innerHTML=vLogin();else if(!S.isAdmin)root.innerHTML=vClaim();else if(!S.loaded)root.innerHTML=shell('<div class="empty">Загрузка…</div>');else{let body;try{body=(VIEWS[S.view.name]||vDash)()}catch(e){console.error(e);body='<div class="card"><h2>Не удалось показать страницу</h2><p class="small">Сообщите разработчику текст ошибки: '+h(String(e&&e.message||e))+'</p></div>'}root.innerHTML=shell(body)}
@@ -1365,6 +1379,8 @@ async function upd(table,id,patch,msg){const r=await sb.from(table).update(patch
 
 /* ---------- действия ---------- */
 const ACT={
+ async lvok(d){const r=await sb.rpc('leave_decide',{p_id:d.id,p_ok:true,p_note:null});if(r.error||(r.data&&r.data.error))return toast('Ошибка: '+(r.error?r.error.message:r.data.error));toast('Разрешено, сотрудник получит уведомление');await load();render(true)},
+ async lvno(d){const n=prompt(window.tr('Причина отказа (необязательно)'),'');if(n===null)return;const r=await sb.rpc('leave_decide',{p_id:d.id,p_ok:false,p_note:n||null});if(r.error||(r.data&&r.data.error))return toast('Ошибка: '+(r.error?r.error.message:r.data.error));toast('Отказано, сотрудник получит уведомление');await load();render(true)},
  prtclear:()=>{['pn','pph','ptx','pno','pid'].forEach(k=>delete S.form[k]);render(true)},
  prtedit:d=>{const p=(S.partners||[]).find(x=>x.id===d.id);if(!p)return;Object.assign(S.form,{pid:p.id,pn:p.name||'',pph:p.phone||'',ptx:p.tax_id||'',pno:p.note||''});render(true);window.scrollTo(0,0)},
  prtopen:d=>{S.popen=S.popen===d.id?null:d.id;render(true)},
