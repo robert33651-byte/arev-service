@@ -1,4 +1,4 @@
--- Отпроситься на несколько часов (офисные сотрудники, с компьютера): просьба → директор разрешает или отказывает.
+-- Отпроситься на несколько часов (офисные — с компьютера, выездные — из приложения): просьба → директор разрешает или отказывает.
 -- Можно запускать повторно.
 create table if not exists public.leaves (
   id uuid primary key default gen_random_uuid(),
@@ -24,7 +24,6 @@ returns jsonb language plpgsql security definer set search_path = public as $$
 declare s public.staff; r public.leaves; today date := (now() at time zone 'Asia/Yerevan')::date;
 begin
   s := public._staff();
-  if s.kind <> 'office' then return jsonb_build_object('error', 'NOT_OFFICE'); end if;
   if p_day is null or p_from is null or p_to is null then return jsonb_build_object('error', 'EMPTY'); end if;
   if p_day < today or p_day > today + 60 then return jsonb_build_object('error', 'BAD_DAY'); end if;
   if p_to <= p_from then return jsonb_build_object('error', 'BAD_TIME'); end if;

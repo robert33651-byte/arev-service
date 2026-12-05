@@ -15,6 +15,7 @@ import TasksScreen from './src/TasksScreen';
 import RequestsScreen from './src/RequestsScreen';
 import OrdersScreen from './src/OrdersScreen';
 import AppealsScreen from './src/AppealsScreen';
+import LeaveScreen from './src/LeaveScreen';
 import { tr, loc, getLang, setLang, loadLang, onLang } from './src/i18n';
 import { startTalk, stopTalk, uploadTalk, requestTalkAi, talkRecording, TALK_MAX_MS, saveTalkPending, loadTalkPending, clearTalkPending } from './src/talk';
 import { registerPush, onTaskNotificationTap, lastTaskTap } from './src/tasks';
@@ -277,6 +278,7 @@ function Main({ session }) {
     else if (view.name === 'req') body = <RequestsScreen ctx={ctx} />;
     else if (view.name === 'order') body = <OrdersScreen ctx={ctx} />;
     else if (view.name === 'appeal') body = <AppealsScreen ctx={ctx} />;
+    else if (view.name === 'leave') body = <LeaveScreen ctx={ctx} />;
     else if (view.name === 'help') body = <Help ctx={ctx} />;
     else if (view.name === 'talk') body = <TalkScreen ctx={ctx} />;
     else if (view.name === 'perms') body = <Page><PermCard always office={st.staff.kind === 'office'} /><NotifyCard /></Page>;
@@ -543,6 +545,7 @@ function Home({ ctx }) {
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
         <Action icon="wallet" title={tr('Открыть запрос')} kind="primary" onPress={() => nav('req')} />
         <Action icon="chatbubble-ellipses" title={tr('Директору')} sub={tr('проблема или чертёж')} onPress={() => nav('appeal')} />
+        <Action icon="time" title={tr('Отпроситься')} sub={tr('на несколько часов')} onPress={() => nav('leave')} />
         <Action icon="briefcase" title={tr('Новый заказ')} sub={tr('цена, фото, место')} onPress={() => nav('order')} />
         <Action icon="receipt" title={tr('Купил за свои')} sub={tr('чек → вернуть деньги')} onPress={() => nav('purchase')} />
         <Action icon="cash" title={tr('Деньги')} sub={st.cashPend ? tr('подтвердите получение') : st.staff.is_cashier ? tr('касса') : tr('сколько получено')} kind={st.cashPend ? 'primary' : undefined} onPress={() => nav('cash')} />
@@ -711,7 +714,24 @@ function ShiftScreen({ ctx }) {
   const [locBusy, setLocBusy] = useState(false);
   const office = st.cfg.office_lat != null ? { lat: st.cfg.office_lat, lng: st.cfg.office_lng } : null;
   const radius = st.cfg.office_radius || 150;
-  const prev = (st.shifts.find((x) => x.end_at && x.end_odo != null) || {}).end_odo;
+  const prev0 = (st.shifts.find((x) => x.end_at && x.end_odo != null) || {}).end_odo;
+  // машины: основная (id = null) + дополнительные; выбор — только в начале дня
+  const [cars, setCars] = useState(null);
+  const [car, setCar] = useState(null);
+  const [addCar, setAddCar] = useState(false);
+  const [cName, setCName] = useState('');
+  const [cPlate, setCPlate] = useState('');
+  const [cFuel, setCFuel] = useState('petrol');
+  const loadCars = async () => { try { const r = await rpc('my_vehicles'); if (Array.isArray(r)) setCars(r); } catch (e) { setCars(null); } };
+  useEffect(() => { if (!isOff && !ending) loadCars(); }, []);
+  const curCar = cars ? cars.find((x) => (x.id || null) === car) : null;
+  const prev = cars ? (curCar ? curCar.last_odo : null) : prev0;
+  const saveCar = async () => {
+    if (!cName.trim()) return Alert.alert(tr('Машина'), tr('Впишите марку и модель'));
+    setBusy(true);
+    try { const r = await rpc('my_vehicle_add', { p_name: cName.trim(), p_plate: cPlate.trim() || null, p_fuel: cFuel, p_norm: null }); setAddCar(false); setCName(''); setCPlate(''); await loadCars(); if (r && r.id) setCar(r.id); }
+    catch (e) { Alert.alert(tr('Не получилось'), errText(e)); } finally { setBusy(false); }
+  };
 
   // офисному сотруднику фото не нужно: определяем место и отмечаем время
   const locate = async () => {
@@ -748,6 +768,7 @@ function ShiftScreen({ ctx }) {
       const wifi = await officeWifiOk(st.cfg.office_wifi);
       const src = isOff ? ofix : shot;
       const args = { p_odo: isOff ? null : v, p_photo: isOff ? null : shot.path, p_lat: src.fix.lat, p_lng: src.fix.lng, p_acc: src.fix.acc, p_mocked: src.fix.mocked, p_wifi_ok: wifi, p_device: deviceId() };
+      if (!isOff && !ending && car) args.p_vehicle = car;
       if (isOff) { await rpc(ending ? 'end_shift' : 'start_shift', args); }
       else if (ending) { await flushAllTrack(); await rpc('end_shift', args); await stopTrack(); }
       else {
@@ -779,6 +800,33 @@ function ShiftScreen({ ctx }) {
   return (
     <Page>
       <H1>{ending ? tr('Конец рабочего дня') : tr('Начало рабочего дня')}</H1>
+      {!ending && cars ? (
+        <Card>
+          <T style={{ fontWeight: '700' }}>{tr('На какой машине сегодня')}</T>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+            {cars.map((x) => { const on = (x.id || null) === car; return (
+              <Pressable key={x.id || 'main'} onPress={() => setCar(x.id || null)} accessibilityRole="button" style={{ paddingVertical: 10, paddingHorizontal: 14, borderRadius: 12, backgroundColor: on ? C.pine : C.surface2, borderWidth: 1, borderColor: on ? C.pine : C.line }}>
+                <Text style={{ color: on ? C.pineInk : C.ink, fontWeight: '700' }}>{x.name}</Text>
+                {x.plate ? <Text style={{ color: on ? C.pineInk : C.muted, fontSize: 12 }}>{x.plate}</Text> : null}
+              </Pressable>); })}
+          </View>
+          {addCar ? (
+            <View style={{ gap: 8 }}>
+              <Field label={tr('Марка и модель')} value={cName} onChangeText={setCName} maxLength={80} />
+              <Field label={tr('Номер')} value={cPlate} onChangeText={setCPlate} maxLength={20} autoCapitalize="characters" />
+              <Label>{tr('Топливо')}</Label>
+              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+                {[['petrol', 'Бензин'], ['lpg', 'Пропан'], ['gas', 'Метан'], ['diesel', 'Дизель']].map(([k, l]) => (
+                  <Pressable key={k} onPress={() => setCFuel(k)} accessibilityRole="button" style={{ paddingVertical: 8, paddingHorizontal: 12, borderRadius: 999, backgroundColor: cFuel === k ? C.pine : C.surface2, borderWidth: 1, borderColor: cFuel === k ? C.pine : C.line }}>
+                    <Text style={{ color: cFuel === k ? C.pineInk : C.ink, fontWeight: '600' }}>{tr(l)}</Text>
+                  </Pressable>))}
+              </View>
+              <Btn title={tr('Сохранить машину')} kind="dark" onPress={saveCar} busy={busy} />
+              <Btn title={tr('Отмена')} kind="ghost" onPress={() => setAddCar(false)} />
+            </View>
+          ) : <Btn title={tr('＋ Добавить машину')} kind="ghost" onPress={() => setAddCar(true)} />}
+        </Card>
+      ) : null}
       <Card>
         <T style={{ fontWeight: '700' }}>{tr('1. Фото одометра')}</T>
         <Muted>{ending ? tr('Сфотографируйте одометр в офисе. Если в офис не возвращаетесь, закончите рабочий день там, где вы сейчас: место будет видно руководителю на карте.') : tr('Сфотографируйте одометр у офиса.')}{' '}{tr('Место и время запишутся вместе с фото.')}</Muted>
