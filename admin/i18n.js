@@ -115,3 +115,39 @@
   }
   if (document.body) start(); else document.addEventListener('DOMContentLoaded', start);
 })();
+
+// ---------- календарь: дата всегда в виде дд/мм/гг (а не как в языке браузера) ----------
+// Работает в Chrome / Edge / Android / Safari: родной текст поля скрыт, поверх показан наш формат; клик открывает календарь.
+(function () {
+  var ok = false;
+  try { ok = !!(window.CSS && CSS.supports && CSS.supports('selector(::-webkit-datetime-edit)')); } catch (e) {}
+  if (!ok) return;
+  var PH = window.ARLANG === 'hy' ? 'օր/ամիս/տարի' : 'дд/мм/гг';
+  var css = 'input[type=date][data-dmy]::-webkit-datetime-edit{display:none}' +
+    'input[type=date][data-dmy]{position:relative;min-width:136px;min-height:2.6em;cursor:pointer;display:inline-flex;align-items:center}' +
+    'input[type=date][data-dmy]::before{content:attr(data-dmy);position:absolute;left:14px;top:50%;transform:translateY(-50%);white-space:nowrap;font-variant-numeric:tabular-nums;pointer-events:none}' +
+    'input[type=date][data-dmy]::-webkit-calendar-picker-indicator{position:absolute;right:12px;top:50%;transform:translateY(-50%);margin:0}' +
+    'input[type=date][data-dmy][data-empty]::before{opacity:.5}';
+  var st = document.createElement('style'); st.textContent = css; document.head.appendChild(st);
+  function upd(el) {
+    var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(el.value || '');
+    var t = m ? m[3] + '/' + m[2] + '/' + m[1].slice(2) : PH;
+    if (el.getAttribute('data-dmy') !== t) el.setAttribute('data-dmy', t);
+    if (m) { if (el.hasAttribute('data-empty')) el.removeAttribute('data-empty'); } else if (!el.hasAttribute('data-empty')) el.setAttribute('data-empty', '');
+  }
+  function scan(root) {
+    if (!root || root.nodeType !== 1) return;
+    if (root.matches && root.matches('input[type=date]')) upd(root);
+    var L = root.querySelectorAll ? root.querySelectorAll('input[type=date]') : [];
+    for (var i = 0; i < L.length; i++) upd(L[i]);
+  }
+  function go() {
+    scan(document.body);
+    new MutationObserver(function (ms) { for (var i = 0; i < ms.length; i++) for (var j = 0; j < ms[i].addedNodes.length; j++) scan(ms[i].addedNodes[j]); })
+      .observe(document.body, { childList: true, subtree: true });
+    var h = function (e) { var t = e.target; if (t && t.matches && t.matches('input[type=date]')) upd(t); };
+    document.addEventListener('input', h, true); document.addEventListener('change', h, true);
+    document.addEventListener('click', function (e) { var t = e.target; if (t && t.matches && t.matches('input[type=date]') && t.showPicker) { try { t.showPicker(); } catch (x) {} } }, true);
+  }
+  if (document.body) go(); else document.addEventListener('DOMContentLoaded', go);
+})();
