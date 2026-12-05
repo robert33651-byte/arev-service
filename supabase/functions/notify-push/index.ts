@@ -21,7 +21,7 @@ const SERVICE = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
 const SECRET = Deno.env.get('NOTIFY_SECRET') || '';
 const TG = Deno.env.get('TG_BOT_TOKEN') || '';
 
-type Item = { id: number; to_staff: string | null; to_admins: boolean; title: string; body: string | null; task_id: string | null };
+type Item = { id: number; to_staff: string | null; to_admins: boolean; title: string; body: string | null; task_id: string | null; link: string | null };
 type Target = { push?: string | null; tg?: number | null };
 
 async function sendExpo(msgs: { to: string; title: string; body: string; data: unknown }[]) {
@@ -58,7 +58,7 @@ Deno.serve(async (req) => {
   if (!found || !found.length) return Response.json({ sent: 0 });
   // забираем строки одним действием: параллельный вызов функции их уже не получит, и уведомление не уйдёт дважды
   const { data: items, error: e2 } = await db.from('notify_queue').update({ sent_at: new Date().toISOString() })
-    .in('id', found.map((x: { id: number }) => x.id)).is('sent_at', null).select('id,to_staff,to_admins,title,body,task_id');
+    .in('id', found.map((x: { id: number }) => x.id)).is('sent_at', null).select('id,to_staff,to_admins,title,body,task_id,link');
   if (e2) return new Response(e2.message, { status: 500 });
   if (!items || !items.length) return Response.json({ sent: 0 });
 
@@ -79,7 +79,7 @@ Deno.serve(async (req) => {
     const targets: Target[] = it.to_admins ? admins : (it.to_staff && staffMap.get(it.to_staff) ? [staffMap.get(it.to_staff)!] : []);
     const text = it.body ? `${it.title}\n${it.body}` : it.title;
     const errs: string[] = [];
-    const pushes = targets.filter((t) => t.push).map((t) => ({ to: t.push!, title: it.title, body: it.body || '', data: { taskId: it.task_id } }));
+    const pushes = targets.filter((t) => t.push).map((t) => ({ to: t.push!, title: it.title, body: it.body || '', data: { taskId: it.task_id, link: it.link } }));
     if (pushes.length) errs.push(...await sendExpo(pushes));
     if (TG) {
       for (const t of targets) {
