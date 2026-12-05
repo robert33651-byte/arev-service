@@ -4220,6 +4220,9 @@ notify pgrst, 'reload schema';
 -- 2) «Кто принёс работу»: можно выбрать и самого кассира, и директора.
 -- Можно запускать повторно.
 alter table public.cash_expected add column if not exists brought_name text;
+-- запись о правке суммы идёт в историю с суммой 0
+alter table public.cash_expected_log drop constraint if exists cash_expected_log_amount_check;
+alter table public.cash_expected_log add constraint cash_expected_log_amount_check check (amount >= 0);
 
 create or replace function public.order_bringers() returns jsonb
 language plpgsql stable security definer set search_path = public as $$
