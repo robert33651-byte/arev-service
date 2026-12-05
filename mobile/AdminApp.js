@@ -38,6 +38,7 @@ export default function AdminApp() {
   const canBack = useRef(false);
   const bgAt = useRef(0);
   const busy = useRef(false);
+  const firstGo = useRef(null);   // уведомление, по которому открыли приложение: [тема, id задачи]
   const opened = useRef(false); // админка уже загружалась: дальше блокируем поверх, не перезагружая страницу
 
   const unlock = useCallback(async () => {
@@ -63,6 +64,23 @@ export default function AdminApp() {
   }, []);
 
   useEffect(() => { unlock(); }, [unlock]);
+
+  // нажатие на уведомление открывает в админке экран по его теме
+  useEffect(() => {
+    const send = (d) => {
+      if (!d || !(d.link || d.taskId)) return;
+      const a = [d.link || 'task', d.taskId || null];
+      firstGo.current = a;
+      const tryGo = (n) => {
+        if (web.current && opened.current) web.current.injectJavaScript('try{window.AREV_GO&&window.AREV_GO(' + JSON.stringify(a[0]) + ',' + JSON.stringify(a[1]) + ')}catch(e){};true;');
+        else if (n < 80) setTimeout(() => tryGo(n + 1), 500);
+      };
+      tryGo(0);
+    };
+    Notifications.getLastNotificationResponseAsync().then((r) => send(r && r.notification && r.notification.request.content.data)).catch(() => {});
+    const sub = Notifications.addNotificationResponseReceivedListener((r) => send(r && r.notification && r.notification.request.content.data));
+    return () => sub.remove();
+  }, []);
 
   useEffect(() => {
     const sub = AppState.addEventListener('change', (s) => {
@@ -112,7 +130,7 @@ export default function AdminApp() {
     );
   }
 
-  const inject = 'window.AREV_NATIVE=true;window.AREV_LOCKABLE=true;' + (token ? 'window.AREV_PUSH=' + JSON.stringify(token) + ';' : '') + 'true;';
+  const inject = 'window.AREV_NATIVE=true;window.AREV_LOCKABLE=true;' + (firstGo.current ? 'window.AREV_PENDING_GO=' + JSON.stringify(firstGo.current) + ';' : '') + (token ? 'window.AREV_PUSH=' + JSON.stringify(token) + ';' : '') + 'true;';
   return (
     <SafeAreaView style={s.root}>
       <StatusBar barStyle="light-content" backgroundColor="#123a33" />

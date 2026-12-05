@@ -16,9 +16,10 @@ import RequestsScreen from './src/RequestsScreen';
 import OrdersScreen from './src/OrdersScreen';
 import AppealsScreen from './src/AppealsScreen';
 import LeaveScreen from './src/LeaveScreen';
+import LeadsScreen from './src/LeadsScreen';
 import { tr, loc, getLang, setLang, loadLang, onLang } from './src/i18n';
 import { startTalk, stopTalk, uploadTalk, requestTalkAi, talkRecording, TALK_MAX_MS, saveTalkPending, loadTalkPending, clearTalkPending } from './src/talk';
-import { registerPush, onTaskNotificationTap, lastTaskTap } from './src/tasks';
+import { registerPush, onTap, lastTap } from './src/tasks';
 
 const CATS = { inverter: 'Не работает инвертор', output: 'Упала выработка', panel: 'Повреждена панель', wiring: 'Проводка и разъёмы', battery: 'Аккумулятор', cleaning: 'Чистка панелей', checkup: 'Плановый техосмотр', expand: 'Расширение или чужая станция', other: 'Другое' };
 const ST = { new: ['Новый', 'info'], assigned: ['Взят', 'info'], enroute: ['В пути', 'warn'], onsite: ['На месте', 'warn'], done: ['Выполнен', 'ok'], closed: ['Закрыт', 'note'], cancelled: ['Отменён', 'note'] };
@@ -237,9 +238,20 @@ function Main({ session }) {
   useEffect(() => {
     if (!approved) return undefined;
     registerPush();
-    const go = (id) => { setView({ name: 'home' }); setTab('tasks'); setOpenTask(id); };
-    lastTaskTap().then((id) => { if (id) go(id); });
-    return onTaskNotificationTap(go);
+    // нажатие на уведомление открывает экран по его теме
+    const SCREEN = { req: 'req', cash: 'cash', order: 'order', place: 'order', appeal: 'appeal', leave: 'leave', lead: 'lead', shift: 'shift' };
+    const go = (d) => {
+      if (!d) return;
+      if (d.taskId) { setView({ name: 'home' }); setTab('tasks'); setOpenTask(d.taskId); }
+      else if (d.link === 'task') { setView({ name: 'home' }); setTab('tasks'); }
+      else if (SCREEN[d.link]) { setTab('home'); setView({ name: SCREEN[d.link] }); }
+    };
+    lastTap().then(async (d) => {
+      if (!d) return;
+      try { const seen = await AsyncStorage.getItem('arev.lastTap'); if (seen === d.key) return; await AsyncStorage.setItem('arev.lastTap', String(d.key)); } catch (e) {}
+      go(d);
+    });
+    return onTap(go);
   }, [approved]);
 
   // если смена открыта, но запись маршрута остановилась (перезагрузка телефона) — включаем снова
@@ -279,6 +291,7 @@ function Main({ session }) {
     else if (view.name === 'order') body = <OrdersScreen ctx={ctx} />;
     else if (view.name === 'appeal') body = <AppealsScreen ctx={ctx} />;
     else if (view.name === 'leave') body = <LeaveScreen ctx={ctx} />;
+    else if (view.name === 'lead') body = <LeadsScreen ctx={ctx} />;
     else if (view.name === 'help') body = <Help ctx={ctx} />;
     else if (view.name === 'talk') body = <TalkScreen ctx={ctx} />;
     else if (view.name === 'perms') body = <Page><PermCard always office={st.staff.kind === 'office'} /><NotifyCard /></Page>;
@@ -545,6 +558,7 @@ function Home({ ctx }) {
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
         <Action icon="wallet" title={tr('Открыть запрос')} kind="primary" onPress={() => nav('req')} />
         <Action icon="chatbubble-ellipses" title={tr('Директору')} sub={tr('проблема или чертёж')} onPress={() => nav('appeal')} />
+        <Action icon="clipboard" title={tr('Замер')} sub={tr('новый клиент → кассиру')} onPress={() => nav('lead')} />
         <Action icon="time" title={tr('Отпроситься')} sub={tr('на несколько часов')} onPress={() => nav('leave')} />
         <Action icon="briefcase" title={tr('Новый заказ')} sub={tr('цена, фото, место')} onPress={() => nav('order')} />
         <Action icon="receipt" title={tr('Купил за свои')} sub={tr('чек → вернуть деньги')} onPress={() => nav('purchase')} />

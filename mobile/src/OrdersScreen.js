@@ -8,7 +8,7 @@ import { C, Btn, Card, H2, Label, Muted, T, Field, Chip } from './ui';
 import { tr, loc } from './i18n';
 import { CameraSheet, uploadPhoto } from './photo';
 import { getFix } from './device';
-import { signedUrls } from './tasks';
+import { signedUrls, startVoice, stopVoice, uploadVoice } from './tasks';
 import { Image, Linking } from 'react-native';
 
 const money = (n) => (n == null ? '—' : Math.round(n).toLocaleString('ru-RU') + ' ֏');
@@ -32,6 +32,38 @@ function Seg({ value, onChange, items }) {
   );
 }
 
+// Заказ записал кассир на этого работника: подтвердить или оспорить (текстом или голосом)
+function AckBox({ r, uid, onDone }) {
+  const [note, setNote] = useState('');
+  const [rec, setRec] = useState(false);
+  const [voice, setVoice] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const send = async (ok) => {
+    if (!ok && !note.trim() && !voice) return Alert.alert(tr('Оспорить'), tr('Напишите, что не так, или запишите голосовое'));
+    setBusy(true);
+    try {
+      const vp = !ok && voice ? await uploadVoice(voice, uid) : null;
+      await rpc('exp_ack', { p_id: r.id, p_ok: ok, p_note: note.trim() || null, p_voice: vp });
+      await onDone();
+    } catch (e) { Alert.alert(tr('Не получилось'), eText(e)); } finally { setBusy(false); }
+  };
+  const mic = async () => {
+    try {
+      if (rec) { const v = await stopVoice(); setRec(false); if (v && v.uri) setVoice(v.uri); }
+      else { await startVoice(); setVoice(null); setRec(true); }
+    } catch (e) { setRec(false); Alert.alert(tr('Не получилось'), eText(e)); }
+  };
+  return (
+    <View style={{ backgroundColor: C.sunSoft, borderRadius: 12, padding: 12, gap: 8 }}>
+      <T style={{ fontWeight: '700' }}>{(r.by_name || tr('Кассир')) + ' ' + tr('записал(а) этот заказ на вас. Всё верно?')}</T>
+      <Btn title={tr('Подтверждаю')} onPress={() => send(true)} busy={busy} />
+      <Field label={tr('Если не так — напишите, что именно')} value={note} onChangeText={setNote} maxLength={500} multiline />
+      <Btn title={rec ? '⏹ ' + tr('Остановить запись') : voice ? '🎤 ' + tr('Голосовое записано — перезаписать') : '🎤 ' + tr('Записать голосовое')} kind="ghost" onPress={mic} />
+      <Btn title={tr('Оспорить')} kind="danger" onPress={() => send(false)} busy={busy} />
+    </View>
+  );
+}
+
 export default function OrdersScreen({ ctx }) {
   const rate = +((ctx.st.cfg || {}).usd_rate) || 0;
   const [rows, setRows] = useState(null);
@@ -48,8 +80,9 @@ export default function OrdersScreen({ ctx }) {
   const [urls, setUrls] = useState({});
   const uid = ctx.uid;
   const refresh = useCallback(async () => {
-    const r = await supabase.rpc('exp_my');
-    const list = r.error ? [] : r.data || [];
+    let r = await supabase.rpc('exp_my2');
+    if (r.error) r = await supabase.rpc('exp_my');
+    const list = (r.error ? [] : r.data || []).slice().sort((a, b) => (b.ack_status === 'wait') - (a.ack_status === 'wait'));
     setRows(list);
     const ph = list.map((x) => x.photo).filter(Boolean);
     if (ph.length) { try { setUrls(await signedUrls(ph)); } catch (e) {} }
@@ -121,8 +154,9 @@ export default function OrdersScreen({ ctx }) {
         return (
           <Card key={r.id}>
             <Text style={{ fontSize: 18, fontWeight: '700', color: C.ink }}>{money(r.amount_total)}</Text>
+            {r.ack_status === 'wait' ? <AckBox r={r} uid={uid} onDone={refresh} /> : r.ack_status === 'ok' ? <Chip kind="ok">{tr('Вы подтвердили')}</Chip> : r.ack_status === 'dispute' ? <Chip kind="warn">{tr('Вы оспорили') + (r.ack_note ? ': ' + r.ack_note : '')}</Chip> : null}
             <T>{r.source}</T>
-            <Muted>{fmt(r.created_at)} · {r.kind === 'cash' ? tr('Наличными') : tr('Переводом')}</Muted>
+            <Muted>{fmt(r.created_at)} · {r.kind === 'cash' ? tr('Наличными') : r.kind === 'bank' ? tr('Переводом') : tr('Наличными или переводом')}</Muted>
             <Chip kind={got > 0 && r.status === 'open' ? 'info' : s[1]}>{got > 0 && r.status === 'open' ? tr('Получено') + ' ' + money(got) + ' · ' + tr('осталось') + ' ' + money(r.amount) : tr(s[0])}</Chip>
             {r.photo && urls[r.photo] ? <Image source={{ uri: urls[r.photo] }} style={{ width: '100%', height: 160, borderRadius: 12 }} resizeMode="cover" /> : null}
             {r.status !== 'cancelled' ? (
@@ -131,7 +165,7 @@ export default function OrdersScreen({ ctx }) {
                 {r.lat != null ? <Btn title={'📍 ' + tr('Место на карте')} kind="ghost" onPress={() => openMap(r)} /> : <Btn title={'📍 ' + tr('Добавить место')} kind="ghost" busy={geoBusy === r.id} onPress={() => takeGeo(r.id)} />}
               </View>
             ) : null}
-            {r.status === 'open' && got === 0 ? <Btn title={tr('Убрать заказ')} kind="ghost" onPress={() => cancel(r)} /> : null}
+            {r.status === 'open' && got === 0 && (!r.origin || r.origin === 'worker') ? <Btn title={tr('Убрать заказ')} kind="ghost" onPress={() => cancel(r)} /> : null}
           </Card>
         );
       })}

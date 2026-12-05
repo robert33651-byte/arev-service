@@ -120,6 +120,22 @@ export async function lastTaskTap() {
 }
 
 // Нажатие на уведомление: cb(taskId) откроет нужную задачу. Возвращает функцию отписки.
+// Нажатие на любое уведомление: {taskId, link}. link — тема (req, cash, order, appeal, leave, lead, shift…)
+export async function lastTap() {
+  try {
+    const r = await Notifications.getLastNotificationResponseAsync();
+    const d = r && r.notification && r.notification.request.content.data;
+    return d && (d.taskId || d.link) ? { taskId: d.taskId || null, link: d.link || null, key: r.notification.request.identifier } : null;
+  } catch (e) { return null; }
+}
+export function onTap(cb) {
+  const sub = Notifications.addNotificationResponseReceivedListener((resp) => {
+    const d = resp && resp.notification && resp.notification.request.content.data;
+    if (d && (d.taskId || d.link)) cb({ taskId: d.taskId || null, link: d.link || null });
+  });
+  return () => sub.remove();
+}
+
 export function onTaskNotificationTap(cb) {
   const sub = Notifications.addNotificationResponseReceivedListener((resp) => {
     const id = resp && resp.notification && resp.notification.request.content.data && resp.notification.request.content.data.taskId;
