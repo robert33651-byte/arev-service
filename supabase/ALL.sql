@@ -4272,9 +4272,11 @@ begin
   return to_jsonb(x);
 end $$;
 
-create or replace function public.exp_edit(p_id uuid, p_total int, p_left int, p_note text default null, p_device text default null)
+drop function if exists public.exp_edit(uuid, int, int, text, text);
+create or replace function public.exp_edit(p_id uuid, p_total int, p_left int, p_note text default null, p_device text default null,
+  p_due date default null, p_due_set boolean default false)   -- p_due_set = true: срок тоже меняется (null — убрать срок)
 returns jsonb language plpgsql security definer set search_path = public as $$
-declare s public.staff; e text; who text; x public.cash_expected; ot int; ol int; nt text; msg text;
+declare s public.staff; e text; who text; x public.cash_expected; ot int; ol int; nt text; msg text; od date; dch boolean;
 begin
   if public.is_admin() then who := public._actor_name(auth.uid());
   else
@@ -4287,14 +4289,17 @@ begin
   if x.id is null then return jsonb_build_object('error', 'NOT_FOUND'); end if;
   ot := coalesce(x.amount_total, x.amount); ol := x.amount;
   if p_total is null or p_left is null or p_total <= 0 or p_left <= 0 or p_left > p_total or p_total > 100000000 then return jsonb_build_object('error', 'BAD_AMOUNT'); end if;
-  if p_total = ot and p_left = ol then return jsonb_build_object('error', 'NO_CHANGE'); end if;
+  od := x.due; dch := coalesce(p_due_set, false) and p_due is distinct from od;
+  if p_total = ot and p_left = ol and not dch then return jsonb_build_object('error', 'NO_CHANGE'); end if;
   nt := nullif(left(trim(coalesce(p_note, '')), 250), '');
-  msg := case when p_total <> ot then 'պայմանագիր՝ ' || ot || ' → ' || p_total || ' ֏ · ' else '' end || 'մնացորդ՝ ' || ol || ' → ' || p_left || ' ֏';
-  update public.cash_expected set amount_total = p_total, amount = p_left where id = x.id returning * into x;
+  msg := concat_ws(' · ', case when p_total <> ot then 'պայմանագիր՝ ' || ot || ' → ' || p_total || ' ֏' end,
+    case when p_left <> ol then 'մնացորդ՝ ' || ol || ' → ' || p_left || ' ֏' end,
+    case when dch then 'ժամկետ՝ ' || coalesce(to_char(od, 'DD/MM/YY'), '—') || ' → ' || coalesce(to_char(p_due, 'DD/MM/YY'), '—') end);
+  update public.cash_expected set amount_total = p_total, amount = p_left, due = case when dch then p_due else due end where id = x.id returning * into x;
   insert into public.cash_expected_log(exp_id, amount, by_name, how, note) values (x.id, 0, who, 'edit', msg || coalesce(' · ' || nt, ''));
-  perform public._notify(null, true, 'Սպասվող գումարը փոփոխվել է', x.source || ' · ' || msg || ' · փոխել է՝ ' || who || coalesce(' · ' || nt, ''), null);
+  perform public._notify(null, true, 'Սպասվող մուտքը փոփոխվել է', x.source || ' · ' || msg || ' · փոխել է՝ ' || who || coalesce(' · ' || nt, ''), null);
   return to_jsonb(x);
 end $$;
-revoke all on function public.exp_edit(uuid, int, int, text, text) from public, anon;
-grant execute on function public.exp_edit(uuid, int, int, text, text) to authenticated;
+revoke all on function public.exp_edit(uuid, int, int, text, text, date, boolean) from public, anon;
+grant execute on function public.exp_edit(uuid, int, int, text, text, date, boolean) to authenticated;
 notify pgrst, 'reload schema';
