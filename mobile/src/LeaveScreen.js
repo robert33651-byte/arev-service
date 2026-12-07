@@ -3,7 +3,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { ScrollView, View, Text, Pressable, Alert } from 'react-native';
 import { supabase, rpc, errText } from './supabase';
-import { C, Btn, Card, H2, Label, Muted, T, Field, Chip } from './ui';
+import { C, Btn, Card, H2, Label, Muted, T, Field, Chip, flash } from './ui';
 import { tr } from './i18n';
 
 const p2 = (n) => String(n).padStart(2, '0');
@@ -43,7 +43,7 @@ export default function LeaveScreen({ ctx }) {
     try {
       await rpc('leave_add', { p_day: day, p_from: a, p_to: b, p_reason: reason.trim() || null });
       setFrom(''); setTo(''); setReason('');
-      Alert.alert(tr('Отправлено'), tr('Просьба отправлена директору'));
+      flash(tr('Просьба отправлена директору'));
       await load();
     } catch (e) { Alert.alert(tr('Не получилось'), eText(e)); } finally { setBusy(false); }
   };

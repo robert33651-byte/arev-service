@@ -9,7 +9,7 @@ import {
 import { supabase, errText } from './supabase';
 import { CameraSheet } from './photo';
 import { getFix, distM } from './device';
-import { C } from './ui';
+import { C, Bg, Tap, buzz } from './ui';
 import { tr, getLang } from './i18n';
 import {
   myTasks, taskLog, signedUrls, taskSeen, taskReport, taskReportGeo, taskSetPlace, taskPost, taskSelfAdd, uploadTaskPhoto,
@@ -48,8 +48,8 @@ const TXT = {
 const L = new Proxy({}, { get: (_, k) => (TXT[getLang()] || TXT.ru)[k] });
 
 const P = {
-  bg: '#eef2f0', card: '#ffffff', ink: '#14211d', muted: '#5b6a65', line: '#d9e1dd', pine: (C && C.pine) || '#123a33', sun: (C && C.sun) || '#e9a11b', sunInk: (C && C.sunInk) || '#2e1f00',
-  ok: '#2c8a57', okSoft: '#e1f2e8', warn: '#b86d06', warnSoft: '#fbeedb', bad: '#c23d2c', badSoft: '#fbe4e0', info: '#2c67a6', infoSoft: '#e2ecf7', mute: '#e7ecea',
+  bg: 'transparent', card: 'rgba(255,255,255,0.58)', solid: '#ffffff', glass: 'rgba(255,255,255,0.9)', ink: '#10302a', muted: '#3d5550', line: 'rgba(18,58,51,0.14)', pine: (C && C.pine) || '#123a33', sun: (C && C.sun) || '#e9a11b', sunInk: (C && C.sunInk) || '#2e1f00',
+  ok: '#2c8a57', okSoft: '#e1f2e8', warn: '#b86d06', warnSoft: '#fbeedb', bad: '#c23d2c', badSoft: '#fbe4e0', info: '#2c67a6', infoSoft: '#e2ecf7', mute: 'rgba(255,255,255,0.5)',
 };
 
 const p2 = (n) => String(n).padStart(2, '0');
@@ -58,6 +58,8 @@ const fday = (s) => { if (!s) return ''; const a = String(s).slice(0, 10).split(
 const ymd = (ts) => { const d = new Date(ts); return d.getFullYear() + '-' + p2(d.getMonth() + 1) + '-' + p2(d.getDate()); };
 const plusDays = (n) => ymd(Date.now() + n * 864e5);
 const isOver = (t) => t.due && String(t.due).slice(0, 10) < ymd(Date.now());
+const WD = ['Вс', 'Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб'];
+const DAYS = () => Array.from({ length: 5 }, (_, i) => { const d = new Date(Date.now() + i * 864e5); return { key: ymd(d), n: d.getDate(), w: tr(WD[d.getDay()]) }; });
 const PRI = new Proxy({}, { get: (_, k) => ({ urgent: [L.urgent, P.bad, P.badSoft], important: [L.important, P.warn, P.warnSoft] })[k] });
 
 function Chip({ text, fg, bg }) {
@@ -67,15 +69,16 @@ function Btn({ label, onPress, kind, disabled, small }) {
   const k = kind === 'ghost' ? st.btnGhost : kind === 'danger' ? st.btnDanger : kind === 'dark' ? st.btnDark : st.btnPrimary;
   const kt = kind === 'ghost' ? st.btnGhostT : kind === 'danger' ? st.btnDangerT : kind === 'dark' ? st.btnDarkT : st.btnPrimaryT;
   return (
-    <Pressable onPress={onPress} disabled={disabled} accessibilityRole="button" style={[st.btn, small && st.btnSm, k, disabled && { opacity: 0.45 }]}>
+    <Tap onPress={onPress} disabled={disabled} accessibilityRole="button" style={[st.btn, small && st.btnSm, k]}>
       <Text style={[st.btnT, kt]}>{label}</Text>
-    </Pressable>
+    </Tap>
   );
 }
 
 export default function TasksScreen({ userId, embedded, openTaskId, onOpenedTask, places, onPurchase }) {
   const [uid, setUid] = useState(userId || null);
   const [tasks, setTasks] = useState([]);
+  const [day, setDay] = useState(() => { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); });
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [err, setErr] = useState('');
@@ -243,21 +246,49 @@ export default function TasksScreen({ userId, embedded, openTaskId, onOpenedTask
   const partner = task ? (mine1 ? task.name2 : task.name1) : '';
   const seen = task ? (mine1 ? task.seen_at : task.seen2_at) : null;
 
+  // полоска дней: выбранный день + просроченные всегда сверху
+  const today = ymd(Date.now());
+  const overdue = tasks.filter((x) => isOver(x) && x.status === 'new');
+  const ofDay = tasks.filter((x) => !overdue.includes(x) && (String(x.due || '').slice(0, 10) === day || (day === today && (!x.due || x.status === 'report'))));
+  const nOver = day === 'all' ? 0 : overdue.length;
+  const shown = day === 'all' ? tasks : overdue.concat(ofDay);
+
   return (
     <View style={st.root}>
       <View style={st.head}>
-        {embedded ? <View style={{ flex: 1 }} /> : <Text style={[st.h1, { color: '#ffffff' }]}>{L.title}{tasks.length ? ' · ' + tasks.length : ''}</Text>}
+        {embedded ? <View style={{ flex: 1 }} /> : <Text style={st.h1}>{L.title}{tasks.length ? ' · ' + tasks.length : ''}</Text>}
         <Btn label={L.add} small onPress={() => setAddOpen(true)} />
+      </View>
+      <View style={st.days}>
+        <Tap onPress={() => setDay('all')} accessibilityRole="button" style={[st.day, day === 'all' && st.dayOn]}>
+          <Text style={[st.dayN, { fontSize: 13 }, day === 'all' && { color: '#fff' }]}>{tr('Все')}</Text>
+          <Text style={[st.dayW, day === 'all' && { color: '#fff' }]}>{tasks.length}</Text>
+        </Tap>
+        {DAYS().map((d) => {
+          const on = day === d.key; const n = tasks.filter((x) => String(x.due || '').slice(0, 10) === d.key).length;
+          return (
+            <Tap key={d.key} onPress={() => setDay(d.key)} accessibilityRole="button" style={[st.day, on && st.dayOn]}>
+              <Text style={[st.dayN, on && { color: '#fff' }]}>{d.n}</Text>
+              <Text style={[st.dayW, on && { color: '#fff' }]}>{d.w}</Text>
+              {n ? <View style={[st.dayDot, on && { backgroundColor: P.sun }]} /> : null}
+            </Tap>
+          );
+        })}
       </View>
 
       {loading ? <ActivityIndicator style={{ marginTop: 40 }} color={P.pine} /> : (
         <ScrollView contentContainerStyle={{ padding: 16, gap: 12 }} refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => { setRefreshing(true); load(); }} />}>
           {!!err && <View style={[st.flag, { backgroundColor: P.badSoft }]}><Text style={{ color: P.bad }}>{err}</Text></View>}
-          {!tasks.length && !err && <Text style={st.empty}>{L.empty}</Text>}
-          {tasks.map((t) => {
+          {!shown.length && !err && <Text style={st.empty}>{tasks.length ? tr('На этот день задач нет') : L.empty}</Text>}
+          {shown.map((t, i) => {
             const m1 = uid && t.staff_id === uid; const pr = PRI[t.priority]; const other = m1 ? t.name2 : t.name1; const sn = m1 ? t.seen_at : t.seen2_at;
+            const tab = isOver(t) && t.status === 'new' ? [L.overdue, P.bad, '#fff'] : t.status === 'report' ? [tr('На проверке'), P.ok, '#fff'] : !sn && t.status === 'new' ? [tr('Новая'), P.pine, '#fff'] : [tr('В работе'), P.sun, P.sunInk];
+            const capT = day !== 'all' && i === 0 && nOver ? tr('Просрочено · видно в любой день') : day !== 'all' && i === nOver ? (day === today ? tr('Сегодня') : fday(day)) : null;
             return (
-              <Pressable key={t.id} onPress={() => openTask(t.id)} accessibilityRole="button" accessibilityLabel={t.title} style={st.card}>
+              <View key={t.id}>
+              {capT ? <Text style={st.capT}>{capT}</Text> : null}
+              <View style={{ flexDirection: 'row' }}><Text style={[st.tab, { backgroundColor: tab[1], color: tab[2] }]}>{tab[0]}</Text></View>
+              <Pressable onPress={() => { buzz(); openTask(t.id); }} accessibilityRole="button" accessibilityLabel={t.title} style={[st.card, { borderTopLeftRadius: 0 }]}>
                 <Text style={st.cardT}>{t.title}</Text>
                 {!!t.note && <Text style={st.muted} numberOfLines={2}>{t.note}</Text>}
                 {!!placeOf(t) && <Text style={st.muted}>📍 {placeOf(t).name}</Text>}
@@ -272,6 +303,7 @@ export default function TasksScreen({ userId, embedded, openTaskId, onOpenedTask
                   {L.due}: {t.due ? fday(t.due) + (isOver(t) ? ' · ' + L.overdue : '') : L.noDue}{other ? '  ·  ' + L.with + ' ' + other : ''}
                 </Text>
               </Pressable>
+              </View>
             );
           })}
         </ScrollView>
@@ -280,9 +312,10 @@ export default function TasksScreen({ userId, embedded, openTaskId, onOpenedTask
       {/* ----- карточка задачи ----- */}
       <Modal visible={!!task} animationType="slide" onRequestClose={closeTask}>
         {task && (
-          <KeyboardAvoidingView style={st.root} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+          <KeyboardAvoidingView style={st.mroot} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+            <Bg />
             <View style={st.head}>
-              <Pressable onPress={closeTask} accessibilityRole="button" accessibilityLabel={L.close}><Text style={st.back}>‹ {L.close}</Text></Pressable>
+              <Pressable onPress={closeTask} hitSlop={10} accessibilityRole="button" accessibilityLabel={L.close} style={st.backBtn}><Text style={st.back}>‹ {L.close}</Text></Pressable>
             </View>
             <ScrollView contentContainerStyle={{ padding: 16, gap: 12 }}>
               <Text style={st.h1}>{task.title}</Text>
@@ -416,40 +449,50 @@ function LogRow({ l, mine, urls, playing, onPlay, onZoom }) {
 
 const st = StyleSheet.create({
   root: { flex: 1, backgroundColor: P.bg },
-  head: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16, paddingVertical: 12, backgroundColor: P.pine },
+  mroot: { flex: 1, backgroundColor: '#c2d2ca' },
+  head: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16, paddingVertical: 8 },
+  days: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 16, paddingBottom: 4 },
+  day: { flex: 1, height: 68, borderRadius: 34, backgroundColor: P.card, borderWidth: 1, borderColor: P.glass, alignItems: 'center', justifyContent: 'center' },
+  dayOn: { backgroundColor: P.pine, borderColor: P.pine, height: 78, borderRadius: 39 },
+  dayN: { fontSize: 18, fontWeight: '800', color: P.ink },
+  dayW: { fontSize: 11.5, fontWeight: '600', color: P.muted },
+  dayDot: { position: 'absolute', bottom: 7, width: 6, height: 6, borderRadius: 3, backgroundColor: P.pine },
+  tab: { fontSize: 11.5, fontWeight: '700', paddingHorizontal: 12, paddingTop: 5, paddingBottom: 3, borderTopLeftRadius: 12, borderTopRightRadius: 12, overflow: 'hidden' },
+  capT: { fontSize: 12.5, fontWeight: '700', color: P.muted, marginBottom: 6 },
+  backBtn: { height: 44, paddingHorizontal: 16, borderRadius: 22, backgroundColor: P.card, borderWidth: 1, borderColor: P.glass, justifyContent: 'center' },
   h1: { fontSize: 20, fontWeight: '700', color: P.ink },
   h2: { fontSize: 18, fontWeight: '700', color: P.ink },
-  back: { color: '#fff', fontSize: 17 },
-  card: { backgroundColor: P.card, borderRadius: 14, borderWidth: 1, borderColor: P.line, padding: 14, gap: 8 },
+  back: { color: P.pine, fontSize: 15, fontWeight: '700' },
+  card: { backgroundColor: P.card, borderRadius: 20, borderWidth: 1, borderColor: P.glass, padding: 14, gap: 8 },
   cardT: { fontSize: 16, fontWeight: '700', color: P.ink },
   row: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8 },
   muted: { color: P.muted, fontSize: 13 },
   ink: { color: P.ink, fontSize: 15 },
   empty: { textAlign: 'center', color: P.muted, marginTop: 40, fontSize: 15 },
-  label: { fontSize: 12, fontWeight: '700', color: P.muted, textTransform: 'uppercase', marginTop: 6 },
+  label: { fontSize: 12.5, fontWeight: '700', color: P.muted, marginTop: 6 },
   chip: { borderRadius: 999, paddingHorizontal: 9, paddingVertical: 3 },
   chipT: { fontSize: 12, fontWeight: '700' },
-  flag: { borderRadius: 11, padding: 12, backgroundColor: P.mute },
+  flag: { borderRadius: 16, padding: 12, backgroundColor: P.mute },
   event: { color: P.muted, fontSize: 12.5 },
   bubble: { borderRadius: 14, padding: 10, gap: 6, maxWidth: '88%' },
   bubbleMine: { alignSelf: 'flex-end', backgroundColor: P.okSoft },
-  bubbleOther: { alignSelf: 'flex-start', backgroundColor: P.card, borderWidth: 1, borderColor: P.line },
+  bubbleOther: { alignSelf: 'flex-start', backgroundColor: 'rgba(255,255,255,0.8)', borderWidth: 1, borderColor: P.glass },
   bubbleWho: { fontSize: 11.5, color: P.muted, fontWeight: '600' },
   photo: { width: 200, height: 200, borderRadius: 10, backgroundColor: P.mute },
   thumb: { width: 56, height: 56, borderRadius: 8 },
   play: { backgroundColor: P.infoSoft, borderRadius: 10, paddingVertical: 10, paddingHorizontal: 14 },
   playT: { color: P.info, fontWeight: '700' },
-  input: { backgroundColor: P.card, borderWidth: 1, borderColor: P.line, borderRadius: 11, padding: 12, fontSize: 16, minHeight: 46, color: P.ink },
-  btn: { borderRadius: 12, paddingVertical: 13, paddingHorizontal: 16, alignItems: 'center', justifyContent: 'center', minHeight: 46 },
-  btnSm: { paddingVertical: 9, paddingHorizontal: 12, minHeight: 40 },
-  btnT: { fontWeight: '700', fontSize: 15 },
+  input: { backgroundColor: 'rgba(255,255,255,0.85)', borderWidth: 1, borderColor: P.line, borderRadius: 16, padding: 12, fontSize: 16, minHeight: 48, color: P.ink },
+  btn: { borderRadius: 24, paddingVertical: 12, paddingHorizontal: 18, alignItems: 'center', justifyContent: 'center', minHeight: 48 },
+  btnSm: { paddingVertical: 8, paddingHorizontal: 14, minHeight: 44, borderRadius: 22 },
+  btnT: { fontWeight: '800', fontSize: 15 },
   btnPrimary: { backgroundColor: P.sun }, btnPrimaryT: { color: P.sunInk },
   btnDark: { backgroundColor: P.pine }, btnDarkT: { color: '#fff' },
-  btnGhost: { backgroundColor: P.card, borderWidth: 1, borderColor: P.line }, btnGhostT: { color: P.ink },
+  btnGhost: { backgroundColor: 'rgba(255,255,255,0.6)', borderWidth: 1.5, borderColor: P.pine }, btnGhostT: { color: P.pine },
   btnDanger: { backgroundColor: P.badSoft }, btnDangerT: { color: P.bad },
   scrim: { flex: 1, backgroundColor: 'rgba(5,15,12,0.55)', justifyContent: 'center', padding: 16 },
-  sheet: { backgroundColor: P.card, borderRadius: 18, padding: 18, gap: 12 },
-  seg: { borderWidth: 1, borderColor: P.line, borderRadius: 10, paddingVertical: 9, paddingHorizontal: 12, backgroundColor: P.card },
+  sheet: { backgroundColor: P.solid, borderRadius: 24, padding: 18, gap: 12 },
+  seg: { borderWidth: 1, borderColor: P.line, borderRadius: 20, paddingVertical: 9, paddingHorizontal: 14, backgroundColor: 'rgba(18,58,51,0.05)' },
   segOn: { backgroundColor: P.sun, borderColor: P.sun },
   segT: { color: P.ink, fontSize: 14 },
 });

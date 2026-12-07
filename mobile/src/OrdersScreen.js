@@ -4,7 +4,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { ScrollView, View, Text, Pressable, RefreshControl, Alert } from 'react-native';
 import { supabase, rpc, errText } from './supabase';
-import { C, Btn, Card, H2, Label, Muted, T, Field, Chip } from './ui';
+import { C, Btn, Card, H2, Label, Muted, T, Field, Chip, Tap, flash } from './ui';
 import { tr, loc } from './i18n';
 import { CameraSheet, uploadPhoto } from './photo';
 import { getFix } from './device';
@@ -23,7 +23,7 @@ function Seg({ value, onChange, items }) {
       {items.map(([k, t]) => {
         const on = value === k;
         return (
-          <Pressable key={k} onPress={() => onChange(k)} style={{ flex: 1, paddingVertical: 12, borderRadius: 14, borderWidth: 1, alignItems: 'center', borderColor: on ? C.pine : C.line, backgroundColor: on ? C.pine : C.surface }}>
+          <Pressable key={k} onPress={() => onChange(k)} style={{ flex: 1, minHeight: 44, justifyContent: 'center', borderRadius: 22, borderWidth: 1, alignItems: 'center', borderColor: on ? C.pine : C.glassLine, backgroundColor: on ? C.pine : C.surface }}>
             <Text style={{ color: on ? C.pineInk : C.ink, fontWeight: '700' }}>{t}</Text>
           </Pressable>
         );
@@ -54,12 +54,72 @@ function AckBox({ r, uid, onDone }) {
     } catch (e) { setRec(false); Alert.alert(tr('Не получилось'), eText(e)); }
   };
   return (
-    <View style={{ backgroundColor: C.sunSoft, borderRadius: 12, padding: 12, gap: 8 }}>
+    <View style={{ backgroundColor: C.sunSoft, borderRadius: 18, padding: 12, gap: 8 }}>
       <T style={{ fontWeight: '700' }}>{(r.by_name || tr('Кассир')) + ' ' + tr('записал(а) этот заказ на вас. Всё верно?')}</T>
       <Btn title={tr('Подтверждаю')} onPress={() => send(true)} busy={busy} />
       <Field label={tr('Если не так — напишите, что именно')} value={note} onChangeText={setNote} maxLength={500} multiline />
       <Btn title={rec ? '⏹ ' + tr('Остановить запись') : voice ? '🎤 ' + tr('Голосовое записано — перезаписать') : '🎤 ' + tr('Записать голосовое')} kind="ghost" onPress={mic} />
       <Btn title={tr('Оспорить')} kind="danger" onPress={() => send(false)} busy={busy} />
+    </View>
+  );
+}
+
+// Полоска оплаты: сколько клиент уже заплатил из общей суммы
+function PayBar({ total, left, dark }) {
+  const part = total > 0 ? Math.max(0, Math.min(1, (total - left) / total)) : 0;
+  return (
+    <View style={{ height: 6, borderRadius: 3, backgroundColor: dark ? 'rgba(255,255,255,0.25)' : 'rgba(18,58,51,0.18)' }}>
+      <View style={{ width: (part * 100) + '%', height: 6, borderRadius: 3, backgroundColor: dark ? C.sun : C.ok }} />
+    </View>
+  );
+}
+
+// Клиент заплатил по заказу работника: подтвердить или оспорить (текстом или голосом).
+// Деньги уже приняты кассой; спор только ставит отметку у кассира и директора.
+function PayAck({ r, l, uid, onDone }) {
+  const [open, setOpen] = useState(false);
+  const [note, setNote] = useState('');
+  const [rec, setRec] = useState(false);
+  const [voice, setVoice] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const send = async (ok) => {
+    if (!ok && !note.trim() && !voice) return Alert.alert(tr('Оспорить'), tr('Напишите, что не так, или запишите голосовое'));
+    setBusy(true);
+    try {
+      const vp = !ok && voice ? await uploadVoice(voice, uid) : null;
+      await rpc('pay_ack', { p_id: l.id, p_ok: ok, p_note: note.trim() || null, p_voice: vp });
+      flash(ok ? tr('Платёж подтверждён') : tr('Кассир и директор увидят ваше замечание'));
+      await onDone();
+    } catch (e) { Alert.alert(tr('Не получилось'), eText(e)); } finally { setBusy(false); }
+  };
+  const mic = async () => {
+    try {
+      if (rec) { const v = await stopVoice(); setRec(false); if (v && v.uri) setVoice(v.uri); }
+      else { await startVoice(); setVoice(null); setRec(true); }
+    } catch (e) { setRec(false); Alert.alert(tr('Не получилось'), eText(e)); }
+  };
+  return (
+    <View style={{ backgroundColor: C.pine, borderRadius: 28, padding: 16, gap: 10 }}>
+      <Text style={{ color: C.pineInk, opacity: 0.8, fontSize: 12.5 }}>{tr('Клиент заплатил')} · {fmt(l.at)} · {l.how === 'bank' ? tr('Переводом') : tr('Наличными')}{l.by_name ? ' · ' + tr('принял(а)') + ' ' + l.by_name : ''}</Text>
+      <Text style={{ color: C.pineInk, fontSize: 15.5, fontWeight: '700' }}>{r.source}</Text>
+      <Text style={{ color: '#fff', fontSize: 26, fontWeight: '800' }}>{money(l.amount)}</Text>
+      <PayBar total={r.amount_total} left={r.status === 'received' ? 0 : r.amount} dark />
+      <Text style={{ color: C.pineInk, opacity: 0.8, fontSize: 12.5 }}>{tr('из')} {money(r.amount_total)} · {r.status === 'received' ? tr('Оплачено полностью') : tr('осталось') + ' ' + money(r.amount)}</Text>
+      {open ? (
+        <View style={{ gap: 8 }}>
+          <Field value={note} onChangeText={setNote} maxLength={500} multiline placeholder={tr('Напишите, что не так')} />
+          <Btn title={rec ? '⏹ ' + tr('Остановить запись') : voice ? '🎤 ' + tr('Голосовое записано — перезаписать') : '🎤 ' + tr('Записать голосовое')} kind="plain" onPress={mic} style={{ backgroundColor: '#fff' }} />
+          <View style={{ flexDirection: 'row', gap: 10 }}>
+            <Btn title={tr('Отмена')} kind="plain" onPress={() => setOpen(false)} style={{ flex: 1, backgroundColor: '#fff' }} />
+            <Btn title={tr('Оспорить')} kind="danger" onPress={() => send(false)} busy={busy} style={{ flex: 1 }} />
+          </View>
+        </View>
+      ) : (
+        <View style={{ flexDirection: 'row', gap: 10 }}>
+          <Btn title={tr('Подтверждаю')} onPress={() => send(true)} busy={busy} style={{ flex: 1 }} />
+          <Btn title={tr('Оспорить')} kind="plain" onPress={() => setOpen(true)} style={{ flex: 1, backgroundColor: '#fff' }} />
+        </View>
+      )}
     </View>
   );
 }
@@ -84,6 +144,7 @@ export default function OrdersScreen({ ctx }) {
     if (r.error) r = await supabase.rpc('exp_my');
     const list = (r.error ? [] : r.data || []).slice().sort((a, b) => (b.ack_status === 'wait') - (a.ack_status === 'wait'));
     setRows(list);
+    if (ctx.load) ctx.load();
     const ph = list.map((x) => x.photo).filter(Boolean);
     if (ph.length) { try { setUrls(await signedUrls(ph)); } catch (e) {} }
   }, []);
@@ -101,7 +162,7 @@ export default function OrdersScreen({ ctx }) {
           const ph = photoUri ? (await uploadPhoto(photoUri, uid, 'order')).path : null;
           await rpc('exp_worker_add', { p_amount: sum, p_cur: cur, p_what: what.trim(), p_kind: kind, p_due: null, p_photo: ph, p_lat: fix ? fix.lat : null, p_lng: fix ? fix.lng : null });
           setAmount(''); setWhat(''); setPhotoUri(null); setFix(null); await refresh();
-          Alert.alert(tr('Заказ отправлен'), tr('Кассир и директор уже видят его в ожидаемых приходах.'));
+          flash(tr('Заказ отправлен'));
         } catch (e) { Alert.alert(tr('Не получилось'), eText(e)); } finally { setBusy(false); }
       } },
     ]);
@@ -112,13 +173,13 @@ export default function OrdersScreen({ ctx }) {
     try {
       const f = await getFix();
       if (target === 'new') setFix(f);
-      else { await rpc('exp_worker_update', { p_id: target, p_photo: null, p_lat: f.lat, p_lng: f.lng }); await refresh(); Alert.alert(tr('Место добавлено')); }
+      else { await rpc('exp_worker_update', { p_id: target, p_photo: null, p_lat: f.lat, p_lng: f.lng }); await refresh(); flash(tr('Место добавлено')); }
     } catch (e) { Alert.alert(tr('Не получилось'), eText(e)); } finally { setGeoBusy(null); }
   };
   const onShot = async (uri) => {
     const target = cam; setCam(null);
     if (target === 'new') { setPhotoUri(uri); return; }
-    try { const ph = (await uploadPhoto(uri, uid, 'order')).path; await rpc('exp_worker_update', { p_id: target, p_photo: ph, p_lat: null, p_lng: null }); await refresh(); Alert.alert(tr('Фото добавлено')); }
+    try { const ph = (await uploadPhoto(uri, uid, 'order')).path; await rpc('exp_worker_update', { p_id: target, p_photo: ph, p_lat: null, p_lng: null }); await refresh(); flash(tr('Фото добавлено')); }
     catch (e) { Alert.alert(tr('Не получилось'), eText(e)); }
   };
   const openMap = (r) => Linking.openURL('https://www.google.com/maps?q=' + r.lat + ',' + r.lng).catch(() => {});
@@ -129,6 +190,7 @@ export default function OrdersScreen({ ctx }) {
   return (
     <ScrollView style={{ flex: 1, backgroundColor: C.bg }} contentContainerStyle={{ padding: 16, gap: 14, paddingBottom: 40 }} keyboardShouldPersistTaps="handled"
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={async () => { setRefreshing(true); await refresh(); setRefreshing(false); }} />}>
+      {(rows || []).map((r) => (r.pays || []).filter((l) => l.ack_status === 'wait').map((l) => <PayAck key={'p' + l.id} r={r} l={l} uid={uid} onDone={refresh} />))}
       <Card>
         <H2>{tr('Новый заказ')}</H2>
         {rate > 0 ? <Seg value={cur} onChange={setCur} items={[['AMD', tr('Драмы') + ' ֏'], ['USD', tr('Доллары') + ' $']]} /> : null}
@@ -158,6 +220,13 @@ export default function OrdersScreen({ ctx }) {
             <T>{r.source}</T>
             <Muted>{fmt(r.created_at)} · {r.kind === 'cash' ? tr('Наличными') : r.kind === 'bank' ? tr('Переводом') : tr('Наличными или переводом')}</Muted>
             <Chip kind={got > 0 && r.status === 'open' ? 'info' : s[1]}>{got > 0 && r.status === 'open' ? tr('Получено') + ' ' + money(got) + ' · ' + tr('осталось') + ' ' + money(r.amount) : tr(s[0])}</Chip>
+            {got > 0 ? <PayBar total={r.amount_total} left={r.status === 'received' ? 0 : r.amount} /> : null}
+            {(r.pays || []).map((l) => (
+              <View key={l.id} style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+                <Muted style={{ flex: 1 }}>{fmt(l.at)} · +{money(l.amount)} · {l.how === 'bank' ? tr('Переводом') : tr('Наличными')}</Muted>
+                {l.ack_status === 'wait' ? <Chip kind="warn">{tr('ждёт вас')}</Chip> : l.ack_status === 'ok' ? <Chip kind="ok">{tr('Вы подтвердили')}</Chip> : l.ack_status === 'dispute' ? <Chip kind="bad">{tr('Вы оспорили')}</Chip> : null}
+              </View>
+            ))}
             {r.photo && urls[r.photo] ? <Image source={{ uri: urls[r.photo] }} style={{ width: '100%', height: 160, borderRadius: 12 }} resizeMode="cover" /> : null}
             {r.status !== 'cancelled' ? (
               <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>

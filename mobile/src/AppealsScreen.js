@@ -168,7 +168,7 @@ export default function AppealsScreen({ ctx }) {
   const seg = (v, t) => {
     const on = kind === v;
     return (
-      <Pressable key={v} onPress={() => setKind(v)} style={{ flex: 1, paddingVertical: 12, borderRadius: 14, borderWidth: 1, alignItems: 'center', borderColor: on ? C.pine : C.line, backgroundColor: on ? C.pine : C.surface }}>
+      <Pressable key={v} onPress={() => setKind(v)} style={{ flex: 1, minHeight: 44, justifyContent: 'center', borderRadius: 22, borderWidth: 1, alignItems: 'center', borderColor: on ? C.pine : C.glassLine, backgroundColor: on ? C.pine : C.surface }}>
         <Text style={{ color: on ? C.pineInk : C.ink, fontWeight: '700' }}>{t}</Text>
       </Pressable>
     );

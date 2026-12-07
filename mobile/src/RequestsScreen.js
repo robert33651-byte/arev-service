@@ -6,7 +6,7 @@ import { SafeAreaView } from 'react-native';
 import { supabase, rpc, errText } from './supabase';
 import { Audio } from 'expo-av';
 import { deviceId } from './device';
-import { C, Btn, Card, H2, Label, Muted, T, Field, Chip } from './ui';
+import { C, Btn, Card, H2, Label, Muted, T, Field, Chip, flash } from './ui';
 import { tr, loc } from './i18n';
 import { startVoice, stopVoice, uploadVoice } from './tasks';
 
@@ -112,7 +112,7 @@ export default function RequestsScreen({ ctx }) {
       const vp = voiceUri ? await uploadVoice(voiceUri, uid) : null;
       await rpc('req_create', { p_amount: sum, p_purpose: purpose.trim(), p_note: note.trim() || null, p_device: deviceId(), p_voice: vp });
       setAmount(''); setPurpose(''); setNote(''); setVoiceUri(null); setMo(0); setShowForm(false); await refresh(); reloadMain && reloadMain();
-      Alert.alert(tr('Запрос отправлен кассиру'));
+      flash(tr('Запрос отправлен кассиру'));
     } catch (e) { Alert.alert(tr('Не получилось'), eText(e)); } finally { setBusy(false); }
   };
   const toggleRec = async () => {

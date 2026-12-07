@@ -164,8 +164,10 @@ async function load(){
     sb.from('places').select('id,name,kind,lat,lng,client_name,phone,address,note,created_by_name,origin,created_at').or('active.eq.true,lat.is.null').order('created_at',{ascending:false}).limit(1000),
     sb.from('partners').select('*').order('name').limit(2000),
     sb.from('leaves').select('*').eq('staff_id',u).order('created_at',{ascending:false}).limit(40),
-    sb.from('leads').select('*').order('created_at',{ascending:false}).limit(300)
+    sb.from('leads').select('*').order('created_at',{ascending:false}).limit(300),
+    sb.from('cash_expected_log').select('id,exp_id,at,amount,ack_note,ack_voice,cash_expected(source)').eq('ack_status','dispute').order('at',{ascending:false}).limit(50)
   ]);
+  S.payDisp=q[12]&&!q[12].error?(q[12].data||[]):[];
   S.leads=q[11]&&!q[11].error?(q[11].data||[]):null;
   S.leaves=q[10]&&!q[10].error?(q[10].data||[]):null;
   S.partners=q[9]&&!q[9].error?(q[9].data||[]):null;
@@ -631,11 +633,13 @@ function payForm(x){var f=S.form,how=f.yh||(x.kind==='bank'?'bank':'cash');
 // открытые заказы объекта (ожидаемые приходы)
 function objOrders(x){var L=(S.exp||[]).filter(function(e){return e.place_id===x.id});if(!L.length)return '';
   return '<div class="ordl">'+L.map(function(e){return '<div class="small"><b style="color:var(--ok)">'+money(e.amount)+'</b> <span class="muted">'+(e.kind==='bank'?'ждём на банк':e.kind==='cash'?'ждём наличными':'ждём')+'</span>'+(bname(e)?' · <span class="muted">принёс:</span> <b data-noi18n>'+h(bname(e))+'</b>':'')+(e.due?' · <span class="muted">срок</span> <span data-noi18n>'+h(String(e.due).split('-').reverse().join('.'))+'</span>':'')+expProg(e)+ackChip(e)+(S.payId===e.id||S.editId===e.id?'':'<div class="row" style="margin-top:4px;gap:6px;flex-wrap:wrap"><button class="sm in" data-a="payfull" data-id="'+h(e.id)+'">💵 Принять оплату</button><button class="sm" data-a="payopen" data-id="'+h(e.id)+'">Частичная оплата</button><button class="sm" data-a="expedit" data-id="'+h(e.id)+'">✏️ Изменить</button></div>')+'</div>'+(S.payId===e.id?payForm(e):'')+(S.editId===e.id?editForm(e):'')}).join('')+'</div>'}
+function payDisputes(){var L=S.payDisp||[];if(!L.length)return '';
+  return '<section class="card" style="border-color:var(--bad)"><h2 style="margin:0 0 6px;color:var(--bad)">⚠️ Работник оспорил платёж · <span data-noi18n>'+L.length+'</span></h2>'+L.map(function(l){return '<div class="small" style="padding:6px 0;border-top:1px solid var(--line)"><b data-noi18n>'+money(l.amount)+'</b> · <span data-noi18n>'+h(String(l.at).slice(0,10).split('-').reverse().join('.'))+'</span> · <span data-noi18n>'+h((l.cash_expected||{}).source||'')+'</span>'+(l.ack_note?'<div style="color:var(--bad)" data-noi18n>'+h(l.ack_note)+'</div>':'')+(l.ack_voice?' <a href="#" class="flink" data-a="fopen" data-v="'+h(l.ack_voice)+'">🎤 голосовое</a>':'')+'</div>'}).join('')+'<p class="tiny muted" style="margin:6px 0 0">Деньги по этим платежам уже приняты. Уточните у работника и при необходимости исправьте сумму заказа.</p></section>'}
 function objList(){if(S.places==null)return '<section class="card"><p class="muted">Список объектов недоступен.</p></section>';
   var q=String(S.form.oq||'').trim().toLowerCase();var L=S.places.filter(function(x){return !q||[x.name,x.client_name,x.address,x.phone,x.note].join(' ').toLowerCase().indexOf(q)>=0});
   var ORG={admin:'директор',cashier:'касса',worker:'работник'};
   var nol=S.places.filter(function(x){return x.lat==null}).length;
-  return '<section class="card"><div class="row between"><h2 style="margin:0">Все объекты · <span data-noi18n>'+S.places.length+'</span></h2><input style="max-width:280px" data-f="oq" placeholder="поиск: название, клиент, адрес" value="'+h(S.form.oq||'')+'"></div>'+(nol?'<p class="small" style="margin:8px 0 0;color:var(--warn)">Без места: <span data-noi18n>'+nol+'</span>. Пока место не указано, объект не появится на маршрутах работников.</p>':'')+'<div style="margin-top:6px">'+
+  return payDisputes()+'<section class="card"><div class="row between"><h2 style="margin:0">Все объекты · <span data-noi18n>'+S.places.length+'</span></h2><input style="max-width:280px" data-f="oq" placeholder="поиск: название, клиент, адрес" value="'+h(S.form.oq||'')+'"></div>'+(nol?'<p class="small" style="margin:8px 0 0;color:var(--warn)">Без места: <span data-noi18n>'+nol+'</span>. Пока место не указано, объект не появится на маршрутах работников.</p>':'')+'<div style="margin-top:6px">'+
    (L.length?L.slice(0,300).map(function(x){return '<div class="lrow" style="grid-template-columns:minmax(0,1fr) auto"><div style="min-width:0"><b data-noi18n>'+h(x.name)+'</b>'+
      (x.client_name&&x.client_name!==x.name?'<div class="small"><span class="muted">Клиент: </span><b data-noi18n>'+h(x.client_name)+'</b></div>':'')+
      (x.note?'<div class="small" style="white-space:pre-wrap;overflow-wrap:anywhere"><span class="muted">Описание: </span><span data-noi18n>'+h(x.note)+'</span></div>':'')+

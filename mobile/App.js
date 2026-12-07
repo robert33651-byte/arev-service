@@ -8,7 +8,7 @@ import { supabase, rpc, errText, phoneEmail, normPhone } from './src/supabase';
 import { deviceId, getFix, officeWifiOk, distM, permStatus, askPermissions } from './src/device';
 import { startTrack, stopTrack, flushTrack, flushAllTrack, reviveTrack } from './src/track';
 import { CameraSheet, uploadPhoto, preparePhoto, uploadPrepared } from './src/photo';
-import { cap, C, Btn, Card, H1, H2, Label, Muted, T, Field, Flag, Chip, Icon, Tile, Action, Row, Check, TabBar } from './src/ui';
+import { cap, C, Btn, Card, H1, H2, Label, Muted, T, Field, Flag, Chip, Icon, Tile, Action, Row, Check, TabBar, Bg, Fade, Ring, FlashHost, flash, Skeleton, RoundBtn, GridTile, Tap } from './src/ui';
 import { setupNotify, planReminders, notifyGranted } from './src/notify';
 import { addToBox, flushBox, boxCount, isNetErr } from './src/outbox';
 import TasksScreen from './src/TasksScreen';
@@ -45,32 +45,38 @@ export default function App() {
     return () => { sub.subscription.unsubscribe(); off(); };
   }, []);
   return (
-    <SafeAreaView key={lang || 'x'} style={{ flex: 1, backgroundColor: C.pine, paddingTop: RNStatusBar.currentHeight || 0 }}>
-      <StatusBar style="light" />
+    <SafeAreaView key={lang || 'x'} style={{ flex: 1, backgroundColor: '#c2d2ca', paddingTop: RNStatusBar.currentHeight || 0 }}>
+      <Bg />
+      <StatusBar style="dark" />
       {session === undefined || !lang ? <Splash /> : session ? <Main session={session} /> : <Auth />}
+      <FlashHost />
     </SafeAreaView>
   );
 }
 
 function Splash() {
-  return <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: C.pineInk, fontSize: 22, fontWeight: '700' }}>Arev Service</Text></View>;
+  return (
+    <View style={{ flex: 1 }}>
+      <View style={{ paddingHorizontal: 16, paddingTop: 14, flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+        <View style={{ width: 46, height: 46, borderRadius: 23, backgroundColor: C.pine, alignItems: 'center', justifyContent: 'center' }}><Icon name="sunny" size={24} color={C.sun} /></View>
+        <Text style={{ color: C.ink, fontSize: 20, fontWeight: '800' }}>Arev Service</Text>
+      </View>
+      <Skeleton />
+    </View>
+  );
 }
 
 function Header({ title, sub, right, onBack }) {
   return (
-    <View style={{ backgroundColor: C.pine, paddingHorizontal: 16, paddingVertical: 12, flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-      {onBack ? (
-        <Pressable onPress={onBack} hitSlop={12} accessibilityLabel={tr('Назад')} style={{ width: 30, height: 30, alignItems: 'center', justifyContent: 'center' }}>
-          <Icon name="arrow-back" size={24} color={C.pineInk} />
-        </Pressable>
-      ) : (
-        <View style={{ width: 30, height: 30, borderRadius: 15, backgroundColor: C.sun, alignItems: 'center', justifyContent: 'center' }}>
-          <Icon name="sunny" size={18} color={C.pine} />
+    <View style={{ paddingHorizontal: 16, paddingTop: 10, paddingBottom: 8, flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+      {onBack ? <RoundBtn icon="arrow-back" onPress={onBack} label={tr('Назад')} /> : (
+        <View style={{ width: 46, height: 46, borderRadius: 23, backgroundColor: C.pine, alignItems: 'center', justifyContent: 'center' }}>
+          <Icon name="sunny" size={24} color={C.sun} />
         </View>
       )}
       <View style={{ flex: 1 }}>
-        <Text style={{ color: C.pineInk, fontWeight: '700', fontSize: 17 }} numberOfLines={1}>{title}</Text>
-        {sub ? <Text style={{ color: C.pineInk, opacity: 0.7, fontSize: 12 }} numberOfLines={1}>{sub}</Text> : null}
+        <Text style={{ color: C.ink, fontWeight: '800', fontSize: 18 }} numberOfLines={1}>{title}</Text>
+        {sub ? <Text style={{ color: C.muted, fontSize: 12.5 }} numberOfLines={1}>{sub}</Text> : null}
       </View>
       {right}
     </View>
@@ -79,8 +85,8 @@ function Header({ title, sub, right, onBack }) {
 
 function Page({ children, onRefresh, refreshing }) {
   return (
-    <ScrollView style={{ flex: 1, backgroundColor: C.bg }} contentContainerStyle={{ padding: 16, gap: 14, paddingBottom: 40 }}
-      refreshControl={onRefresh ? <RefreshControl refreshing={!!refreshing} onRefresh={onRefresh} /> : undefined}>
+    <ScrollView style={{ flex: 1 }} contentContainerStyle={{ padding: 16, gap: 14, paddingBottom: 40 }} keyboardShouldPersistTaps="handled"
+      refreshControl={onRefresh ? <RefreshControl refreshing={!!refreshing} onRefresh={onRefresh} colors={[C.pine]} /> : undefined}>
       {children}
     </ScrollView>
   );
@@ -143,7 +149,7 @@ function Main({ session }) {
   const load = useCallback(async () => {
     try {
       const d0 = new Date(); d0.setHours(0, 0, 0, 0);
-      const [staffR, cfgR, shiftR, myR, poolR, buyR, wpR, plR, eqR, fuR, ntR, tlR, cashR, reqR] = await Promise.all([
+      const [staffR, cfgR, shiftR, myR, poolR, buyR, wpR, plR, eqR, fuR, ntR, tlR, cashR, reqR, expR] = await Promise.all([
         supabase.from('staff').select('*').eq('id', uid).maybeSingle(),
         supabase.from('config').select('*').eq('id', 1).maybeSingle(),
         supabase.from('shifts').select('*').eq('staff_id', uid).order('start_at', { ascending: false }).limit(10),
@@ -158,6 +164,7 @@ function Main({ session }) {
         supabase.from('talks').select('id,at,object,duration_s,status').eq('staff_id', uid).gte('at', d0.toISOString()).order('at', { ascending: false }),
         supabase.from('cash_ledger').select('id,amount').eq('staff_id', uid).eq('status', 'pending').is('voided_at', null),
         supabase.from('cash_requests').select('id,amount_asked,amount_approved,purpose,status,origin,created_at').eq('requester_id', uid).order('created_at', { ascending: false }).limit(6),
+        supabase.rpc('exp_my2'),
       ]);
       // нет связи: запрос не бросает ошибку, а возвращает её. Данные на экране не трогаем,
       // иначе работник без интернета попадал на анкету регистрации и терял открытый экран.
@@ -186,6 +193,8 @@ function Main({ session }) {
         fuelToday: fuR.data || [],
         talks: tlR.data || [],
         cashPend: cashR.error ? 0 : (cashR.data || []).length,
+        // заказы и платежи клиентов, которые ждут подтверждения работника
+        ackN: expR.error || !Array.isArray(expR.data) ? 0 : expR.data.reduce((a, e) => a + (e.ack_status === 'wait' ? 1 : 0) + (e.pays || []).filter((l) => l.ack_status === 'wait').length, 0),
         reqs: reqR.error ? [] : (reqR.data || []),
         nTasks: (ntR.data || []).filter((t) => t.status === 'new').length,
         err: staffR.error ? errText(staffR.error) : null,
@@ -298,7 +307,7 @@ function Main({ session }) {
     return (
       <>
         <Header title={tr(SUB_TITLE[view.name] || 'Arev Service')} sub={st.staff.name} onBack={() => nav('home')} />
-        {body}
+        <Fade k={view.name}>{body}</Fade>
       </>
     );
   }
@@ -312,11 +321,9 @@ function Main({ session }) {
   return (
     <>
       <Header title={tr(TAB_TITLE[tab])} sub={st.staff.name} right={st.cfg.office_phone ? (
-        <Pressable onPress={() => callOffice(st.cfg)} hitSlop={10} accessibilityLabel={tr('Позвонить в офис')} style={{ padding: 4 }}>
-          <Icon name="call" size={22} color={C.pineInk} />
-        </Pressable>
+        <RoundBtn icon="call" onPress={() => callOffice(st.cfg)} label={tr('Позвонить в офис')} />
       ) : null} />
-      {body}
+      <Fade k={tab}>{body}</Fade>
       <TabBar tab={tab} onTab={goTab} badges={{ home: st.open && left ? left : null, tasks: st.nTasks || null }} />
     </>
   );
@@ -498,7 +505,7 @@ function Home({ ctx }) {
       <Page onRefresh={ctx.refresh} refreshing={ctx.refreshing}>
         <PermCard office={isOff} />
         <NotifyCard />
-        <View style={{ backgroundColor: C.pine, borderRadius: 20, padding: 20, gap: 12 }}>
+        <View style={{ backgroundColor: C.pine, borderRadius: 28, padding: 20, gap: 12 }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
             <View style={{ width: 46, height: 46, borderRadius: 23, backgroundColor: C.sun, alignItems: 'center', justifyContent: 'center' }}>
               <Text style={{ color: C.pine, fontWeight: '800', fontSize: 17 }}>{initials(st.staff.name)}</Text>
@@ -537,34 +544,35 @@ function Home({ ctx }) {
     <Page onRefresh={ctx.refresh} refreshing={ctx.refreshing}>
       <PermCard office={isOff} />
       <NotifyCard />
-      <View style={{ backgroundColor: C.pine, borderRadius: 20, padding: 20, flexDirection: 'row', alignItems: 'center' }}>
-        <View style={{ flex: 1, gap: 2 }}>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-            <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: '#53c085' }} />
-            <Text style={{ color: C.pineInk, opacity: 0.8, fontSize: 13 }}>{tr('Рабочий день идёт · с')}{' '}{hm(sh.start_at)}</Text>
-          </View>
-          <Text style={{ color: C.pineInk, fontSize: 44, fontWeight: '800', letterSpacing: 1 }}>{Math.floor(mins / 60)}:{p2(mins % 60)}</Text>
-          <Text style={{ color: C.pineInk, opacity: 0.75, fontSize: 13 }}>{greet}, {first}</Text>
+      <Card style={{ flexDirection: 'row', alignItems: 'center', gap: 14, borderRadius: 28, paddingVertical: 14 }}>
+        <Ring size={132} part={mins / 480}>
+          <Text style={{ color: C.ink, fontSize: 28, fontWeight: '800' }}>{Math.floor(mins / 60)}:{p2(mins % 60)}</Text>
+          <Text style={{ color: C.muted, fontSize: 11 }}>{tr('в работе')}</Text>
+        </Ring>
+        <View style={{ flex: 1, gap: 4 }}>
+          <Text style={{ color: C.muted, fontSize: 12.5 }}>{greet}, {first}</Text>
+          <Text style={{ color: C.ink, fontSize: 16, fontWeight: '700' }}>{tr('Рабочий день идёт · с')}{' '}{hm(sh.start_at)}</Text>
+          {!isOff && sh.start_odo != null ? <Text style={{ color: C.muted, fontSize: 12.5 }}>{tr('Одометр ')}{sh.start_odo}{tr(' км')}</Text> : null}
+          {st.nTasks ? (
+            <Tap onPress={() => ctx.goTab('tasks')} style={{ alignSelf: 'flex-start', backgroundColor: C.sun, borderRadius: 12, paddingHorizontal: 10, paddingVertical: 4 }}>
+              <Text style={{ color: C.sunInk, fontSize: 12, fontWeight: '700' }}>{tr('Задачи')}: {st.nTasks}</Text>
+            </Tap>
+          ) : null}
         </View>
-        <View style={{ width: 64, height: 64, borderRadius: 32, backgroundColor: C.sun, alignItems: 'center', justifyContent: 'center' }}>
-          <Icon name="sunny" size={34} color={C.pine} />
-        </View>
-      </View>
+      </Card>
       {ctx.boxN ? <Flag kind="warn">{tr('Без интернета сохранено фото:')}{' '}{ctx.boxN}{tr('. Они отправятся сами, когда появится связь.')}</Flag> : null}
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
-        {isOff ? null : <Tile icon="camera" value={st.wph.length} label={tr('фото работ')} tone={st.wph.length ? 'ok' : mins > 180 ? 'warn' : 'note'} onPress={() => nav('work')} />}
-        <Tile icon="checkbox" value={st.nTasks || 0} label={tr('задачи')} tone={st.nTasks ? 'warn' : 'ok'} onPress={() => ctx.goTab('tasks')} />
-      </View>
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
-        <Action icon="wallet" title={tr('Открыть запрос')} kind="primary" onPress={() => nav('req')} />
-        <Action icon="chatbubble-ellipses" title={tr('Директору')} sub={tr('проблема или чертёж')} onPress={() => nav('appeal')} />
-        <Action icon="clipboard" title={tr('Замер')} sub={tr('новый клиент → кассиру')} onPress={() => nav('lead')} />
-        <Action icon="time" title={tr('Отпроситься')} sub={tr('на несколько часов')} onPress={() => nav('leave')} />
-        <Action icon="briefcase" title={tr('Новый заказ')} sub={tr('цена, фото, место')} onPress={() => nav('order')} />
-        <Action icon="receipt" title={tr('Купил за свои')} sub={tr('чек → вернуть деньги')} onPress={() => nav('purchase')} />
-        <Action icon="cash" title={tr('Деньги')} sub={st.cashPend ? tr('подтвердите получение') : st.staff.is_cashier ? tr('касса') : tr('сколько получено')} kind={st.cashPend ? 'primary' : undefined} onPress={() => nav('cash')} />
-        {isOff ? null : <Action icon="camera" title={tr('Фото работ')} sub={tr('по желанию')} onPress={() => nav('work')} />}
-        <Action icon="mic" title={tr('Разговор')} sub={tr('запись с клиентом')} onPress={() => nav('talk')} />
+      <Btn kind="dark" title={tr('Конец рабочего дня')} onPress={() => nav('shift')} />
+      <Action icon="wallet" title={tr('Открыть запрос')} sub={tr('попросить деньги у кассира')} kind="primary" onPress={() => nav('req')} />
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+        <GridTile icon="clipboard-outline" title={tr('Замер')} onPress={() => nav('lead')} />
+        <GridTile icon="chatbubble-ellipses-outline" title={tr('Директору')} onPress={() => nav('appeal')} />
+        <GridTile icon="time-outline" title={tr('Отпроситься')} onPress={() => nav('leave')} />
+        <GridTile icon="briefcase-outline" title={tr('Заказы')} badge={st.ackN || null} hot={!!st.ackN} onPress={() => nav('order')} />
+        <GridTile icon="receipt-outline" title={tr('Купил за свои')} onPress={() => nav('purchase')} />
+        <GridTile icon="cash-outline" title={tr('Деньги')} badge={st.cashPend || null} hot={!!st.cashPend} onPress={() => nav('cash')} />
+        {isOff ? null : <GridTile icon="camera-outline" title={tr('Фото работ')} badge={st.wph.length || null} onPress={() => nav('work')} />}
+        <GridTile icon="mic-outline" title={tr('Разговор')} onPress={() => nav('talk')} />
+        <GridTile icon="calendar-outline" title={tr('Мой день')} onPress={() => ctx.goTab('day')} />
       </View>
       {tasks.length ? <TaskList ctx={ctx} tasks={tasks} /> : null}
       <ReqCard ctx={ctx} />
@@ -589,7 +597,6 @@ function Home({ ctx }) {
           </Card>
         </Pressable>
       ))}
-      <Btn kind="dark" title={tr('Конец рабочего дня')} big onPress={() => nav('shift')} />
       <CallOffice cfg={st.cfg} />
     </Page>
   );
@@ -791,6 +798,7 @@ function ShiftScreen({ ctx }) {
         if (!ok) Alert.alert(tr('Разрешите местоположение «Всегда»'), tr('Без этого маршрут рабочего дня не записывается, и руководитель это увидит. Откройте настройки приложения → Разрешения → Местоположение → «Разрешить всегда».'), [{ text: tr('Открыть настройки'), onPress: () => Linking.openSettings() }, { text: tr('Позже') }]);
       }
       await load();
+      flash(ending ? tr('Рабочий день закончен') : tr('Рабочий день начат'));
       nav('home');
     } catch (e) { Alert.alert(tr('Не получилось'), errText(e)); } finally { setBusy(false); }
   };
@@ -941,7 +949,7 @@ function CashScreen({ ctx }) {
   useEffect(() => { refresh(); }, [refresh]);
   const act = async (fn, okMsg) => {
     setBusy(true);
-    try { await fn(); if (okMsg) Alert.alert(okMsg); await refresh(); } catch (e) { Alert.alert(tr('Не получилось'), errText(e)); } finally { setBusy(false); }
+    try { await fn(); if (okMsg) flash(okMsg); await refresh(); } catch (e) { Alert.alert(tr('Не получилось'), errText(e)); } finally { setBusy(false); }
   };
   const mineIn = rows.filter((r) => r.staff_id === uid && !r.voided_at);
   const pend = mineIn.filter((r) => r.status === 'pending');
@@ -996,6 +1004,7 @@ function CashScreen({ ctx }) {
   const dt = (ts) => { const d = new Date(ts); return p2(d.getDate()) + '.' + p2(d.getMonth() + 1) + ' ' + hm(ts); };
   return (
     <Page onRefresh={refresh} refreshing={false}>
+      {st.ackN ? <Action icon="briefcase" kind="primary" title={tr('Ждут вашего подтверждения') + ': ' + st.ackN} sub={tr('заказы и платежи клиентов')} onPress={() => ctx.nav('order')} /> : null}
       {pend.length ? pend.map((r) => (
         <Card key={r.id}>
           <T style={{ fontWeight: '700', fontSize: 17 }}>{tr('Вам выдали ') + money(r.amount)}</T>
@@ -1530,7 +1539,7 @@ function TalkScreen({ ctx }) {
       await clearTalkPending();
       setFile(null); setMs(0); setConsent(false);
       await load();
-      Alert.alert(tr('Отправлено'), tr('Запись отправлена. Отчёт по разговору получит руководитель.'));
+      flash(tr('Запись отправлена'));
     } catch (e) {
       Alert.alert(tr('Не получилось'), isNetErr(e) ? tr('Нет интернета. Запись сохранена в телефоне — откройте «Разговор» и нажмите «Отправить», когда появится связь.') : errText(e));
     } finally { setBusy(false); }
