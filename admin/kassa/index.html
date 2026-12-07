@@ -54,6 +54,9 @@ button img.bi{width:24px;height:24px;filter:invert(1);vertical-align:-6px;margin
 .ff{display:inline-block;padding:2px 8px;border-radius:9px;font-size:11px;font-weight:800;line-height:1.5;border:0;white-space:nowrap;vertical-align:middle}button.ff{cursor:pointer}
 .fae{background:#ffd84d;color:#0a5ea8;box-shadow:inset 0 -3px 0 #4db4f0}.feb{background:#1b1b1b;color:#ff8a1f}.fco{background:#e3e6e8;color:#444}.fno{background:transparent;color:var(--muted);border:1px dashed var(--muted)}
 .fpick{display:inline-flex;gap:4px;flex-wrap:wrap;align-items:center}.fbar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:0 0 12px}
+.fso{background:#0f6f66;color:#fff}.dnew{color:#1f5f99;font-weight:700;font-size:12.5px}.dup{color:var(--bad);font-weight:700;font-size:12.5px;white-space:nowrap}.ddn{color:var(--ok);font-weight:700;font-size:12.5px;white-space:nowrap}
+.linkbtn{background:none;border:0;padding:0;font:inherit;color:inherit;cursor:pointer}.linkbtn:hover{text-decoration:underline}
+.toast.err{background:#b3261e;color:#fff;cursor:pointer;padding:12px 18px;box-shadow:0 8px 24px rgba(0,0,0,.25)}
 .kseg{display:flex;background:#e3e9e6;border-radius:999px;padding:4px;gap:2px;flex-wrap:wrap}
 @media (prefers-color-scheme:dark){.kseg{background:#1b2622}}
 .kseg button{flex:1 1 auto;border:0;background:transparent;color:var(--muted);font-weight:600;padding:8px 14px;white-space:nowrap}
@@ -138,10 +141,12 @@ var p2=function(n){return String(n).padStart(2,'0')};
 var MON=['янв','фев','мар','апр','мая','июн','июл','авг','сен','окт','ноя','дек'];
 var fT=function(ts){var d=new Date(ts);return d.getDate()+' '+MON[d.getMonth()]+', '+p2(d.getHours())+':'+p2(d.getMinutes())};
 var ms=function(x){return x?new Date(x).getTime():null};
-var toast=function(t){document.querySelectorAll('.toast').forEach(function(x){x.remove()});var e=document.createElement('div');e.className='toast';e.textContent=window.tr?window.tr(t):t;document.body.appendChild(e);setTimeout(function(){e.remove()},3500)};
+// ошибка сервера не исчезает сама: красная плашка висит, пока её не нажмут (иначе её легко не заметить)
+var toast=function(t){document.querySelectorAll('.toast').forEach(function(x){x.remove()});var bad=t&&(t===window.__lastErr||/^Ошибка|^Не удалось/.test(t));window.__lastErr=null;var e=document.createElement('div');e.className='toast'+(bad?' err':'');e.textContent=(window.tr?window.tr(t):t)+(bad?'  ✕':'');if(bad){e.title=window.tr?window.tr('Нажмите, чтобы закрыть'):'Нажмите, чтобы закрыть';e.onclick=function(){e.remove()}}document.body.appendChild(e);if(!bad)setTimeout(function(){e.remove()},3500)};
 function normPhone(raw){var d=String(raw||'').replace(/\D/g,'');if(d.indexOf('00')===0)d=d.slice(2);if(d.length===9&&d[0]==='0')d='374'+d.slice(1);if(d.length===8)d='374'+d;return d}
 var ERR={BACKFILL_OFF:'Ввод прошлых операций выключен',BAD_DATE:'Неверная дата',NOT_RECURRING:'Срок можно перенести только у регулярной задачи',NEED_APPROVAL:'Выдать можно только после одобрения директора',LOCKED:'Касса заблокирована: введите кассовый PIN',NO_PIN:'Сначала задайте кассовый PIN',PIN_LOCKED:'Касса заблокирована на 15 минут из-за неверных PIN',BAD_PIN_FORMAT:'PIN — от 4 до 6 цифр',PIN_WRONG:'Неверный PIN',NEED_TITLE:'Впишите название задачи',NOT_FOUND:'Запись не найдена',SHIFT_ALREADY_OPEN:'Приход уже отмечен',NO_OPEN_SHIFT:'Приход ещё не отмечен',NOT_OFFICE:'Отметка с компьютера доступна только офисным сотрудникам',BAD_AMOUNT:'Неверная сумма',NEED_PURPOSE:'Выберите цель выдачи',BAD_RECIPIENT:'Выберите получателя',NOT_CASHIER:'Нет прав кассира',NEED_NOTE:'Впишите причину',NOT_FOUND:'Запись не найдена или уже обработана',CANNOT_VOID:'Эту запись отменить нельзя',WEB_NOT_ALLOWED:'Вход с компьютера не разрешён администратором',OTHER_DEVICE:'Действие с другого устройства запрещено',NOT_APPROVED:'Анкета ещё не принята администратором',NOT_REGISTERED:'Сотрудник не найден',CASHIER_CANNOT:'Кассир запрашивает деньги через директора',REQ_CLOSED:'Запрос уже закрыт',BAD_DECISION:'Неверное решение',TASK_CLOSED:'Задача уже закрыта',PHOTO_NOT_FOUND:'Файл не загрузился, повторите',PHOTO_TOO_OLD:'Файл устарел, выберите заново',NEED_FILE:'Выберите файл',EMPTY:'Напишите текст',NOT_YOUR_TASK:'Это не ваша задача'};
-function errOf(r){var m=r&&r.error?r.error.message:(r&&r.data&&r.data.error)||'';if(!m)return '';if(m==='NEED_TOTP'&&S.pin){S.pin.unlocked=false;S.pin.need_totp=true;render();return 'Нужен код из Google Authenticator'}if((m==='LOCKED'||m==='NO_PIN')&&S.pin){S.pin.unlocked=false;S.pin.set=m==='LOCKED';render()}if(m==='PIN_WRONG'&&r.data&&r.data.left!=null)return 'Неверный PIN. Осталось попыток: '+r.data.left;for(var k in ERR)if(String(m).indexOf(k)>=0)return ERR[k];return 'Ошибка: '+m}
+function errOf(r){var s=errOf0(r);if(s)window.__lastErr=s;return s}
+function errOf0(r){var m=r&&r.error?r.error.message:(r&&r.data&&r.data.error)||'';if(!m)return '';if(m==='NEED_TOTP'&&S.pin){S.pin.unlocked=false;S.pin.need_totp=true;render();return 'Нужен код из Google Authenticator'}if((m==='LOCKED'||m==='NO_PIN')&&S.pin){S.pin.unlocked=false;S.pin.set=m==='LOCKED';render()}if(m==='PIN_WRONG'&&r.data&&r.data.left!=null)return 'Неверный PIN. Осталось попыток: '+r.data.left;for(var k in ERR)if(String(m).indexOf(k)>=0)return ERR[k];return 'Ошибка: '+m}
 function stat(x){
   if(x.kind==='topup')return '<span class="chip c-ok">пополнение</span>';
   if(x.voided_at)return '<span class="chip">отменено</span><div class="tiny muted">'+hu((x.void_by||'')+': '+(x.void_reason||''))+'</div>';
@@ -668,11 +673,156 @@ function objList(){if(S.places==null)return '<section class="card"><p class="mut
      '<div class="row" style="flex-direction:column;align-items:flex-end;gap:6px">'+(x.lat==null?'<button class="sm" style="white-space:nowrap;border-color:var(--warn);color:var(--warn)" data-a="objfix" data-id="'+h(x.id)+'">📍 Указать место</button>':'<a class="sm" style="white-space:nowrap" href="https://www.google.com/maps?q='+(+x.lat).toFixed(6)+','+(+x.lng).toFixed(6)+'" target="_blank" rel="noopener">📍 На карте</a><button class="sm" style="white-space:nowrap" data-a="objfix" data-id="'+h(x.id)+'">✏️ Изменить место</button>')+(S.oord===x.id?'':'<button class="sm in" style="white-space:nowrap" data-a="ordopen" data-id="'+h(x.id)+'">💰 + Заказ</button>')+'</div></div>'+(S.oord===x.id?'<div class="ordinl">'+'<div style="margin-top:8px">'+ordFields('z')+'<div class="row" style="margin-top:10px"><button class="p" data-a="ordsave" data-id="'+h(x.id)+'"'+(S.busy?' disabled':'')+'>Добавить заказ</button><button data-a="ordopen" data-id="'+h(x.id)+'">Отмена</button></div></div>'+'</div>':'')}).join(''):'<p class="muted">Ничего не найдено.</p>')+'</div>'+
    '<p class="tiny muted" style="margin:10px 0 0">Исправить или удалить объект может директор в админке.</p></section>'}
 // меню: что видит кассир, что — офисный сотрудник
+// ---------- долги партнёрам: загрузка файла «Գործընկերների մնացորդներ», последняя загрузка и история ----------
+var DFIRM={'Արեվ':'fae','Սոլար':'fso'};
+function dchip(f){return '<span class="ff '+(DFIRM[f]||'fco')+'" data-noi18n>'+h(f)+'</span>'}
+function dkey(r){return r.firm+'|'+String(r.name||'').trim()}
+function ddate(s){var a=String(s||'').slice(0,10).split('-');return a.length===3?a[2]+'/'+a[1]+'/'+a[0].slice(2):''}
+function dchg(a,b){
+  if(a==null&&b==null)return '';
+  if(a==null)return '<span class="dnew">новый</span>';
+  if(b==null)return '<span class="muted small">нет в файле</span>';
+  var d=Math.round(b-a);if(!d)return '<span class="muted small">без изменений</span>';
+  return '<span class="'+(d>0?'dup':'ddn')+'" data-noi18n>'+(d>0?'▲ ':'▼ ')+money(Math.abs(d))+'</span>'}
+async function loadDebts(){
+  var u=await sb.from('debt_uploads').select('*').order('as_of',{ascending:false}).limit(200);
+  if(u.error){S.debt={err:u.error.message};render();return}
+  var ups=u.data||[],rows={};
+  if(ups.length){var r=await sb.from('debt_rows').select('*').in('upload_id',ups.map(function(x){return x.id})).order('id').range(0,19999);
+    if(r.error){S.debt={err:r.error.message};render();return}
+    (r.data||[]).forEach(function(x){(rows[x.upload_id]=rows[x.upload_id]||[]).push(x)})}
+  S.debt={ups:ups,rows:rows};render()}
+// строки загрузки, сведённые по партнёру (дубли одного партнёра в файле складываются)
+function dmap(up){var m={};if(!up)return m;(S.debt.rows[up.id]||[]).forEach(function(r){var k=dkey(r);var x=m[k]||(m[k]={k:k,firm:r.firm,code:r.code,name:r.name,amount:0,plan:null,ids:[]});x.amount+=+r.amount||0;if(r.plan!=null)x.plan=(x.plan||0)+(+r.plan);x.ids.push(r.id)});return m}
+function dfirmSeg(){return seg([['','Все фирмы'],['Արեվ','<span data-noi18n>Արեվ</span>'],['Սոլար','<span data-noi18n>Սոլար</span>']],S.dfirm||'','dfirm')}
+function dfirmOk(x){return !S.dfirm||x.firm===S.dfirm}
+function dhead(){var t=S.dtab||'last';
+  return '<div class="row between" style="flex-wrap:wrap;gap:10px;margin-bottom:2px">'+seg([['last','Последняя загрузка'],['hist','История']],t,'dtab')+
+   '<span><input id="dfile" type="file" accept=".xlsx,.xls" style="display:none"><button class="p" data-a="dpick"'+(S.busy?' disabled':'')+'>⬆ Загрузить новый файл</button></span></div>'}
+function debtView(){
+  if(!S.debt)return '<section class="card"><p class="muted">Загрузка…</p></section>';
+  if(S.debt.err)return '<div class="flag">Раздел не готов: администратору нужно выполнить обновление базы. <span data-noi18n>'+h(S.debt.err)+'</span></div>';
+  if(S.dchk)return dcheck();
+  var U=S.debt.ups;
+  if(!U.length)return dhead()+'<section class="card"><h2>Долгов пока нет</h2><p class="muted">Загрузите файл «Գործընկերների մնացորդներ» (листы <span data-noi18n>«Արեվ»</span> и <span data-noi18n>«Սոլար»</span>). Каждый следующий файл добавится в историю, а здесь будет видно, что изменилось.</p></section>';
+  return dhead()+((S.dtab||'last')==='hist'?dhist():dlast())}
+function dlast(){
+  var U=S.debt.ups,L=U[0],P=U[1]||null,cur=dmap(L),prev=dmap(P),f=S.form;
+  var keys=Object.keys(cur).concat(Object.keys(prev).filter(function(k){return !cur[k]}));
+  var all=keys.map(function(k){var c=cur[k],p=prev[k];return {k:k,firm:(c||p).firm,code:(c||p).code,name:(c||p).name,now:c?c.amount:null,was:P?(p?p.amount:null):undefined,plan:c?c.plan:null,ids:c?c.ids:[]}});
+  var live=all.filter(function(x){return x.now!=null&&(x.now>0.5||x.plan)});
+  var isNew=function(x){return P&&x.was==null&&x.now!=null&&x.now>0.5},isGone=function(x){return P&&x.now==null&&x.was>0.5};
+  var chg=function(x){return P&&x.was!=null&&x.now!=null&&Math.round(x.now-x.was)!==0};
+  var tot=live.reduce(function(a,x){return a+x.now},0),ptot=P?Object.keys(prev).reduce(function(a,k){return a+prev[k].amount},0):null;
+  var up=all.filter(function(x){return chg(x)&&x.now>x.was}).length,dn=all.filter(function(x){return chg(x)&&x.now<x.was}).length;
+  var nw=all.filter(isNew),gone=all.filter(isGone),plan=live.reduce(function(a,x){return a+(x.plan||0)},0),pn=live.filter(function(x){return x.plan}).length;
+  var sg=S.dseg||'all',q=String(f.dq||'').trim().toLowerCase();
+  var L2=live.filter(function(x){return dfirmOk(x)&&(!q||(x.name+' '+(x.code||'')).toLowerCase().indexOf(q)>=0)&&(sg==='all'||(sg==='chg'&&chg(x))||(sg==='new'&&isNew(x)))}).sort(function(a,b){return b.now-a.now});
+  var byF=function(fm){return live.filter(function(x){return x.firm===fm}).reduce(function(a,x){return a+x.now},0)};
+  var s='<section class="card" style="padding:12px 16px"><div class="small"><b>Последний файл — остатки на <span data-noi18n>'+ddate(L.as_of)+'</span></b> <span class="muted">· <span data-noi18n>'+h(L.file_name||'')+'</span> · загрузил(а) '+hu(L.by_name||'')+' <span data-noi18n>'+fT(ms(L.uploaded_at))+'</span>'+(P?' · сравнение с файлом на <span data-noi18n>'+ddate(P.as_of)+'</span>':' · это первый файл, сравнивать пока не с чем')+'</span></div></section>';
+  s+='<div class="kpis">'+
+   '<div class="kpi"><span class="muted small">Всего долг</span><b style="font-size:22px" data-noi18n>'+money(tot)+'</b><span class="tiny">'+(P?dchg(ptot,tot)+' <span class="muted">к прошлому файлу</span>':'')+'</span><span class="tiny muted">'+dchip('Արեվ')+' <span data-noi18n>'+money(byF('Արեվ'))+'</span> · '+dchip('Սոլար')+' <span data-noi18n>'+money(byF('Սոլար'))+'</span></span></div>'+
+   (P?'<div class="kpi"><span class="muted small">Изменились</span><b style="font-size:22px"><span class="dup" data-noi18n>▲ '+up+'</span> · <span class="ddn" data-noi18n>▼ '+dn+'</span></b><span class="tiny muted">долг вырос · уменьшился</span></div>'+
+    '<div class="kpi"><span class="muted small">Новые партнёры</span><b style="font-size:22px" data-noi18n>'+nw.length+'</b><span class="tiny muted" data-noi18n>'+h(nw.slice(0,3).map(function(x){return x.name}).join(', '))+(nw.length>3?' …':'')+'</span></div>'+
+    '<div class="kpi"><span class="muted small">Выбыли</span><b style="font-size:22px" data-noi18n>'+gone.length+'</b><span class="tiny muted">нет в последнем файле</span></div>':'')+
+   '<div class="kpi"><span class="muted small">План: заплатить</span><b style="font-size:22px;color:var(--warn)" data-noi18n>'+money(plan)+'</b><span class="tiny muted">партнёров: <span data-noi18n>'+pn+'</span> · после оплаты останется <span data-noi18n>'+money(tot-plan)+'</span></span>'+(S.bal!=null&&plan>S.bal?'<span class="tiny" style="color:var(--bad)">план больше, чем сейчас в кассе (<span data-noi18n>'+money(S.bal)+'</span>)</span>':'')+'</div></div>';
+  s+='<section class="card"><div class="row between" style="flex-wrap:wrap;gap:10px;align-items:flex-end;margin-bottom:8px"><div class="row" style="flex-wrap:wrap;gap:8px">'+seg([['all','Все · <span data-noi18n>'+live.length+'</span>'],['chg','Изменились · <span data-noi18n>'+(up+dn)+'</span>'],['new','Новые · <span data-noi18n>'+nw.length+'</span>']].filter(function(x){return P||x[0]==='all'}),sg,'dseg')+dfirmSeg()+'</div><input data-f="dq" style="max-width:240px" placeholder="поиск: партнёр или код" value="'+h(f.dq||'')+'"></div>'+
+   '<div class="tw"><table><thead><tr><th>Фирма</th><th>Партнёр</th>'+(P?'<th class="n" data-noi18n>'+ddate(P.as_of)+'</th>':'')+'<th class="n" data-noi18n>'+ddate(L.as_of)+'</th>'+(P?'<th class="n">Изменение</th>':'')+'<th class="n">Сколько заплатить</th><th class="n">Останется</th></tr></thead><tbody>'+
+   (L2.length?L2.map(function(x){return '<tr><td>'+dchip(x.firm)+'</td><td><button class="linkbtn" style="font-weight:700;text-align:left" data-a="dpart" data-v="'+h(x.k)+'" data-noi18n>'+h(x.name)+'</button>'+(x.code?'<div class="tiny muted" data-noi18n>'+h(x.code)+'</div>':'')+'</td>'+(P?'<td class="n muted" data-noi18n>'+(x.was!=null?money(x.was):'—')+'</td>':'')+'<td class="n"><b data-noi18n>'+money(x.now)+'</b></td>'+(P?'<td class="n">'+dchg(x.was,x.now)+'</td>':'')+
+     '<td class="n"><input data-dplan="'+h(x.ids[0])+'" data-dall="'+h(x.ids.join(','))+'" inputmode="numeric" placeholder="0" value="'+(x.plan?Math.round(x.plan):'')+'" style="width:120px;text-align:right;font-weight:700"></td><td class="n muted" data-noi18n>'+money(x.now-(x.plan||0))+'</td></tr>'}).join(''):'<tr><td colspan="7" class="muted">Ничего не найдено</td></tr>')+
+   '</tbody></table></div><p class="tiny muted" style="margin:8px 0 0">«Сколько заплатить» сохраняется сразу, когда выходите из поля. Это план до следующего файла: в истории потом видно, сколько планировали и насколько долг на самом деле уменьшился. Нажмите на имя партнёра — откроется его история.</p></section>';
+  var gl=gone.filter(dfirmOk);
+  if(gl.length)s+='<section class="card"><h2 style="margin:0 0 4px">Нет в последнем файле</h2><p class="small muted" style="margin:0 0 8px">В прошлом файле были, в этом — нет. Скорее всего, долг закрыт. В истории они остаются.</p>'+gl.map(function(x){return '<div class="lrow" style="grid-template-columns:minmax(0,1fr) auto"><div>'+dchip(x.firm)+' <b data-noi18n>'+h(x.name)+'</b></div><span class="muted small" data-noi18n>'+money(x.was)+' → —</span></div>'}).join('')+'</section>';
+  return s}
+function dhist(){
+  var U=S.debt.ups.slice().reverse(),f=S.form;           // от старых к новым
+  var from=f.dfrom||'',to=f.dto||'';
+  var R=U.filter(function(u){return (!from||u.as_of>=from)&&(!to||u.as_of<=to)});
+  var maps={};R.forEach(function(u){maps[u.id]=dmap(u)});
+  var names={};U.forEach(function(u){var m=dmap(u);Object.keys(m).forEach(function(k){if(m[k].amount>0.5)names[k]=m[k]})});
+  var nk=Object.keys(names).sort(function(a,b){return names[a].name.localeCompare(names[b].name)});
+  var quick=function(mo){if(!mo)return '';var d=new Date();d.setMonth(d.getMonth()-mo);return d.toISOString().slice(0,10)};
+  var s='<section class="card" style="padding:14px 16px"><div class="row" style="flex-wrap:wrap;gap:12px;align-items:flex-end">'+
+   '<div class="field" style="flex:0 1 160px"><label>С</label><input type="date" data-f="dfrom" value="'+h(from)+'"></div><div class="field" style="flex:0 1 160px"><label>По</label><input type="date" data-f="dto" value="'+h(to)+'"></div>'+
+   '<div class="field" style="flex:0 1 auto"><label>Быстро</label>'+seg([['3','3 месяца'],['6','6 месяцев'],['12','Год'],['0','Всё']],S.dq||'0','dquick')+'</div>'+
+   '<div class="field" style="flex:1 1 240px"><label>Партнёр</label><select data-f="dp"><option value="">Все партнёры</option>'+nk.map(function(k){return '<option value="'+h(k)+'"'+(f.dp===k?' selected':'')+' data-noi18n>'+h(names[k].name)+' · '+h(names[k].firm)+'</option>'}).join('')+'</select></div>'+
+   '<div class="field" style="flex:0 1 auto"><label>Фирма</label>'+dfirmSeg()+'</div></div></section>';
+  if(!R.length)return s+'<section class="card"><p class="muted">В выбранном промежутке загрузок нет.</p></section>'+dfiles();
+  if(f.dp)return s+dpartner(f.dp,R,maps)+dfiles();
+  var keys={};R.forEach(function(u){Object.keys(maps[u.id]).forEach(function(k){var x=maps[u.id][k];if(x.amount>0.5&&dfirmOk(x))keys[k]=x})});
+  var last=R[R.length-1],cols=R.length>8?R.slice(-8):R;
+  var K=Object.keys(keys).sort(function(a,b){var la=(maps[last.id][a]||{}).amount||0,lb=(maps[last.id][b]||{}).amount||0;return lb-la||keys[a].name.localeCompare(keys[b].name)});
+  var val=function(u,k){var x=maps[u.id][k];return x?x.amount:null};
+  var tot=function(u){return Object.keys(maps[u.id]).filter(function(k){return dfirmOk(maps[u.id][k])}).reduce(function(a,k){return a+maps[u.id][k].amount},0)};
+  s+='<section class="card"><div class="row between" style="flex-wrap:wrap;gap:8px;margin-bottom:8px"><h2 style="margin:0">Все партнёры по загрузкам</h2><span class="small muted">загрузок: <span data-noi18n>'+R.length+'</span>'+(R.length>8?' · показаны последние 8':'')+' · <span class="dup">▲</span> долг вырос · <span class="ddn">▼</span> уменьшился</span></div>'+
+   '<div class="tw"><table><thead><tr><th>Фирма</th><th>Партнёр</th>'+cols.map(function(u){return '<th class="n" data-noi18n>'+ddate(u.as_of)+'</th>'}).join('')+'<th class="n">За период</th></tr></thead><tbody>'+
+   K.map(function(k){var first=null,fi=-1;R.forEach(function(u,i){var v=val(u,k);if(first==null&&v!=null){first=v;fi=i}});var lv=val(last,k);
+     return '<tr><td>'+dchip(keys[k].firm)+'</td><td><button class="linkbtn" style="font-weight:700;text-align:left" data-a="dpart" data-v="'+h(k)+'" data-noi18n>'+h(keys[k].name)+'</button></td>'+
+      cols.map(function(u,i){var v=val(u,k),pi=R.indexOf(u)-1,pv=pi>=0?val(R[pi],k):undefined;return '<td class="n" style="white-space:nowrap'+(u===last?';background:var(--surface-2,#f4f7f5)':'')+'"><div style="font-weight:'+(u===last?800:600)+'" data-noi18n>'+(v!=null?money(v):'—')+'</div><div class="tiny">'+(pi>=0?dchg(pv===undefined?null:pv,v):'')+'</div></td>'}).join('')+
+      '<td class="n">'+(lv==null?dchg(1,null):fi>0?dchg(null,lv):dchg(first,lv))+'</td></tr>'}).join('')+
+   '<tr><td></td><td><b>Итого</b></td>'+cols.map(function(u){var pi=R.indexOf(u)-1;return '<td class="n" style="white-space:nowrap"><b data-noi18n>'+money(tot(u))+'</b><div class="tiny">'+(pi>=0?dchg(tot(R[pi]),tot(u)):'')+'</div></td>'}).join('')+'<td class="n">'+dchg(tot(R[0]),tot(last))+'</td></tr>'+
+   '</tbody></table></div></section>';
+  return s+dfiles()}
+function dpartner(k,R,maps){
+  var nm=k.split('|'),pts=R.map(function(u){var x=maps[u.id][k];return {u:u,v:x?x.amount:null,plan:x?x.plan:null}});
+  var vs=pts.filter(function(p){return p.v!=null}),mx=Math.max.apply(null,vs.map(function(p){return p.v}).concat([1]));
+  var first=vs.length?vs[0].v:null,lastv=pts[pts.length-1].v,newIn=vs.length&&pts[0].v==null;
+  var planned=0,actual=0;
+  var rows=pts.map(function(p,i){var pr=i?pts[i-1]:null,pl=pr&&pr.plan||null,act=pr&&pr.v!=null&&p.v!=null?pr.v-p.v:(pr&&pr.v!=null&&p.v==null?pr.v:null);if(pl){planned+=pl;actual+=Math.max(0,act||0)}
+    var res=pl?(act!=null&&act>=pl-0.5?'<span style="color:var(--ok);font-weight:700">по плану</span>':'<span style="color:var(--warn);font-weight:700">меньше плана на <span data-noi18n>'+money(pl-Math.max(0,act||0))+'</span></span>'):'';
+    return '<tr><td><b data-noi18n>'+ddate(p.u.as_of)+'</b></td><td class="n"><b data-noi18n>'+(p.v!=null?money(p.v):'—')+'</b></td><td class="n">'+(i?dchg(pr.v,p.v):'')+'</td><td class="n" data-noi18n>'+(pl?money(pl):'—')+'</td><td class="n" data-noi18n>'+(act!=null&&act>0?money(act):'—')+'</td><td>'+res+'</td><td class="n" data-noi18n>'+(p.plan?money(p.plan):'—')+'</td></tr>'}).join('');
+  var bars=pts.map(function(p,i){var hh=p.v!=null?Math.max(4,Math.round(p.v/mx*160)):0;return '<div style="flex:1 1 0;min-width:56px;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:4px;height:210px"><span class="tiny" style="font-weight:700;white-space:nowrap" data-noi18n>'+(p.v!=null?money(p.v):'—')+'</span><span style="width:70%;max-width:90px;height:'+hh+'px;border-radius:8px;background:'+(i===pts.length-1?'var(--pine,#123a33)':'#9fb5ad')+'"></span><span class="tiny muted" data-noi18n>'+ddate(p.u.as_of)+'</span></div>'}).join('');
+  return '<section class="card"><div class="row between" style="flex-wrap:wrap;gap:8px"><h2 style="margin:0">'+dchip(nm[0])+' <span data-noi18n>'+h(nm.slice(1).join('|'))+'</span></h2><button class="sm" data-a="dpart" data-v="">← Все партнёры</button></div>'+
+   '<div class="kpis" style="margin-top:12px"><div class="kpi"><span class="muted small">Долг сейчас</span><b style="font-size:22px" data-noi18n>'+(lastv!=null?money(lastv):'—')+'</b></div><div class="kpi"><span class="muted small">За период</span><b style="font-size:22px">'+(lastv==null?dchg(1,null):newIn?dchg(null,lastv):dchg(first,lastv))+'</b></div><div class="kpi"><span class="muted small">Планировали заплатить</span><b style="font-size:22px" data-noi18n>'+money(planned)+'</b></div><div class="kpi"><span class="muted small">Долг уменьшился на</span><b style="font-size:22px;color:var(--ok)" data-noi18n>'+money(actual)+'</b><span class="tiny muted">по загрузкам, где был план</span></div></div>'+
+   '<div style="display:flex;gap:8px;align-items:flex-end;margin-top:14px;overflow-x:auto">'+bars+'</div></section>'+
+   '<section class="card"><h2 style="margin:0 0 6px">План и факт</h2><div class="tw"><table><thead><tr><th>Остатки на</th><th class="n">Долг</th><th class="n">Изменение</th><th class="n">Планировали</th><th class="n">Уменьшился на</th><th>Итог</th><th class="n">План на следующий</th></tr></thead><tbody>'+rows+'</tbody></table></div><p class="tiny muted" style="margin:8px 0 0">«Планировали» — сумма «Сколько заплатить» в предыдущей загрузке. «Уменьшился на» — насколько долг стал меньше в этом файле.</p></section>'}
+function dfiles(){var U=S.debt.ups;
+  return '<section class="card"><h2 style="margin:0 0 6px">Загруженные файлы</h2>'+U.map(function(u){var m=dmap(u),t=0,n=0;Object.keys(m).forEach(function(k){if(m[k].amount>0.5){t+=m[k].amount;n++}});
+    return '<div class="lrow" style="grid-template-columns:minmax(0,1fr) auto auto"><div><b data-noi18n>'+ddate(u.as_of)+'</b> <span class="small muted" data-noi18n>'+h(u.file_name||'')+'</span><div class="tiny muted">загрузил(а) '+hu(u.by_name||'')+' · партнёров с долгом: <span data-noi18n>'+n+'</span></div></div><b data-noi18n>'+money(t)+'</b>'+(S.ddel===u.id?'<span class="row" style="gap:6px"><button class="bad sm" data-a="ddelok" data-v="'+h(u.id)+'">Удалить</button><button class="sm" data-a="ddel" data-v="">Нет</button></span>':'<button class="sm" data-a="ddel" data-v="'+h(u.id)+'">Удалить</button>')+'</div>'}).join('')+'</section>'}
+// ---- чтение файла ----
+function dlib(){return window.XLSX?Promise.resolve():new Promise(function(ok,no){var s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js';s.onload=ok;s.onerror=function(){no(new Error('Не удалось загрузить модуль чтения Excel. Проверьте интернет.'))};document.head.appendChild(s)})}
+function dnum(v){if(v==null||v==='')return 0;if(typeof v==='number')return v;var n=parseFloat(String(v).replace(/\s/g,'').replace(',','.'));return isNaN(n)?0:n}
+function dparseDate(t){var m=String(t||'').match(/(\d{1,2})[\/.](\d{1,2})[\/.](\d{2,4})/);if(!m)return '';var y=+m[3];if(y<100)y+=2000;return y+'-'+('0'+m[2]).slice(-2)+'-'+('0'+m[1]).slice(-2)}
+async function dread(file){
+  await dlib();var wb=XLSX.read(await file.arrayBuffer(),{type:'array'});
+  var out={file:file.name,as_of:'',sheets:[],rows:[]};
+  wb.SheetNames.forEach(function(sn){var A=XLSX.utils.sheet_to_json(wb.Sheets[sn],{header:1,raw:true,defval:null});
+    var hi=-1;for(var i=0;i<Math.min(A.length,15);i++){var r=A[i]||[];if(!out.as_of)r.forEach(function(c){var d=dparseDate(c);if(d&&!out.as_of)out.as_of=d});if(r.some(function(c){return String(c||'').trim()==='Անվանում'})){hi=i;break}}
+    if(hi<0)return;var H=A[hi].map(function(c){return String(c||'').trim()});
+    var ci=function(re,def){var j=H.findIndex(function(c){return re.test(c)});return j>=0?j:def};
+    var cC=ci(/^Գործընկեր$/,0),cN=ci(/Անվանում/,1),cA=ci(/Կրեդիտ|դրամով/,2),cP=ci(/Պլանավոր|վճարել/,3);
+    var sh={name:String(sn).trim(),n:0,sum:0,fileTotal:null,rows:[]};
+    for(var j=hi+1;j<A.length;j++){var r=A[j]||[];var a0=String(r[cC]==null?'':r[cC]).trim(),nm=String(r[cN]==null?'':r[cN]).trim();
+      if(/^Ընդամենը/.test(a0)||/^Ընդամենը/.test(nm)){var t=r[cA];sh.fileTotal=typeof t==='number'?t:null;break}
+      if(!nm)continue;var am=dnum(r[cA]),pl=dnum(r[cP]);sh.rows.push({firm:sh.name,code:a0||null,name:nm,amount:am,plan:pl||null});sh.n++;sh.sum+=am}
+    out.sheets.push(sh);out.rows=out.rows.concat(sh.rows)});
+  if(!out.rows.length)throw new Error('В файле не нашлось таблицы партнёров: нужна строка заголовков с колонкой «Անվանում».');
+  return out}
+function dcheck(){var c=S.dchk,f=S.form,asof=f.dasof||c.as_of;
+  var seen={},dups=[];c.rows.forEach(function(r){var k=dkey(r);if(seen[k]){if(dups.indexOf(k)<0)dups.push(k)}seen[k]=1});
+  var byName={};c.rows.forEach(function(r){(byName[r.name]=byName[r.name]||{})[r.firm]=1});var both=Object.keys(byName).filter(function(n){return Object.keys(byName[n]).length>1});
+  var zero=0,m={};c.rows.forEach(function(r){var k=dkey(r);m[k]=(m[k]||0)+r.amount});Object.keys(m).forEach(function(k){if(m[k]<=0.5)zero++});
+  var tot=c.rows.reduce(function(a,r){return a+r.amount},0);
+  var U=S.debt.ups,P=U.filter(function(u){return !asof||u.as_of<asof})[0]||null,same=U.filter(function(u){return u.as_of===asof})[0];
+  var cmp='';if(P){var pm=dmap(P),pt=0,nw=[],gone=[];Object.keys(pm).forEach(function(k){pt+=pm[k].amount;if(!(m[k]>0.5)&&pm[k].amount>0.5)gone.push(pm[k].name)});Object.keys(m).forEach(function(k){if(m[k]>0.5&&!pm[k])nw.push(k.split('|').slice(1).join('|'))});
+    cmp='<section class="card"><h2 style="margin:0 0 8px">Что изменилось с прошлого файла (на <span data-noi18n>'+ddate(P.as_of)+'</span>)</h2><div class="kpis"><div class="kpi"><span class="muted small">Всего долг</span><b style="font-size:20px" data-noi18n>'+money(tot)+'</b><span class="tiny">'+dchg(pt,tot)+'</span></div><div class="kpi"><span class="muted small">Новые партнёры</span><b style="font-size:20px" data-noi18n>'+nw.length+'</b><span class="tiny muted" data-noi18n>'+h(nw.slice(0,4).join(', '))+'</span></div><div class="kpi"><span class="muted small">Нет в этом файле</span><b style="font-size:20px" data-noi18n>'+gone.length+'</b><span class="tiny muted" data-noi18n>'+h(gone.slice(0,4).join(', '))+'</span></div></div></section>'}
+  var li=function(t,w){return '<li style="display:flex;gap:8px;align-items:flex-start;margin:6px 0"><span>'+(w?'⚠️':'✓')+'</span><span>'+t+'</span></li>'};
+  return '<section class="card"><h2 style="margin:0 0 4px">Проверка нового файла</h2><p class="small muted" style="margin:0 0 10px"><span data-noi18n>'+h(c.file)+'</span> · сохранится только после подтверждения</p>'+
+   '<div class="field" style="max-width:220px"><label>Остатки на дату</label><input type="date" data-f="dasof" value="'+h(asof)+'"></div><p class="tiny muted" style="margin:4px 0 12px">'+(c.as_of?'Дата прочитана из файла, её можно поправить.':'В файле дата не нашлась — укажите её.')+'</p>'+
+   '<div class="tw"><table><thead><tr><th>Лист</th><th class="n">Партнёров</th><th class="n">Долг</th><th>Проверка</th></tr></thead><tbody>'+c.sheets.map(function(sh){var ok=sh.fileTotal==null||Math.abs(sh.fileTotal-sh.sum)<1;return '<tr><td>'+dchip(sh.name)+'</td><td class="n" data-noi18n>'+sh.n+'</td><td class="n"><b data-noi18n>'+money(sh.sum)+'</b></td><td>'+(sh.fileTotal==null?'<span class="muted small">строки «Итого» в файле нет</span>':ok?'<span style="color:var(--ok);font-weight:700">✓ сходится со строкой «Итого» файла</span>':'<span style="color:var(--bad);font-weight:700">не сходится со строкой «Итого»: <span data-noi18n>'+money(sh.fileTotal)+'</span></span>')+'</td></tr>'}).join('')+'<tr><td><b>Всего</b></td><td></td><td class="n"><b data-noi18n>'+money(tot)+'</b></td><td></td></tr></tbody></table></div>'+
+   '<ul style="list-style:none;padding:0;margin:12px 0 0;font-size:14px">'+
+   dups.map(function(k){var rr=c.rows.filter(function(r){return dkey(r)===k});return li('<b data-noi18n>'+h(rr[0].name)+'</b> ('+dchip(rr[0].firm)+') записан несколькими строками: <span data-noi18n>'+rr.map(function(r){return money(r.amount)}).join(' + ')+'</span>. Суммы сложатся в одну: <b data-noi18n>'+money(m[k])+'</b>.',true)}).join('')+
+   (both.length?li('Есть в обеих фирмах: <b data-noi18n>'+h(both.join(', '))+'</b>. Долги останутся раздельно по фирмам.',true):'')+
+   (zero?li('Партнёров с нулевым долгом: <span data-noi18n>'+zero+'</span>. Сохранятся, но в списке не показываются.'):'')+
+   (same?li('Файл на эту дату уже загружен ('+hu(same.by_name||'')+'). Он будет заменён этим файлом, а план по нему пропадёт.',true):'')+
+   (!P&&!same&&U.length===0?li('Это первый файл: со следующего будет видно, у кого долг вырос или уменьшился.'):'')+'</ul></section>'+cmp+
+   '<div class="row" style="gap:10px"><button class="p" data-a="dsave"'+(S.busy?' disabled':'')+'>✓ Подтвердить и сохранить</button><button data-a="dcancel">Отмена</button></div>'}
+
 function menu(){
   var m=S.me,cs=m.is_cashier,off=m.kind==='office',L=[];
   var nt=(S.tasks||[]).filter(function(x){return x.status==='new'}).length;
   if(cs){var q=S.reqs?reqSplit():{nw:[],pay:[]};
-    L.push(['cash','Касса','Касса',0]);L.push(['req','Запросы','Запросы',q.nw.length+q.pay.length]);L.push(['exp','Ожидаемые приходы','Ожидаемые',(S.exp||[]).length]);L.push(['log','Журнал кассы','Журнал',0]);L.push(['prt','Партнёры','Партнёры',0]);L.push(['leads','Заявки','Заявки',(S.leads||[]).filter(function(x){return x.stage==='new'||x.stage==='fix'}).length]);L.push(['obj','Объекты','Объекты',0])}
+    L.push(['cash','Касса','Касса',0]);L.push(['req','Запросы','Запросы',q.nw.length+q.pay.length]);L.push(['exp','Ожидаемые приходы','Ожидаемые',(S.exp||[]).length]);L.push(['log','Журнал кассы','Журнал',0]);L.push(['prt','Партнёры','Партнёры',0]);L.push(['leads','Заявки','Заявки',(S.leads||[]).filter(function(x){return x.stage==='new'||x.stage==='fix'}).length]);L.push(['obj','Объекты','Объекты',0]);L.push(['debt','Долги партнёрам','Долги',0])}
   if(off)L.push(['tasks','Мои задачи','Задачи',nt]);
   if(off)L.push(['leave','Отпроситься','Отпроситься',0]);
   if(!cs)L.push(['money','Мои деньги','Деньги',0]);
@@ -709,6 +859,7 @@ function mainView(){
   else if(v==='obj')s+=title('Объекты')+objForm()+objList();
   else if(v==='prt')s+=title('Партнёры')+prtForm()+prtList();
   else if(v==='leads')s+=title('Заявки')+leadsBlock();
+  else if(v==='debt'){if(!S.debt&&!S.debtLoad){S.debtLoad=1;setTimeout(function(){loadDebts().finally(function(){S.debtLoad=0})},0)}s+=title('Долги партнёрам')+debtView()}
   else s+=shiftBlock()+recvBlock()+cashView();
   return shell(s)}
 
@@ -727,6 +878,12 @@ async function loadLog(id){var r=await sb.from('task_log').select('at,actor_role
   await Promise.all(L.filter(function(m){return (m.kind==='photo'||m.kind==='file')&&m.path&&!S.turls[m.path]}).map(async function(m){try{var u=await sb.storage.from('photos').createSignedUrl(m.path,3600);if(u.data)S.turls[m.path]=u.data.signedUrl}catch(e){}}));
   if(S.openT===id){S.tlog=L;render()}}
 function shrink(f){return new Promise(function(res,rej){var im=new Image(),u=URL.createObjectURL(f);im.onload=function(){var k=Math.min(1,1600/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);c.getContext('2d').drawImage(im,0,0,c.width,c.height);URL.revokeObjectURL(u);c.toBlob(function(b){b?res(b):rej(new Error('img'))},'image/jpeg',0.8)};im.onerror=function(){rej(new Error('Не удалось прочитать фото'))};im.src=u})}
+document.addEventListener('change',async function(e){var t=e.target;if(!t||t.id!=='dfile')return;var fl=t.files&&t.files[0];t.value='';if(!fl)return;
+  try{toast('Читаю файл…');S.dchk=await dread(fl);delete S.form.dasof;render();window.scrollTo(0,0);toast('Проверьте файл и подтвердите')}catch(x){window.__lastErr='Ошибка: '+((x&&x.message)||x);toast(window.__lastErr)}});
+// план «сколько заплатить» сохраняется при выходе из поля
+document.addEventListener('change',async function(e){var t=e.target;if(!t||!t.dataset||!t.dataset.dplan)return;var v=parseInt(String(t.value||'').replace(/\D/g,''),10)||0;var ids=String(t.dataset.dall||t.dataset.dplan).split(',');
+  for(var i=0;i<ids.length;i++){var r=await sb.rpc('debt_plan',{p_row:+ids[i],p_plan:i?null:(v||null)});var er=errOf(r);if(er)return toast(er)}
+  Object.keys(S.debt.rows).forEach(function(u){S.debt.rows[u].forEach(function(x){var j=ids.indexOf(String(x.id));if(j>=0)x.plan=j?null:(v||null)})});toast(v?'План сохранён':'План снят');render()});
 document.addEventListener('change',function(e){var t=e.target;if(t&&t.id==='tfile'){S.tfile=t.files&&t.files[0]||null;render()}});
 document.addEventListener('change',function(e){var t=e.target;if(t&&t.id==='ypfile'){S.ypf=(S.ypf||[]).concat([].slice.call(t.files||[])).slice(0,10);t.value='';render();return}if(t&&t.id==='tpfile'){S.tpf=(S.tpf||[]).concat([].slice.call(t.files||[])).slice(0,10);t.value='';render()}});
 var A={
@@ -871,6 +1028,18 @@ var A={
   nav:function(d){S.view=d.v;S.panel=null;render();window.scrollTo(0,0)},
   panel:function(d){S.step=null;S.panel=S.panel===d.v?null:d.v;render()},
   per:function(d){S.flt.per=d.v;render()},
+  dtab:function(d){S.dtab=d.v;render()},
+  dseg:function(d){S.dseg=d.v;render()},
+  dfirm:function(d){S.dfirm=d.v;render()},
+  dquick:function(d){S.dq=d.v;var mo=+d.v;if(mo){var x=new Date();x.setMonth(x.getMonth()-mo);S.form.dfrom=x.toISOString().slice(0,10)}else S.form.dfrom='';S.form.dto='';render()},
+  dpart:function(d){S.form.dp=d.v||'';if(d.v)S.dtab='hist';render();window.scrollTo(0,0)},
+  dpick:function(){var i=document.getElementById('dfile');if(i)i.click()},
+  dcancel:function(){S.dchk=null;delete S.form.dasof;render()},
+  ddel:function(d){S.ddel=d.v||null;render()},
+  ddelok:function(d){return run(async function(){var r=await sb.rpc('debt_upload_delete',{p_id:d.v});var e=errOf(r);if(e)return toast(e);S.ddel=null;toast('Загрузка удалена');await loadDebts()})},
+  dsave:function(){return run(async function(){var c=S.dchk;if(!c)return;var asof=S.form.dasof||c.as_of;if(!/^\d{4}-\d\d-\d\d$/.test(asof||''))return toast('Укажите, на какую дату остатки');
+    var r=await sb.rpc('debt_upload',{p_as_of:asof,p_file:c.file,p_rows:c.rows});var e=errOf(r);if(e)return toast(e);
+    S.dchk=null;delete S.form.dasof;S.dtab='last';S.dseg='all';var np={};c.rows.forEach(function(x){var kk=dkey(x);np[kk]=(np[kk]||0)+x.amount});toast('Файл сохранён. Партнёров с долгом: '+Object.keys(np).filter(function(kk){return np[kk]>0.5}).length);await loadDebts()})},
   ffirm:function(d){S.form[d.id]=d.v;render()},
   fview:function(d){S.firmView=d.v||'';render()},
   firmopen:function(d){S.firmEd=d.v||null;render()},
@@ -999,7 +1168,7 @@ document.addEventListener('click',function(e){var b=e.target.closest&&e.target.c
 document.addEventListener('click',function(e){var b=e.target.closest('[data-a]');if(!b)return;if(b.tagName==='A')e.preventDefault();var f=A[b.dataset.a];if(f)f({id:b.dataset.id,v:b.dataset.v})});
 document.addEventListener('input',function(e){var el=e.target;if(el.dataset.f)S.form[el.dataset.f]=el.value});
 // место объекта и поиск: показать результат, когда закончили ввод (без потери фокуса на каждой букве)
-document.addEventListener('change',function(e){var el=e.target;if(/^[oz]a[cb]$/.test(el.dataset.f||'')){var pp=el.dataset.f.charAt(0),sm=document.getElementById(pp+'-sum');if(sm)sm.textContent=money(ordNum(S.form[pp+'ac'])+ordNum(S.form[pp+'ab']))}if(el.dataset.f==='ol'||el.dataset.f==='oq'||el.dataset.f==='pq')render()});
+document.addEventListener('change',function(e){var el=e.target;if(/^[oz]a[cb]$/.test(el.dataset.f||'')){var pp=el.dataset.f.charAt(0),sm=document.getElementById(pp+'-sum');if(sm)sm.textContent=money(ordNum(S.form[pp+'ac'])+ordNum(S.form[pp+'ab']))}if(['ol','oq','pq','dq','dp','dfrom','dto','dasof'].indexOf(el.dataset.f)>=0){if(el.dataset.f==='dfrom'||el.dataset.f==='dto')S.dq='';render()}});
 document.addEventListener('change',function(e){var el=e.target;if(el.dataset.fl){S.flt[el.dataset.fl]=el.value;if(el.type==='date'&&document.activeElement===el){if(!el._bl){el._bl=1;el.addEventListener('blur',function(){render()},{once:true})}}else render()}else if(el.dataset.f&&el.tagName==='SELECT'){S.form[el.dataset.f]=el.value}});
 document.addEventListener('keydown',function(e){
   if(e.key!=='Enter'||e.isComposing||!e.target||!e.target.dataset||!e.target.dataset.f||S.busy)return;
