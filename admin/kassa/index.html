@@ -6,6 +6,7 @@
 <meta name="robots" content="noindex">
 <title>Arev Касса</title>
 <link rel="icon" type="image/png" href="../icons/icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+Armenian:wght@400;600;700;800&display=swap">
 <style>
 :root{--bg:#eef2f0;--surface:#fff;--surface-2:#f6f8f7;--ink:#14211d;--muted:#5b6a65;--line:#d9e1dd;--pine:#123a33;--pine-ink:#e8f1ed;--sun:#e9a11b;--sun-ink:#2e1f00;--sun-soft:#fdf1d8;--ok:#2c8a57;--ok-soft:#e1f2e8;--warn:#b86d06;--warn-soft:#fbeedb;--bad:#c23d2c;--bad-soft:#fbe4e0;--info:#2c67a6;--sh:0 1px 2px rgba(18,58,51,.05),0 10px 26px rgba(18,58,51,.07);--on:#123a33}
 @media (prefers-color-scheme:dark){:root{--bg:#0e1513;--surface:#162019;--surface-2:#1b2622;--ink:#e4ebe8;--muted:#94a39d;--line:#27342f;--pine:#0a2420;--pine-ink:#dcebe5;--sun:#f3b440;--sun-ink:#2a1c00;--sun-soft:#2f2612;--ok:#53c085;--ok-soft:#173226;--warn:#eaa246;--warn-soft:#33260f;--bad:#ef7564;--bad-soft:#3a1d18;--info:#77a9e3;--sh:0 1px 2px rgba(0,0,0,.3),0 10px 26px rgba(0,0,0,.25);--on:#1f6a59}}
@@ -112,6 +113,54 @@ td.n,th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
 .ordinl{padding:0 0 12px}
 .paybox{background:var(--surface);border-style:solid;margin:8px 0}
 .ldc{padding:14px 0;border-top:1px solid var(--line)}.ldc:first-of-type{border-top:0}.ldg{display:grid;grid-template-columns:minmax(150px,220px) 1fr;gap:14px;margin-top:8px}@media (max-width:640px){.ldg{grid-template-columns:1fr}}
+
+/* ===== оформление «стекло», как в приложении работника (07.12.2026) ===== */
+:root{color-scheme:light;--bg:#dfe8e3;--surface:rgba(255,255,255,.58);--surface-2:rgba(255,255,255,.8);--ink:#10302a;--muted:#3d5550;--line:rgba(18,58,51,.14);--pine:#123a33;--pine-ink:#e8f1ed;--sun:#e9a11b;--sun-ink:#2e1f00;--sun-soft:#fdf1d8;--ok:#22703f;--ok-soft:#d9efe1;--warn:#8a5200;--warn-soft:#fbeccc;--bad:#b3261e;--bad-soft:#f6d9d6;--glass:rgba(255,255,255,.55);--glass-line:rgba(255,255,255,.9);--sh:0 6px 18px rgba(18,58,51,.08)}
+html{background:#c9d8d0}
+body{background:linear-gradient(165deg,#e7eeea 0%,#c9d8d0 50%,#9fb7ad 100%) fixed;color:var(--ink);font-family:"Noto Sans Armenian","Golos Text",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+.card,.kpi,.recv{background:var(--glass);border:1px solid var(--glass-line);border-radius:24px;box-shadow:var(--sh);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px)}
+.kpi b{font-weight:800}.ktitle h1{font-weight:800;letter-spacing:-.01em}h2{font-weight:800}
+.kside{background:var(--glass);color:var(--ink);border:1px solid var(--glass-line);box-shadow:var(--sh);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);border-radius:26px}
+.kbrand b{color:var(--ink)}.kbrand small{color:var(--muted);opacity:1}
+.knav button{color:var(--ink);min-height:44px;border-radius:22px;padding:10px 14px}
+.knav button:hover{background:rgba(255,255,255,.6)}
+.knav button.on{background:var(--pine);color:#fff;box-shadow:0 6px 14px rgba(18,58,51,.22)}
+.knav .cnt{border-radius:11px;padding:2px 8px}
+.kfoot{border-top:1px solid var(--line)}
+.kfoot button{border:1.5px solid var(--pine);color:var(--pine);background:rgba(255,255,255,.5);font-weight:700}
+button{border:1px solid var(--glass-line);background:rgba(255,255,255,.65);color:var(--ink);font-weight:600;min-height:40px}
+button.sm{min-height:34px}
+button.p{background:var(--pine);border-color:var(--pine);color:#fff;font-weight:800}
+button.in,button.ok{background:var(--pine);border-color:var(--pine);color:#fff;font-weight:800}
+button.out{background:rgba(255,255,255,.7);border:1.5px solid var(--pine);color:var(--pine);font-weight:800}
+button.out img.bi{filter:none}
+button.bad{background:var(--bad);border-color:var(--bad);color:#fff;font-weight:700}
+.kact button{min-height:48px;padding:12px 22px}.kact button.on{box-shadow:0 0 0 3px var(--sun)}
+.kseg{background:rgba(255,255,255,.5);border:1px solid var(--glass-line)}
+.kseg button{border:0;min-height:36px;color:var(--ink)}
+.kseg button.on{background:var(--pine);color:#fff;box-shadow:0 4px 10px rgba(18,58,51,.22)}
+input,select,textarea{background:rgba(255,255,255,.8);border:1px solid var(--glass-line);border-radius:16px;min-height:44px}
+input:focus,select:focus,textarea:focus{outline:2px solid var(--pine)}
+.khero{background:var(--pine);border-radius:28px;box-shadow:0 14px 30px rgba(18,58,51,.3)}
+.khero b{font-weight:800}
+.khero .sub b{display:inline;font-size:inherit;line-height:inherit;letter-spacing:0}
+.kpi .more{color:var(--sun-ink);background:var(--sun);border-color:var(--sun)}
+th{text-transform:none;letter-spacing:0;font-weight:700}
+td,th{border-bottom-color:var(--line)}
+.chip{background:rgba(255,255,255,.8);border-color:transparent;font-weight:700}
+.toast{background:var(--pine);color:#fff;border-radius:22px;padding:12px 20px;box-shadow:0 10px 26px rgba(18,58,51,.3)}
+.flag{border-radius:16px}
+.ordbox{background:rgba(255,255,255,.6);border-color:var(--glass-line);border-style:solid;border-radius:18px}
+.paybox{background:rgba(255,255,255,.85)}
+.ordl{background:rgba(217,239,225,.8)}
+.fchip{background:rgba(255,255,255,.8);border-color:var(--glass-line)}
+@media (max-width:860px){
+ .ktop{background:var(--glass);color:var(--ink);border-bottom:1px solid var(--glass-line);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px)}
+ .ktop button{color:var(--pine);border:1.5px solid var(--pine);background:rgba(255,255,255,.6)}
+ .kbot{background:#fff;border:2px solid var(--pine);border-radius:30px;padding:6px}
+ .kbot button{color:var(--pine);border-radius:22px;min-height:44px}
+ .kbot button.on{color:#fff;background:var(--pine)}
+}
 </style>
 </head>
 <body>
