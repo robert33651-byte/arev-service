@@ -646,14 +646,14 @@ function editForm(x){var f=S.form,tot=x.amount_total||x.amount;
    '<div class="field" style="flex:2;min-width:200px"><label for="e-n">Причина изменения</label><input id="e-n" data-f="en" maxlength="250" placeholder="например: 1 000 000 получено раньше" value="'+h(f.en||'')+'"></div></div>'+
    '<div class="row" style="margin-top:10px;justify-content:flex-end"><button data-a="expedit" data-id="'+h(x.id)+'">Отмена</button><button class="p" data-a="expeditok" data-id="'+h(x.id)+'"'+(S.busy?' disabled':'')+'>Сохранить</button></div>'+
    '<p class="tiny muted" style="margin:8px 0 0">В кассу ничего не вносится — меняются только ожидаемая сумма и срок. Директор увидит, кто и что изменил.</p></div>'}
-function payForm(x){var f=S.form,how=f.yh||(x.kind==='bank'?'bank':'cash');
-  return '<div class="ordbox paybox"><div class="ordh">Частичная оплата <span class="muted small" style="font-weight:400">· осталось '+money(x.amount)+'</span></div><div class="row" style="align-items:flex-end;flex-wrap:wrap">'+
+function payForm(x){var f=S.form,full=S.payFull===x.id,how=f.yh||(full?'':(x.kind==='bank'?'bank':'cash'));
+  return '<div class="ordbox paybox"><div class="ordh">'+(full?'Приём оплаты':'Частичная оплата')+' <span class="muted small" style="font-weight:400">· осталось '+money(x.amount)+'</span></div>'+(full?'<p class="small" style="margin:0 0 8px">Куда пришли деньги? <b>В кассу</b> — сумма добавится к остатку кассы. <b>На банк</b> — касса не меняется, заказ просто отмечается оплаченным.</p>':'')+'<div class="row" style="align-items:flex-end;flex-wrap:wrap">'+
    '<div class="field" style="min-width:160px"><label for="y-a">Сколько принесли, ֏</label><input id="y-a" data-f="ya" inputmode="numeric" placeholder="'+h(String(x.amount))+'" value="'+h(f.ya||'')+'"></div>'+
-   '<div class="field" style="flex:0 0 auto"><label>Как заплатили</label>'+seg([['cash','Наличными — в кассу'],['bank','На банк']],how,'payhow')+'</div>'+
+   '<div class="field" style="flex:0 0 auto"><label>Как заплатили</label>'+seg([['cash','В кассу (наличные)'],['bank','Остались на банке']],how,'payhow')+'</div>'+
    '<div class="field" style="flex:2;min-width:200px"><label for="y-n">Комментарий (по желанию)</label><input id="y-n" data-f="yn" maxlength="250" value="'+h(f.yn||'')+'"></div></div>'+
    '<div class="row" style="margin-top:10px;align-items:center;flex-wrap:wrap;gap:8px"><input id="ypfile" type="file" multiple style="display:none"><button class="sm" data-a="yppick">📎 Прикрепить файл</button>'+
    (S.ypf&&S.ypf.length?S.ypf.map(function(q,i){return '<span class="fchip"><span data-noi18n>'+h(q.name)+'</span><button class="sm" data-a="ypdel" data-v="'+i+'" aria-label="Убрать файл">✕</button></span>'}).join(''):'')+
-   '<span style="flex:1"></span><button data-a="payopen" data-id="'+h(x.id)+'">Отмена</button><button class="in" data-a="paysave" data-id="'+h(x.id)+'"'+(S.busy?' disabled':'')+'>Принять частичную оплату</button></div>'+
+   '<span style="flex:1"></span><button data-a="payopen" data-id="'+h(x.id)+'">Отмена</button><button class="in" data-a="paysave" data-id="'+h(x.id)+'"'+(S.busy?' disabled':'')+'>'+(full?'Принять оплату':'Принять частичную оплату')+'</button></div>'+
    '<p class="tiny muted" style="margin:8px 0 0">Дата и время запишутся сами. Сумма вычтется из ожидаемой.</p></div>'}
 // открытые заказы объекта (ожидаемые приходы)
 function objOrders(x){var L=(S.exp||[]).filter(function(e){return e.place_id===x.id});if(!L.length)return '';
@@ -1117,8 +1117,11 @@ var A={
     var r=await sb.rpc('exp_edit',{p_id:d.id,p_total:t,p_left:l,p_note:String(f.en||'').trim()||null,p_device:'web',p_due:f.ed!=null?(f.ed||null):(x.due||null),p_due_set:f.ed!=null});var dd=r.data||{};
     if(r.error)return toast('Ошибка: '+r.error.message);if(dd.error==='NO_CHANGE')return toast('Ничего не изменилось');var e=errOf(r);if(e)return toast(e);
     S.editId=null;['et','el','en','ed'].forEach(function(k){delete S.form[k]});toast('Сохранено. Осталось получить: '+money(l));await load()})},
-  payopen:function(d){S.editId=null;S.payId=S.payId===d.id?null:d.id;['ya','yn','yh'].forEach(function(k){delete S.form[k]});S.ypf=[];render()},
-  payfull:function(d){return run(async function(){var x=(S.exp||[]).find(function(y){return y.id===d.id});if(!x)return;
+  payopen:function(d){S.editId=null;S.payFull=null;S.payId=S.payId===d.id?null:d.id;['ya','yn','yh'].forEach(function(k){delete S.form[k]});S.ypf=[];render()},
+  payfull:function(d){var x0=(S.exp||[]).find(function(y){return y.id===d.id});
+    // ждали перевод (или «как угодно»): сначала спросить, куда пришли деньги — в кассу или остались на банке
+    if(x0&&x0.kind!=='cash'){S.editId=null;S.payId=d.id;S.payFull=d.id;S.form.ya=String(x0.amount);delete S.form.yh;delete S.form.yn;S.ypf=[];render();return}
+    return run(async function(){var x=(S.exp||[]).find(function(y){return y.id===d.id});if(!x)return;
     var how=x.kind==='bank'?'bank':'cash';
     if(!confirm(puT(how==='cash'?'Принять всю сумму наличными в кассу':'Отметить всю сумму как полученную на банк')+': '+money(x.amount)+'?'))return;
     var r=await sb.rpc('exp_pay',{p_id:d.id,p_amount:x.amount,p_how:how,p_note:null,p_files:null,p_device:'web'});var e=errOf(r);if(e)return toast(e);
@@ -1128,8 +1131,9 @@ var A={
   ypdel:function(d){(S.ypf||[]).splice(+d.v,1);render()},
   paysave:function(d){return run(async function(){var x=(S.exp||[]).find(function(y){return y.id===d.id});if(!x)return;var f=S.form;
     var a=parseInt(String(f.ya||'').replace(/\D/g,''),10);if(!a)return toast('Впишите, сколько принесли');if(a>x.amount)return toast('Сумма больше, чем осталось получить: '+money(x.amount));
+    if(S.payFull===x.id&&!f.yh)return toast('Выберите, куда пришли деньги: в кассу или остались на банке');
     var how=f.yh||(x.kind==='bank'?'bank':'cash');
-    if(!confirm(puT(how==='cash'?'Принять наличными в кассу':'Отметить оплату на банк')+': '+money(a)+'?'))return;
+    if(!confirm(puT(how==='cash'?'Принять в кассу':'Отметить оплату на банк')+': '+money(a)+'?'))return;
     var files=[];
     for(var i=0;i<(S.ypf||[]).length;i++){var fl=S.ypf[i];if(fl.size>25*1024*1024)return toast('Файл больше 25 МБ');toast('Загружаю файл…');
       var isImg=/^image\//.test(fl.type),blob=fl,nm=fl.name;
@@ -1138,7 +1142,7 @@ var A={
       var up=await sb.storage.from('photos').upload(path,blob,{contentType:blob.type||'application/octet-stream',upsert:false});if(up.error)return toast('Ошибка: '+up.error.message);
       files.push({path:path,name:nm})}
     var r=await sb.rpc('exp_pay',{p_id:d.id,p_amount:a,p_how:how,p_note:String(f.yn||'').trim()||null,p_files:files.length?files:null,p_device:'web'});var e=errOf(r);if(e)return toast(e);
-    var left=r.data&&r.data.left;S.payId=null;S.ypf=[];['ya','yn','yh'].forEach(function(k){delete S.form[k]});
+    var left=r.data&&r.data.left;S.payId=null;S.payFull=null;S.ypf=[];['ya','yn','yh'].forEach(function(k){delete S.form[k]});
     toast(left>0?'Оплата принята. Осталось получить: '+money(left):'Оплата принята. Заказ оплачен полностью');await load()})},
   expno:function(d){return run(async function(){if(!confirm(puT('Убрать этот ожидаемый приход?')))return;
     var r=await sb.rpc('exp_close',{p_id:d.id,p_received:false,p_device:'web'});var e=errOf(r);if(e)return toast(e);await load()})},
