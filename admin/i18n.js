@@ -123,10 +123,13 @@
   try { ok = !!(window.CSS && CSS.supports && CSS.supports('selector(::-webkit-datetime-edit)')); } catch (e) {}
   if (!ok) return;
   var PH = window.ARLANG === 'hy' ? 'օր/ամիս/տարի' : 'дд/мм/гг';
+  // Значок календаря растянут на всё поле и сделан прозрачным: любое нажатие по полю открывает штатный календарь браузера,
+  // без showPicker (он на части устройств открывал и тут же закрывал календарь).
   var css = 'input[type=date][data-dmy]::-webkit-datetime-edit{display:none}' +
-    'input[type=date][data-dmy]{position:relative;min-width:136px;min-height:2.6em;cursor:pointer;display:inline-flex;align-items:center}' +
-    'input[type=date][data-dmy]::before{content:attr(data-dmy);position:absolute;left:14px;top:50%;transform:translateY(-50%);white-space:nowrap;font-variant-numeric:tabular-nums;pointer-events:none}' +
-    'input[type=date][data-dmy]::-webkit-calendar-picker-indicator{position:absolute;right:12px;top:50%;transform:translateY(-50%);margin:0}' +
+    'input[type=date][data-dmy]{position:relative;min-width:172px;min-height:2.6em;cursor:pointer;display:inline-flex;align-items:center;' +
+      'background-image:url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 24 24%27 fill=%27none%27 stroke=%27%238a9a95%27 stroke-width=%272%27 stroke-linecap=%27round%27 stroke-linejoin=%27round%27%3E%3Crect x=%273%27 y=%275%27 width=%2718%27 height=%2716%27 rx=%272%27/%3E%3Cpath d=%27M3 10h18M8 3v4M16 3v4%27/%3E%3C/svg%3E")!important;background-repeat:no-repeat!important;background-position:right 12px center!important;background-size:16px 16px!important}' +
+    'input[type=date][data-dmy]::before{content:attr(data-dmy);position:absolute;left:14px;right:36px;top:50%;transform:translateY(-50%);white-space:nowrap;overflow:hidden;font-variant-numeric:tabular-nums;pointer-events:none}' +
+    'input[type=date][data-dmy]::-webkit-calendar-picker-indicator{position:absolute;left:0;top:0;width:100%;height:100%;margin:0;padding:0;opacity:0;cursor:pointer}' +
     'input[type=date][data-dmy][data-empty]::before{opacity:.5}';
   var st = document.createElement('style'); st.textContent = css; document.head.appendChild(st);
   function upd(el) {
@@ -147,10 +150,6 @@
       .observe(document.body, { childList: true, subtree: true });
     var h = function (e) { var t = e.target; if (t && t.matches && t.matches('input[type=date]')) upd(t); };
     document.addEventListener('input', h, true); document.addEventListener('change', h, true);
-    document.addEventListener('click', function (e) { var t = e.target; if (t && t.matches && t.matches('input[type=date]') && t.showPicker && !t.disabled && !t.readOnly) {
-      // открываем календарь сами и отменяем штатное действие: иначе нажатие на значок открывало и тут же закрывало его
-      try { t.showPicker(); e.preventDefault(); } catch (x) {}
-    } }, true);
   }
   if (document.body) go(); else document.addEventListener('DOMContentLoaded', go);
 })();
