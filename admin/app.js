@@ -1001,10 +1001,37 @@ function cashChip(x){if(x.kind==='topup')return '<span class="chip c-ok">поп�
 const CPERS=[['today','Сегодня'],['week','7 дней'],['prev','Прошлый месяц'],['all','Общий']];
 const cashRange=()=>{const p=S.cashPer||'today',t0=dayStart(Date.now()),d=new Date();if(p==='day'&&S.cashDay){const a=new Date(S.cashDay+'T00:00:00').getTime();if(!isNaN(a))return [a,a+864e5]}return p==='week'?[t0-6*864e5,Infinity]:p==='prev'?[new Date(d.getFullYear(),d.getMonth()-1,1).getTime(),monthStart()]:p==='all'?[0,Infinity]:[t0,Infinity]};
 const cashResv=()=>(S.reqs||[]).filter(r=>r.status==='approved').reduce((a,r)=>a+(+r.amount_approved||+r.amount_asked||0),0);   // директор одобрил, кассир ещё не выдал: уже вычтено из остатка
+// ---------- две фирмы: одна касса, у записей метка фирмы ----------
+const FIRMS={ae:['Arev Energy','AE','fae'],eb:['Energobuild','EB','feb'],common:['Общее','ОБЩ','fco']};
+const firmChip=f=>{const t=FIRMS[f];return t?'<span class="ff '+t[2]+'"'+(f==='common'?'':' data-noi18n')+'>'+t[1]+'</span>':''};
+function firmCell(kind,id,cur){const key=kind+':'+id,t=FIRMS[cur];
+ if(S.firmEd===key)return '<span class="fpick">'+['ae','eb','common'].map(f=>'<button class="ff '+FIRMS[f][2]+'" data-act="firmset" data-k="'+kind+'" data-id="'+h(id)+'" data-v="'+f+'"'+(f==='common'?'':' data-noi18n')+'>'+FIRMS[f][1]+'</button>').join('')+(cur?'<button class="ff fno" data-act="firmset" data-k="'+kind+'" data-id="'+h(id)+'" data-v="">снять</button>':'')+'<button class="ff fno" data-act="firmopen" data-v="">✕</button></span>';
+ return '<button class="ff '+(t?t[2]:'fno')+'" data-act="firmopen" data-v="'+h(key)+'"'+(t&&cur!=='common'?' data-noi18n':'')+'>'+(t?t[1]:'фирма?')+'</button>'}
+const firmOk=x=>{const v=S.firmV;return !v||(v==='none'?!x.firm:x.firm===v)};
+// три колонки: что принесла и потратила каждая фирма за период. Касса и остаток — общие.
+function firmCard(from,to){
+ const isOp=x=>x.note==='Начальный остаток';
+ const L=(S.cash||[]).filter(x=>!x.voided_at&&!isOp(x)&&x.at>=from&&x.at<to);
+ const E=S.exp||{rows:[],done:[],log:{}},ef={};E.rows.concat(E.done||[]).forEach(e=>{ef[e.id]=e.firm||null});
+ // оплаты на банк в кассу не попадают, но это тоже приход фирмы
+ const bank=[];Object.keys(E.log||{}).forEach(id=>(E.log[id]||[]).forEach(l=>{const t=ms(l.at);if(l.how==='bank'&&t>=from&&t<to)bank.push({firm:ef[id],amount:l.amount})}));
+ const sum=a=>a.reduce((m,x)=>m+x.amount,0);
+ const col=f=>{const t=FIRMS[f],cin=sum(L.filter(x=>x.kind==='topup'&&x.firm===f)),bk=sum(bank.filter(x=>x.firm===f)),out=sum(L.filter(x=>x.kind==='issue'&&x.firm===f)),res=cin+bk-out,wait=sum(E.rows.filter(e=>e.firm===f)),on=S.firmV===f;
+  return '<button class="fcol '+t[2]+'c'+(on?' on':'')+'" data-act="firmv" data-v="'+(on?'':f)+'"><div class="fhd">'+firmChip(f)+' <b'+(f==='common'?'':' data-noi18n')+'>'+t[0]+'</b></div>'+
+   '<div class="frow"><span>Приход</span><b style="color:var(--ok)" data-noi18n>+'+money(cin+bk)+'</b></div>'+(bk?'<div class="frow tiny muted"><span>из них на банк</span><span data-noi18n>'+money(bk)+'</span></div>':'')+
+   '<div class="frow"><span>Расход</span><b style="color:var(--bad)" data-noi18n>−'+money(out)+'</b></div>'+
+   '<div class="frow fres"><span>Результат</span><b data-noi18n>'+(res>=0?'+':'−')+money(Math.abs(res))+'</b></div>'+
+   (f==='common'?'':'<div class="frow tiny muted"><span>Ждём по объектам</span><span data-noi18n>'+money(wait)+'</span></div>')+'</button>'};
+ const nf=L.filter(x=>!x.firm),nfb=bank.filter(x=>!x.firm),nfw=E.rows.filter(e=>!e.firm);
+ return '<section class="card tight"><div class="row wrapx" style="align-items:center;justify-content:space-between;margin-bottom:10px"><h3 style="margin:0">По фирмам за период</h3><div class="seg">'+[['','Все'],['ae','Arev Energy'],['eb','Energobuild']].map(x=>'<button class="'+((S.firmV||'')===x[0]?'on':'')+'" data-act="firmv" data-v="'+x[0]+'"'+(x[0]?' data-noi18n':'')+'>'+x[1]+'</button>').join('')+'</div></div>'+
+  '<div class="fcols">'+col('ae')+col('eb')+col('common')+'</div>'+
+  '<button class="fnote'+(S.firmV==='none'?' on':'')+'" data-act="firmv" data-v="'+(S.firmV==='none'?'':'none')+'"><span>Без фирмы за период:</span> <b data-noi18n>'+(nf.length+nfb.length)+'</b> <span>записей</span> · <span data-noi18n>+'+money(sum(nf.filter(x=>x.kind==='topup'))+sum(nfb))+' / −'+money(sum(nf.filter(x=>x.kind==='issue')))+'</span>'+(nfw.length?' · <span>ожидаемых без фирмы:</span> <b data-noi18n>'+nfw.length+'</b>':'')+'</button>'+
+  '<p class="tiny muted" style="margin:8px 0 0">Касса одна, остаток общий. Нажмите на фирму — журнал ниже покажет только её записи. Метку фирмы у любой записи можно поставить или сменить прямо в журнале.</p></section>'}
+
 function vCash(){const [from,to]=cashRange();const flt=S.cashSt||'';const empN=S.empF?((S.staff.find(m=>m.id===S.empF)||{}).name||''):'';
  const cashiers=S.staff.filter(m=>m.is_cashier&&m.status==='approved');
  const inPer=(S.cash||[]).filter(x=>((x.at>=from&&x.at<to)||(x.backfilled&&(ms(x.confirmed_at)||0)>=from&&(ms(x.confirmed_at)||0)<to))&&(!S.empF||x.staff_id===S.empF||(!x.staff_id&&empN&&x.staff_name===empN)));
- const list=inPer.filter(x=>flt===''?true:flt==='in'?(x.kind==='topup'&&!x.voided_at):flt==='out'?(x.kind==='issue'&&!x.voided_at):flt==='disputed'?(x.status==='disputed'&&!x.voided_at):flt==='void'?!!x.voided_at:true);const hasDisp=(S.cash||[]).some(x=>x.status==='disputed'&&!x.voided_at);
+ const list=inPer.filter(firmOk).filter(x=>flt===''?true:flt==='in'?(x.kind==='topup'&&!x.voided_at):flt==='out'?(x.kind==='issue'&&!x.voided_at):flt==='disputed'?(x.status==='disputed'&&!x.voided_at):flt==='void'?!!x.voided_at:true);const hasDisp=(S.cash||[]).some(x=>x.status==='disputed'&&!x.voided_at);
  const live=inPer.filter(x=>!x.voided_at&&x.at>=from&&x.at<to&&x.note!=='Начальный остаток');const out=live.filter(x=>x.kind==='issue').reduce((a,x)=>a+x.amount,0),inn=live.filter(x=>x.kind==='topup').reduce((a,x)=>a+x.amount,0);
  const pend=cashPend(),late=cashLate(),bal=cashBal();
  const wrq=(S.reqs||[]).filter(r=>(r.status==='forwarded'||r.status==='waiting')&&(!S.empF||r.requester_id===S.empF)),wbf=bfWait().filter(x=>x.kind!=='topup'&&(!S.empF||(empN&&x.who===empN)));const wcnt=wrq.length+wbf.length,wsum=wrq.reduce((a,r)=>a+(+r.amount_asked||0),0)+wbf.reduce((a,x)=>a+(+x.amount||0),0);
@@ -1026,6 +1053,7 @@ function vCash(){const [from,to]=cashRange();const flt=S.cashSt||'';const empN=S
    const b0=allLive.filter(x=>x.at<from||(isOp(x)&&x.at<to)).reduce((a,x)=>a+sg(x),0),pin=allLive.filter(x=>x.at>=from&&x.at<to&&x.kind==='topup'&&!isOp(x)).reduce((a,x)=>a+x.amount,0),pout=allLive.filter(x=>x.at>=from&&x.at<to&&x.kind==='issue'&&!isOp(x)).reduce((a,x)=>a+x.amount,0),now=to===Infinity,rv=now?cashResv():0;
    return xline(from>0?'В кассе на начало периода':'Начальный остаток','',money(b0))+xline('Приход за период','','<span style="color:var(--ok)">+'+money(pin)+'</span>')+xline('Выдано за период','','<span style="color:var(--bad)">−'+money(pout)+'</span>')+(rv?xline('Одобрено, ещё не выдано','вычитается сразу после одобрения','<span style="color:var(--bad)">−'+money(rv)+'</span>'):'')+xline(now?'Остаток кассы':'В кассе на конец периода','',money(b0+pin-pout-rv))}}
  ],'k1');
+ s+=firmCard(from,to);
  s+=flowStrip();
  s+=kgridX('cash',[
   {key:'out',v:'<em style="font-style:normal;color:var(--bad)">−'+money(out)+'</em>',l:'выдано за период',body:()=>byWho(live.filter(x=>x.kind==='issue'),x=>x.staff_name,x=>x.amount,'bad',x=>'<div class="bwi"><div><b>'+hu(puT(x.purpose||'—'))+'</b>'+(x.note?'<div class="tiny muted">'+hu(x.note)+'</div>':'')+'<div class="tiny muted">'+fT(x.at)+(x.by_name?' · '+hu(x.by_name):'')+'</div></div><div class="hamt" style="color:var(--bad)">−'+money(x.amount)+'</div></div>')},
@@ -1034,10 +1062,10 @@ function vCash(){const [from,to]=cashRange();const flt=S.cashSt||'';const empN=S
  ],'k3');s+=expTiles();
  if(cashiers.length)s+='<p class="small muted" style="margin:0">Кассир: '+cashiers.map(m=>hu(m.name)).join(', ')+'</p>';
  s+='<div class="filters">'+[['','Все'],['in','Приход'],['out','Выход из кассы'],['void','Отменённые']].concat(hasDisp?[['disputed','Оспоренные']]:[]).map(x=>'<button class="'+(flt===x[0]?'on':'')+'" data-act="cashst" data-v="'+x[0]+'">'+x[1]+'</button>').join('')+'</div>';
- s+='<section class="card"><div class="tblw flat"><table class="tbl"><thead><tr><th>Когда</th><th class="l">Кому</th><th class="l">Партнёр</th><th>Сумма</th><th class="l">Цель</th><th class="l">Кто внёс</th><th class="l">Статус</th><th></th></tr></thead><tbody>'+
+ s+='<section class="card"><div class="tblw flat"><table class="tbl"><thead><tr><th>Когда</th><th class="l">Фирма</th><th class="l">Кому</th><th class="l">Партнёр</th><th>Сумма</th><th class="l">Цель</th><th class="l">Кто внёс</th><th class="l">Статус</th><th></th></tr></thead><tbody>'+
   (list.length?list.slice(0,400).map(x=>{const nm=x.kind==='topup'?'<span class="muted">Касса</span>':hu(x.staff_name||(tech(x.staff_id)||{}).name||'—');
    const acts=x.voided_at?'':'<div class="row" style="justify-content:flex-end;gap:6px">'+(x.kind==='issue'&&x.status!=='confirmed'?'<button class="btn ghost sm" data-act="cashconf" data-id="'+h(x.id)+'">Подтвердить</button>':'')+'<button class="btn ghost sm" data-act="cashvoid" data-id="'+h(x.id)+'">Отменить</button></div>';
-   return '<tr><td>'+fT(x.at)+'</td><td class="l">'+nm+'</td><td class="l">'+(x.partner?'<b data-noi18n>'+h(x.partner)+'</b>':'<span class="muted">—</span>')+'</td><td class="num" style="font-weight:700;color:var(--'+(x.kind==='topup'?'ok':'bad')+')'+(x.voided_at?';text-decoration:line-through;opacity:.6':'')+'">'+(x.kind==='topup'?'+':'−')+money(x.amount)+'</td><td class="l wrapc">'+hu(puT(x.purpose||''))+(x.note?'<div class="tiny muted">'+hu(x.note)+'</div>':'')+cashFiles(x)+'</td><td class="l">'+hu(x.by_name||'—')+'</td><td class="l">'+cashChip(x)+'</td><td>'+acts+'</td></tr>'}).join(''):'<tr><td colspan="8" class="l muted">За этот период записей нет</td></tr>')+'</tbody></table></div></section>';
+   return '<tr><td>'+fT(x.at)+'</td><td class="l">'+firmCell('ledger',x.id,x.firm)+'</td><td class="l">'+nm+'</td><td class="l">'+(x.partner?'<b data-noi18n>'+h(x.partner)+'</b>':'<span class="muted">—</span>')+'</td><td class="num" style="font-weight:700;color:var(--'+(x.kind==='topup'?'ok':'bad')+')'+(x.voided_at?';text-decoration:line-through;opacity:.6':'')+'">'+(x.kind==='topup'?'+':'−')+money(x.amount)+'</td><td class="l wrapc">'+hu(puT(x.purpose||''))+(x.note?'<div class="tiny muted">'+hu(x.note)+'</div>':'')+cashFiles(x)+'</td><td class="l">'+hu(x.by_name||'—')+'</td><td class="l">'+cashChip(x)+'</td><td>'+acts+'</td></tr>'}).join(''):'<tr><td colspan="8" class="l muted">За этот период записей нет</td></tr>')+'</tbody></table></div></section>';
  const bh=(S.bfq||[]).filter(x=>x.status!=='wait');
  s+=bfBlock();
  if(bh.length)s+='<section class="card"><h2>Записи задним числом: решения</h2><div class="tblw flat"><table class="tbl"><thead><tr><th>Дата операции</th><th class="l">Что</th><th>Сумма</th><th class="l">Цель</th><th class="l">Кто внёс</th><th class="l">Решение</th></tr></thead><tbody>'+bh.map(x=>'<tr><td data-noi18n>'+h(String(x.op_date).split('-').reverse().join('.'))+'</td><td class="l">'+(x.kind==='topup'?'Приход':'Расход')+'</td><td class="num">'+money(x.amount)+(x.amount_asked&&x.amount_asked!==x.amount?'<div class="tiny muted"><span>кассир вписал</span> '+money(x.amount_asked)+'</div>':'')+'</td><td class="l wrapc">'+hu(x.purpose||'')+(x.who?' · '+hu(x.who):'')+(x.decide_note?'<div class="tiny muted">'+hu(x.decide_note)+'</div>':'')+'</td><td class="l">'+hu(x.by_name||'—')+'</td><td class="l">'+(x.status==='ok'?'<span class="chip c-ok">Подтверждено</span>':'<span class="chip c-bad">Отклонено</span>')+'<div class="tiny muted">'+hu(x.decided_by||'')+' · '+fT(ms(x.decided_at))+'</div></td></tr>').join('')+'</tbody></table></div></section>';
@@ -1589,6 +1617,9 @@ const ACT={
   toast(m.name+' удалён'+(r.data&&r.data.files?', файлов: '+r.data.files:''));await load();go('a-staff')},
  dlok(){const i=document.getElementById('dl-in');closeSheet(i?i.value.trim().toUpperCase():'')},
  cashst(d){S.cashSt=d.v||'';render(true)},
+ firmv(d){S.firmV=d.v||'';render(true)},
+ firmopen(d){S.firmEd=d.v||null;render(true)},
+ async firmset(d){const r=await sb.rpc('firm_set',{p_kind:d.k,p_id:d.id,p_firm:d.v||null});if(r.error||(r.data&&r.data.error))return toast('Ошибка: '+(r.error?r.error.message:r.data.error));S.firmEd=null;if(d.k==='ledger'){const x=(S.cash||[]).find(c=>c.id===d.id);if(x)x.firm=d.v||null}toast(d.v?'Фирма записана':'Фирма снята');render(true);if(d.k!=='ledger')loadExp()},
  cashper(d){S.cashPer=d.v;S.dayOpen=false;render(true);const e=document.querySelector('.dayb');if(e){e.classList.remove('fl');void e.offsetWidth;e.classList.add('fl')}},
  daytog(){S.dayOpen=!S.dayOpen;render(true)},
  flowgo(d){S.rqF=d.v;go('a-req')},

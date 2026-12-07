@@ -51,6 +51,9 @@ button.bad{background:var(--bad);border-color:var(--bad);color:#fff}
 button.sm{padding:6px 12px;font-size:13px}button:disabled{opacity:.5;cursor:default}
 h2.hh{display:flex;align-items:center;gap:10px}.hic{width:46px;height:46px;border-radius:14px;display:inline-grid;place-items:center;flex:none}.hic img{width:32px;height:32px;display:block}.hic.o{background:var(--bad-soft)}.hic.i{background:var(--ok-soft)}
 button img.bi{width:24px;height:24px;filter:invert(1);vertical-align:-6px;margin-right:7px}
+.ff{display:inline-block;padding:2px 8px;border-radius:9px;font-size:11px;font-weight:800;line-height:1.5;border:0;white-space:nowrap;vertical-align:middle}button.ff{cursor:pointer}
+.fae{background:#ffd84d;color:#0a5ea8;box-shadow:inset 0 -3px 0 #4db4f0}.feb{background:#1b1b1b;color:#ff8a1f}.fco{background:#e3e6e8;color:#444}.fno{background:transparent;color:var(--muted);border:1px dashed var(--muted)}
+.fpick{display:inline-flex;gap:4px;flex-wrap:wrap;align-items:center}.fbar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:0 0 12px}
 .kseg{display:flex;background:#e3e9e6;border-radius:999px;padding:4px;gap:2px;flex-wrap:wrap}
 @media (prefers-color-scheme:dark){.kseg{background:#1b2622}}
 .kseg button{flex:1 1 auto;border:0;background:transparent;color:var(--muted);font-weight:600;padding:8px 14px;white-space:nowrap}
@@ -161,7 +164,7 @@ async function load(){
     sb.from('cash_requests').select('*').order('created_at',{ascending:false}).limit(500),
     sb.from('cash_expected').select('*').eq('status','open').order('created_at',{ascending:true}).limit(300),
     sb.from('cash_backfill_req').select('*').order('created_at',{ascending:false}).limit(60),
-    sb.from('places').select('id,name,kind,lat,lng,client_name,phone,address,note,created_by_name,origin,created_at').or('active.eq.true,lat.is.null').order('created_at',{ascending:false}).limit(1000),
+    sb.from('places').select('id,name,kind,lat,lng,client_name,phone,address,note,created_by_name,origin,created_at,firm').or('active.eq.true,lat.is.null').order('created_at',{ascending:false}).limit(1000),
     sb.from('partners').select('*').order('name').limit(2000),
     sb.from('leaves').select('*').eq('staff_id',u).order('created_at',{ascending:false}).limit(40),
     sb.from('leads').select('*').order('created_at',{ascending:false}).limit(300),
@@ -200,6 +203,23 @@ function loginView(){
   '<button class="p" style="width:100%;margin-top:14px" data-a="'+(reg?'register':'login')+'"'+(S.busy?' disabled':'')+'>'+(reg?'Зарегистрироваться':'Войти')+'</button>'+
   '<p style="text-align:center;margin:14px 0 0"><a href="#" data-a="regmode" data-v="'+(reg?'0':'1')+'" class="small">'+(reg?'У меня уже есть аккаунт — войти':'Нет аккаунта? Зарегистрироваться')+'</a></p></div></div>'}
 
+// ---------- две фирмы: одна касса, у каждой записи метка фирмы ----------
+var FIRMS={ae:['Arev Energy','AE','fae'],eb:['Energobuild','EB','feb'],common:['Общее','ОБЩ','fco']};
+function firmChip(f){var t=FIRMS[f];return t?'<span class="ff '+t[2]+'"'+(f==='common'?'':' data-noi18n')+'>'+t[1]+'</span>':''}
+// метка фирмы у записи: по нажатию — выбор (и для старых записей без фирмы)
+function firmCell(kind,id,cur){var key=kind+':'+id,t=FIRMS[cur];
+  if(S.firmEd===key)return '<span class="fpick">'+['ae','eb','common'].filter(function(f){return kind!=='place'&&kind!=='exp'||f!=='common'}).map(function(f){return '<button class="ff '+FIRMS[f][2]+'" data-a="firmset" data-k="'+kind+'" data-id="'+h(id)+'" data-v="'+f+'"'+(f==='common'?'':' data-noi18n')+'>'+FIRMS[f][1]+'</button>'}).join('')+(cur?'<button class="ff fno" data-a="firmset" data-k="'+kind+'" data-id="'+h(id)+'" data-v="">снять</button>':'')+'<button class="ff fno" data-a="firmopen" data-v="">✕</button></span>';
+  return '<button class="ff '+(t?t[2]:'fno')+'" data-a="firmopen" data-v="'+h(key)+'" title="'+h(puT('Фирма'))+'"'+(t&&cur!=='common'?' data-noi18n':'')+'>'+(t?t[1]:'фирма?')+'</button>'}
+// выбор фирмы в форме: key — поле формы, common — можно ли «Общее»
+function firmField(label,key,common){return '<div class="field" style="min-width:230px"><label>'+label+'</label>'+seg([['ae','<span data-noi18n>Arev Energy</span>'],['eb','<span data-noi18n>Energobuild</span>']].concat(common?[['common','Общее']]:[]),S.form[key]||'','ffirm',key)+'</div>'}
+function firmBar(){var v=curView();if(!S.me||!S.me.is_cashier||!(S.pin&&S.pin.unlocked)||['cash','log','obj','exp'].indexOf(v)<0)return '';
+  return '<div class="fbar"><span class="small muted">Показывать:</span>'+seg([['','Все'],['ae','<span data-noi18n>Arev Energy</span>'],['eb','<span data-noi18n>Energobuild</span>'],['common','Общее'],['none','Без фирмы']],S.firmView||'','fview')+'</div>'}
+function firmOk(x){var v=S.firmView;return !v||(v==='none'?!x.firm:x.firm===v)}
+// результат фирмы за текущий месяц: приход минус расход
+function firmMonth(){var m0=+monthStart(),r={ae:0,eb:0};(S.cash||[]).forEach(function(x){if(x.voided_at||ms(x.at)<m0||!(x.firm in r))return;r[x.firm]+=x.kind==='topup'?x.amount:-x.amount});
+  var one=function(f){return firmChip(f)+' <b data-noi18n>'+(r[f]>=0?'+':'−')+money(Math.abs(r[f]))+'</b>'};
+  return '<div class="sub"><span>Этот месяц: '+one('ae')+' · '+one('eb')+'</span></div>'}
+
 function recvBlock(){
   var mine=S.cash.filter(function(x){return x.kind==='issue'&&x.staff_id===S.me.id&&x.status==='pending'&&!x.voided_at});
   if(!mine.length)return '';
@@ -212,8 +232,8 @@ function recvBlock(){
 function issueForm(){
   var f=S.form;
   if(S.step){var p=S.step.staff?(S.people.find(function(x){return x.id===S.step.staff})||{}):{name:S.step.catName||(S.step.boss?'Директор':'Офис')};
-    return '<section class="card"><h2>Проверьте выдачу</h2><p class="muted small" style="margin:0 0 8px">Выдача уйдёт директору на подтверждение.</p><p style="font-size:18px;margin:0 0 6px"><b>'+money(S.step.amount)+'</b> → '+hu(p.name||'')+'</p><p class="muted" style="margin:0 0 12px">'+hu(puT(S.step.purpose))+(S.step.note?' · '+S.step.note:'')+'</p>'+(!S.step.staff&&FUEL_RE.test(S.step.purpose)?'<div class="fuelq"><b>Похоже, это деньги на топливо.</b><div class="small">Чтобы они засчитались сотруднику в расчёте топлива, выберите, кому выданы:</div><div class="row" style="margin-top:8px;flex-wrap:wrap;gap:6px">'+S.people.map(function(x){return '<button class="sm" data-a="fuelwho" data-id="'+h(x.id)+'" data-noi18n>'+h(x.name)+'</button>'}).join('')+'</div><div class="tiny muted" style="margin-top:6px">Если это не топливо сотрудника, просто нажмите «Отправить директору».</div></div>':'')+'<div class="row"><button class="out" data-a="issueok"'+(S.busy?' disabled':'')+'>Отправить директору</button><button data-a="issueback">Изменить</button></div></section>'}
-  return '<section class="card"><h2 class="hh"><span class="hic o"><img src="../icons/cash-out.png" alt=""></span><span>Расход из кассы</span></h2><p class="muted small" style="margin:0 0 10px">Любая выдача сначала подтверждается директором. После одобрения она появится выше в блоке «К выдаче».</p><div class="row" style="align-items:flex-end">'+
+    return '<section class="card"><h2>Проверьте выдачу</h2><p class="muted small" style="margin:0 0 8px">Выдача уйдёт директору на подтверждение.</p><p style="font-size:18px;margin:0 0 6px">'+firmChip(S.step.firm)+' <b>'+money(S.step.amount)+'</b> → '+hu(p.name||'')+'</p><p class="muted" style="margin:0 0 12px">'+hu(puT(S.step.purpose))+(S.step.note?' · '+S.step.note:'')+'</p>'+(!S.step.staff&&FUEL_RE.test(S.step.purpose)?'<div class="fuelq"><b>Похоже, это деньги на топливо.</b><div class="small">Чтобы они засчитались сотруднику в расчёте топлива, выберите, кому выданы:</div><div class="row" style="margin-top:8px;flex-wrap:wrap;gap:6px">'+S.people.map(function(x){return '<button class="sm" data-a="fuelwho" data-id="'+h(x.id)+'" data-noi18n>'+h(x.name)+'</button>'}).join('')+'</div><div class="tiny muted" style="margin-top:6px">Если это не топливо сотрудника, просто нажмите «Отправить директору».</div></div>':'')+'<div class="row"><button class="out" data-a="issueok"'+(S.busy?' disabled':'')+'>Отправить директору</button><button data-a="issueback">Изменить</button></div></section>'}
+  return '<section class="card"><h2 class="hh"><span class="hic o"><img src="../icons/cash-out.png" alt=""></span><span>Расход из кассы</span></h2><p class="muted small" style="margin:0 0 10px">Любая выдача сначала подтверждается директором. После одобрения она появится выше в блоке «К выдаче».</p>'+firmField('Расход какой фирмы','ifm',true)+'<div class="row" style="align-items:flex-end;margin-top:10px">'+
    '<div class="field"><label for="i-s">Кому</label><select id="i-s" data-f="is"><option value="">— выберите —</option>'+NOAPP.map(function(c){return '<option value="'+c[0]+'"'+(f.is===c[0]?' selected':'')+'>'+c[1]+'</option>'}).join('')+S.people.map(function(x){return '<option value="'+h(x.id)+'"'+(f.is===x.id?' selected':'')+'>'+h(x.name)+'</option>'}).join('')+'</select></div>'+
    '<div class="field"><label for="i-a">Сумма, ֏</label><input id="i-a" data-f="ia" inputmode="numeric" placeholder="50000" value="'+h(f.ia||'')+'"></div>'+
    '<div class="field" style="flex:2;min-width:240px"><label for="i-p">За что выданы деньги</label><input id="i-p" data-f="ip" maxlength="200" placeholder="впишите вручную" value="'+h(f.ip||'')+'"></div>'+
@@ -221,7 +241,7 @@ function issueForm(){
 
 function topupForm(){
   var f=S.form;
-  return '<section class="card"><h2 class="hh"><span class="hic i"><img src="../icons/cash-in.png" alt=""></span><span>Приход в кассу</span></h2><div class="row" style="align-items:flex-end">'+
+  return '<section class="card"><h2 class="hh"><span class="hic i"><img src="../icons/cash-in.png" alt=""></span><span>Приход в кассу</span></h2>'+firmField('Благодаря какой фирме приход','tfm',false)+'<div class="row" style="align-items:flex-end;margin-top:10px">'+
    '<div class="field"><label for="t-a">Сумма, ֏</label><input id="t-a" data-f="ta" inputmode="numeric" placeholder="100000" value="'+h(f.ta||'')+'"></div>'+
    '<div class="field" style="flex:1.4;min-width:200px"><label for="t-p">Партнёр</label><input id="t-p" data-f="tp" list="t-pl" maxlength="120" placeholder="кто заплатил" value="'+h(f.tp||'')+'"><datalist id="t-pl">'+partners().map(function(x){return '<option value="'+h(x)+'">'}).join('')+'</datalist></div>'+
    '<div class="field" style="flex:2;min-width:240px"><label for="t-n">Откуда деньги / комментарий</label><input id="t-n" data-f="tn" maxlength="300" placeholder="впишите вручную" value="'+h(f.tn||'')+'"></div></div>'+
@@ -236,7 +256,7 @@ function extraOf(x){var s='';if(x.partner)s+='<div class="small"><span class="mu
 
 function ledger(){
   var LP=S.lper||'week',from=perFrom(LP),lto=perTo(LP);
-  var sk=function(x){return x.backfilled?Math.max(ms(x.confirmed_at)||0,ms(x.at)):ms(x.at)};var rows=S.cash.filter(function(x){var t=sk(x);if(t<from||t>=lto)return false;if(S.flt.who&&x.staff_id!==S.flt.who)return false;
+  var sk=function(x){return x.backfilled?Math.max(ms(x.confirmed_at)||0,ms(x.at)):ms(x.at)};var rows=S.cash.filter(function(x){var t=sk(x);if(t<from||t>=lto)return false;if(S.flt.who&&x.staff_id!==S.flt.who)return false;if(!firmOk(x))return false;
     if(S.flt.st==='pending')return x.kind==='issue'&&x.status==='pending'&&!x.voided_at;if(S.flt.st==='disputed')return x.status==='disputed'&&!x.voided_at;if(S.flt.st==='void')return !!x.voided_at;return true});rows.sort(function(p,q){return sk(q)-sk(p)});
   var live=rows.filter(function(x){var t=ms(x.at);return !x.voided_at&&t>=from&&t<lto&&x.note!=='Начальный остаток'});
   var out=live.filter(function(x){return x.kind==='issue'}).reduce(function(a,x){return a+x.amount},0),inn=live.filter(function(x){return x.kind==='topup'}).reduce(function(a,x){return a+x.amount},0);
@@ -247,12 +267,12 @@ function ledger(){
    '<select data-fl="who" style="width:auto"><option value="">Все сотрудники</option>'+Object.keys(names).map(function(id){return '<option value="'+h(id)+'"'+(S.flt.who===id?' selected':'')+'>'+h(names[id])+'</option>'}).join('')+'</select>'+
    '<select data-fl="st" style="width:auto">'+[['','Все записи'],['pending','Ждут подтверждения'],['disputed','Оспоренные'],['void','Отменённые']].map(function(x){return '<option value="'+x[0]+'"'+(S.flt.st===x[0]?' selected':'')+'>'+x[1]+'</option>'}).join('')+'</select>'+
    '<span class="small muted">Выдано: '+money(out)+' · Пополнено: '+money(inn)+'</span></div>'+
-   '<div class="tw"><table><thead><tr><th>Когда</th><th>Кому</th><th>Партнёр</th><th class="n">Сумма</th><th>Цель</th><th>Статус</th><th></th></tr></thead><tbody>'+
+   '<div class="tw"><table><thead><tr><th>Когда</th><th>Фирма</th><th>Кому</th><th>Партнёр</th><th class="n">Сумма</th><th>Цель</th><th>Статус</th><th></th></tr></thead><tbody>'+
    (rows.length?rows.slice(0,500).map(function(x){
      var mineP=x.kind==='issue'&&x.status==='pending'&&!x.voided_at&&x.cashier_id===S.me.id;
      var vo=S.voidId===x.id;
-     return '<tr><td>'+fT(ms(x.at))+'</td><td>'+(x.kind==='topup'?'<span class="muted">Касса</span>':hu(x.staff_name||'—'))+'</td><td>'+(x.partner?'<b data-noi18n>'+h(x.partner)+'</b>':'<span class="muted">—</span>')+'</td><td class="n" style="'+(x.voided_at?'text-decoration:line-through;opacity:.6':'')+'">'+(x.kind==='topup'?'+':'−')+money(x.amount)+'</td><td>'+hu(puT(x.purpose||''))+(x.note?'<div class="tiny muted">'+hu(x.note)+'</div>':'')+(Array.isArray(x.files)&&x.files.length?extraOf({files:x.files}):'')+'</td><td>'+stat(x)+'</td><td>'+
-       (mineP?(vo?'<div class="row" style="flex-wrap:nowrap"><input data-f="vr" placeholder="Причина" value="'+h(S.form.vr||'')+'" style="min-width:130px"><button class="bad sm" data-a="voidok" data-id="'+h(x.id)+'">Отменить</button><button class="sm" data-a="voidno">Назад</button></div>':'<button class="sm" data-a="voidopen" data-id="'+h(x.id)+'">Отменить</button>'):'')+'</td></tr>'}).join(''):'<tr><td colspan="7" class="muted">Записей нет</td></tr>')+
+     return '<tr><td>'+fT(ms(x.at))+'</td><td>'+firmCell('ledger',x.id,x.firm)+'</td><td>'+(x.kind==='topup'?'<span class="muted">Касса</span>':hu(x.staff_name||'—'))+'</td><td>'+(x.partner?'<b data-noi18n>'+h(x.partner)+'</b>':'<span class="muted">—</span>')+'</td><td class="n" style="'+(x.voided_at?'text-decoration:line-through;opacity:.6':'')+'">'+(x.kind==='topup'?'+':'−')+money(x.amount)+'</td><td>'+hu(puT(x.purpose||''))+(x.note?'<div class="tiny muted">'+hu(x.note)+'</div>':'')+(Array.isArray(x.files)&&x.files.length?extraOf({files:x.files}):'')+'</td><td>'+stat(x)+'</td><td>'+
+       (mineP?(vo?'<div class="row" style="flex-wrap:nowrap"><input data-f="vr" placeholder="Причина" value="'+h(S.form.vr||'')+'" style="min-width:130px"><button class="bad sm" data-a="voidok" data-id="'+h(x.id)+'">Отменить</button><button class="sm" data-a="voidno">Назад</button></div>':'<button class="sm" data-a="voidopen" data-id="'+h(x.id)+'">Отменить</button>'):'')+'</td></tr>'}).join(''):'<tr><td colspan="8" class="muted">Записей нет</td></tr>')+
    '</tbody></table></div><p class="tiny muted">Записи нельзя удалить или изменить. Кассир может отменить свою выдачу, пока получатель не подтвердил, и свои выдачи на «Офис»; остальное отменяет администратор.</p></section>'}
 
 function myHistory(){
@@ -318,7 +338,7 @@ function bfList(){var L=(S.bf||[]).filter(function(x){return x.status!=='ok'}).s
 function expBlock(){
   if(S.exp==null)return '';var f=S.form;var k=f.xk||'cash';
   var sum=function(t){return S.exp.filter(function(x){return x.kind===t}).reduce(function(m,x){return m+x.amount},0)};
-  var rows=S.exp.map(function(x){return '<tr><td>'+(x.kind==='cash'?'<span class="chip c-ok">Наличными</span>':x.kind==='bank'?'<span class="chip">Банк</span>':'<span class="chip c-info">Объект</span>')+'</td><td class="n"><b>'+money(x.amount)+'</b></td><td>'+hu(x.source||'')+(bname(x)?'<div class="tiny muted">'+((x.origin||'worker')==='worker'?'Заказ работника: <span data-noi18n>'+h(x.by_name||pname(x.staff_id))+'</span>':'Принёс работу: <span data-noi18n>'+h(bname(x))+'</span> · записал(а): <span data-noi18n>'+h(x.by_name||'')+'</span>')+'</div>':(x.by_name?'<div class="tiny muted">записал(а): <span data-noi18n>'+h(x.by_name)+'</span></div>':''))+(x.lat!=null?'<div class="tiny"><a href="https://www.google.com/maps?q='+(+x.lat).toFixed(6)+','+(+x.lng).toFixed(6)+'" target="_blank" rel="noopener">📍 Место на карте</a></div>':'')+(x.due?'<div class="tiny muted">'+h(String(x.due).split('-').reverse().join('.'))+'</div>':'')+(function(){var pl=x.place_id&&S.places?S.places.filter(function(p){return p.id===x.place_id})[0]:null;return pl&&pl.client_name&&String(x.source||'').indexOf(pl.client_name)<0?'<div class="small"><span class="muted">Клиент: </span><b data-noi18n>'+h(pl.client_name)+'</b></div>':''})()+expProg(x)+ackChip(x)+'</td><td><div class="row" style="gap:6px"><button class="in" data-a="payfull" data-id="'+h(x.id)+'">💵 Принять оплату</button><button data-a="payopen" data-id="'+h(x.id)+'">Частичная оплата</button><button data-a="expedit" data-id="'+h(x.id)+'">✏️ Изменить</button><button data-a="expno" data-id="'+h(x.id)+'">Отменить</button></div></td></tr>'+(S.payId===x.id&&curView()==='exp'?'<tr><td colspan="4" style="padding-top:0">'+payForm(x)+'</td></tr>':'')+(S.editId===x.id&&curView()==='exp'?'<tr><td colspan="4" style="padding-top:0">'+editForm(x)+'</td></tr>':'')}).join('');
+  var rows=S.exp.filter(firmOk).map(function(x){return '<tr><td>'+firmCell('exp',x.id,x.firm)+' '+(x.kind==='cash'?'<span class="chip c-ok">Наличными</span>':x.kind==='bank'?'<span class="chip">Банк</span>':'<span class="chip c-info">Объект</span>')+'</td><td class="n"><b>'+money(x.amount)+'</b></td><td>'+hu(x.source||'')+(bname(x)?'<div class="tiny muted">'+((x.origin||'worker')==='worker'?'Заказ работника: <span data-noi18n>'+h(x.by_name||pname(x.staff_id))+'</span>':'Принёс работу: <span data-noi18n>'+h(bname(x))+'</span> · записал(а): <span data-noi18n>'+h(x.by_name||'')+'</span>')+'</div>':(x.by_name?'<div class="tiny muted">записал(а): <span data-noi18n>'+h(x.by_name)+'</span></div>':''))+(x.lat!=null?'<div class="tiny"><a href="https://www.google.com/maps?q='+(+x.lat).toFixed(6)+','+(+x.lng).toFixed(6)+'" target="_blank" rel="noopener">📍 Место на карте</a></div>':'')+(x.due?'<div class="tiny muted">'+h(String(x.due).split('-').reverse().join('.'))+'</div>':'')+(function(){var pl=x.place_id&&S.places?S.places.filter(function(p){return p.id===x.place_id})[0]:null;return pl&&pl.client_name&&String(x.source||'').indexOf(pl.client_name)<0?'<div class="small"><span class="muted">Клиент: </span><b data-noi18n>'+h(pl.client_name)+'</b></div>':''})()+expProg(x)+ackChip(x)+'</td><td><div class="row" style="gap:6px"><button class="in" data-a="payfull" data-id="'+h(x.id)+'">💵 Принять оплату</button><button data-a="payopen" data-id="'+h(x.id)+'">Частичная оплата</button><button data-a="expedit" data-id="'+h(x.id)+'">✏️ Изменить</button><button data-a="expno" data-id="'+h(x.id)+'">Отменить</button></div></td></tr>'+(S.payId===x.id&&curView()==='exp'?'<tr><td colspan="4" style="padding-top:0">'+payForm(x)+'</td></tr>':'')+(S.editId===x.id&&curView()==='exp'?'<tr><td colspan="4" style="padding-top:0">'+editForm(x)+'</td></tr>':'')}).join('');
   return '<section class="card"><h2>Предстоящие приходы</h2><p class="muted small" style="margin:0 0 10px">Ожидаемые деньги считаются отдельно и в остаток кассы не входят.</p>'+
    '<div class="kpis" style="margin-bottom:12px"><div class="kpi"><span class="muted small">Ожидается наличными</span><b>'+money(sum('cash'))+'</b></div><div class="kpi"><span class="muted small">Ожидается на банк</span><b>'+money(sum('bank'))+'</b></div>'+(sum('any')?'<div class="kpi"><span class="muted small">Ожидается по объектам (банк или наличными)</span><b>'+money(sum('any'))+'</b></div>':'')+'</div>'+
    (rows?'<div style="overflow:auto"><table><tbody>'+rows+'</tbody></table></div>':'<p class="muted">Ожидаемых приходов нет.</p>')+
@@ -384,7 +404,7 @@ function rRow(r,role){
   if(role==='cashier'&&(r.status==='new'||r.status==='waiting'))btns+='<button class="p sm" data-a="fwopen" data-id="'+h(r.id)+'">Передать директору</button>';
   if(role==='cashier'&&r.status==='approved'&&S.issueReq!==r.id)btns+='<button class="bad" data-a="reqissueask" data-id="'+h(r.id)+'">Выдать '+money(r.amount_approved)+'</button>';
   var extra='';
-  if(role==='cashier'&&r.status==='approved'&&S.issueReq===r.id)extra='<div class="flag" style="margin-top:8px">Выдать <b>'+money(r.amount_approved)+'</b> сотруднику <b>'+hu(r.requester_name)+'</b> наличными из кассы?<div class="row" style="margin-top:6px"><button class="bad" data-a="reqissue" data-id="'+h(r.id)+'"'+(S.busy?' disabled':'')+'>Да, выдать</button><button data-a="reqissueno">Отмена</button></div></div>';
+  if(role==='cashier'&&r.status==='approved'&&S.issueReq===r.id)extra='<div class="flag" style="margin-top:8px">Выдать <b>'+money(r.amount_approved)+'</b> сотруднику <b>'+hu(r.requester_name)+'</b> наличными из кассы?<div style="margin-top:8px">'+firmField('Расход какой фирмы','rf'+r.id,true)+'</div><div class="row" style="margin-top:6px"><button class="bad" data-a="reqissue" data-id="'+h(r.id)+'"'+(S.busy?' disabled':'')+'>Да, выдать</button><button data-a="reqissueno">Отмена</button></div></div>';
   if(role==='cashier'&&S.fwId===r.id)extra+='<div style="margin-top:8px"><div class="field"><label>Ваш комментарий директору (необязательно)</label><input data-f="rq_fw" maxlength="500" value="'+h(S.form.rq_fw||'')+'"></div>'+recUI('fw:'+r.id)+'<div class="row" style="margin-top:8px"><button class="p" data-a="reqforward" data-id="'+h(r.id)+'"'+(S.busy?' disabled':'')+'>Отправить директору</button><button data-a="fwno">Отмена</button></div></div>';
   return '<div class="recv" style="padding:10px 12px"><div class="row between"><div><div>'+(role==='cashier'?'<b>'+hu(r.requester_name)+'</b> · ':'')+rAmt(r)+' · '+hu(r.purpose)+'</div><div class="tiny muted">'+fT(ms(r.created_at))+(r.origin==='boss'?' · назначил директор':'')+' · '+rChip(r)+'</div></div><div class="row">'+btns+'</div></div>'+extra+(open?rThread(r):'')+'</div>'}
 function monthStart(){var d=new Date();return new Date(d.getFullYear(),d.getMonth(),1).getTime()}
@@ -457,7 +477,7 @@ function title(t,act){return '<div class="ktitle"><h1>'+t+'</h1>'+(act||'')+'</d
 // остаток крупно и плитки за период
 function cashSummary(){
   var from=perFrom(S.flt.per),to=perTo();
-  var rows=S.cash.filter(function(x){var t=ms(x.at);return t>=from&&t<to&&!x.voided_at&&x.note!=='Начальный остаток'});
+  var rows=S.cash.filter(function(x){var t=ms(x.at);return t>=from&&t<to&&!x.voided_at&&x.note!=='Начальный остаток'&&firmOk(x)});
   var sum=function(a){return a.reduce(function(m,x){return m+x.amount},0)};
   var inn=rows.filter(function(x){return x.kind==='topup'}),out=rows.filter(function(x){return x.kind==='issue'});
   var pend=S.cash.filter(function(x){return x.kind==='issue'&&x.status==='pending'&&!x.voided_at});
@@ -466,7 +486,7 @@ function cashSummary(){
   var bsum=boss.reduce(function(a,r){return a+(+r.amount_asked||0)},0)+(S.bf||[]).filter(function(x){return x.status==='wait'&&x.kind!=='topup'}).reduce(function(a,x){return a+(+x.amount||0)},0);
   var ex=(S.exp||[]).reduce(function(m,x){return m+x.amount},0);
   return '<section class="card"><div class="fpanel">'+fg('Период',seg([['today','Сегодня'],['week','7 дней'],['prev','Прошлый месяц'],['all','Общий'],['range','Свой период']],S.flt.per,'per'))+(S.flt.per==='range'?fg('Начало',dateIn('from'))+fg('Конец',dateIn('to')):'')+'</div></section>'+
-   '<div class="khero'+(S.bal!=null&&S.bal<0?' neg':'')+'"><span class="hl">Остаток в кассе сейчас</span><b data-noi18n>'+money(S.bal)+'</b>'+((rv||pend.length)?'<div class="sub">'+(rv&&S.bal!=null?'<span>одобрено к выдаче: <b data-noi18n style="display:inline;font-size:inherit">'+money(rv)+'</b></span><span>в ящике сейчас: <b data-noi18n style="display:inline;font-size:inherit">'+money(S.bal+rv)+'</b></span>':'')+(pend.length?'<span>ждут подтверждения работником: '+pend.length+' · <span data-noi18n>'+money(sum(pend))+'</span></span>':'')+'</div>':'')+'</div>'+
+   '<div class="khero'+(S.bal!=null&&S.bal<0?' neg':'')+'"><span class="hl">Остаток в кассе сейчас</span><b data-noi18n>'+money(S.bal)+'</b>'+firmMonth()+((rv||pend.length)?'<div class="sub">'+(rv&&S.bal!=null?'<span>одобрено к выдаче: <b data-noi18n style="display:inline;font-size:inherit">'+money(rv)+'</b></span><span>в ящике сейчас: <b data-noi18n style="display:inline;font-size:inherit">'+money(S.bal+rv)+'</b></span>':'')+(pend.length?'<span>ждут подтверждения работником: '+pend.length+' · <span data-noi18n>'+money(sum(pend))+'</span></span>':'')+'</div>':'')+'</div>'+
    '<div class="kpis">'+
    '<button class="kpi" data-a="nav" data-v="log"><span class="muted small">Приход за период</span><b style="color:var(--ok)" data-noi18n>+'+money(sum(inn))+'</b><span class="tiny muted">записей: '+inn.length+'</span><span class="more">Журнал →</span></button>'+
    '<button class="kpi" data-a="nav" data-v="log"><span class="muted small">Расход за период</span><b style="color:var(--bad)" data-noi18n>−'+money(sum(out))+'</b><span class="tiny muted">записей: '+out.length+'</span><span class="more">Журнал →</span></button>'+
@@ -475,9 +495,9 @@ function cashSummary(){
    '</div>'}
 // последние записи: всегда, независимо от периода — чтобы список не выглядел пустым
 function recent(){
-  var L=S.cash.slice().sort(function(a,b){return ms(b.at)-ms(a.at)}).slice(0,10);
+  var L=S.cash.filter(firmOk).sort(function(a,b){return ms(b.at)-ms(a.at)}).slice(0,10);
   return '<section class="card"><div class="row between"><h2 style="margin:0">Последние записи</h2><button class="sm" data-a="nav" data-v="log">Весь журнал →</button></div><div style="margin-top:6px">'+
-   (L.length?L.map(function(x){var tp=x.kind==='topup';return '<div class="lrow"><span class="when muted small">'+fT(ms(x.at))+'</span><div style="min-width:0"><b>'+(tp?'Приход в кассу':hu(x.staff_name||'—'))+'</b>'+(tp?(x.by_name?'<span class="small muted"> · принял(а): '+hu(x.by_name)+'</span>':''):'<span class="small muted"> · '+hu(puT(x.purpose||''))+'</span>')+(tp?extraOf(x):'')+(x.note&&x.note!=='Начальный остаток'?'<div class="small" style="white-space:pre-wrap;overflow-wrap:anywhere">'+(tp?'<span class="muted">Откуда: </span>':'')+'<span data-noi18n>'+h(x.note)+'</span></div>':'')+'<div class="tiny">'+stat(x)+'</div></div><span class="amt" style="color:'+(x.voided_at?'var(--muted)':tp?'var(--ok)':'var(--bad)')+(x.voided_at?';text-decoration:line-through':'')+'" data-noi18n>'+(tp?'+':'−')+money(x.amount)+'</span></div>'}).join(''):'<p class="muted">Записей пока нет.</p>')+'</div></section>'}
+   (L.length?L.map(function(x){var tp=x.kind==='topup';return '<div class="lrow"><span class="when muted small">'+fT(ms(x.at))+'</span><div style="min-width:0">'+firmCell('ledger',x.id,x.firm)+' <b>'+(tp?'Приход в кассу':hu(x.staff_name||'—'))+'</b>'+(tp?(x.by_name?'<span class="small muted"> · принял(а): '+hu(x.by_name)+'</span>':''):'<span class="small muted"> · '+hu(puT(x.purpose||''))+'</span>')+(tp?extraOf(x):'')+(x.note&&x.note!=='Начальный остаток'?'<div class="small" style="white-space:pre-wrap;overflow-wrap:anywhere">'+(tp?'<span class="muted">Откуда: </span>':'')+'<span data-noi18n>'+h(x.note)+'</span></div>':'')+'<div class="tiny">'+stat(x)+'</div></div><span class="amt" style="color:'+(x.voided_at?'var(--muted)':tp?'var(--ok)':'var(--bad)')+(x.voided_at?';text-decoration:line-through':'')+'" data-noi18n>'+(tp?'+':'−')+money(x.amount)+'</span></div>'}).join(''):'<p class="muted">Записей пока нет.</p>')+'</div></section>'}
 
 // ---------- заявки: замер работника → кассир → банк → подтверждение работника → объект ----------
 var LD_ST={new:['новая — у вас','c-warn'],fix:['работник вернул на исправление','c-bad'],bank:['в банке','c-info'],confirm:['ждёт подтверждения работника','c-warn'],object:['стала объектом','c-ok'],closed:['не состоялась','']};
@@ -567,7 +587,7 @@ function objForm(){var f=S.form,ll=parseLL(f.ol),short=/goo\.gl|maps\.app/i.test
   if(fix)return '<section class="card"><h2>'+(fix.lat!=null?'Новое место для объекта':'Место для объекта')+'</h2><p style="margin:-4px 0 12px"><b data-noi18n>'+h(fix.name)+'</b>'+(fix.lat!=null?' <span class="small muted">· сейчас: <a href="https://www.google.com/maps?q='+(+fix.lat).toFixed(6)+','+(+fix.lng).toFixed(6)+'" target="_blank" rel="noopener" data-noi18n>'+(+fix.lat).toFixed(5)+', '+(+fix.lng).toFixed(5)+'</a></span>':'')+'</p>'+locField(f,ll,short)+
    '<div class="row" style="margin-top:12px"><button class="p" data-a="objloc"'+(S.busy?' disabled':'')+'>Сохранить место</button><button data-a="objclear">Отмена</button></div></section>';
   var inp=function(k,l,ph,extra){return '<div class="field"'+(extra||'')+'><label for="o-'+k+'">'+l+'</label><input id="o-'+k+'" data-f="'+k+'" maxlength="200" placeholder="'+(ph||'')+'" value="'+h(f[k]||'')+'"></div>'};
-  return '<section class="card"><h2>Новый объект / заказ</h2><p class="small muted" style="margin:-4px 0 12px">Объект сразу появится у директора в админке. Если вписать сумму — она сразу станет ожидаемым приходом в кассе и в админке.</p>'+
+  return '<section class="card"><h2>Новый объект / заказ</h2><p class="small muted" style="margin:-4px 0 12px">Объект сразу появится у директора в админке. Если вписать сумму — она сразу станет ожидаемым приходом в кассе и в админке.</p>'+firmField('Фирма','ofm',false)+'<p class="tiny muted" style="margin:6px 0 10px">Фирма выбирается один раз при добавлении объекта. Все оплаты по нему потом сами запишутся на эту фирму.</p>'+
    '<div class="row" style="align-items:flex-end">'+inp('on','Название объекта','например: Արմեն, Էրեբունի — 10 կՎտ',' style="flex:2;min-width:240px"')+inp('oc','Клиент','имя клиента')+inp('op','Телефон','+374 …')+'</div>'+
    '<div class="row" style="align-items:flex-end;margin-top:10px">'+inp('oa','Адрес','улица, дом',' style="flex:2;min-width:240px"')+'</div>'+
    locField(f,ll,short)+
@@ -636,11 +656,11 @@ function objOrders(x){var L=(S.exp||[]).filter(function(e){return e.place_id===x
 function payDisputes(){var L=S.payDisp||[];if(!L.length)return '';
   return '<section class="card" style="border-color:var(--bad)"><h2 style="margin:0 0 6px;color:var(--bad)">⚠️ Работник оспорил платёж · <span data-noi18n>'+L.length+'</span></h2>'+L.map(function(l){return '<div class="small" style="padding:6px 0;border-top:1px solid var(--line)"><b data-noi18n>'+money(l.amount)+'</b> · <span data-noi18n>'+h(String(l.at).slice(0,10).split('-').reverse().join('.'))+'</span> · <span data-noi18n>'+h((l.cash_expected||{}).source||'')+'</span>'+(l.ack_note?'<div style="color:var(--bad)" data-noi18n>'+h(l.ack_note)+'</div>':'')+(l.ack_voice?' <a href="#" class="flink" data-a="fopen" data-v="'+h(l.ack_voice)+'">🎤 голосовое</a>':'')+'</div>'}).join('')+'<p class="tiny muted" style="margin:6px 0 0">Деньги по этим платежам уже приняты. Уточните у работника и при необходимости исправьте сумму заказа.</p></section>'}
 function objList(){if(S.places==null)return '<section class="card"><p class="muted">Список объектов недоступен.</p></section>';
-  var q=String(S.form.oq||'').trim().toLowerCase();var L=S.places.filter(function(x){return !q||[x.name,x.client_name,x.address,x.phone,x.note].join(' ').toLowerCase().indexOf(q)>=0});
+  var q=String(S.form.oq||'').trim().toLowerCase();var L=S.places.filter(function(x){return firmOk(x)&&(!q||[x.name,x.client_name,x.address,x.phone,x.note].join(' ').toLowerCase().indexOf(q)>=0)});
   var ORG={admin:'директор',cashier:'касса',worker:'работник'};
   var nol=S.places.filter(function(x){return x.lat==null}).length;
   return payDisputes()+'<section class="card"><div class="row between"><h2 style="margin:0">Все объекты · <span data-noi18n>'+S.places.length+'</span></h2><input style="max-width:280px" data-f="oq" placeholder="поиск: название, клиент, адрес" value="'+h(S.form.oq||'')+'"></div>'+(nol?'<p class="small" style="margin:8px 0 0;color:var(--warn)">Без места: <span data-noi18n>'+nol+'</span>. Пока место не указано, объект не появится на маршрутах работников.</p>':'')+'<div style="margin-top:6px">'+
-   (L.length?L.slice(0,300).map(function(x){return '<div class="lrow" style="grid-template-columns:minmax(0,1fr) auto"><div style="min-width:0"><b data-noi18n>'+h(x.name)+'</b>'+
+   (L.length?L.slice(0,300).map(function(x){return '<div class="lrow" style="grid-template-columns:minmax(0,1fr) auto"><div style="min-width:0">'+firmCell('place',x.id,x.firm)+' <b data-noi18n>'+h(x.name)+'</b>'+
      (x.client_name&&x.client_name!==x.name?'<div class="small"><span class="muted">Клиент: </span><b data-noi18n>'+h(x.client_name)+'</b></div>':'')+
      (x.note?'<div class="small" style="white-space:pre-wrap;overflow-wrap:anywhere"><span class="muted">Описание: </span><span data-noi18n>'+h(x.note)+'</span></div>':'')+
      '<div class="small muted">'+(x.address?'<span data-noi18n>'+h(x.address)+'</span> · ':'')+(x.phone?'<span data-noi18n>'+h(x.phone)+'</span> · ':'')+'добавил(а): '+(x.created_by_name?'<span data-noi18n>'+h(x.created_by_name)+'</span>':(ORG[x.origin]||'директор'))+' · '+fT(ms(x.created_at))+'</div>'+
@@ -664,7 +684,7 @@ function shell(body){
   return '<div class="ks"><aside class="kside"><div class="kbrand"><span class="ksun"></span><div style="min-width:0"><b>'+(m.is_cashier?'Arev Касса':'Arev')+'</b><small>'+hu(m.name)+'</small></div></div>'+
    '<nav class="knav">'+L.map(function(x){return '<button class="'+(v===x[0]?'on':'')+'" data-a="nav" data-v="'+x[0]+'"><span>'+x[1]+'</span>'+(x[3]?'<span class="cnt">'+x[3]+'</span>':'')+'</button>'}).join('')+'</nav>'+
    '<div class="kfoot">'+lang+'<button data-a="reload">Обновить</button><button data-a="logout">Выйти</button></div></aside>'+
-   '<div style="min-width:0"><div class="ktop"><span class="ksun"></span><b>'+(m.is_cashier?'Arev Касса':'Arev')+'</b><span class="sp"></span>'+lang+'<button data-a="logout">Выйти</button></div><main>'+body+'</main></div></div>'+
+   '<div style="min-width:0"><div class="ktop"><span class="ksun"></span><b>'+(m.is_cashier?'Arev Касса':'Arev')+'</b><span class="sp"></span>'+lang+'<button data-a="logout">Выйти</button></div><main>'+firmBar()+body+'</main></div></div>'+
    (L.length>1?'<nav class="kbot">'+L.map(function(x){return '<button class="'+(v===x[0]?'on':'')+'" data-a="nav" data-v="'+x[0]+'">'+x[2]+(x[3]?'<i>'+x[3]+'</i>':'')+'</button>'}).join('')+'</nav>':'')}
 function cashView(){
   var r=reqCashier(),pn=S.step?'out':S.panel;
@@ -762,7 +782,9 @@ var A={
     S.fwId=null;S.form.rq_fw='';recClear();toast('Запрос передан директору');await load()})},
   reqissueask:function(d){S.issueReq=d.id;render()},
   reqissueno:function(){S.issueReq=null;render()},
-  reqissue:function(d){return run(async function(){var r=await sb.rpc('req_issue',{p_id:d.id,p_device:'web'});var e=errOf(r);if(e)return toast(e);
+  reqissue:function(d){return run(async function(){var fm=S.form['rf'+d.id];if(!fm)return toast('Выберите, расход какой фирмы');
+    var fr=await sb.rpc('firm_set',{p_kind:'req',p_id:d.id,p_firm:fm});var fe=errOf(fr);if(fe)return toast(fe);delete S.form['rf'+d.id];
+    var r=await sb.rpc('req_issue',{p_id:d.id,p_device:'web'});var e=errOf(r);if(e)return toast(e);
     S.issueReq=null;toast('Деньги выданы. Сотрудник подтвердит получение');await load()})},
   recstart:function(d){return (async function(){
     try{var st=await navigator.mediaDevices.getUserMedia({audio:true});var mr=new MediaRecorder(st),ch=[];
@@ -828,13 +850,14 @@ var A={
   objsave:function(d){return run(async function(){var f=S.form,ll=parseLL(f.ol);
     // место вписано, но координат в нём нет — не теряем текст: он уйдёт в заметку
     var note=String(f.ox||'').trim();if(!ll&&String(f.ol||'').trim())note=(note?note+'\n':'')+'Место: '+String(f.ol).trim();
-    var oa=ordArgs('o');if(oa.typed&&!(oa.amount>0))return toast('Проверьте сумму');
+    if(!f.ofm)return toast('Выберите фирму объекта');var ofm=f.ofm;var oa=ordArgs('o');if(oa.typed&&!(oa.amount>0))return toast('Проверьте сумму');
     var args=Object.assign({p_name:f.on||null,p_lat:ll?ll.lat:null,p_lng:ll?ll.lng:null,p_client_name:f.oc||null,p_phone:f.op||null,p_address:f.oa||null,p_note:note||null,p_force:!!(d&&d.force)},oa.amount>0?oa.args:{p_device:'web'});
     var r=await sb.rpc('obj_add',args);var x=r.data||{};
     if(!r.error&&x.error==='NEAR'){if(!confirm((window.tr||String)('Рядом уже есть объект')+' ('+x.dist+' m): «'+x.name+'». '+(window.tr||String)('Всё равно добавить новый?')))return;args.p_force=true;r=await sb.rpc('obj_add',args);x=r.data||{}}
     if(r.error)return toast('Ошибка: '+r.error.message);
     if(x.error)return toast(x.error==='BAD_LOCATION'?'Координаты не похожи на Армению — проверьте, не перепутаны ли цифры':x.error==='EMPTY'?'Форма пустая — впишите хоть что-нибудь об объекте':'Ошибка: '+ordErr(x.error));
-    ['on','oc','op','oa','ol','ox','oam','oac','oab','odc','odb','ocur','okd','ost','odu'].forEach(function(k){delete S.form[k]});
+    if(x.id){var fr=await sb.rpc('firm_set',{p_kind:'place',p_id:x.id,p_firm:ofm});if(errOf(fr))toast('Объект добавлен, но фирма не записана — отметьте её в списке')}
+    ['on','oc','op','oa','ol','ox','oam','oac','oab','odc','odb','ocur','okd','ost','odu','ofm'].forEach(function(k){delete S.form[k]});
     if(x.order&&oa.bank&&x.id){var be=await ordBank(x.id,oa);if(be){toast('Наличная часть записана, а банковская нет: '+ordErr(be));await load();return}
       toast('Объект и заказ добавлены: '+x.name+' — '+money(oa.amount)+' наличными + '+money(oa.bank)+' переводом');await load();return}
     if(x.order_error){toast('Объект добавлен, но заказ не записан: '+ordErr(x.order_error));await load();return}
@@ -848,6 +871,10 @@ var A={
   nav:function(d){S.view=d.v;S.panel=null;render();window.scrollTo(0,0)},
   panel:function(d){S.step=null;S.panel=S.panel===d.v?null:d.v;render()},
   per:function(d){S.flt.per=d.v;render()},
+  ffirm:function(d){S.form[d.id]=d.v;render()},
+  fview:function(d){S.firmView=d.v||'';render()},
+  firmopen:function(d){S.firmEd=d.v||null;render()},
+  firmset:function(d){return run(async function(){var r=await sb.rpc('firm_set',{p_kind:d.k,p_id:d.id,p_firm:d.v||null});var e=errOf(r);if(e)return toast(e);S.firmEd=null;toast(d.v?'Фирма записана':'Фирма снята');await load()})},
   lper:function(d){S.lper=d.v;render()},
   taskdoneno:function(){S.doneId=null;render()},
   taskmoveopen:function(d){S.moveId=S.moveId===d.id?null:d.id;S.form.tmd='';S.form.tmr='';render()},
@@ -882,11 +909,11 @@ var A={
   dispno:function(){S.dispute=null;render()},
   disp:function(d){return run(async function(){var r=await sb.rpc('cash_confirm',{p_id:d.id,p_ok:false,p_note:S.form.dn||'',p_device:'web'});var e=errOf(r);if(e)return toast(e);S.dispute=null;toast('Администратор увидит ваше замечание');await load()})},
   issue:function(){var f=S.form,a=parseInt(String(f.ia||'').replace(/\D/g,''),10);
-    if(!f.is)return toast('Выберите получателя или «Офис»');if(!a)return toast('Введите сумму');if(!String(f.ip||'').trim())return toast('Впишите, за что выданы деньги');
-    var na=NOAPP.find(function(c){return c[0]===f.is});S.step={staff:na?null:f.is,boss:f.is==='__boss',cat:na&&f.is!=='__office'&&f.is!=='__boss'?f.is.slice(2):null,catName:na?na[1]:null,amount:a,purpose:String(f.ip).trim(),note:''};render()},
+    if(!f.ifm)return toast('Выберите, расход какой фирмы');if(!f.is)return toast('Выберите получателя или «Офис»');if(!a)return toast('Введите сумму');if(!String(f.ip||'').trim())return toast('Впишите, за что выданы деньги');
+    var na=NOAPP.find(function(c){return c[0]===f.is});S.step={staff:na?null:f.is,boss:f.is==='__boss',cat:na&&f.is!=='__office'&&f.is!=='__boss'?f.is.slice(2):null,catName:na?na[1]:null,amount:a,purpose:String(f.ip).trim(),note:'',firm:f.ifm};render()},
   topup:function(){return run(async function(){var f=S.form,a=parseInt(String(f.ta||'').replace(/\D/g,''),10);
     var pt=String(f.tp||'').trim(),nt=String(f.tn||'').trim();
-    if(!a)return toast('Введите сумму');if(!nt&&!pt)return toast('Впишите партнёра или откуда деньги');
+    if(!f.tfm)return toast('Выберите, благодаря какой фирме приход');if(!a)return toast('Введите сумму');if(!nt&&!pt)return toast('Впишите партнёра или откуда деньги');
     if(!confirm(puT('Внести в кассу')+': '+money(a)+(pt?' · '+pt:'')+'?'))return;
     var files=[];
     for(var i=0;i<(S.tpf||[]).length;i++){var fl=S.tpf[i];if(fl.size>25*1024*1024)return toast('Файл больше 25 МБ');toast('Загружаю файл…');
@@ -896,6 +923,7 @@ var A={
       var up=await sb.storage.from('photos').upload(path,blob,{contentType:blob.type||'application/octet-stream',upsert:false});if(up.error)return toast('Ошибка: '+up.error.message);
       files.push({path:path,name:nm})}
     var r=await sb.rpc('cash_topup',{p_amount:a,p_note:nt,p_device:'web',p_partner:pt||null,p_files:files.length?files:null});var e=errOf(r);if(e)return toast(e);
+    if(f.tfm&&r.data&&r.data.id){var fr=await sb.rpc('firm_set',{p_kind:'ledger',p_id:r.data.id,p_firm:f.tfm});if(errOf(fr))toast('Приход записан, но фирма не записана — отметьте её в журнале')}delete S.form.tfm;
     S.form.ta='';S.form.tn='';S.form.tp='';S.tpf=[];S.panel=null;toast('Приход записан');await load()})},
   tppick:function(){var i=document.getElementById('tpfile');if(i)i.click()},
   tpdel:function(d){(S.tpf||[]).splice(+d.v,1);render()},
@@ -948,6 +976,7 @@ var A={
   issueback:function(){S.step=null;render()},
   fuelwho:function(d){if(!S.step)return;S.step.staff=d.id;S.step.boss=false;S.step.cat=null;S.step.catName=null;S.form.is=d.id;render()},
   issueok:function(){return run(async function(){var st=S.step;var r=await sb.rpc('req_cashier_create',{p_staff:st.staff,p_amount:st.amount,p_purpose:st.purpose,p_note:st.note||null,p_device:'web',p_boss:!!st.boss,p_cat:st.cat||null});var e=errOf(r);if(e)return toast(e);
+    if(st.firm&&r.data&&r.data.id){var fr=await sb.rpc('firm_set',{p_kind:'req',p_id:r.data.id,p_firm:st.firm});if(errOf(fr))toast('Запрос создан, но фирма не записана — отметьте её в журнале')}delete S.form.ifm;
     S.step=null;S.panel=null;S.form.ia='';S.form.is='';S.form.ip='';S.form.in='';toast('Отправлено директору. Выдать можно после его одобрения.');await load()})},
   voidopen:function(d){S.voidId=d.id;S.form.vr='';render()},
   voidno:function(){S.voidId=null;render()},
