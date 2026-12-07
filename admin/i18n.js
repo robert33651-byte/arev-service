@@ -147,7 +147,10 @@
       .observe(document.body, { childList: true, subtree: true });
     var h = function (e) { var t = e.target; if (t && t.matches && t.matches('input[type=date]')) upd(t); };
     document.addEventListener('input', h, true); document.addEventListener('change', h, true);
-    document.addEventListener('click', function (e) { var t = e.target; if (t && t.matches && t.matches('input[type=date]') && t.showPicker) { try { t.showPicker(); } catch (x) {} } }, true);
+    document.addEventListener('click', function (e) { var t = e.target; if (t && t.matches && t.matches('input[type=date]') && t.showPicker && !t.disabled && !t.readOnly) {
+      // открываем календарь сами и отменяем штатное действие: иначе нажатие на значок открывало и тут же закрывало его
+      try { t.showPicker(); e.preventDefault(); } catch (x) {}
+    } }, true);
   }
   if (document.body) go(); else document.addEventListener('DOMContentLoaded', go);
 })();

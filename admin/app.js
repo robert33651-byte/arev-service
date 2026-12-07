@@ -1776,6 +1776,9 @@ document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest
  setInterval(chk,20000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)chk()});window.addEventListener('focus',chk);
 })();
 document.addEventListener('focusin',e=>{if(e.target&&e.target.dataset&&e.target.dataset.act==='cashday')window.__cdF=Date.now()});
+// приклеенный фильтр: держится под верхней полосой (её высота разная на телефоне и на компьютере)
+function fixFtop(){let hh=0;['.mtop','.side','.bar'].forEach(q=>{const t=document.querySelector(q);if(!t)return;const cs=getComputedStyle(t);if(cs.display!=='none'&&(cs.position==='sticky'||cs.position==='fixed')&&t.offsetHeight<200&&t.getBoundingClientRect().top<=1)hh=Math.max(hh,t.offsetHeight)});document.documentElement.style.setProperty('--ftop',(hh+6)+'px')}
+window.addEventListener('resize',fixFtop);window.addEventListener('scroll',fixFtop,{passive:true});setInterval(fixFtop,1500);setTimeout(fixFtop,300);
 
 // Подписи для ячеек таблиц (на телефоне строка показывается карточкой «подпись: значение»)
 (function(){let t=null;const run=()=>{document.querySelectorAll('table.tbl').forEach(tb=>{const hs=[...tb.querySelectorAll('thead th')].map(th=>(th.textContent||'').trim());if(!hs.length)return;tb.querySelectorAll('tbody tr').forEach(tr=>{let i=0;[...tr.children].forEach(td=>{const sp=td.colSpan||1;if(sp===1&&hs[i]){if(td.getAttribute('data-l')!==hs[i])td.setAttribute('data-l',hs[i])}i+=sp})})})};
