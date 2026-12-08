@@ -729,7 +729,7 @@ function menu(){
   var m=S.me,cs=m.is_cashier,off=m.kind==='office',L=[];
   var nt=(S.tasks||[]).filter(function(x){return x.status==='new'}).length;
   if(cs){var q=S.reqs?reqSplit():{nw:[],pay:[]};
-    L.push(['cash','Касса','Касса',0]);L.push(['req','Запросы','Запросы',q.nw.length+q.pay.length]);L.push(['exp','Ожидаемые приходы','Ожидаемые',(S.exp||[]).length]);L.push(['log','Журнал кассы','Журнал',0]);L.push(['prt','Партнёры','Партнёры',0]);L.push(['leads','Заявки','Заявки',(S.leads||[]).filter(function(x){return x.stage==='new'||x.stage==='fix'}).length]);L.push(['obj','Объекты','Объекты',0]);L.push(['debt','Долги партнёрам','Долги',0])}
+    L.push(['cash','Касса','Касса',0]);L.push(['req','Запросы','Запросы',q.nw.length+q.pay.length]);L.push(['exp','Ожидаемые приходы','Ожидаемые',(S.exp||[]).length]);L.push(['log','Журнал кассы','Журнал',0]);L.push(['prt','Партнёры','Партнёры',0]);L.push(['leads','Заявки','Заявки',(S.leads||[]).filter(function(x){return x.stage==='new'||x.stage==='fix'}).length]);L.push(['obj','Объекты','Объекты',0]);L.push(['debt','Долги','Долги',0])}
   if(off)L.push(['tasks','Мои задачи','Задачи',nt]);
   if(off)L.push(['leave','Отпроситься','Отпроситься',0]);
   if(!cs)L.push(['money','Мои деньги','Деньги',0]);
