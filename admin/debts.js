@@ -24,7 +24,7 @@ var CSS='.dx-card{background:var(--glass,rgba(255,255,255,.55));border:1px solid
 '.dx-btn{border-radius:22px;min-height:42px;padding:9px 18px;font:inherit;font-weight:800;cursor:pointer;border:1.5px solid #123a33;background:#123a33;color:#fff}'+
 '.dx-btn.ghost{background:transparent;color:inherit;border-color:rgba(127,140,135,.45);font-weight:600}.dx-btn.bad{background:#b3261e;border-color:#b3261e}.dx-btn.sm{min-height:34px;padding:6px 14px;font-size:13px}'+
 '.dx-t{width:100%;border-collapse:collapse;font-size:15px}.dx-t td{padding:10px 6px;border-bottom:1px solid rgba(127,140,135,.2);vertical-align:middle}'+
-'.dx-t td.n{text-align:right;white-space:nowrap}.dx-t tr.gone td{opacity:.75}'+
+'.dx-t th{text-align:left;font-size:12px;font-weight:700;opacity:.6;padding:6px;border-bottom:1px solid rgba(127,140,135,.3)}.dx-t th.n,.dx-t td.n{text-align:right;white-space:nowrap}'+
 '.dx-nm{font-weight:700;overflow-wrap:anywhere}.dx-sub{font-size:12px;opacity:.65}'+
 '.dx-chip{display:inline-block;font-size:11px;font-weight:800;border-radius:9px;padding:2px 7px;margin-right:6px;background:rgba(127,140,135,.18);vertical-align:1px}.dx-chip.dx-ae{background:#fdf1d8;color:#6b4300}.dx-chip.dx-so{background:#dbe9f7;color:#1d4d7a}'+
 '.dx-up{color:#b3261e;font-weight:800}.dx-dn{color:#22703f;font-weight:800}.dx-new{color:#8a5200;font-weight:800}.dx-mut{opacity:.6}'+
@@ -34,7 +34,7 @@ var CSS='.dx-card{background:var(--glass,rgba(255,255,255,.55));border:1px solid
 '[data-theme=dark] .dx-in{background:rgba(255,255,255,.08);color:#e4ebe8;border-color:rgba(255,255,255,.18)}[data-theme=dark] .dx-in option{color:#10302a}'+
 '[data-theme=dark] .dx-seg button.on{background:#e9a11b;color:#2e1f00}[data-theme=dark] .dx-btn{background:#e9a11b;border-color:#e9a11b;color:#2e1f00}[data-theme=dark] .dx-btn.ghost{background:transparent;color:inherit;border-color:rgba(255,255,255,.3)}'+
 '[data-theme=dark] .dx-up{color:#ff8a80}[data-theme=dark] .dx-dn,[data-theme=dark] .dx-ok{color:#7fd8a0}[data-theme=dark] .dx-new,[data-theme=dark] .dx-warn{color:#f5c26b}'+
-'@media (max-width:640px){.dx-t td.c{display:none}.dx-cm{display:block}.dx-t{font-size:14px}}';
+'@media (max-width:640px){.dx-t td.c,.dx-t th.c{display:none}.dx-cm{display:block}.dx-t{font-size:14px}}';
 
 function init(ctx){C=ctx;if(!document.getElementById('dx-css')){var s=document.createElement('style');s.id='dx-css';s.textContent=CSS;document.head.appendChild(s)}}
 function rr(){C&&C.render&&C.render()}
@@ -57,11 +57,11 @@ function list(up){var m={};(D.rows[up.id]||[]).forEach(function(r){var k=key(r),
   if(!x)x=m[k]={k:k,firm:r.firm,code:r.code,name:String(r.name||'').trim(),amount:0,prev:null,gone:true};
   x.amount+=+r.amount||0;if(r.prev!=null)x.prev=(x.prev||0)+(+r.prev);if(!r.gone)x.gone=false});
   return Object.keys(m).map(function(k){var x=m[k];x.d=x.prev==null?null:Math.round(x.amount-x.prev);return x})}
+function sgn(d){d=Math.round(d||0);return d?(d>0?'+':'−')+' '+money(Math.abs(d)):''}
 function chg(x,first){
-  if(x.gone)return '<span class="dx-dn">закрыт</span><div class="dx-sub">было <span data-noi18n>'+money(x.prev)+'</span></div>';
-  if(x.prev==null)return first?'':'<span class="dx-new">новый</span>';
-  if(!x.d)return '<span class="dx-mut">—</span>';
-  return '<span class="'+(x.d>0?'dx-up':'dx-dn')+'" data-noi18n>'+(x.d>0?'+ ':'− ')+money(Math.abs(x.d))+'</span>'}
+  if(x.gone)return '<span data-noi18n>'+sgn(-x.prev)+'</span>';
+  if(x.prev==null)return first?'':'<span data-noi18n>'+sgn(x.amount)+'</span>';
+  return '<span data-noi18n>'+sgn(x.d)+'</span>'}
 function seg(items,cur,act){return '<div class="dx-seg">'+items.map(function(i){return '<button class="'+(String(cur)===String(i[0])?'on':'')+'" data-dx="'+act+'" data-v="'+h(i[0])+'">'+i[1]+'</button>'}).join('')+'</div>'}
 function head(){return '<input id="dx-file" type="file" accept=".xlsx,.xls" style="display:none"><button class="dx-btn" data-dx="pick"'+(D.busy?' disabled':'')+'>⬆ Загрузить новый файл</button>'}
 
@@ -88,13 +88,13 @@ function view(){
     return !x.gone&&x.amount>0.5});
   L.sort(c?function(a,b){return Math.abs(b.gone?b.prev:(b.d==null?b.amount:b.d))-Math.abs(a.gone?a.prev:(a.d==null?a.amount:a.d))}:function(a,b){return b.amount-a.amount});
   var s='<div class="dx-card"><div class="dx-top"><div class="dx-tot"><span>Всего должны'+(D.firm?' · '+chip(D.firm):'')+'</span><b class="big" data-noi18n>'+money(tot)+'</b>'+
-    (first?'':'<span class="'+(Math.round(dtot)>0?'dx-up':Math.round(dtot)<0?'dx-dn':'dx-mut')+'" data-noi18n>'+(Math.round(dtot)>0?'+ ':Math.round(dtot)<0?'− ':'')+money(Math.abs(dtot))+'</span>')+
+    (first?'':'<span data-noi18n>'+sgn(dtot)+'</span>')+
     (D.firm?'':'<span class="dx-sub">'+chip('Արեվ')+'<span data-noi18n>'+money(byF('Արեվ'))+'</span> &nbsp; '+chip('Սոլար')+'<span data-noi18n>'+money(byF('Սոլար'))+'</span></span>')+'</div>'+head()+'</div>';
   s+='<div class="dx-flt"><select class="dx-in" data-dxs="sel">'+U.map(function(u,i){return '<option value="'+h(u.id)+'"'+(u.id===up.id?' selected':'')+' data-noi18n>'+ddate(u.as_of)+(i===0?' ✓':'')+'</option>'}).join('')+'</select>'+
     seg([['','Все фирмы'],['Արեվ','<span data-noi18n>Արեվ</span>'],['Սոլար','<span data-noi18n>Սոլար</span>']],D.firm||'','firm')+
-    (first?'':seg([['','Все'],['up','▲ Выросли · <span data-noi18n>'+nUp+'</span>'],['dn','▼ Уменьшились · <span data-noi18n>'+nDn+'</span>']],c,'chg'))+
+    (first?'':seg([['','Все'],['up','Выросли'],['dn','Уменьшились']],c,'chg'))+
     '<input class="dx-in" data-dxs="q" placeholder="поиск партнёра" value="'+h(D.q||'')+'" style="flex:1 1 180px;max-width:260px"></div>';
-  s+='<table class="dx-t"><tbody>'+(L.length?L.map(function(x){return '<tr class="'+(x.gone?'gone':'')+'"><td>'+chip(x.firm)+'<span class="dx-nm" data-noi18n>'+h(x.name)+'</span>'+(x.code?' <span class="dx-sub" data-noi18n>'+h(x.code)+'</span>':'')+'</td><td class="n"><b data-noi18n>'+(x.gone?'0 ֏':money(x.amount))+'</b><div class="dx-cm">'+chg(x,first)+'</div></td><td class="n c">'+chg(x,first)+'</td></tr>'}).join(''):'<tr><td class="dx-mut">Ничего не найдено</td></tr>')+'</tbody></table>';
+  s+='<table class="dx-t"><thead><tr><th>Партнёр</th><th class="n">Долг</th>'+(first?'':'<th class="n c">+/−</th>')+'</tr></thead><tbody>'+(L.length?L.map(function(x){return '<tr><td>'+chip(x.firm)+'<span class="dx-nm" data-noi18n>'+h(x.name)+'</span>'+(x.code?' <span class="dx-sub" data-noi18n>'+h(x.code)+'</span>':'')+'</td><td class="n"><b data-noi18n>'+(x.gone?'0 ֏':money(x.amount))+'</b><div class="dx-cm">'+chg(x,first)+'</div></td>'+(first?'':'<td class="n c">'+chg(x,first)+'</td>')+'</tr>'}).join(''):'<tr><td class="dx-mut">Ничего не найдено</td></tr>')+'</tbody></table>';
   var prevUp=U[ix+1];
   s+='<p class="dx-note">Остатки на <span data-noi18n>'+ddate(up.as_of)+'</span> · загрузил(а) <span data-noi18n>'+h(up.by_name||'')+' '+dtime(up.uploaded_at)+'</span>'+
     (prevUp?' · изменения — по сравнению с тем, что было в программе при загрузке (файл на <span data-noi18n>'+ddate(prevUp.as_of)+'</span>)':' · это первый файл, сравнивать не с чем')+
