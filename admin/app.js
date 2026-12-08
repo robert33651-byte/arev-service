@@ -1485,7 +1485,7 @@ function go(name,p){if(S.view&&S.view.name&&(S.view.name!==name||JSON.stringify(
 // шаг назад: закрыть окно → предыдущий экран → главная; false — идти некуда (приложение закроется)
 function stepBack(){const v=document.querySelector('.viewer');if(v){v.remove();return true}if(document.getElementById('scrim')){closeSheet(null);return true}if(!S.session||!S.isAdmin)return false;if(S.hist&&S.hist.length){S.view=S.hist.pop();S.form={};render();window.scrollTo(0,0);return true}if(S.view&&S.view.name!=='a-dash'){S.view={name:'a-dash',p:{}};S.form={};render();return true}return false}
 // нажали на уведомление в приложении: открыть экран по теме
-const GO_MAP={task:'a-tasks',req:'a-req',cash:'a-cash',order:'a-cash',appeal:'a-appeals',leave:'a-leaves',lead:'a-leads',place:'a-places',vehicle:'a-staff',shift:'a-shifts'};
+const GO_MAP={debt:'a-debts',task:'a-tasks',req:'a-req',cash:'a-cash',order:'a-cash',appeal:'a-appeals',leave:'a-leaves',lead:'a-leads',place:'a-places',vehicle:'a-staff',shift:'a-shifts'};
 window.AREV_GO=(link,taskId)=>{const v=GO_MAP[link];if(!v)return false;if(!S.isAdmin||!S.loaded){if(!window.__goT){let n=0;window.__goT=setInterval(()=>{if(++n>80||(S.isAdmin&&S.loaded)){clearInterval(window.__goT);window.__goT=null;if(S.isAdmin&&S.loaded)window.AREV_GO(link,taskId)}},500)}return false}try{if(link==='task'&&taskId){go('a-tasks',{});if(typeof ACT.topen==='function')ACT.topen({id:taskId})}else go(v,{})}catch(e){}return true};
 if(window.AREV_PENDING_GO)setTimeout(()=>window.AREV_GO(window.AREV_PENDING_GO[0],window.AREV_PENDING_GO[1]),0);
 window.AREV_BACK=stepBack;window.addEventListener('popstate',()=>{if(!window.AREV_NATIVE)stepBack()});
