@@ -91,9 +91,9 @@ const shRate=(m,sh)=>{const v=vehOf(sh.vehicle_id);return v?vehRate(v,m):fuelRat
 const ODO_CAP_FROM=Date.UTC(2026,11,6,20,0,0);   // 07.12.2026 00:00 по Еревану
 // День без показаний одометра (нет утреннего или вечернего, либо вечернее меньше утреннего) с этой даты не считается совсем.
 // Пока рабочий день не закрыт, показывается пробег по GPS — предварительно.
-const odoMiss=z=>!z.ride_with&&z.startAt>=ODO_CAP_FROM&&!!z.endAt&&!(odoKm(z)!=null&&odoKm(z)>=0);
-function fuelKm(z){if(z.ride_with)return 0;const g=shiftGps(z);let km=g!=null&&g>=1?g:routeKm(z);if(z.startAt>=ODO_CAP_FROM){if(odoMiss(z))return 0;const k=odoKm(z);if(k!=null&&k>=0&&k<km)km=k}return km}
-const odoCut=z=>{if(z.ride_with||z.startAt<ODO_CAP_FROM||odoMiss(z))return 0;const g=shiftGps(z),raw=g!=null&&g>=1?g:routeKm(z),k=odoKm(z);return k!=null&&k>=0&&k<raw?raw-k:0};   // сколько км срезано по одометру
+const odoMiss=z=>!z.ride_with&&!z.no_car&&z.startAt>=ODO_CAP_FROM&&!!z.endAt&&!(odoKm(z)!=null&&odoKm(z)>=0);
+function fuelKm(z){if(z.ride_with||z.no_car)return 0;const g=shiftGps(z);let km=g!=null&&g>=1?g:routeKm(z);if(z.startAt>=ODO_CAP_FROM){if(odoMiss(z))return 0;const k=odoKm(z);if(k!=null&&k>=0&&k<km)km=k}return km}
+const odoCut=z=>{if(z.no_car||z.ride_with||z.startAt<ODO_CAP_FROM||odoMiss(z))return 0;const g=shiftGps(z),raw=g!=null&&g>=1?g:routeKm(z),k=odoKm(z);return k!=null&&k>=0&&k<raw?raw-k:0};   // сколько км срезано по одометру
 const shKm=z=>fuelKm(z);
 // разбивка км по машинам за набор рабочих дней: [{name,km,rate}], и сумма «положено»
 function vehSplit(m,shs){const G={};shs.forEach(z=>{const v=vehOf(z.vehicle_id);const k=v?v.id:'-';const g=G[k]||(G[k]={name:v?v.name:(m.car_model||'основная'),km:0,rate:shRate(m,z),main:!v});g.km+=shKm(z)});
@@ -195,7 +195,7 @@ async function signPending(){const list=[...pending].filter(p=>!S.urls[p]);pendi
 function audioEl(path){if(!path)return '';const u=S.urls[path];if(!u){pending.add(path);clearTimeout(pendT);pendT=setTimeout(signPending,30)}return ''+VPB+'<audio hidden preload="none" data-apath="'+h(path)+'" '+(u?'src="'+h(u)+'"':'')+' style="width:100%;max-width:420px"></audio>'}
 
 /* ---------- расчёты и отклонения ---------- */
-function routeKm(sh){return sh.ride_with?0:sh.route_km!=null?+sh.route_km:0}   // пассажиру пробег не считается
+function routeKm(sh){return sh.ride_with||sh.no_car?0:sh.route_km!=null?+sh.route_km:0}   // пассажиру пробег не считается
 const odoKm=sh=>sh.ride_with?null:sh.end&&sh.end.odo!=null&&sh.start.odo!=null?sh.end.odo-sh.start.odo:null;
 const normOf=m=>+(m&&m.norm_approved)||+S.cfg.default_norm||9;
 function aiOdo(mk){const f=[];const ch=mk&&mk.photo&&S.checks[mk.photo];if(!ch)return f;const r=ch.result||{};if(r.error){f.push({lv:'warn',t:'ИИ не смог проверить фото: файл не открывается'});return f}
@@ -262,7 +262,8 @@ function buyFlags(b){const c=S.cfg,f=[];if(b.status==='cancelled')return f;const
 function taskFlags(t){const f=[];if(t.status==='cancelled')return f;const pl=S.places.find(p=>p.id===t.place_id);const lim=(pl&&pl.radius)||+S.cfg.client_radius||200;
  if(t.status==='done'&&t.done_dist!=null&&t.done_dist>lim)f.push({lv:'bad',t:'Задача «'+t.title+'» отмечена в '+fDist(t.done_dist)+' от места'});
  if(t.status==='new'&&(t.due?ymdTs(t.due):(t.place_id||t.lat!=null)?ymdTs(t.day):1e15)+864e5<=Date.now())f.push({lv:'warn',t:'Задача «'+t.title+'» не выполнена'});return f}
-function shiftFlags(sh){const c=S.cfg;const f=[];const s=sh.start,e=sh.end;const g=+c.grace_min||0;const rad=+c.office_radius||150;
+function shiftFlags(sh){const f0=shiftFlags0(sh);if(!sh.no_car)return f0;return [{lv:'warn',t:'Не на машине — день отметил директор'}].concat(f0.filter(q=>/Опоздание|Ушёл раньше/.test(q.t)))}
+function shiftFlags0(sh){const c=S.cfg;const f=[];const s=sh.start,e=sh.end;const g=+c.grace_min||0;const rad=+c.office_radius||150;
  const off=isOff(sh.masterId),sc=schedOf(sh.startAt);const late=sc?Math.round((sh.startAt-hmToTs(sh.startAt,sc.s))/60000):0;if(sc&&late>g)f.push({lv:'warn',t:'Опоздание '+fDur(late*60000)});
  if(s.dist!=null&&s.dist>rad)f.push({lv:'bad',t:'Приход отмечен в '+fDist(s.dist)+' от офиса'});else if(s.lat==null)f.push({lv:'warn',t:'Приход без координат'});
  if(c.office_wifi&&s.wifi===false)f.push({lv:'warn',t:'При приходе телефон не видел офисный Wi-Fi'});
@@ -468,7 +469,7 @@ function shiftRows(list,showName){if(!list.length)return '<div class="empty">Р�
   const st=(l,v,c)=>'<div class="shst'+(c?' '+c:'')+'"><i>'+l+'</i><b>'+v+'</b></div>';
   const odoB=(mk)=>'<div class="odo" style="justify-content:flex-start">'+(off?'':thumb(mk.photo))+'<div><span class="num">'+(mk.odo!=null?mk.odo.toLocaleString('ru-RU'):'—')+'</span><br>'+geoChip(mk,'office')+'</div></div>';
   return '<article class="shc '+lv+'"><div class="shband">'+(lv==='bad'?'Есть серьёзные отклонения':lv==='warn'?'Есть замечания':'Без отклонений')+'</div><div class="shbody">'+
-   '<div class="shtop'+(showName?' go':'')+'"'+(showName?' data-act="ago" data-v="a-emp" data-id="'+h(x.masterId)+'" role="button" tabindex="0"':'')+'><div class="shhead"><div style="min-width:0">'+(showName?'<span class="shname">'+h(m?m.name:'—')+'</span>':'')+'<div class="small muted">'+fDay(x.startAt)+'</div></div>'+(x.endAt?'<span class="chip">ушёл в '+fHM(x.endAt)+'</span>':'<span class="chip c-ok">идёт</span>')+'</div>'+
+   '<div class="shtop'+(showName?' go':'')+'"'+(showName?' data-act="ago" data-v="a-emp" data-id="'+h(x.masterId)+'" role="button" tabindex="0"':'')+'><div class="shhead"><div style="min-width:0">'+(showName?'<span class="shname">'+h(m?m.name:'—')+'</span>':'')+'<div class="small muted">'+fDay(x.startAt)+'</div></div>'+(x.endAt?'<span class="chip">ушёл в '+fHM(x.endAt)+'</span>':x.no_car?'<button class="btn dark sm" data-act="ncend" data-id="'+h(x.id)+'">Завершить день</button>':'<span class="chip c-ok">идёт</span>')+'</div>'+
    '<div class="shstats">'+st('Начало дня',fHM(x.startAt))+st('Часов',x.endAt?n1((x.endAt-x.startAt)/36e5):'—')+(off?'':st('Пробег, км',km!=null?n1(km):'—',ff.some(f=>/Пробег|По одометру|по GPS/.test(f.t))?'over':''))+'</div>'+
    (ff.length?'<div class="shflags">'+ff.map(f=>'<div class="shflag '+(f.lv==='bad'?'bad':'warn')+'"><span>'+ft(f)+'</span>'+mapBtn(f)+'</div>').join('')+'</div>':'')+(showName?'<span class="shopen">Задачи, проблемы и карточка сотрудника →</span>':'')+'</div>'+
    '<details class="shmore"><summary>Подробнее</summary><div class="shdet">'+
@@ -476,8 +477,10 @@ function shiftRows(list,showName){if(!list.length)return '<div class="empty">Р�
     (off?'':(routeKm(x)>0?'<div><i>Км по заказам</i><b>'+n1(routeKm(x))+'</b></div>':'')+'<div><i>Км по GPS</i><b>'+(gps!=null?n1(gps):'—')+'</b></div><div><i>Км по одометру</i><b>'+(odo!=null?odo:'—')+'</b></div>')+
    '</div></details></div></article>'}).join('')+'</div>'}
 function aiBar(){return '<div class="card tight aibar"><div class="row between wrapx"><div><b>Проверка фото ИИ</b><div class="small muted">ИИ читает пробег на фото одометра и данные чеков, ищет фото экрана вместо реальной панели и сравнивает с тем, что ввёл сотрудник.</div></div><button class="btn dark sm" data-act="ai"'+(S.busy?' disabled':'')+'>'+(S.busy==='ai'?'Проверяю…':'Проверить новые фото')+'</button></div></div>'}
+function noCarCard(){const free=approved().filter(m=>!S.shifts.some(x=>x.masterId===m.id&&!x.endAt)).sort((a,b)=>a.name.localeCompare(b.name));
+ return '<div class="card tight"><b>Отметить приход вручную — не на машине</b><div class="small muted">Если работник приехал без своей машины и не может отметиться в приложении. Пробег и топливо за такой день не считаются. Завершить день тоже нужно здесь.</div><div class="row wrapx" style="margin-top:8px;gap:8px"><select class="inp" id="ncSel" style="max-width:260px"><option value="">— выберите сотрудника —</option>'+free.map(m=>'<option value="'+h(m.id)+'" data-noi18n>'+h(m.name)+'</option>').join('')+'</select><button class="btn dark sm" data-act="ncstart">Начать рабочий день</button></div></div>'}
 function vShifts(){const from=perFrom(S.per);const list=S.shifts.filter(x=>x.startAt>=from&&(!S.empF||x.masterId===S.empF)&&kindOk(x.masterId)).sort((a,b)=>b.startAt-a.startAt);
- return atop('Рабочие дни')+fbar([['Сотрудник',empSel()],['Тип работы',kindSeg()],['Период',perSeg()]])+officeWarn()+shiftTop(list)+aiBar()+(S.shF?'<div class="row between"><b>'+(S.shF==='late'?'Только дни с опозданием':'Только дни с отклонениями')+'</b><button class="btn ghost sm" data-act="shf" data-v="">Показать всё</button></div>':'')+shiftRows(list.filter(x=>!S.shF||(S.shF==='late'?shiftFlags(x).some(q=>/Опоздание/.test(q.t)):shiftFlags(x).length>0)),true)}
+ return atop('Рабочие дни')+fbar([['Сотрудник',empSel()],['Тип работы',kindSeg()],['Период',perSeg()]])+officeWarn()+noCarCard()+shiftTop(list)+aiBar()+(S.shF?'<div class="row between"><b>'+(S.shF==='late'?'Только дни с опозданием':'Только дни с отклонениями')+'</b><button class="btn ghost sm" data-act="shf" data-v="">Показать всё</button></div>':'')+shiftRows(list.filter(x=>!S.shF||(S.shF==='late'?shiftFlags(x).some(q=>/Опоздание/.test(q.t)):shiftFlags(x).length>0)),true)}
 // Верх экрана «Рабочие дни»: четыре показателя с кольцами и столбики часов за последние 7 дней
 const ring=(part,col)=>{const r=16,c=2*Math.PI*r,p=Math.max(0,Math.min(1,part||0));return '<svg class="ring" viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="'+r+'" fill="none" stroke="var(--mute-soft)" stroke-width="5"/><circle cx="20" cy="20" r="'+r+'" fill="none" stroke="'+col+'" stroke-width="5" stroke-linecap="round" stroke-dasharray="'+(c*p).toFixed(1)+' '+c.toFixed(1)+'" transform="rotate(-90 20 20)"/></svg>'};
 function shiftTop(list){const now=Date.now(),t0=dayStart(now);const staff=approved().filter(m=>(!S.empF||m.id===S.empF)&&kindOk(m.id));
@@ -1624,6 +1627,8 @@ const ACT={
  baok(d){const n=+d.n;const got=[];for(let i=0;i<n;i++){const x=parseFloat(String(document.getElementById('ba'+i).value).replace(',','.'));got.push(isFinite(x)&&x>=0?x:0)}const nt=document.getElementById('ban');closeSheet({got,note:nt?nt.value.trim():''})},
  async buycancel(d){if(await confirmBox('Отменить закупку?','Например, сотрудник внёс её по ошибке или дважды. Отмена видна в истории.','Отменить закупку')!=='y')return;await upd('purchases',d.id,{status:'cancelled',accept_note:'Отменено администратором'},'Закупка отменена')},
  reload(){load().then(()=>toast('Данные обновлены'))},
+ async ncstart(){const el=document.getElementById('ncSel'),id=el&&el.value;if(!id)return toast('Выберите сотрудника');const r=await sb.rpc('admin_shift_start',{p_staff:id});if(r.error||(r.data&&r.data.error))return toast(r.data&&r.data.error==='ALREADY_OPEN'?'У сотрудника уже идёт рабочий день':'Ошибка: '+(r.error?r.error.message:r.data.error));await load();render(true);toast('Рабочий день начат')},
+ async ncend(d){const r=await sb.rpc('admin_shift_end',{p_shift:d.id});if(r.error||(r.data&&r.data.error))return toast('Ошибка: '+(r.error?r.error.message:r.data.error));await load();render(true);toast('Рабочий день завершён')},
  view(d,el){const src=el.currentSrc||el.src;if(!src)return;const v=document.createElement('div');v.className='viewer';v.innerHTML='<img src="'+h(src)+'" alt="Фото"><button aria-label="Закрыть">×</button>';v.addEventListener('click',()=>v.remove());document.body.appendChild(v)},
  async login(){const f=S.form;const r=await sb.auth.signInWithPassword({email:(f.email||'').trim(),password:f.pw||''});if(r.error)toast(r.error.message==='Invalid login credentials'?'Неверный e-mail или пароль':r.error.message)},
  regmode(d){S.form.reg=!!d.v;render()},
