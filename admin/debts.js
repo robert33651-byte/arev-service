@@ -29,6 +29,7 @@ var CSS='.dx-card{background:var(--glass,rgba(255,255,255,.55));border:1px solid
 '.dx-chip{display:inline-block;font-size:11px;font-weight:800;border-radius:9px;padding:2px 7px;margin-right:6px;background:rgba(127,140,135,.18);vertical-align:1px}.dx-chip.dx-ae{background:#fdf1d8;color:#6b4300}.dx-chip.dx-so{background:#dbe9f7;color:#1d4d7a}'+
 '.dx-up{color:#b3261e;font-weight:800}.dx-dn{color:#22703f;font-weight:800}.dx-new{color:#8a5200;font-weight:800}.dx-mut{opacity:.6}'+
 '.dx-note{font-size:12px;opacity:.7;margin:10px 0 0}.dx-warn{color:#8a5200}.dx-bad{color:#b3261e;font-weight:700}.dx-ok{color:#22703f;font-weight:700}'+
+'.dx-pl{width:130px;text-align:right;font-weight:700}'+
 'select.dx-in{width:auto;max-width:100%}.dx-flt input.dx-in[type=date]{width:150px;flex:0 0 150px;min-width:0}.dx-t td.w{white-space:normal;text-align:right}.dx-cm{display:none;font-size:13px;margin-top:2px}'+
 '[data-theme=dark] .dx-card{background:rgba(255,255,255,.05);border-color:rgba(255,255,255,.1);box-shadow:none;color:#e4ebe8}'+
 '[data-theme=dark] .dx-in{background:rgba(255,255,255,.08);color:#e4ebe8;border-color:rgba(255,255,255,.18)}[data-theme=dark] .dx-in option{color:#10302a}'+
@@ -36,7 +37,7 @@ var CSS='.dx-card{background:var(--glass,rgba(255,255,255,.55));border:1px solid
 '[data-theme=dark] .dx-up{color:#ff8a80}[data-theme=dark] .dx-dn,[data-theme=dark] .dx-ok{color:#7fd8a0}[data-theme=dark] .dx-new,[data-theme=dark] .dx-warn{color:#f5c26b}'+
 '.dx-lnk{background:none;border:0;padding:0;margin:0;font:inherit;color:inherit;text-align:left;cursor:pointer;min-height:0}.dx-lnk:hover .dx-nm{text-decoration:underline}'+
 '.dx-open{background:rgba(127,140,135,.08);border-radius:14px;padding:10px 12px!important}.dx-pay{display:flex;flex-wrap:wrap;gap:4px 12px;align-items:center;padding:6px 0;border-top:1px solid rgba(127,140,135,.18)}'+
-'@media (max-width:640px){.dx-t td.c,.dx-t th.c{display:none}.dx-cm{display:block}.dx-t{font-size:14px}}';
+'@media (max-width:640px){.dx-t td.c,.dx-t th.c{display:none}.dx-pl{width:104px;padding:8px 10px}.dx-t th.n{white-space:normal;max-width:110px}.dx-t td{padding:10px 4px}.dx-cm{display:block}.dx-t{font-size:14px}}';
 
 function init(ctx){C=ctx;if(!document.getElementById('dx-css')){var s=document.createElement('style');s.id='dx-css';s.textContent=CSS;document.head.appendChild(s)}}
 function rr(){C&&C.render&&C.render()}
@@ -63,10 +64,10 @@ function amt(v){return parseInt(String(v==null?'':v).replace(/[^\d]/g,''),10)||0
 function calc(from,to){
   var U=D.ups.slice().sort(function(a,b){return a.as_of<b.as_of?-1:a.as_of>b.as_of?1:(a.uploaded_at<b.uploaded_at?-1:1)});
   var first=D.ups.slice().sort(function(a,b){return a.uploaded_at<b.uploaded_at?-1:1})[0];
-  var M={},get=function(k,r){return M[k]||(M[k]={k:k,firm:r.firm,name:String(r.name||'').trim(),code:r.code||null,debt:0,d:0,pays:[]})};
+  var M={},get=function(k,r){return M[k]||(M[k]={k:k,firm:r.firm,name:String(r.name||'').trim(),code:r.code||null,debt:0,d:0,pays:[],plan:0,ids:[]})};
   var last=null;U.forEach(function(u){if(u.as_of<=to)last=u});
   U.forEach(function(u){(D.rows[u.id]||[]).forEach(function(r){var x=get(key(r),r);if(r.code)x.code=r.code;
-    if(u===last)x.debt+=r.gone?0:+r.amount;
+    if(u===last){x.debt+=r.gone?0:+r.amount;if(!r.gone){x.ids.push(r.id);x.plan+=+r.plan||0}}
     if(u!==first&&u.as_of>=from&&u.as_of<=to)x.d+=r.gone?-(+r.prev||0):(+r.amount-(r.prev==null?0:+r.prev))})});
   D.pays.forEach(function(p){var x=get(pkey(p),p);x.pays.push(p);
     if(p.paid_on<=to&&(!last||p.created_at>last.uploaded_at))x.debt-=+p.amount;
@@ -78,6 +79,7 @@ function seg(items,cur,act){return '<div class="dx-seg">'+items.map(function(i){
 function firmSeg(){return seg([['','Все фирмы'],['Արեվ','<span data-noi18n>Արեվ</span>'],['Սոլար','<span data-noi18n>Սոլար</span>']],D.firm||'','firm')}
 function qIn(){return '<input class="dx-in" data-dxs="q" placeholder="поиск партнёра" value="'+h(D.q||'')+'" style="flex:1 1 180px;max-width:280px">'}
 function qOk(x){var q=String(D.q||'').trim().toLowerCase();return (!D.firm||x.firm===D.firm)&&(!q||(String(x.name||'')+' '+(x.code||'')).toLowerCase().indexOf(q)>=0)}
+function planIn(x){return '<input class="dx-in dx-pl" data-dxp="'+h(x.k)+'" inputmode="numeric" placeholder="0" value="'+(x.plan?Math.round(x.plan):'')+'">'}
 function view(){
   if(!C)return '';
   if(D.err)return '<div class="dx-card"><b class="dx-bad">Раздел не готов: нужно обновление базы.</b> <span class="dx-sub" data-noi18n>'+h(D.err)+'</span></div>';
@@ -86,31 +88,30 @@ function view(){
   if(D.hist)return history();
   if(!D.ups.length)return '<div class="dx-card"><div class="dx-top"><b>Долгов пока нет</b>'+head()+'</div><p class="dx-note">Загрузите файл «Գործընկերների մնացորդներ».</p></div>';
   var c=calc('9999',today()),L=c.list.filter(function(x){return x.debt>0.5&&(!D.firm||x.firm===D.firm)});
-  var tot=L.reduce(function(a,x){return a+x.debt},0);
+  D.cur={};L.forEach(function(x){D.cur[x.k]=x});
+  var tot=L.reduce(function(a,x){return a+x.debt},0),pl=L.reduce(function(a,x){return a+(x.plan||0)},0);
   L=L.filter(qOk).sort(function(a,b){return b.debt-a.debt||a.name.localeCompare(b.name)});
-  var s='<div class="dx-card"><div class="dx-top"><div class="dx-tot"><span>Всего должны</span><b class="big" data-noi18n>'+money(tot)+'</b></div><div class="dx-flt" style="margin:0"><button class="dx-btn ghost" data-dx="hist" data-v="1">История</button>'+head()+'</div></div>';
+  var s='<div class="dx-card"><div class="dx-top"><div class="dx-tot"><span>Всего должны</span><b class="big" data-noi18n>'+money(tot)+'</b><span class="dx-sub" style="font-size:14px">Планирование оплаты: <b id="dx-pl" data-noi18n>'+money(pl)+'</b> · останется <b id="dx-left" data-noi18n>'+money(tot-pl)+'</b></span></div><div class="dx-flt" style="margin:0"><button class="dx-btn ghost" data-dx="hist" data-v="1">История</button>'+head()+'</div></div>';
   s+='<div class="dx-flt">'+firmSeg()+qIn()+'</div>';
-  s+='<table class="dx-t"><thead><tr><th>Партнёр</th><th class="n">Долг</th></tr></thead><tbody>'+
-   (L.length?L.map(function(x){var op=D.open===x.k;
-     return '<tr><td><button class="dx-lnk" data-dx="open" data-v="'+h(x.k)+'">'+chip(x.firm)+'<span class="dx-nm" data-noi18n>'+h(x.name)+'</span>'+(x.code?' <span class="dx-sub" data-noi18n>'+h(x.code)+'</span>':'')+'</button></td><td class="n"><b data-noi18n>'+money(x.debt)+'</b></td></tr>'+
-       (op?'<tr><td colspan="2" class="dx-open">'+openRow(x)+'</td></tr>':'')}).join(''):'<tr><td colspan="2" class="dx-mut">Ничего не найдено</td></tr>')+'</tbody></table>';
-  s+='<p class="dx-note">'+(c.last?'Файл на <span data-noi18n>'+ddate(c.last.as_of)+'</span>. ':'')+(C.canPay?'Нажмите на партнёра, чтобы погасить долг.':'Нажмите на партнёра, чтобы увидеть погашения.')+'</p></div>';
+  s+='<table class="dx-t"><thead><tr><th>Партнёр</th><th class="n">Долг</th><th class="n">Планирование оплаты</th><th class="n c">Останется</th></tr></thead><tbody>'+
+   (L.length?L.map(function(x){
+     return '<tr><td>'+chip(x.firm)+'<span class="dx-nm" data-noi18n>'+h(x.name)+'</span>'+(x.code?' <span class="dx-sub" data-noi18n>'+h(x.code)+'</span>':'')+'</td><td class="n"><b data-noi18n>'+money(x.debt)+'</b></td><td class="n">'+planIn(x)+'<div class="dx-cm">останется <span data-dxl="'+h(x.k)+'" data-noi18n>'+money(x.debt-(x.plan||0))+'</span></div></td><td class="n c" data-dxl="'+h(x.k)+'" data-noi18n>'+money(x.debt-(x.plan||0))+'</td></tr>'}).join(''):'<tr><td colspan="4" class="dx-mut">Ничего не найдено</td></tr>')+'</tbody></table>';
+  s+='<p class="dx-note">'+(c.last?'Файл на <span data-noi18n>'+ddate(c.last.as_of)+'</span>. ':'')+'Сумма в «Планирование оплаты» сохраняется сразу, её можно менять в любой момент.</p></div>';
   return s}
-function payRow(p,withName){
-  if(D.edit===p.id){var e=D.e||{};return '<div class="dx-flt" style="margin:4px 0"><input class="dx-in" data-dxe="a" inputmode="numeric" value="'+h(e.a!=null?e.a:Math.round(p.amount))+'" style="width:150px"><input class="dx-in" type="date" data-dxe="dt" value="'+h(e.dt||p.paid_on)+'"><input class="dx-in" data-dxe="n" placeholder="примечание" value="'+h(e.n!=null?e.n:(p.note||''))+'" style="flex:1 1 160px"><button class="dx-btn sm" data-dx="esave" data-v="'+p.id+'">Сохранить</button><button class="dx-btn bad sm" data-dx="edel" data-v="'+p.id+'">Удалить</button><button class="dx-btn ghost sm" data-dx="edit" data-v="">Отмена</button></div>'}
-  return '<div class="dx-pay"><span data-noi18n>'+ddate(p.paid_on)+'</span>'+(withName?'<span>'+chip(p.firm)+'<span class="dx-nm" data-noi18n>'+h(p.name)+'</span></span>':'')+'<b data-noi18n>'+money(p.amount)+'</b><span class="dx-sub" data-noi18n>'+h(p.by_name||'')+(p.note?' · '+h(p.note):'')+'</span>'+(p.edited_at?'<span class="dx-sub">исправлено</span>':'')+(C.canPay?'<button class="dx-btn ghost sm" data-dx="edit" data-v="'+p.id+'">✏️ Исправить</button>':'')+'</div>'}
-function openRow(x){var s='',f=D.f||{};
-  if(C.canPay)s+='<div class="dx-flt" style="margin:4px 0 8px"><input class="dx-in" data-dxf="a" inputmode="numeric" placeholder="сумма, ֏" value="'+h(f.a||'')+'" style="width:150px"><input class="dx-in" type="date" data-dxf="dt" value="'+h(f.dt||today())+'"><input class="dx-in" data-dxf="n" placeholder="примечание (не обязательно)" value="'+h(f.n||'')+'" style="flex:1 1 160px"><button class="dx-btn" data-dx="pay" data-v="'+h(x.k)+'"'+(D.busy?' disabled':'')+'>Погасить</button></div>';
-  if(!x.pays.length)return s+'<div class="dx-sub">Погашений пока нет.</div>';
-  return s+'<div class="dx-sub" style="margin-bottom:4px">Погашения</div>'+x.pays.map(function(p){return payRow(p,false)}).join('')}
 function history(){
-  var from=D.from||month1(),to=D.to||today();
-  var P=D.pays.filter(function(p){return p.paid_on>=from&&p.paid_on<=to&&qOk(p)}),tot=P.reduce(function(a,p){return a+(+p.amount)},0);
-  var s='<div class="dx-card"><div class="dx-top"><div class="dx-tot"><span>Погашено за период</span><b class="big" data-noi18n>'+money(tot)+'</b></div><button class="dx-btn ghost" data-dx="hist" data-v="">← К долгам</button></div>'+
-   '<div class="dx-flt"><span class="dx-sub">Период</span><input class="dx-in" type="date" data-dxs="from" value="'+h(from)+'"><span>—</span><input class="dx-in" type="date" data-dxs="to" value="'+h(to)+'">'+firmSeg()+qIn()+'</div>'+
-   (P.length?P.map(function(p){return payRow(p,true)}).join(''):'<div class="dx-mut" style="padding:10px 0">За этот период погашений нет.</div>')+'</div>';
-  s+='<div class="dx-card"><b>Загруженные файлы</b>'+D.ups.map(function(u){return '<div class="dx-pay"><span data-noi18n>'+ddate(u.as_of)+'</span><span class="dx-sub" data-noi18n>'+h(u.by_name||'')+' · '+dtime(u.uploaded_at)+'</span>'+(D.del===u.id?'<button class="dx-btn bad sm" data-dx="delok" data-v="'+h(u.id)+'">Удалить</button><button class="dx-btn ghost sm" data-dx="del" data-v="">Нет</button>':'<button class="dx-btn ghost sm" data-dx="del" data-v="'+h(u.id)+'">Удалить файл</button>')+'</div>'}).join('')+'</div>';
+  var s='<div class="dx-card"><div class="dx-top"><b style="font-size:18px">Загруженные файлы</b><button class="dx-btn ghost" data-dx="hist" data-v="">← К долгам</button></div>'+
+   '<table class="dx-t" style="margin-top:10px"><thead><tr><th>Файл на</th><th class="n">Долг</th><th class="n c">Планирование оплаты</th><th></th></tr></thead><tbody>'+D.ups.map(function(u){var t=0,p=0;(D.rows[u.id]||[]).forEach(function(r){if(!r.gone)t+=+r.amount;p+=+r.plan||0});
+     return '<tr><td><b data-noi18n>'+ddate(u.as_of)+'</b><div class="dx-sub" data-noi18n>'+h(u.by_name||'')+' · '+dtime(u.uploaded_at)+'</div></td><td class="n" data-noi18n>'+money(t)+'</td><td class="n c" data-noi18n>'+(p?money(p):'—')+'</td><td class="n">'+(D.del===u.id?'<button class="dx-btn bad sm" data-dx="delok" data-v="'+h(u.id)+'">Удалить</button> <button class="dx-btn ghost sm" data-dx="del" data-v="">Нет</button>':'<button class="dx-btn ghost sm" data-dx="del" data-v="'+h(u.id)+'">Удалить</button>')+'</td></tr>'}).join('')+'</tbody></table></div>';
   return s}
+async function savePlan(t){var x=D.cur&&D.cur[t.dataset.dxp];if(!x||!x.ids.length)return;var v=amt(t.value);
+  if(v>x.debt+0.5){toast('Сумма больше долга: '+money(x.debt));t.value=x.plan?Math.round(x.plan):'';return}
+  for(var i=0;i<x.ids.length;i++){var r=await C.sb.rpc('debt_plan',{p_row:x.ids[i],p_plan:i?null:(v||null)});var e=err(r);if(e){toast(e);return}}
+  Object.keys(D.rows).forEach(function(u){D.rows[u].forEach(function(r){var j=x.ids.indexOf(r.id);if(j>=0)r.plan=j?null:(v||null)})});
+  x.plan=v;t.value=v||'';
+  [].forEach.call(document.querySelectorAll('[data-dxl]'),function(el){if(el.dataset.dxl===x.k)el.textContent=money(x.debt-v)});
+  var tot=0,pl=0;Object.keys(D.cur).forEach(function(k){tot+=D.cur[k].debt;pl+=D.cur[k].plan||0});
+  var a=document.getElementById('dx-pl'),b=document.getElementById('dx-left');if(a)a.textContent=money(pl);if(b)b.textContent=money(tot-pl);
+  toast('Сохранено')}
 function head(){return '<input id="dx-file" type="file" accept=".xlsx,.xls" style="display:none"><button class="dx-btn ghost" data-dx="pick"'+(D.busy?' disabled':'')+'>⬆ Загрузить новый файл</button>'}
 
 // ---- чтение файла ----
@@ -167,6 +168,7 @@ document.addEventListener('click',function(e){var b=e.target.closest&&e.target.c
 function keep(t){D.f=D.f||{};D.e=D.e||{};if(t.dataset.dxf)D.f[t.dataset.dxf]=t.value;if(t.dataset.dxe)D.e[t.dataset.dxe]=t.value}
 document.addEventListener('change',async function(e){var t=e.target;if(!t||!t.dataset)return;
   if(t.id==='dx-file'){var fl=t.files&&t.files[0];t.value='';if(!fl)return;try{toast('Читаю файл…');D.chk=await read(fl);D.asof='';rr();window.scrollTo(0,0)}catch(x){toast((x&&x.message)||String(x))}return}
+  if(t.dataset.dxp){savePlan(t);return}
   keep(t);var k=t.dataset.dxs;if(k==='from'||k==='to'){D[k]=t.value;rr()}else if(k==='asof'){D.asof=t.value;rr()}});
 document.addEventListener('input',function(e){var t=e.target;if(!t||!t.dataset)return;keep(t);if(t.dataset.dxs==='q'){D.q=t.value;var p=t.selectionStart;rr();var n=document.querySelector('[data-dxs="q"]');if(n){n.focus();try{n.setSelectionRange(p,p)}catch(_){}}}});
 window.ArevDebts={init:init,view:view,load:load,reset:function(){D={}}};

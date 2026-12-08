@@ -1475,7 +1475,7 @@ function vAppeals(){const f=S.apF||'wait',k=S.apK||'';const all=S.appeals||[];
  return s}
 
 
-function vDebts(){if(!window.ArevDebts){if(!vDebts.l){vDebts.l=1;const sc=document.createElement('script');sc.src='debts.js?v=184';sc.onload=()=>render(true);document.head.appendChild(sc)}return atop('Долги партнёрам')+'<div class="empty">Загрузка…</div>'}if(!vDebts.i){vDebts.i=1;ArevDebts.init({sb:sb,render:()=>render(true),toast:toast})}return atop('Долги партнёрам')+ArevDebts.view()}
+function vDebts(){if(!window.ArevDebts){if(!vDebts.l){vDebts.l=1;const sc=document.createElement('script');sc.src='debts.js?v=185';sc.onload=()=>render(true);document.head.appendChild(sc)}return atop('Долги партнёрам')+'<div class="empty">Загрузка…</div>'}if(!vDebts.i){vDebts.i=1;ArevDebts.init({sb:sb,render:()=>render(true),toast:toast})}return atop('Долги партнёрам')+ArevDebts.view()}
 const VIEWS={'a-partners':vPartners,'a-debts':vDebts,'a-leads':vLeads,'a-leaves':vLeaves,'a-appeals':vAppeals,'a-req':vReq,'a-cash':vCash,'a-report':vReport,'a-dash':vDash,'a-staff':vStaff,'a-emp':vEmp,'a-shifts':vShifts,'a-fuel':vFuel,'a-orders':vOrders,'a-new':vNew,'a-order':vOrder,'a-buys':vBuys,'a-day':vDay,'a-place':vPlace,'a-live':vLive,'a-log':vLog,'a-tasks':vTasks,'a-places':vPlaces,'a-issues':vIssues,'a-photos':vPhotos,'a-talks':vTalks,'a-settings':vSettings};
 function render(keep){const y=window.scrollY;const root=document.getElementById('root');
  if(!CFG.SUPABASE_URL||/ВАШ_ПРОЕКТ/.test(CFG.SUPABASE_URL)){root.innerHTML='<div class="loginwrap"><div class="card"><h2>Админка не настроена</h2><p class="small">Откройте файл config.js и вставьте адрес проекта Supabase и ключ anon public.</p></div></div>';return}
