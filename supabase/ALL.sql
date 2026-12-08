@@ -5098,7 +5098,7 @@ begin
   if p_rows is null or jsonb_typeof(p_rows) <> 'array' or jsonb_array_length(p_rows) = 0 or jsonb_array_length(p_rows) > 2000 then return jsonb_build_object('error', 'EMPTY'); end if;
   select * into base from public.debt_uploads where as_of <> p_as_of order by uploaded_at desc, id desc limit 1;
   create temp table if not exists _dbase(firm text, name text, code text, amount numeric) on commit drop;
-  delete from _dbase;
+  delete from _dbase where true;   -- без where API-роли запрещено (safeupdate)
   if base.id is not null then
     insert into _dbase
     select k.firm, k.name, max(k.code), sum(k.amount) from (
