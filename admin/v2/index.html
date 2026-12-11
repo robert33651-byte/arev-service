@@ -7,6 +7,7 @@
 <meta name="robots" content="noindex">
 <link rel="icon" href="../icons/icon-192.png">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+Armenian:wght@400;500;600;700;800&display=swap">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
 <style>
 :root{--p:#138a63;--p2:#5fd6a6;--pt:#e3f5ec;--ink:#111a17;--t:#14211d;--s:#5d6f69;--bg1:#eef5f1;--bg2:#dfece6;--gr:#12885a;--rd:#d4372c;--am:#e8930c;--vi:#7a5af8;--bl:#2a7de1;--line:rgba(17,26,23,.08)}
 :root[data-firm="ae"]{--p:#1c6fd6;--p2:#f6bd2f;--pt:#e2eefc;--ink:#0f1d33;--t:#10203a;--s:#5a6a82;--bg1:#eef4fc;--bg2:#dde9f8}
@@ -378,11 +379,13 @@ button.kpi.on{box-shadow:inset 0 1px 0 #fff,inset 0 -3px 0 rgba(16,48,42,.06),0 
 .bt.who{min-height:42px;background:var(--p2);color:#1b1b1b}
 .seg{flex-wrap:wrap}
 @media (max-width:900px){.bt.who{padding:0;width:42px;justify-content:center}.bt.who span{display:none}}
+.mpin{display:grid;place-items:center;width:34px;height:34px;border-radius:50%;background:var(--s);color:#fff;font:800 14px/1 inherit;border:3px solid #fff;box-shadow:0 4px 10px rgba(0,0,0,.3)}.mpin.gr{background:var(--gr)}.mpin.rd{background:var(--rd)}.mpin.bl{background:var(--bl)}.mpin.s{background:#7d8a86}.mtip{background:#fff;border:0;border-radius:10px;padding:2px 8px;font:700 12px/1.3 inherit;box-shadow:0 3px 8px rgba(0,0,0,.18)}.mtip:before{display:none}.leaflet-container{font:inherit;z-index:0}.leaflet-popup-content{margin:10px 12px;font-size:13px;line-height:1.45}
 </style>
 </head>
 <body>
 <div id="root"></div>
 <script src="../config.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script>
 const DAY=864e5, now=Date.now();
@@ -590,22 +593,67 @@ function vObj(){const D=R.d,p=D.places.find(x=>x.id===R.view.id);if(!p)return hd
  <h2 class="h">Ստացված վճարումներ</h2><section class="card glass">${lg.map(l=>`<div class="li"><b style="flex:none;width:46px">${dm(l.t)}</b><span class="a">${l.how==='bank'?'Փոխանցում':'Առձեռն'}<br><small class="mu">${esc(l.by_name||'')}${l.note?' · '+esc(l.note):''}</small></span><b class="v" style="color:var(--gr)">+ ${fm(l.amount)}</b></div>`).join('')||'<p class="note">Վճարում դեռ չկա։</p>'}</section>
  ${ld.length?`<h2 class="h">Չափագրման հայտ</h2><section class="card glass">${ld.map(l=>`<div class="li"><span class="a">${esc(l.client_name||'')} · ${esc(l.staff_name||'')}<br><small class="mu">${esc(l.equipment||'')}</small></span><b class="v">${l.price?fm(l.price):''}</b></div>`).join('')}</section>`:''}`}
 
+// ---------- քարտեզ և երթուղի ----------
+function distM(a,b){const Rr=6371000,t=Math.PI/180,dLa=(b.lat-a.lat)*t,dLo=(b.lng-a.lng)*t,x=Math.sin(dLa/2)**2+Math.cos(a.lat*t)*Math.cos(b.lat*t)*Math.sin(dLo/2)**2;return 2*Rr*Math.asin(Math.sqrt(x))}
+function placeAt(p){const D=R.d;let best=null,bd=1e9;D.places.forEach(x=>{if(x.lat==null)return;const d=distM(p,x);if(d<=(+x.radius||200)+50&&d<bd){bd=d;best=x}});if(best)return{id:best.id,t:best.name,known:true};
+ if(D.cfg.office_lat!=null&&distM(p,{lat:D.cfg.office_lat,lng:D.cfg.office_lng})<=250)return{t:'Գրասենյակ',known:true};return{t:'Անհայտ վայր',known:false}}
+// կանգառ՝ իրար հաջորդող կետեր 200 մ շառավղում (նույն կանոնը, ինչ հին ադմինում)
+function stopsOf(p,dayEnd){const out=[],minMs=(+R.d.cfg.stop_min||20)*60000;let i=0;
+ while(i<p.length){const anc=p[i];let j=i;while(j+1<p.length&&distM(anc,p[j+1])<=200)j++;const nx=p[j+1];
+  const end=nx?Math.max(p[j].t,nx.t-distM(p[j],nx)/11*1000):Math.max(p[j].t,Math.min(dayEnd,Date.now()));
+  if(end-anc.t>=minMs)out.push({t:anc.t,end,dur:end-anc.t,lat:anc.lat,lng:anc.lng,place:placeAt(anc)});i=j+1}
+ return out}
+const durT=ms=>{const m=Math.round(ms/60000);return m>=60?Math.floor(m/60)+' ժ '+(m%60?m%60+' ր':''):m+' ր'};
+R.trk={};R.mapv={};
+async function loadTrk(id,day){const k=id+'|'+day;if(R.trk[k]&&(R.trk[k].loading||day!==ymd(Date.now())&&R.trk[k].pts))return;const old=R.trk[k];R.trk[k]={loading:true,pts:old&&old.pts};
+ const a=new Date(day+'T00:00:00').getTime(),b=a+864e5;let pts=[],err='';
+ try{const r=await pages(()=>sb.from('track_points').select('id,at,device_at,lat,lng,acc,mocked').eq('staff_id',id).gte('at',new Date(a-36e5).toISOString()).lt('at',new Date(b+36e5).toISOString()).order('id'),30000);
+  if(r.error)err=r.error.message||'սխալ';pts=(r.data||[]).map(p=>({lat:+p.lat,lng:+p.lng,acc:p.acc,mocked:p.mocked,t:ms(p.device_at||p.at)})).filter(p=>p.t>=a&&p.t<b&&isFinite(p.lat)&&isFinite(p.lng)).sort((x,y)=>x.t-y.t);
+  const good=pts.filter(p=>p.acc==null||p.acc<=150);if(good.length>=pts.length*0.5)pts=good}catch(e){err=e.message||String(e)}
+ R.trk[k]={pts,err,at:Date.now()};if(R.view.n==='person'&&R.view.id===id)render()}
+function trkSum(pts,day,id){let km=0;for(let i=1;i<pts.length;i++){const d=distM(pts[i-1],pts[i]);if(d>=15)km+=d}let b=new Date(day+'T00:00:00').getTime()+864e5;const sh=R.d.shifts.filter(x=>x.staff_id===id&&ymd(x.s)===day);if(sh.length&&sh.every(x=>x.e))b=Math.min(b,Math.max(...sh.map(x=>x.e)));   // օրն ավարտված է՝ վերջին կանգառը չի շարունակվում մինչև հիմա
+ return{km:Math.round(km/100)/10,st:stopsOf(pts,b)}}
+let MAP=null;
+function mapInit(){const el=document.getElementById('map');
+ if(MAP){try{R.mapv[MAP._k]={c:MAP.getCenter(),z:MAP.getZoom()}}catch(e){}try{MAP.remove()}catch(e){}MAP=null}
+ if(!el)return;if(!window.L){el.innerHTML='<p class="note" style="padding:16px">Քարտեզը չբեռնվեց (ինտերնետ)։ Ցուցակը ներքևում է։</p>';return}
+ const k=el.dataset.k,D=R.d,B=[];MAP=L.map(el,{zoomControl:true});MAP._k=k;
+ L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'&copy; OpenStreetMap'}).addTo(MAP);
+ const pin=(cls,txt)=>L.divIcon({className:'',html:`<span class="mpin ${cls}">${txt}</span>`,iconSize:[34,34],iconAnchor:[17,17]});
+ if(el.dataset.kind==='now'){
+  team().forEach(m=>{const p=D.pos.find(x=>x.staff_id===m.id);if(!p)return;const s=stat(m);B.push([p.lat,p.lng]);
+   L.marker([p.lat,p.lng],{icon:pin(s.c,esc((m.name||'?')[0])),title:m.name}).addTo(MAP).bindTooltip(esc(m.name),{permanent:true,direction:'bottom',offset:[0,14],className:'mtip'}).bindPopup(`<b>${esc(m.name)}</b><br>${s.t}<br>վերջին կետը՝ ${dm(p.t)} ${hm(p.t)}<br><button class="lk" data-go="person" data-id="${m.id}">Բացել օրվա երթուղին</button>`)});
+  if(D.cfg.office_lat!=null)L.circleMarker([D.cfg.office_lat,D.cfg.office_lng],{radius:7,color:'#14211d',fillColor:'#fff',fillOpacity:1,weight:3}).addTo(MAP).bindTooltip('Գրասենյակ');
+ }else{const t=R.trk[k],pts=(t&&t.pts)||[];
+  if(pts.length){const ll=pts.map(p=>[p.lat,p.lng]);L.polyline(ll,{color:'#138a63',weight:4,opacity:.85}).addTo(MAP);ll.forEach(x=>B.push(x));
+   const st=trkSum(pts,k.split('|')[1],k.split('|')[0]).st;st.forEach((x,i)=>L.marker([x.lat,x.lng],{icon:pin(x.place.known?'gr':'rd',i+1)}).addTo(MAP).bindPopup(`<b>${esc(x.place.t)}</b><br>${hm(x.t)} – ${hm(x.end)} · ${durT(x.dur)}`));
+   L.circleMarker(ll[0],{radius:7,color:'#138a63',fillColor:'#fff',fillOpacity:1,weight:3}).addTo(MAP).bindTooltip('Սկիզբ · '+hm(pts[0].t));
+   L.circleMarker(ll[ll.length-1],{radius:8,color:'#14211d',fillColor:'#e8930c',fillOpacity:1,weight:3}).addTo(MAP).bindTooltip('Վերջին կետ · '+hm(pts[pts.length-1].t))}}
+ const v=R.mapv[k];if(v)MAP.setView(v.c,v.z);else if(B.length>1)MAP.fitBounds(B,{padding:[36,36],maxZoom:16});else if(B.length)MAP.setView(B[0],14);else MAP.setView([40.18,44.51],11)}
+
 // ---------- ԹԻՄ ----------
 function vTeam(){const D=R.d,mp=R.view.id==='m',T=team();
  const where=T.map(m=>({m,p:D.pos.find(x=>x.staff_id===m.id),s:stat(m)})).sort((a,b)=>(b.p?b.p.t:0)-(a.p?a.p.t:0));
  return hdr('Թիմ')+`<div class="seg"><button class="${mp?'':'on'}" data-go="team">Աշխատակիցներ</button><button class="${mp?'on':''}" data-go="team" data-id="m">Ով որտեղ է</button></div>`+
- (mp?`<section class="card glass">${where.map(({m,p,s})=>`<div class="li"><span class="a">${plk(m.id)} <span class="chip"><i class="dot" style="background:var(--${s.c})"></i>${s.t}</span><br><small class="mu">${p?`վերջին կետը՝ ${dm(p.t)} ${hm(p.t)}${p.mocked?' · GPS-ի կեղծում':''}`:'վերջին 2 օրում կետ չկա'}</small></span>${p?`<a class="bt s o" target="_blank" rel="noopener" style="text-decoration:none" href="https://www.google.com/maps?q=${p.lat},${p.lng}">${ic('map')}Քարտեզ</a>`:''}</div>`).join('')}</section><div class="row">${OLD('a-map','Քարտեզ և երթուղիներ՝ հին ադմինում')}</div>`
+ (mp?`<section class="card glass" style="padding:8px"><div id="map" data-kind="now" data-k="now" style="height:min(60vh,540px);border-radius:20px;overflow:hidden"></div></section><p class="note" style="padding:0 4px">Քարտեզի վրա՝ յուրաքանչյուրի վերջին կետը վերջին 2 օրում։ Սեղմեք նշանի վրա՝ օրվա երթուղին բացելու համար։</p><section class="card glass">${where.map(({m,p,s})=>`<div class="li"><span class="a">${plk(m.id)} <span class="chip"><i class="dot" style="background:var(--${s.c})"></i>${s.t}</span><br><small class="mu">${p?`վերջին կետը՝ ${dm(p.t)} ${hm(p.t)}${p.mocked?' · GPS-ի կեղծում':''}`:'վերջին 2 օրում կետ չկա'}</small></span>${p?`<a class="bt s o" target="_blank" rel="noopener" style="text-decoration:none" href="https://www.google.com/maps?q=${p.lat},${p.lng}">${ic('map')}Քարտեզ</a>`:''}</div>`).join('')}</section>`
  :`<div class="g4 stg">${T.map(man).join('')}</div>${D.staff.filter(m=>m.status==='pending').length?`<p class="note" style="padding:0 4px">Նոր հայտեր աշխատանքի՝ <b>${D.staff.filter(m=>m.status==='pending').length}</b>. ${OLD('a-staff','Բացել')}</p>`:''}`)}
 function vPerson(){const D=R.d,m=stf(R.view.id);if(!m)return hdr('Աշխատակից','Թիմ','team')+empty('alert','Չի գտնվել');
- const tab=R.view.tab||'days',s=stat(m),sh=D.shifts.filter(x=>x.staff_id===m.id).sort((a,b)=>b.s-a.s),mon=sh.filter(x=>x.s>=m0());
+ const tab=R.view.tab||'route',day=R.view.day||ymd(Date.now()),tk=m.id+'|'+day,T=R.trk[tk],s=stat(m),sh=D.shifts.filter(x=>x.staff_id===m.id).sort((a,b)=>b.s-a.s),mon=sh.filter(x=>x.s>=m0());
  const payB=D.cash.filter(x=>x.kind==='issue'&&x.staff_id===m.id),pay=payB.filter(fok),rq=D.reqs.filter(r=>r.requester_id===m.id&&r.status!=='cancelled'),rqf=rq.filter(fok);
  const kmM=sum(mon,x=>km(x)||0),hrs=sum(mon,x=>x.e?(x.e-x.s)/36e5:0);
- const body=tab==='days'?`<section class="card glass">${sh.slice(0,62).map(x=>{const k=km(x);return `<div class="li"><b style="flex:none;width:46px">${dm(x.s)}</b><span class="a">${hm(x.s)} – ${x.e?hm(x.e):'<span class="chip gr">աշխատում է</span>'}<br><small class="mu">${x.ride_with?'ուղևոր':x.no_car?'առանց մեքենայի':x.start_odo!=null?`օդոմետր՝ ${x.start_odo}${x.end_odo!=null?' → '+x.end_odo:''}`:''}</small></span><b class="v">${k!=null?k+' կմ':''}</b></div>`}).join('')||'<p class="note">Վերջին 2 ամսում աշխատանքային օր չկա։</p>'}</section>`
+ if(tab==='route'&&(!T||(!T.loading&&day===ymd(Date.now())&&Date.now()-(T.at||0)>90000)))setTimeout(()=>loadTrk(m.id,day),0);
+ const rs=T&&T.pts?trkSum(T.pts,day,m.id):null,dsh=sh.filter(x=>ymd(x.s)===day).sort((a,b)=>a.s-b.s)[0],okm=dsh?km(dsh):null;
+ const route=`<div class="row"><input type="date" data-ch="rday" value="${day}" max="${ymd(Date.now())}" aria-label="Օր" style="min-height:40px"><button class="bt s o" data-act="rshift" data-id="-1">${ic('left')}Նախորդ օր</button>${day<ymd(Date.now())?`<button class="bt s o" data-act="rshift" data-id="1">Հաջորդ օր</button>`:''}${T&&T.loading?'<span class="chip am">բեռնվում է…</span>':''}</div>
+ <section class="card glass" style="padding:8px"><div id="map" data-kind="route" data-k="${tk}" style="height:min(56vh,500px);border-radius:20px;overflow:hidden"></div></section>
+ ${T&&T.err?`<p class="note" style="color:var(--rd);padding:0 4px">${ic('alert')} Երթուղին չբեռնվեց՝ ${esc(T.err)}</p>`:''}
+ ${rs?(T.pts.length?`<div class="g4">${kpi('map','var(--p)','Ճանապարհ՝ ըստ GPS',rs.km+' կմ',T.pts.length+' կետ','disabled')}${kpi('truck','var(--am)','Ըստ օդոմետրի',okm!=null?okm+' կմ':'—',okm!=null?(Math.abs(okm-rs.km)>Math.max(5,rs.km*0.2)?'տարբերվում է GPS-ից':'համընկնում է GPS-ի հետ'):'օդոմետրի թիվ չկա','disabled')}${kpi('clock','var(--bl)','Առաջին – վերջին կետ',hm(T.pts[0].t)+' – '+hm(T.pts[T.pts.length-1].t),dmy(day),'disabled')}${kpi('alert',rs.st.some(x=>!x.place.known)?'var(--rd)':'var(--gr)','Կանգառներ',rs.st.length,rs.st.filter(x=>!x.place.known).length+' անհայտ վայրում','disabled')}</div>
+ <h2 class="h">Կանգառներ <small>${(+D.cfg.stop_min||20)} րոպեից երկար</small></h2><section class="card glass">${rs.st.map((x,i)=>`<div class="li"><b style="flex:none;width:28px">${i+1}</b><span class="a">${x.place.id?olk(x.place.id):esc(x.place.t)} ${x.place.known?'':'<span class="chip rd">անհայտ վայր</span>'}<br><small class="mu">${hm(x.t)} – ${hm(x.end)} · ${durT(x.dur)}</small></span><a class="bt s o" target="_blank" rel="noopener" style="text-decoration:none" href="https://www.google.com/maps?q=${x.lat},${x.lng}">${ic('map')}</a></div>`).join('')||'<p class="note">Երկար կանգառ չկա։</p>'}</section>`:`<p class="note" style="padding:0 4px">Այս օրը GPS կետ չկա։</p>`):''}`;
+ const body=tab==='route'?route:tab==='days'?`<section class="card glass">${sh.slice(0,62).map(x=>{const k=km(x);return `<div class="li" data-act="rdayset" data-id="${ymd(x.s)}" style="cursor:pointer"><b style="flex:none;width:46px">${dm(x.s)}</b><span class="a">${hm(x.s)} – ${x.e?hm(x.e):'<span class="chip gr">աշխատում է</span>'}<br><small class="mu">${x.ride_with?'ուղևոր':x.no_car?'առանց մեքենայի':x.start_odo!=null?`օդոմետր՝ ${x.start_odo}${x.end_odo!=null?' → '+x.end_odo:''}`:''}</small></span><b class="v">${k!=null?k+' կմ':''}</b></div>`}).join('')||'<p class="note">Վերջին 2 ամսում աշխատանքային օր չկա։</p>'}</section>`
   :tab==='pay'?lost(payB,'վճարում')+`<section class="card glass">${pay.slice(0,200).map(x=>`<div class="li"><b style="flex:none;width:46px">${dm(x.t)}</b><span class="a">${esc(x.purpose||'')} ${fchip(x.firm)}<br><small class="mu">${esc(x.note||'')}${x.status==='pending'?' · դեռ չի հաստատել ստացումը':x.status==='disputed'?' · վիճարկել է':''}</small></span><b class="v">${fm(x.amount)}</b></div>`).join('')||'<p class="note">Վճարում չկա։</p>'}</section>`
   :lost(rq,'հայտ')+`<section class="card glass">${rqf.slice(0,200).map(r=>`<div class="li"><b style="flex:none;width:46px">${dm(r.t)}</b><span class="a">${esc(r.purpose||'')} ${fchip(r.firm)}</span><span style="text-align:right;flex:none"><b class="v">${fm(+r.amount_approved||+r.amount_asked||0)}</b><br>${rchip(r)}</span></div>`).join('')||'<p class="note">Հայտ չկա։</p>'}</section>`;
- return hdr(esc(m.name),'Թիմ','team')+`<div class="row"><span class="chip"><i class="dot" style="background:var(--${s.c})"></i>${s.t}</span>${m.phone?`<a class="chip" href="tel:${esc(m.phone)}">${ic('phone')}${esc(m.phone)}</a>`:''}${m.car_model?`<span class="chip">${ic('truck')}${esc(m.car_model)} ${esc(m.car_plate||'')}</span>`:''}${OLD('a-emp|'+m.id,'Երթուղին և լուսանկարները՝ հին ադմինում')}</div>
+ return hdr(esc(m.name),'Թիմ','team')+`<div class="row"><span class="chip"><i class="dot" style="background:var(--${s.c})"></i>${s.t}</span>${m.phone?`<a class="chip" href="tel:${esc(m.phone)}">${ic('phone')}${esc(m.phone)}</a>`:''}${m.car_model?`<span class="chip">${ic('truck')}${esc(m.car_model)} ${esc(m.car_plate||'')}</span>`:''}${OLD('a-emp|'+m.id,'Լուսանկարները՝ հին ադմինում')}</div>
  <div class="g4">${kpi('cal','var(--p)','Աշխատանքային օրեր',mon.length,'այս ամիս',`data-act="ptab" data-id="days"`,tab==='days')}${kpi('clock','var(--bl)','Ժամեր',Math.round(hrs),'այս ամիս','disabled')}${kpi('truck','var(--am)','Վազք',kmM+' կմ','ըստ օդոմետրի · այս ամիս','disabled')}${kpi('cash','var(--gr)','Ստացել է',fm(sum(pay.filter(x=>x.t>=m0()))),'այս ամիս · '+firmName(),`data-act="ptab" data-id="pay"`,tab==='pay')}</div>
- <div class="seg">${[['days','Աշխատանքային օրեր'],['pay','Գումար'],['req','Հայտեր']].map(([k,t])=>`<button class="${tab===k?'on':''}" data-act="ptab" data-id="${k}">${t}</button>`).join('')}</div>${body}`}
+ <div class="seg">${[['route','Օրվա երթուղի'],['days','Աշխատանքային օրեր'],['pay','Գումար'],['req','Հայտեր']].map(([k,t])=>`<button class="${tab===k?'on':''}" data-act="ptab" data-id="${k}">${t}</button>`).join('')}</div>${body}`}
 
 // ---------- նկարում ----------
 function gate(t,x,link){return `<div class="app"><main style="max-width:560px;margin:12vh auto"><section class="card glass" style="text-align:center;padding:28px"><div class="brand" style="justify-content:center;margin-bottom:10px"><i>${ic('sun')}</i>Arev Service</div><h1 style="font-size:20px;margin:0 0 8px">${t}</h1><p class="note">${x}</p>${link?`<a class="bt" href="../" style="text-decoration:none;display:inline-flex;margin-top:12px">Բացել հին ադմինը</a>`:''}</section></main></div>`}
@@ -619,6 +667,7 @@ function render(nav){document.documentElement.dataset.firm=R.firm;const r=docume
  const ae=document.activeElement,fid=ae&&ae.dataset&&ae.dataset.in,pos=fid?ae.selectionStart:0;
  r.innerHTML=`<div class="app ${nav?'anim':''}">${side()}<main>${V()}</main></div>${tabs()}${toastMsg?`<div class="toast" role="status">${esc(toastMsg)}</div>`:''}`;
  if(fid){const e=r.querySelector(`[data-in="${fid}"]`);if(e){e.focus();try{e.setSelectionRange(pos,pos)}catch(_){}}}
+ mapInit();
  const ml=document.getElementById('mlist');if(ml&&SCR)setTimeout(()=>ml.scrollIntoView({block:'nearest',behavior:'smooth'}),60);SCR=0}
 function go(view){const run=()=>{R.view=view;render(true);window.scrollTo(0,0)};if(document.startViewTransition&&!matchMedia('(prefers-reduced-motion:reduce)').matches){try{document.startViewTransition(run);return}catch(e){}}run()}
 
@@ -631,6 +680,8 @@ const A={
  tile(id){R.view={...R.view,id:R.view.id===id?'':id};SCR=1;render()},
  rst(id){R.view={...R.view,st:id};render()},dg(id){R.view={...R.view,g:id};render()},of(id){R.view={...R.view,of:id};render()},ptab(id){R.view={...R.view,tab:id};render()},
  reload(){toast('Թարմացվում է…');load()},
+ rshift(id){const d=new Date((R.view.day||ymd(Date.now()))+'T12:00:00');d.setDate(d.getDate()+(+id));const v=ymd(d.getTime());if(v>ymd(Date.now()))return;R.view={...R.view,tab:'route',day:v};render()},
+ rdayset(id){R.view={...R.view,tab:'route',day:id};render();window.scrollTo(0,0)},
  reqok(id){const r=R.d.reqs.find(x=>x.id===id);if(!r)return;const amt=parseInt(String((document.getElementById('ra_'+id)||{}).value||'').replace(/\D/g,''),10)||0,note=((document.getElementById('rn_'+id)||{}).value||'').trim()||null;if(!amt)return toast('Գրեք գումարը');
   if(!confirm(`Հաստատե՞լ ${fm(amt)} · ${r.requester_name||''}`))return;act(()=>sb.rpc('req_decide',{p_id:id,p_decision:'approve',p_amount:amt,p_note:note,p_extra:null,p_task:null}),'Հաստատված է · Թամարան կվճարի')},
  reqno(id){const r=R.d.reqs.find(x=>x.id===id);if(!r)return;const note=((document.getElementById('rn_'+id)||{}).value||'').trim()||null;if(!confirm(`Մերժե՞լ հայտը · ${r.requester_name||''} · ${fm(r.amount_asked)}`))return;act(()=>sb.rpc('req_decide',{p_id:id,p_decision:'reject',p_amount:null,p_note:note,p_extra:null,p_task:null}),'Մերժված է')},
@@ -641,6 +692,7 @@ const A={
 document.addEventListener('click',e=>{const fb=e.target.closest('button[data-firm]');if(fb){R.firm=fb.dataset.firm;LSS('firm',R.firm);render();return}
  const g=e.target.closest('[data-go]');if(g&&!g.disabled){const v={n:g.dataset.go};if(g.dataset.id)v.id=g.dataset.id;go(v);return}
  const a=e.target.closest('[data-act]');if(a&&!a.disabled&&A[a.dataset.act])A[a.dataset.act](a.dataset.id,a)});
+document.addEventListener('change',e=>{if(e.target.dataset&&e.target.dataset.ch==='rday'&&e.target.value){R.view={...R.view,tab:'route',day:e.target.value};render()}});
 document.addEventListener('input',e=>{const k=e.target.dataset&&e.target.dataset.in;if(k){R.form[k]=e.target.value;render()}});
 async function start(s){R.boot=false;if(!s){R.auth='none';render();return}let r;try{r=await sb.rpc('is_admin')}catch(e){r={data:false}}if(!r.data){R.auth='deny';render();return}R.auth='ok';render();try{await load()}catch(e){R.err=e.message||String(e);render()}rtSub()}
 render();sb.auth.getSession().then(({data})=>start(data.session||null)).catch(()=>start(null));
