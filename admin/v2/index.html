@@ -1,0 +1,642 @@
+<!doctype html>
+<html lang="hy">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Arev Service · ադմին</title>
+<meta name="robots" content="noindex">
+<link rel="icon" href="../icons/icon-192.png">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+Armenian:wght@400;500;600;700;800&display=swap">
+<style>
+:root{--p:#138a63;--p2:#5fd6a6;--pt:#e3f5ec;--ink:#111a17;--t:#14211d;--s:#5d6f69;--bg1:#eef5f1;--bg2:#dfece6;--gr:#12885a;--rd:#d4372c;--am:#e8930c;--vi:#7a5af8;--bl:#2a7de1;--line:rgba(17,26,23,.08)}
+:root[data-firm="ae"]{--p:#1c6fd6;--p2:#f6bd2f;--pt:#e2eefc;--ink:#0f1d33;--t:#10203a;--s:#5a6a82;--bg1:#eef4fc;--bg2:#dde9f8}
+:root[data-firm="eb"]{--p:#1b2533;--p2:#f27a2a;--pt:#fde9da;--ink:#141b26;--t:#19212d;--s:#646c78;--bg1:#f7f2ec;--bg2:#efe4d8}
+*{box-sizing:border-box}
+html,body{margin:0}
+html{background:var(--bg2)}
+body{font-family:"Noto Sans Armenian",system-ui,-apple-system,"Segoe UI",sans-serif;color:var(--t);font-size:14px;line-height:1.38;overflow-x:hidden;min-height:100vh;
+ background:radial-gradient(900px 520px at 88% -8%,color-mix(in srgb,var(--p2) 26%,transparent),transparent 70%),radial-gradient(700px 480px at -6% 30%,color-mix(in srgb,var(--p) 13%,transparent),transparent 70%),linear-gradient(180deg,var(--bg1),var(--bg2));background-attachment:fixed}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+h1,h2,h3,p{margin:0}
+svg.i{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.app{display:flex;gap:20px;padding:20px;align-items:flex-start;max-width:1440px;margin:0 auto}
+.glass{background:rgba(255,255,255,.74);-webkit-backdrop-filter:blur(18px) saturate(1.3);backdrop-filter:blur(18px) saturate(1.3);border:1px solid rgba(255,255,255,.95);box-shadow:0 18px 40px -22px rgba(20,45,38,.28),0 2px 6px -2px rgba(20,45,38,.06)}
+.side{flex:none;width:232px;position:sticky;top:20px;height:calc(100vh - 40px);border-radius:28px;padding:16px 12px;display:flex;flex-direction:column;gap:4px}
+.brand{display:flex;align-items:center;gap:10px;padding:4px 8px 14px;font-weight:800;font-size:16px}
+.brand i{width:34px;height:34px;border-radius:12px;background:linear-gradient(140deg,var(--p),var(--p2));display:flex;align-items:center;justify-content:center;color:#fff}
+.nav{display:flex;align-items:center;gap:12px;min-height:50px;padding:0 12px;border-radius:16px;border:0;background:transparent;font-size:15px;font-weight:700;text-align:left;width:100%;color:var(--s);transition:background .2s,color .2s,transform .2s}
+.nav:hover{background:rgba(255,255,255,.7);color:var(--t)}
+.nav.on{background:var(--ink);color:#fff;box-shadow:0 10px 22px -10px rgba(0,0,0,.5)}
+.nav .l{flex:1;min-width:0}
+.bdg{min-width:22px;height:22px;border-radius:11px;background:var(--rd);color:#fff;font-size:12px;font-weight:800;display:inline-flex;align-items:center;justify-content:center;padding:0 6px}
+.nav.sm{min-height:40px;font-size:13px;font-weight:600}
+.role{margin-top:6px;padding:10px;border-radius:18px;background:rgba(255,255,255,.6);display:flex;flex-direction:column;gap:6px}
+.role small{font-size:11.5px;font-weight:700;color:var(--s)}
+main{flex:1;min-width:0;display:flex;flex-direction:column;gap:18px}
+.top{display:flex;flex-wrap:wrap;align-items:center;gap:12px}
+.top h1{font-size:28px;font-weight:800;letter-spacing:-.01em;line-height:1.1;flex:1 1 200px;min-width:0}
+.top small{display:block;font-size:12.5px;font-weight:600;color:var(--s);letter-spacing:0}
+.fsw{display:flex;gap:6px;padding:5px;border-radius:22px}
+.fsw button{min-height:36px;border-radius:18px;border:0;background:transparent;padding:0 12px;font-weight:700;font-size:13px;display:flex;align-items:center;gap:6px;color:var(--s);transition:all .25s}
+.fsw button.on{background:#fff;color:var(--t);box-shadow:0 4px 12px -4px rgba(0,0,0,.25)}
+.fsw img{height:22px;display:block}
+.ib{width:40px;height:40px;border-radius:20px;border:0;display:flex;align-items:center;justify-content:center}
+.back{min-height:40px;border-radius:20px;border:0;padding:0 14px 0 10px;display:flex;align-items:center;gap:4px;font-weight:700}
+.card{border-radius:26px;padding:18px}
+.h{font-size:16px;font-weight:800;display:flex;align-items:center;gap:8px;padding:0 4px}
+.h small{font-weight:600;color:var(--s);font-size:12.5px}
+.g4{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}
+.g3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+.g2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;align-items:start}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.sp{flex:1}
+.gr{color:var(--gr)}.rd{color:var(--rd)}.mu{color:var(--s)}.am{color:var(--am)}
+.ic{flex:none;width:42px;height:42px;border-radius:21px;display:flex;align-items:center;justify-content:center;background:color-mix(in srgb,var(--c,var(--p)) 14%,#fff);color:var(--c,var(--p))}
+.ic.sm{width:32px;height:32px}.ic.sm svg{width:16px;height:16px}
+/* hero */
+.hero{position:relative;border-radius:30px;padding:22px 24px;color:#fff;background:radial-gradient(420px 260px at 88% 115%,color-mix(in srgb,var(--p2) 70%,transparent),transparent 70%),radial-gradient(380px 240px at 6% -20%,color-mix(in srgb,var(--p) 80%,transparent),transparent 72%),var(--ink);box-shadow:0 26px 50px -24px rgba(0,0,0,.55);overflow:hidden;display:flex;flex-wrap:wrap;gap:18px 28px;align-items:flex-end}
+.hero .lb{font-size:13px;font-weight:600;opacity:.8}
+.hero .big{display:block;font-size:44px;font-weight:800;letter-spacing:-.02em;line-height:1.05;white-space:nowrap}
+.hero .parts{display:flex;gap:10px;flex-wrap:wrap}
+.hero .pt{border:0;border-radius:18px;padding:10px 14px;background:rgba(255,255,255,.1);color:#fff;text-align:left;min-width:0;transition:background .2s,transform .2s}
+.hero .pt:hover{background:rgba(255,255,255,.18);transform:translateY(-2px)}
+.hero .pt span{display:block;font-size:12px;opacity:.8;font-weight:600}
+.hero .pt b{font-size:17px;white-space:nowrap}
+.tag{position:absolute;top:0;right:0;background:var(--bg1);color:var(--t);font-size:11.5px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;padding:8px 16px 10px 18px;border-radius:0 0 0 20px}
+.glow{border:0;border-radius:24px;min-height:46px;padding:0 22px;font-weight:800;color:#0d1a14;background:linear-gradient(120deg,color-mix(in srgb,var(--p2) 85%,#fff),#fff);box-shadow:0 0 26px -4px var(--p2)}
+/* tiles */
+.kpi{border-radius:24px;padding:16px 18px;border:0;text-align:left;display:flex;flex-direction:column;gap:8px;min-width:0;position:relative;overflow:hidden;transition:transform .25s,box-shadow .25s}
+button.kpi:hover,button.ocard:hover,button.man:hover,.dec:hover{transform:translateY(-3px);box-shadow:0 24px 44px -22px rgba(20,45,38,.4),0 2px 6px -2px rgba(20,45,38,.08)}
+.kpi .t{display:flex;align-items:center;gap:10px;font-weight:700;font-size:13.5px;min-width:0}
+.kpi .v{font-size:25px;font-weight:800;letter-spacing:-.01em;white-space:nowrap}
+.kpi small{font-size:12px;color:var(--s);font-weight:500}
+.kpi.sel{outline:2.5px solid var(--p)}
+.kpi::after{content:"";position:absolute;left:-10%;right:-10%;bottom:-46px;height:80px;background:radial-gradient(60% 100% at 50% 100%,color-mix(in srgb,var(--c,var(--p)) 26%,transparent),transparent 70%);pointer-events:none}
+.pairh{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:2px 6px 0;font-weight:700;font-size:13px;color:var(--s)}
+.pairh b{font-size:20px;color:var(--t);white-space:nowrap}
+.pair{display:flex;flex-direction:column;gap:10px;padding:12px;border-radius:30px;background:rgba(255,255,255,.42);border:1px solid rgba(255,255,255,.8)}
+.bt{min-height:40px;padding:0 18px;border-radius:20px;border:0;background:var(--ink);color:#fff;font-size:13px;font-weight:700;display:inline-flex;align-items:center;gap:6px;transition:transform .15s,opacity .2s,box-shadow .2s;white-space:nowrap}
+.bt:hover{transform:translateY(-1px);box-shadow:0 8px 18px -8px rgba(0,0,0,.45)}
+.bt:active{transform:scale(.97)}
+.bt.o{background:rgba(255,255,255,.85);color:var(--t);box-shadow:inset 0 0 0 1.5px var(--line)}
+.bt.r{background:color-mix(in srgb,var(--rd) 10%,#fff);color:var(--rd)}
+.bt.g{background:var(--gr)}
+.bt.s{min-height:32px;padding:0 12px;font-size:12.5px}
+.bt:disabled{opacity:.35;cursor:default;transform:none;box-shadow:none}
+.dec{display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px;border-radius:24px;padding:14px 16px;transition:transform .25s,box-shadow .25s}
+.dec .tx{flex:1 1 220px;min-width:0}
+.dec .tx b{display:block;font-size:15px;font-weight:800}
+.dec .tx span{font-size:13px;color:var(--s)}
+.dec .amt{font-size:19px;font-weight:800;white-space:nowrap}
+.lk{border:0;background:none;padding:0;font-weight:700;color:var(--p);text-align:left;text-decoration:underline;text-decoration-color:color-mix(in srgb,var(--p) 35%,transparent);text-underline-offset:3px}
+:root[data-firm="eb"] .lk{color:#b4530f}
+.chip{display:inline-flex;align-items:center;gap:5px;min-height:24px;padding:0 10px;border-radius:12px;font-size:12px;font-weight:700;background:rgba(17,26,23,.06);white-space:nowrap}
+.chip.rd{background:color-mix(in srgb,var(--rd) 12%,#fff);color:var(--rd)}
+.chip.gr{background:color-mix(in srgb,var(--gr) 13%,#fff);color:var(--gr)}
+.chip.am{background:color-mix(in srgb,var(--am) 16%,#fff);color:#9a5d00}
+.chip.ae{background:#e2eefc;color:#1c5fb6}.chip.eb{background:#fde9da;color:#a64b0d}
+.sc{display:inline-flex;align-items:center;min-height:24px;padding:0 10px;border-radius:12px;font-size:12px;font-weight:700;color:#fff;white-space:nowrap}
+.dot{width:8px;height:8px;border-radius:4px;display:inline-block;flex:none}
+.man{border-radius:22px;padding:12px;display:flex;align-items:center;gap:10px;border:0;text-align:left;min-width:0;transition:transform .25s,box-shadow .25s}
+.av{flex:none;width:40px;height:40px;border-radius:20px;background:linear-gradient(140deg,color-mix(in srgb,var(--p) 22%,#fff),color-mix(in srgb,var(--p2) 30%,#fff));display:flex;align-items:center;justify-content:center;font-size:15px;font-weight:800;color:var(--t)}
+.man b{display:block;font-size:14px;font-weight:700}
+.man small{font-size:12px;color:var(--s);display:flex;align-items:center;gap:5px}
+.li{display:flex;gap:12px;align-items:center;padding:10px 0;border-top:1px solid var(--line);flex-wrap:wrap}
+.li:first-of-type{border-top:0}
+.li .a{flex:1 1 160px;min-width:0}
+.li b.v{white-space:nowrap}
+.kv{display:flex;justify-content:space-between;gap:12px;padding:8px 0;border-top:1px solid var(--line)}
+.kv:first-of-type{border-top:0}.kv b{white-space:nowrap}
+.note{font-size:12.5px;color:var(--s)}
+.seg{display:inline-flex;border-radius:22px;padding:4px;gap:2px}
+.seg button{border:0;background:transparent;min-height:36px;padding:0 14px;border-radius:18px;font-weight:700;font-size:13px;color:var(--s);transition:all .25s}
+.seg button.on{background:var(--ink);color:#fff}
+/* objects */
+.ocard{position:relative;border:0;text-align:left;border-radius:26px;padding:16px;display:flex;flex-direction:column;gap:12px;min-width:0;background:linear-gradient(155deg,color-mix(in srgb,var(--c) 26%,#fff),color-mix(in srgb,var(--c) 7%,#fff) 62%,#fff);box-shadow:0 18px 40px -24px color-mix(in srgb,var(--c) 70%,#000),inset 0 0 0 1px rgba(255,255,255,.8);transition:transform .25s,box-shadow .25s}
+.ocard .hd{display:flex;gap:12px;align-items:center}
+.ocard .nm{font-size:16.5px;font-weight:800;line-height:1.2}
+.ring{flex:none;position:relative;width:56px;height:56px}
+.ring svg{width:56px;height:56px;transform:rotate(-90deg)}
+.ring circle{fill:none;stroke-width:6;stroke-linecap:round}
+.ring .bg{stroke:rgba(17,26,23,.09)}
+.ring .fg{stroke:var(--c);stroke-dasharray:calc(var(--v)*138.2) 138.2}
+.ring b{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:14px;font-weight:800}
+.trk{display:flex;align-items:center}
+.trk i{flex:none;width:14px;height:14px;border-radius:7px;background:#fff;box-shadow:inset 0 0 0 2px rgba(17,26,23,.16)}
+.trk i.d{background:var(--c);box-shadow:none}
+.trk i.cur{width:20px;height:20px;border-radius:10px;background:#fff;box-shadow:inset 0 0 0 5px var(--c),0 0 0 4px color-mix(in srgb,var(--c) 22%,transparent)}
+.trk u{flex:1;height:0;border-top:2px dotted rgba(17,26,23,.22);text-decoration:none}
+.trk u.d{border-top:2px solid var(--c)}
+.lane{display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px;padding:12px 14px;border-radius:22px}
+.lane .hd{flex:0 0 250px;display:flex;align-items:center;gap:10px;min-width:0}
+.num{flex:none;width:32px;height:32px;border-radius:16px;color:#fff;display:flex;align-items:center;justify-content:center;font-size:14px;font-weight:800}
+.lane .cs{flex:1 1 360px;display:flex;flex-wrap:wrap;gap:8px}
+.oc{border:0;border-radius:14px;padding:8px 12px;text-align:left;background:color-mix(in srgb,var(--c) 14%,#fff)}
+.oc b{display:block;font-size:13.5px}.oc small{font-size:12px;color:var(--s)}
+.ph{aspect-ratio:1;border-radius:16px;display:flex;align-items:flex-end;padding:8px;font-size:11.5px;font-weight:700;color:#fff;background:linear-gradient(150deg,color-mix(in srgb,var(--c) 70%,#fff),var(--c))}
+/* dark sheet */
+.sheet{border-radius:26px;background:var(--ink);color:#fff;padding:18px;box-shadow:0 26px 50px -24px rgba(0,0,0,.6)}
+.sheet .li{border-color:rgba(255,255,255,.12)}
+.sheet .mu,.sheet .note{color:rgba(255,255,255,.65)}
+.sheet .lk{color:#fff}
+.sheet .kv{border-color:rgba(255,255,255,.12)}
+.map svg{width:100%;display:block;border-radius:22px;background:#e9eeec}
+.map text{font-family:inherit;font-weight:700;paint-order:stroke;stroke:#fff;stroke-width:4px;stroke-linejoin:round}
+.map [data-go]{cursor:pointer}
+.map image{filter:saturate(.25) brightness(1.04)}
+input[type=text],input[type=number],select,textarea{min-height:40px;border-radius:14px;border:1.5px solid rgba(17,26,23,.14);padding:0 12px;background:rgba(255,255,255,.9);max-width:100%;transition:border-color .2s,box-shadow .2s}
+textarea{padding:10px 12px;min-height:70px;width:100%}
+input:focus,select:focus,textarea:focus{outline:0;border-color:var(--p);box-shadow:0 0 0 4px color-mix(in srgb,var(--p) 16%,transparent)}
+.f{display:flex;flex-direction:column;gap:4px;font-size:12.5px;font-weight:700;color:var(--s);min-width:0}
+.f input,.f select{width:100%;font-weight:500;color:var(--t)}
+label.ck{display:flex;align-items:center;gap:10px;min-height:42px;font-weight:600}
+label.ck input{width:20px;height:20px;accent-color:var(--gr)}
+table{border-collapse:collapse;width:100%}
+th{font-size:12px;font-weight:700;color:var(--s);text-align:left;padding:6px 8px}
+td{padding:8px;border-top:1px solid var(--line);vertical-align:middle}
+td.n,th.n{text-align:right;white-space:nowrap}
+.tw{overflow:hidden}
+.bars{display:flex;align-items:flex-end;gap:5px;height:56px}
+.bars i{flex:1;border-radius:6px 6px 3px 3px;background:color-mix(in srgb,var(--p) 26%,#fff);min-height:5px}
+.bars i.on{background:var(--p)}
+.toast{position:fixed;left:50%;bottom:100px;transform:translateX(-50%);background:var(--ink);color:#fff;border-radius:20px;padding:12px 20px;font-weight:700;box-shadow:0 18px 40px -14px rgba(0,0,0,.5);z-index:9;max-width:90vw;animation:up .35s both}
+.tabs{display:none}
+.proto{font-size:11.5px;color:var(--s);text-align:center;padding:6px 4px 0}
+@keyframes up{from{opacity:0;transform:translate(-50%,14px)}}
+@keyframes rise{from{opacity:0;transform:translateY(16px) scale(.985)}}
+@keyframes draw{from{stroke-dasharray:0 138.2}}
+@keyframes grow{from{transform:scaleY(.1)}}
+@keyframes pulse{50%{box-shadow:inset 0 0 0 5px var(--c),0 0 0 8px color-mix(in srgb,var(--c) 10%,transparent)}}
+.trk i.cur{animation:pulse 2.2s infinite}
+.anim main>*{animation:rise .5s cubic-bezier(.2,.8,.2,1) both}
+.anim main>*:nth-child(2){animation-delay:.05s}.anim main>*:nth-child(3){animation-delay:.1s}.anim main>*:nth-child(4){animation-delay:.15s}.anim main>*:nth-child(5){animation-delay:.2s}.anim main>*:nth-child(6){animation-delay:.25s}.anim main>*:nth-child(n+7){animation-delay:.3s}
+.anim .stg>*{animation:rise .5s cubic-bezier(.2,.8,.2,1) both}
+.anim .stg>*:nth-child(2){animation-delay:.04s}.anim .stg>*:nth-child(3){animation-delay:.08s}.anim .stg>*:nth-child(4){animation-delay:.12s}.anim .stg>*:nth-child(5){animation-delay:.16s}.anim .stg>*:nth-child(6){animation-delay:.2s}.anim .stg>*:nth-child(7){animation-delay:.24s}.anim .stg>*:nth-child(8){animation-delay:.28s}.anim .stg>*:nth-child(n+9){animation-delay:.32s}
+.anim .ring .fg{animation:draw .9s .15s cubic-bezier(.2,.8,.2,1) both}
+.anim .bars i{transform-origin:bottom;animation:grow .6s .2s cubic-bezier(.2,.8,.2,1) both}
+.vt{view-transition-name:vtc}
+::view-transition-group(vtc){animation-duration:.45s;animation-timing-function:cubic-bezier(.2,.8,.2,1)}
+::view-transition-old(root),::view-transition-new(root){animation-duration:.25s}
+@media (prefers-reduced-motion:reduce){*,::view-transition-group(*),::view-transition-old(*),::view-transition-new(*){animation:none!important;transition:none!important}}
+@media (max-width:900px){
+ .app{padding:14px 14px 110px;gap:12px}
+ .side{display:none}
+ .g4{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+ .g3,.g2{grid-template-columns:minmax(0,1fr)}
+ .g2.keep{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+ .lane .hd{flex:1 1 100%}
+ .top h1{font-size:24px}
+ .hero{padding:20px 18px}.hero .big{font-size:34px}
+ .kpi{padding:14px}.kpi .v{font-size:19px}.pairh b{font-size:17px}
+ .tabs{display:flex;position:fixed;left:14px;right:14px;bottom:14px;background:var(--ink);border-radius:30px;padding:8px;gap:2px;box-shadow:0 20px 40px -12px rgba(0,0,0,.55);z-index:8;align-items:center}
+ .tabs button{flex:1;border:0;background:transparent;color:rgba(255,255,255,.6);border-radius:20px;padding:7px 0;display:flex;flex-direction:column;align-items:center;gap:2px;font-size:11px;font-weight:700;position:relative;min-width:0}
+ .tabs button.on{color:#fff}
+ .tabs button.plus{flex:none;width:50px;height:50px;border-radius:25px;background:#fff;color:var(--ink);box-shadow:0 0 0 3px var(--p2);margin:0 4px}
+ .tabs .bdg{position:absolute;top:0;right:14%;min-width:17px;height:17px;font-size:10.5px}
+ td,th{padding:7px 4px;font-size:12.5px}
+ .hidem{display:none}
+}
+/* ---- цвета как в первом прототипе (форма, шрифт и анимации — новые) ---- */
+:root{--p:#123a33;--p2:#e9a11b;--pt:#e3efe7;--ink:#123a33;--t:#10302a;--s:#3d5550;--bg1:#dde8e1;--bg2:#dde8e1;--soft:#eaf1ed;--gr:#22703f;--rd:#b3261e;--am:#c97d00;--bl:#1f6fb5;--vi:#6b4fd8}
+:root[data-firm="ae"]{--p:#15508a;--p2:#f2b705;--pt:#dbe9f6;--ink:#15508a;--t:#0f2f4f;--s:#3f5870;--bg1:#dfeaf5;--bg2:#dfeaf5;--soft:#ecf3fa}
+:root[data-firm="eb"]{--p:#1d2733;--p2:#e9741b;--pt:#fbe5d3;--ink:#1d2733;--t:#1d2733;--s:#55606c;--bg1:#f3e9df;--bg2:#f3e9df;--soft:#f8f1ea}
+html,body{background:var(--bg1)}
+.glass{background:#fff;-webkit-backdrop-filter:none;backdrop-filter:none;border:0;box-shadow:0 2px 10px rgba(0,0,0,.05)}
+.hero{background:var(--p);box-shadow:0 14px 28px rgba(0,0,0,.2)}
+.tag{background:var(--p2);color:#1b1b1b}
+.glow{background:var(--p2);color:#1b1b1b;box-shadow:none}
+.brand i{background:var(--p)}
+.nav:hover{background:var(--soft)}
+.fsw button.on{background:var(--soft);box-shadow:inset 0 0 0 2px var(--p2)}
+.kpi::after{display:none}
+.pair{border:0;background:var(--soft)}
+.pair.in{background:#e3efe7}.pair.out{background:#f6e6e4}
+.pair .kpi{border-top:5px solid var(--c)}
+.pair .kpi .v{color:var(--c)}
+.pair.in .pairh,.pair.in .pairh b{color:var(--gr)}.pair.out .pairh,.pair.out .pairh b{color:var(--rd)}
+.ocard{background:#fff;border-left:8px solid var(--c);box-shadow:0 2px 10px rgba(0,0,0,.05)}
+.av{background:var(--soft)}
+.oc{background:var(--soft);border-left:5px solid var(--c)}
+:root[data-firm="eb"] .lk{color:var(--p)}
+.chip{background:var(--soft)}
+.chip.ae{background:#dbe9f6;color:#15508a}.chip.eb{background:#fbe5d3;color:#9a4a0c}
+.seg button.on{background:var(--p)}
+.bars i{background:color-mix(in srgb,var(--p) 22%,#fff)}
+button.kpi:hover,button.ocard:hover,button.man:hover,.dec:hover{box-shadow:0 14px 26px -14px rgba(0,0,0,.28)}
+.tabs button.plus{background:var(--p2);color:#1b1b1b;box-shadow:0 0 0 3px #fff}
+.sheet select,.sheet input[type=text],.sheet input[type=number]{color:#10302a;background:#fff}
+.sheet .bt.o{background:#fff;color:#10302a}
+.sheet label.ck{color:#fff}
+/* ---- объёмный «3D» стиль панелей и кнопок (цвета прежние) ---- */
+html{background:var(--bg1)}
+body{background:radial-gradient(1100px 620px at 28% -12%,rgba(255,255,255,.75),transparent 62%),var(--bg1);background-attachment:fixed}
+.glass{background:linear-gradient(180deg,#ffffff,#f4f7f5);border:1px solid rgba(255,255,255,.95);box-shadow:inset 0 1px 0 #fff,inset 0 -3px 0 rgba(16,48,42,.06),0 18px 28px -16px rgba(16,48,42,.34),0 5px 8px -5px rgba(16,48,42,.16)}
+button.kpi:hover,button.man:hover,.dec:hover{transform:translateY(-4px);box-shadow:inset 0 1px 0 #fff,inset 0 -3px 0 rgba(16,48,42,.06),0 28px 36px -18px rgba(16,48,42,.42),0 6px 10px -6px rgba(16,48,42,.18)}
+button.kpi:active,button.man:active{transform:translateY(1px);box-shadow:inset 0 2px 5px rgba(16,48,42,.16)}
+.bt{box-shadow:inset 0 1px 0 rgba(255,255,255,.28),inset 0 -3px 0 rgba(0,0,0,.3),0 10px 16px -8px rgba(0,0,0,.45)}
+.bt:hover{transform:translateY(-2px);box-shadow:inset 0 1px 0 rgba(255,255,255,.28),inset 0 -3px 0 rgba(0,0,0,.3),0 16px 22px -10px rgba(0,0,0,.5)}
+.bt:active{transform:translateY(2px);box-shadow:inset 0 3px 6px rgba(0,0,0,.4)}
+.bt.o,.sheet .bt.o{background:linear-gradient(180deg,#fff,#eef2f0);box-shadow:inset 0 1px 0 #fff,inset 0 -3px 0 rgba(16,48,42,.1),0 8px 14px -8px rgba(16,48,42,.35)}
+.bt.o:active{box-shadow:inset 0 3px 6px rgba(16,48,42,.2)}
+.bt.r{box-shadow:inset 0 1px 0 #fff,inset 0 -3px 0 color-mix(in srgb,var(--rd) 22%,transparent),0 8px 14px -8px color-mix(in srgb,var(--rd) 50%,transparent)}
+.bt:disabled{box-shadow:none;transform:none}
+.glow{box-shadow:inset 0 1px 0 rgba(255,255,255,.5),inset 0 -4px 0 rgba(0,0,0,.2),0 12px 18px -8px rgba(0,0,0,.45);transition:transform .15s,box-shadow .2s}
+.glow:hover{transform:translateY(-2px)}.glow:active{transform:translateY(2px);box-shadow:inset 0 3px 6px rgba(0,0,0,.3)}
+.nav.on{background:linear-gradient(180deg,color-mix(in srgb,var(--p) 86%,#fff),var(--p));box-shadow:inset 0 1px 0 rgba(255,255,255,.22),inset 0 -3px 0 rgba(0,0,0,.28),0 12px 18px -10px rgba(0,0,0,.5)}
+.hero,.sheet{background:linear-gradient(180deg,color-mix(in srgb,var(--p) 88%,#fff),var(--p) 55%);box-shadow:inset 0 1px 0 rgba(255,255,255,.2),inset 0 -5px 0 rgba(0,0,0,.25),0 26px 36px -18px rgba(0,0,0,.55)}
+.hero .pt{box-shadow:inset 0 1px 0 rgba(255,255,255,.16),inset 0 -2px 0 rgba(0,0,0,.2)}
+.seg,.fsw{background:color-mix(in srgb,var(--bg1) 70%,#c9d4cf);border:0;box-shadow:inset 0 2px 5px rgba(16,48,42,.18),inset 0 -1px 0 rgba(255,255,255,.8)}
+.seg button.on{background:linear-gradient(180deg,color-mix(in srgb,var(--p) 86%,#fff),var(--p));box-shadow:inset 0 1px 0 rgba(255,255,255,.22),inset 0 -2px 0 rgba(0,0,0,.28),0 6px 10px -5px rgba(0,0,0,.45)}
+.fsw button.on{background:linear-gradient(180deg,#fff,#f1f4f2);box-shadow:inset 0 1px 0 #fff,inset 0 -2px 0 rgba(16,48,42,.1),0 6px 10px -5px rgba(16,48,42,.35),0 0 0 2px var(--p2)}
+.pair{box-shadow:inset 0 2px 6px rgba(16,48,42,.12),inset 0 -1px 0 rgba(255,255,255,.7)}
+.pair .kpi{border-top:0;box-shadow:inset 0 5px 0 var(--c),inset 0 -3px 0 rgba(16,48,42,.06),0 14px 20px -14px rgba(16,48,42,.4)}
+.ic{box-shadow:inset 0 1px 0 rgba(255,255,255,.9),inset 0 -2px 0 rgba(0,0,0,.07),0 4px 6px -3px rgba(16,48,42,.25)}
+.av{box-shadow:inset 0 1px 0 #fff,inset 0 -2px 0 rgba(0,0,0,.07),0 4px 6px -3px rgba(16,48,42,.25)}
+.bdg{box-shadow:inset 0 -2px 0 rgba(0,0,0,.25),0 3px 5px -2px rgba(0,0,0,.35)}
+.num{box-shadow:inset 0 1px 0 rgba(255,255,255,.3),inset 0 -2px 0 rgba(0,0,0,.2)}
+input[type=text],input[type=number],select,textarea{background:#f2f5f4;border-color:transparent;box-shadow:inset 0 2px 4px rgba(16,48,42,.14),inset 0 -1px 0 #fff}
+.sheet select,.sheet input[type=text],.sheet input[type=number]{background:#f2f5f4}
+.ocard{box-shadow:inset 0 1px 0 rgba(255,255,255,.45),inset 0 -5px 0 rgba(0,0,0,.12),0 20px 28px -16px color-mix(in srgb,var(--c) 80%,#000)}
+button.ocard:hover{box-shadow:inset 0 1px 0 rgba(255,255,255,.45),inset 0 -5px 0 rgba(0,0,0,.12),0 30px 38px -18px color-mix(in srgb,var(--c) 85%,#000)}
+button.ocard:active{transform:translateY(2px)}
+.oc{box-shadow:inset 0 -2px 0 rgba(16,48,42,.08),0 5px 8px -5px rgba(16,48,42,.3)}
+.bars i{box-shadow:inset 0 -3px 0 rgba(0,0,0,.12)}
+.tabs{box-shadow:inset 0 1px 0 rgba(255,255,255,.2),inset 0 -4px 0 rgba(0,0,0,.3),0 22px 34px -12px rgba(0,0,0,.6)}
+.toast{box-shadow:inset 0 1px 0 rgba(255,255,255,.2),inset 0 -3px 0 rgba(0,0,0,.3),0 18px 30px -12px rgba(0,0,0,.55)}
+.ph{box-shadow:inset 0 -4px 0 rgba(0,0,0,.15),0 8px 12px -8px rgba(0,0,0,.4)}
+/* ---- карточки работников: вырез с круглой кнопкой ---- */
+.man.wc{position:relative;flex-direction:column;align-items:stretch;gap:12px;padding:16px;border-radius:26px}
+.wc .nt{position:absolute;top:-1px;right:-1px;width:64px;height:64px;background:var(--bg1);border-radius:0 0 0 28px;pointer-events:none}
+.wc .nt::before,.wc .nt::after{content:"";position:absolute;width:24px;height:24px;background:radial-gradient(circle at 0 100%,transparent 23.5px,var(--bg1) 24px)}
+.wc .nt::before{left:-24px;top:0}.wc .nt::after{right:0;bottom:-24px}
+.wc .go{position:absolute;top:0;right:0;width:50px;height:50px;border-radius:25px;display:flex;align-items:center;justify-content:center;background:linear-gradient(180deg,#fff,#eef2f0);color:var(--t);box-shadow:inset 0 1px 0 #fff,inset 0 -3px 0 rgba(16,48,42,.1),0 8px 14px -8px rgba(16,48,42,.4);transition:transform .25s,background .25s,color .25s}
+.wc:hover .go{background:var(--p);color:#fff;transform:rotate(45deg)}
+.wc .av{width:52px;height:52px;border-radius:26px;font-size:20px}
+.wc .wn{font-size:20px;font-weight:800;line-height:1.15;padding-right:8px}
+.wc .wr{font-size:12.5px;color:var(--s);min-height:2.6em;display:block}
+.wc .bot{display:flex;justify-content:space-between;align-items:flex-end;gap:10px;flex-wrap:wrap}
+.wc .lb{display:block;font-size:11.5px;font-weight:600;color:var(--s);padding-bottom:4px}
+.dots{display:inline-flex;gap:4px;align-items:center;min-height:24px;padding:0 9px;border-radius:12px;background:var(--soft)}
+.dots i{width:9px;height:9px;border-radius:5px;background:#cfd8d4}
+@media (max-width:900px){.wc .wn{font-size:17px}.wc .nt{width:56px;height:56px}.wc .go{width:44px;height:44px}.wc .av{width:44px;height:44px;font-size:17px}}
+/* ---- шкалы процентов: светящаяся дуга, точка на конце, выпуклый диск ---- */
+.ring{display:inline-block;vertical-align:middle;width:var(--sz,66px);height:var(--sz,66px);--rc:var(--c)}
+.ring svg{display:block}
+.ring svg{width:100%;height:100%;transform:rotate(-90deg);overflow:visible}
+.ring circle{stroke-linecap:round}
+.ring .tk{fill:none;stroke:rgba(16,48,42,.22);stroke-width:2;stroke-dasharray:.6 5.55;stroke-linecap:butt}
+.ring .bg{fill:none;stroke:rgba(16,48,42,.08);stroke-width:2}
+.ring .gl{fill:none;stroke:var(--rc);stroke-width:10;opacity:.38;filter:blur(3.5px);stroke-dasharray:calc(var(--v)*150.8) 150.8}
+.ring .fg{fill:none;stroke:var(--rc);stroke-width:3.2;stroke-dasharray:calc(var(--v)*150.8) 150.8}
+.ring .dt{fill:#fff;stroke:var(--rc);stroke-width:2.6;transform-origin:34px 34px;transform:rotate(calc(var(--v)*360deg))}
+.ring b{inset:19%;border-radius:50%;background:linear-gradient(180deg,#fff,#eef2f0);color:#14211d;font-size:calc(var(--sz,66px)*.2);box-shadow:inset 0 1px 0 #fff,inset 0 -2px 0 rgba(16,48,42,.08),0 6px 10px -4px rgba(16,48,42,.4)}
+@keyframes draw2{from{stroke-dasharray:0 150.8}}
+@keyframes spin2{from{transform:rotate(0deg)}}
+.anim .ring .fg,.anim .ring .gl{animation:draw2 1s .15s cubic-bezier(.2,.8,.2,1) both}
+.anim .ring .dt{animation:spin2 1s .15s cubic-bezier(.2,.8,.2,1) both}
+/* ---- карточки объектов в стиле карточек работников ---- */
+.ocard{position:relative;overflow:hidden;border-left:0;border:1px solid rgba(255,255,255,.95);border-radius:26px;color:var(--t);background:linear-gradient(180deg,#ffffff,#f4f7f5);box-shadow:inset 0 1px 0 #fff,inset 0 -3px 0 rgba(16,48,42,.06),0 18px 28px -16px rgba(16,48,42,.34),0 5px 8px -5px rgba(16,48,42,.16)}
+.ocard::after{content:"";position:absolute;left:-10%;right:-10%;bottom:-50px;height:90px;background:radial-gradient(60% 100% at 50% 100%,color-mix(in srgb,var(--c) 34%,transparent),transparent 70%);pointer-events:none}
+.ocard>*{position:relative;z-index:1}
+.ocard>.nt,.ocard>.go{position:absolute}
+button.ocard:hover{transform:translateY(-4px);box-shadow:inset 0 1px 0 #fff,inset 0 -3px 0 rgba(16,48,42,.06),0 28px 36px -18px rgba(16,48,42,.42),0 6px 10px -6px rgba(16,48,42,.18)}
+button.ocard:active{transform:translateY(1px)}
+.ocard.wc .hd{padding-right:56px}
+.ocard .nm{font-size:18px}
+@media (max-width:900px){.ocard.wc .hd{padding-right:48px}}
+/* ---- переключатель фирм: логотипы на белых плашках ---- */
+.fsw{padding:6px;gap:6px;border-radius:26px}
+.fsw button{min-height:40px;border-radius:20px;padding:0 14px;background:#fff;color:var(--t);opacity:1;box-shadow:inset 0 0 0 1px rgba(16,48,42,.08)}
+.fsw button img{height:24px;border-radius:4px}
+.fsw button:not(.on){filter:saturate(.75);opacity:.82}
+.fsw button:not(.on):hover{opacity:1;filter:none}
+.fsw button.on{background:#fff;box-shadow:inset 0 1px 0 #fff,inset 0 -2px 0 rgba(16,48,42,.1),0 6px 10px -5px rgba(16,48,42,.35),0 0 0 2.5px var(--p2)}
+/* ---- окошки с суммами в «Գումար»: как карточки работников, без выреза ---- */
+.pair{padding:14px;border-radius:32px}
+.pair .kpi{border-top:0;border-radius:26px;padding:16px;gap:10px;box-shadow:inset 0 1px 0 #fff,inset 0 -3px 0 rgba(16,48,42,.06),0 18px 28px -16px rgba(16,48,42,.34),0 5px 8px -5px rgba(16,48,42,.16)}
+.pair .kpi.sel{outline:0;box-shadow:inset 0 1px 0 #fff,inset 0 -3px 0 rgba(16,48,42,.06),0 18px 28px -16px rgba(16,48,42,.34),0 0 0 2.5px var(--c)}
+.pair .kpi .t{flex-direction:column;align-items:flex-start;gap:12px;font-size:14px;font-weight:700;color:var(--s)}
+.pair .kpi .ic.sm{width:52px;height:52px;border-radius:50%}
+.pair .kpi .ic.sm svg{width:22px;height:22px}
+.pair .kpi .v{font-size:26px}
+.pair .kpi::after{display:block;content:"";position:absolute;left:-10%;right:-10%;bottom:-50px;height:90px;background:radial-gradient(60% 100% at 50% 100%,color-mix(in srgb,var(--c) 30%,transparent),transparent 70%);pointer-events:none}
+.pairh{padding:6px 10px 2px}
+.pairh b{font-size:22px}
+@media (max-width:900px){.pair{padding:10px}.pair .kpi{padding:14px}.pair .kpi .ic.sm{width:42px;height:42px;border-radius:50%}.pair .kpi .v{font-size:19px}.pairh b{font-size:18px}}
+/* ---- маршрут в стиле «трекинга» ---- */
+.trkl{display:grid;grid-template-columns:300px minmax(0,1fr);gap:14px;align-items:start}
+.tlist{display:flex;flex-direction:column;gap:10px}
+.tcard{border-radius:22px;padding:14px;text-align:left;border:0;display:flex;flex-direction:column;gap:10px;width:100%;transition:transform .25s,box-shadow .25s}
+.tcard:hover{transform:translateY(-2px)}
+.tcard.on{box-shadow:inset 0 1px 0 #fff,inset 0 -3px 0 rgba(16,48,42,.06),0 16px 24px -14px rgba(16,48,42,.4),0 0 0 2.5px var(--p)}
+.tline{display:flex;align-items:center;color:var(--p)}
+.tline i{flex:none;width:10px;height:10px;border-radius:5px;background:var(--p)}
+.tline i.e{background:#fff;box-shadow:inset 0 0 0 2.5px var(--s)}
+.tline u{flex:1;border-top:2.5px solid var(--p)}
+.tline u.r{border-top:2.5px dotted rgba(16,48,42,.3)}
+.tline svg{margin:0 2px}
+.tft{display:flex;justify-content:space-between;gap:10px;font-size:12px;color:var(--s)}
+.tft b{display:block;color:var(--t);font-size:12.5px}
+.mapw{position:relative;border-radius:26px;padding:10px}
+.ovl{position:absolute;top:22px;right:22px;width:252px;display:flex;flex-direction:column;gap:10px}
+.pn{background:#fff;border-radius:18px;padding:12px 14px;box-shadow:0 12px 22px -10px rgba(16,48,42,.4),0 0 0 1px rgba(16,48,42,.05)}
+.tlv{position:relative;display:flex;flex-direction:column;gap:12px;padding-top:4px}
+.tlv .r{display:flex;gap:10px;position:relative}
+.tlv .r>i{flex:none;width:10px;height:10px;border-radius:5px;margin-top:4px;background:var(--p);position:relative;z-index:1}
+.tlv .r.l>i{background:#e8452c}
+.tlv .r:not(:last-child)::before{content:"";position:absolute;left:4px;top:14px;bottom:-16px;border-left:2px solid rgba(16,48,42,.16)}
+.tlv b{display:block;font-size:13px}.tlv small{font-size:12px;color:var(--s)}
+.kms{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;text-align:center}
+.kms div{border-radius:12px;background:var(--soft);padding:7px 4px;font-size:11.5px;color:var(--s)}
+.kms div b{display:block;font-size:14px;color:var(--t)}
+.kms div.m{background:var(--p);color:rgba(255,255,255,.8)}.kms div.m b{color:#fff}
+button.kpi.on{box-shadow:inset 0 1px 0 #fff,inset 0 -3px 0 rgba(16,48,42,.06),0 16px 24px -14px rgba(16,48,42,.4),0 0 0 2.5px var(--c)}
+@media (max-width:900px){.trkl{grid-template-columns:minmax(0,1fr)}.tlist{flex-direction:row;overflow-x:auto;padding:4px 2px 10px;margin:0 -2px;scroll-snap-type:x mandatory}.tcard{flex:0 0 78%;scroll-snap-align:start}.ovl{position:static;width:auto;margin-top:10px}}
+.pop{animation:rise .4s cubic-bezier(.2,.8,.2,1) both;scroll-margin:90px 0 110px}
+.pair .kpi.sel .t::after{content:"";margin-left:auto}
+/* ---- фирмы: более отчётливая смена темы ---- */
+:root[data-firm="ae"] body::before,:root[data-firm="eb"] body::before{content:"";position:fixed;top:0;left:0;right:0;height:6px;background:var(--p2);z-index:30}
+:root[data-firm="ae"]{--p:#0f55a8;--ink:#0f55a8;--p2:#f6b800;--bg1:#d9e8f8;--bg2:#d9e8f8;--soft:#e9f2fc;--pt:#d5e6f9}
+:root[data-firm="ae"] body{background:radial-gradient(1100px 620px at 82% -12%,rgba(246,184,0,.3),transparent 60%),radial-gradient(900px 600px at 0% 0%,rgba(15,85,168,.16),transparent 60%),var(--bg1);background-attachment:fixed}
+:root[data-firm="eb"]{--p:#17191e;--ink:#17191e;--p2:#f26a1b;--pt:#fde0c9;--t:#1b1d22;--s:#6b5f56;--bg1:#f9dcc4;--bg2:#f9dcc4;--soft:#fdeee0}
+:root[data-firm="eb"] body{background:radial-gradient(1100px 620px at 82% -12%,rgba(242,106,27,.38),transparent 60%),radial-gradient(900px 600px at 0% 0%,rgba(23,25,30,.14),transparent 60%),var(--bg1);background-attachment:fixed}
+:root[data-firm="eb"] .nav.on,:root[data-firm="eb"] .seg button.on{background:linear-gradient(180deg,#ff8d42,#f26a1b);color:#1b1206;box-shadow:inset 0 1px 0 rgba(255,255,255,.4),inset 0 -3px 0 rgba(0,0,0,.22),0 12px 18px -10px rgba(242,106,27,.7)}
+:root[data-firm="eb"] .brand i{background:linear-gradient(180deg,#ff8d42,#f26a1b);color:#1b1206}
+:root[data-firm="eb"] .lk{color:#b4470a;text-decoration-color:rgba(180,71,10,.4)}
+:root[data-firm="eb"] .hero,:root[data-firm="eb"] .sheet{background:linear-gradient(180deg,#2b2e36,#17191e 55%);box-shadow:inset 0 1px 0 rgba(255,255,255,.14),inset 0 -6px 0 #f26a1b,0 26px 36px -18px rgba(0,0,0,.6)}
+:root[data-firm="eb"] .wc:hover .go{background:#f26a1b;color:#1b1206}
+:root[data-firm="eb"] .ic:not([style*="--c:var(--gr)"]):not([style*="--c:var(--rd)"]):not([style*="--c:hsl"]){--c:#d4570f}
+:root[data-firm="eb"] .tabs{box-shadow:inset 0 1px 0 rgba(255,255,255,.14),inset 0 -5px 0 #f26a1b,0 22px 34px -12px rgba(0,0,0,.6)}
+:root[data-firm="ae"] .hero,:root[data-firm="ae"] .sheet{box-shadow:inset 0 1px 0 rgba(255,255,255,.2),inset 0 -6px 0 #f6b800,0 26px 36px -18px rgba(0,0,0,.5)}
+:root[data-firm="ae"] .brand i{background:linear-gradient(180deg,#ffd034,#f6b800);color:#0b2f5c}
+.side{transition:background .4s}body{transition:background-color .4s}
+.oc small b{display:inline}
+.sheet .f input{color:#10302a}
+.pair .kpi .row .v{font-size:19px}
+@media (max-width:900px){.pair .kpi .row .v{font-size:15px}.pair .kpi .row{gap:0 4px;flex-wrap:wrap!important}.pair .kpi{min-width:0}.pair .kpi .t span{min-width:0;overflow-wrap:anywhere}}
+.bt.who{min-height:42px;background:var(--p2);color:#1b1b1b}
+.seg{flex-wrap:wrap}
+@media (max-width:900px){.bt.who{padding:0;width:42px;justify-content:center}.bt.who span{display:none}}
+</style>
+</head>
+<body>
+<div id="root"></div>
+<script src="../config.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script>
+const DAY=864e5, now=Date.now();
+const fm=n=>Math.round(n).toLocaleString('ru-RU').replace(/ | /g,' ')+' ֏';
+const sg=n=>(n<0?'− ':'+ ')+fm(Math.abs(n));
+const esc=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const hm=t=>new Date(t).toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'});
+const dm=t=>new Date(t).toLocaleDateString('ru-RU',{day:'2-digit',month:'2-digit'});
+const IP={home:'<path d="M4 11l8-7 8 7v8a1 1 0 0 1-1 1h-4v-6h-6v6H5a1 1 0 0 1-1-1z"/>',wallet:'<rect x="3" y="6" width="18" height="13" rx="3"/><path d="M3 10h18M16 14.5h2"/>',sun:'<rect x="3" y="11" width="18" height="9" rx="1.5"/><path d="M9 11v9M15 11v9M3 15.5h18M12 3v2M7 5l1 1.5M17 5l-1 1.5"/>',users:'<circle cx="9" cy="8" r="3.2"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.700 6 6M16 5.200a3.200 3.200 0 0 1 0 5.600M18 14.500c1.800.9 3 2.900 3 5.500"/>',cash:'<rect x="3" y="6" width="18" height="12" rx="2.500"/><circle cx="12" cy="12" r="2.600"/><path d="M6.500 9.500v.01M17.500 14.500v.01"/>',bank:'<path d="M3 10l9-6 9 6M5 10v8M10 10v8M14 10v8M19 10v8M3 20h18"/>',clock:'<circle cx="12" cy="12" r="8.500"/><path d="M12 7.500V12l3 2"/>',ne:'<path d="M8 16L16 8M9.500 8H16v6.500"/>',check:'<path d="M5 12.500l4.500 4.500L19 7.500"/>',x:'<path d="M6 6l12 12M18 6L6 18"/>',chev:'<path d="M9 6l6 6-6 6"/>',left:'<path d="M15 6l-6 6 6 6"/>',plus:'<path d="M12 5v14M5 12h14"/>',map:'<path d="M12 21s7-6.200 7-11.500A7 7 0 0 0 5 9.500C5 14.800 12 21 12 21z"/><circle cx="12" cy="9.500" r="2.500"/>',fuel:'<path d="M5 20V6a2 2 0 0 1 2-2h5a2 2 0 0 1 2 2v14M4 20h11M7.500 8h4M14 11h2a2 2 0 0 1 2 2v3a1.500 1.500 0 0 0 3 0V9l-2.500-2.500"/>',cam:'<path d="M4 8h3l1.500-2h7L17 8h3a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13" r="3.500"/>',task:'<rect x="5" y="4" width="14" height="17" rx="2.500"/><path d="M9 4.500h6M8.500 11l2 2 4-4M8.500 17h7"/>',mic:'<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.500 11a6.500 6.500 0 0 0 13 0M12 17.500V21"/>',doc:'<path d="M7 3h7l4 4v13a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1z"/><path d="M14 3v4h4M9 12h6M9 16h6"/>',gear:'<circle cx="12" cy="12" r="3"/><path d="M12 3v2.500M12 18.500V21M3 12h2.500M18.500 12H21M5.600 5.600l1.800 1.800M16.600 16.600l1.800 1.800M5.600 18.400l1.800-1.800M16.600 7.400l1.800-1.800"/>',log:'<path d="M6 4h11a2 2 0 0 1 2 2v14H8a2 2 0 0 1-2-2z"/><path d="M6 17.500A1.500 1.500 0 0 1 7.500 16H19M10 8h5M10 11.500h5"/>',alert:'<path d="M12 4l9 15.500H3z"/><path d="M12 10v4.500M12 17.200v.01"/>',phone:'<path d="M6 3h3l1.500 4.500-2 1.500a12 12 0 0 0 6.500 6.500l1.500-2L21 15v3a2 2 0 0 1-2 2C10.700 20 4 13.300 4 5a2 2 0 0 1 2-2z"/>',truck:'<path d="M3 7h10v9H3zM13 10h4l3 3v3h-7"/><circle cx="7" cy="17.500" r="1.800"/><circle cx="16.500" cy="17.500" r="1.800"/>',search:'<circle cx="11" cy="11" r="6.500"/><path d="M20 20l-4.200-4.200"/>',leave:'<path d="M14 4h4a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1h-4M10 8l-4 4 4 4M6 12h9"/>',chat:'<path d="M5 5h14a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1h-7l-4.500 4v-4H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1z"/>',hand:'<path d="M4 12h9M10 8l4 4-4 4M15 5h4a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1h-4"/>',cart:'<path d="M3 5h2.500l2 10h9.500l2-7H7"/><circle cx="9" cy="19" r="1.500"/><circle cx="16.500" cy="19" r="1.500"/>',ruler:'<path d="M4 16L16 4l4 4L8 20z"/><path d="M8 12l1.500 1.500M11 9l1.500 1.500M14 6l1.500 1.500"/>',key:'<circle cx="8" cy="15" r="4"/><path d="M11 12l8-8M16 7l2.500 2.500"/>',eye:'<path d="M2.500 12S6 5.500 12 5.500 21.500 12 21.500 12 18 18.500 12 18.500 2.500 12 2.500 12z"/><circle cx="12" cy="12" r="2.800"/>',cal:'<rect x="4" y="5" width="16" height="15" rx="2.500"/><path d="M4 10h16M8.500 3v4M15.500 3v4"/>',bolt:'<path d="M13 3L5 13.500h6L10 21l8.500-11H12.500z"/>',box:'<path d="M4 8l8-4 8 4v8l-8 4-8-4z"/><path d="M4 8l8 4 8-4M12 12v8"/>',tool:'<path d="M14.500 6.500a4 4 0 0 0 5 5L11 20a2.100 2.100 0 0 1-3-3z"/><path d="M14.500 6.500L17 4"/>',shield:'<path d="M12 3l7 3v5.500c0 4.500-3 8-7 9.500-4-1.500-7-5-7-9.500V6z"/><path d="M9 12l2.200 2.200L15 10.500"/>',up:'<path d="M12 19V5M6 11l6-6 6 6"/>',down:'<path d="M12 5v14M6 13l6 6 6-6"/>'};
+const ic=(k,cls='')=>`<svg class="i ${cls}" viewBox="0 0 24 24" aria-hidden="true">${IP[k]||''}</svg>`;
+const ico=(k,c,sm)=>`<span class="ic ${sm?'sm':''}" style="--c:${c||'var(--p)'}">${ic(k)}</span>`;
+
+// ================= Arev Service · նոր ադմին · իրական տվյալներ =================
+// Կարդում է նույն բազան, ինչ հին ադմինը և դրամարկղի էջը։ Բազայի կառուցվածքը չի փոխում։
+const CFG=window.AREV_CONFIG||{},sb=window.supabase.createClient(CFG.SUPABASE_URL,CFG.SUPABASE_ANON_KEY);
+const ms=v=>v?new Date(v).getTime():0,sum=(a,f)=>a.reduce((s,x)=>s+(f?f(x):(+x.amount||0)),0);
+const LSG=(k,d)=>{try{const v=localStorage.getItem('arev.v2.'+k);return v==null?d:JSON.parse(v)}catch(e){return d}},LSS=(k,v)=>{try{localStorage.setItem('arev.v2.'+k,JSON.stringify(v))}catch(e){}};
+const R={boot:true,auth:'',firm:LSG('firm',''),view:{n:'today'},d:null,err:'',busy:false,form:{}};
+const FN={ae:'Arev Energy',eb:'EnergoBuild',common:'Ընդհանուր'};
+const d0=t=>{const d=new Date(t);d.setHours(0,0,0,0);return d.getTime()},m0=()=>{const d=new Date();d.setDate(1);d.setHours(0,0,0,0);return d.getTime()};
+const ymd=t=>{const d=new Date(t);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
+const dmy=v=>v?String(v).slice(0,10).split('-').reverse().slice(0,2).join('.'):'';
+let toastMsg='',toastT=null;function toast(t){toastMsg=t;render();clearTimeout(toastT);toastT=setTimeout(()=>{toastMsg='';render()},3200)}
+
+// ---------- ֆիրմայի ֆիլտր ----------
+// Կանոն՝ երբ ֆիրման ընտրված է, երևում են միայն այդ ֆիրմայի գրառումները։
+// Առանց ֆիրմայի գրառումները չեն կորչում․ ամեն էկրանին գրվում է, թե քանիսն են դուրս մնացել։
+const nf=x=>!x.firm||x.firm==='common';
+const fok=x=>!R.firm||x.firm===R.firm;
+const firmName=()=>R.firm?FN[R.firm]:'Բոլոր ֆիրմաները';
+const fchip=f=>f==='ae'?'<span class="chip ae">Arev</span>':f==='eb'?'<span class="chip eb">Energo</span>':f==='common'?'<span class="chip">ընդհանուր</span>':'<span class="chip am">ֆիրմա չկա</span>';
+function lost(rows,what){if(!R.firm)return '';const L=rows.filter(nf);if(!L.length)return '';const s=sum(L);
+ return `<p class="note lost" style="padding:0 4px">${ic('alert')} Առանց ֆիրմայի՝ <b>${L.length}</b> ${what}${s?` · <b>${fm(s)}</b>`:''} — այս ֆիլտրով չեն երևում։ <button class="lk" data-go="nofirm">Նշել ֆիրման</button></p>`}
+
+// ---------- բեռնում ----------
+async function pages(mk,max){let out=[];for(let i=0;i<(max||20000);i+=1000){const r=await mk().range(i,i+999);if(r.error)return{error:r.error,data:out};const d=r.data||[];out=out.concat(d);if(d.length<1000)break}return{data:out}}
+async function inChunks(table,col,ids,sel,ord){let out=[];for(let i=0;i<ids.length;i+=150){let q=sb.from(table).select(sel||'*').in(col,ids.slice(i,i+150));if(ord)q=q.order(ord);const r=await q;if(r.error)return out;out=out.concat(r.data||[])}return out}
+async function load(){
+ const now=Date.now(),iso=t=>new Date(t).toISOString();
+ const q=await Promise.all([
+  sb.from('config').select('*').eq('id',1).maybeSingle(),
+  pages(()=>sb.from('staff').select('*').order('created_at')),
+  pages(()=>sb.from('shifts').select('*').gte('start_at',iso(now-62*864e5)).order('start_at',{ascending:false})),
+  pages(()=>sb.from('cash_ledger').select('*').gte('at',iso(now-400*864e5)).order('at',{ascending:false}),6000),
+  pages(()=>sb.from('cash_requests').select('*').order('created_at',{ascending:false}),3000),
+  pages(()=>sb.from('cash_expected').select('*').neq('status','cancelled').order('created_at',{ascending:false}),6000),
+  sb.from('leaves').select('*').order('created_at',{ascending:false}).limit(300),
+  pages(()=>sb.from('places').select('*').order('name')),
+  sb.from('leads').select('*').order('created_at',{ascending:false}).limit(500),
+  sb.rpc('last_positions'),
+  sb.rpc('cash_balance'),
+  sb.from('appeals').select('*').in('status',['new','seen']).order('created_at',{ascending:false}).limit(200),
+  sb.from('debt_uploads').select('*').order('uploaded_at',{ascending:false}).limit(300),
+  sb.from('debt_pays').select('*').order('paid_on',{ascending:false}).range(0,19999)
+ ]);
+ const bad=q.slice(0,6).find(r=>r&&r.error);if(bad){R.err=bad.error.message||'սխալ';if(R.d){render();return}}else R.err='';
+ const D={};D.cfg=q[0].data||{};D.staff=q[1].data||[];
+ D.shifts=(q[2].data||[]).map(x=>({...x,s:ms(x.start_at),e:ms(x.end_at)}));
+ D.cash=(q[3].data||[]).filter(x=>!x.voided_at).map(x=>({...x,t:ms(x.at)}));
+ D.reqs=(q[4].data||[]).map(x=>({...x,t:ms(x.created_at)}));
+ D.exp=(q[5].data||[]).map(x=>({...x,t:ms(x.created_at)}));
+ D.leaves=q[6].error?[]:(q[6].data||[]);D.places=(q[7].data||[]).filter(x=>x.active!==false);
+ D.leads=q[8].error?[]:(q[8].data||[]);D.pos=Array.isArray(q[9].data)?q[9].data.map(x=>({...x,t:ms(x.at)})):[];
+ D.bal=!q[10].error&&q[10].data!=null?Number(q[10].data):null;D.appeals=q[11].error?[]:(q[11].data||[]);
+ // վճարումների պատմությունը՝ ըստ պատվերների
+ D.log=(await inChunks('cash_expected_log','exp_id',D.exp.map(x=>x.id),'*','at')).filter(l=>l.how!=='edit').map(l=>({...l,t:ms(l.at)}));
+ const ef={};D.exp.forEach(e=>{ef[e.id]=e});D.log.forEach(l=>{const e=ef[l.exp_id]||{};l.firm=e.firm||null;l.place_id=e.place_id||null;l.source=e.source||''});
+ // Թամարայի նշումները տնօրենին՝ բաց հայտերի համար
+ const open=D.reqs.filter(r=>['forwarded','waiting'].includes(r.status)).map(r=>r.id);D.msgs={};
+ (await inChunks('cash_request_log','request_id',open,'request_id,at,actor_name,actor_role,kind,body','at')).filter(m=>m.kind==='text'&&m.body).forEach(m=>(D.msgs[m.request_id]=D.msgs[m.request_id]||[]).push(m));
+ // գործընկերների մնացորդը՝ վերջին բեռնված ֆայլից, հանած դրանից հետո գրանցված վճարումները
+ D.debts=[];D.debtAsOf='';
+ if(!q[12].error&&(q[12].data||[]).length){const U=q[12].data.slice().sort((a,b)=>a.as_of<b.as_of?-1:a.as_of>b.as_of?1:(a.uploaded_at<b.uploaded_at?-1:1)),td=ymd(now);let last=null;U.forEach(u=>{if(u.as_of<=td)last=u});
+  if(last){const r=await sb.from('debt_rows').select('*').eq('upload_id',last.id).order('id').range(0,9999);const M={},key=x=>x.firm+'|'+String(x.name||'').trim();
+   (r.data||[]).forEach(x=>{if(x.gone)return;const k=key(x),m=M[k]||(M[k]={g:x.firm,name:String(x.name||'').trim(),debt:0,plan:0});m.debt+=+x.amount||0;m.plan+=+x.plan||0});
+   (q[13].error?[]:(q[13].data||[])).forEach(p=>{const m=M[key(p)];if(m&&p.paid_on<=td&&p.created_at>last.uploaded_at)m.debt-=+p.amount||0});
+   D.debts=Object.values(M).filter(m=>Math.round(m.debt)!==0).sort((a,b)=>b.debt-a.debt);D.debtAsOf=last.as_of}}
+ R.d=D;R.at=now;render();
+}
+let rtCh=null,rtT=null;
+function rtSub(){if(rtCh)return;try{rtCh=sb.channel('arev-v2');['cash_ledger','cash_requests','cash_expected','leaves','appeals'].forEach(t=>rtCh.on('postgres_changes',{event:'*',schema:'public',table:t},()=>{clearTimeout(rtT);rtT=setTimeout(function go(){if(R.busy||document.querySelector('#root input:focus'))return void(rtT=setTimeout(go,4000));load()},1500)}));rtCh.subscribe()}catch(e){rtCh=null}}
+
+// ---------- հաշվարկներ (բոլորը՝ ֆիրմայի ֆիլտրով) ----------
+const sg1=x=>x.kind==='topup'?x.amount:-x.amount;
+const reqWait=()=>R.d.reqs.filter(r=>r.status==='forwarded'||r.status==='waiting');
+const reqResv=L=>sum(L.filter(r=>r.status==='approved'),r=>+r.amount_approved||+r.amount_asked||0);
+function M(){const D=R.d,f=R.firm,t=m0();
+ const cashAll=D.bal!=null?D.bal:sum(D.cash,sg1)-reqResv(D.reqs);
+ const cash=f?sum(D.cash.filter(fok),sg1)-reqResv(D.reqs.filter(fok)):cashAll;
+ const bankIn=D.log.filter(l=>l.how==='bank'&&l.t>=t&&fok(l));
+ const open=D.exp.filter(e=>e.status==='open'),E=k=>open.filter(e=>e.kind===k&&fok(e));
+ const ec=E('cash'),eb=E('bank'),ea=E('any');
+ const pa=sum(D.debts.filter(x=>x.g!=='Սոլար'),x=>x.debt),ps=sum(D.debts.filter(x=>x.g==='Սոլար'),x=>x.debt);
+ const out=D.cash.filter(x=>x.kind==='issue'&&x.t>=t&&x.note!=='Начальный остаток'&&fok(x));
+ const inc=sum(ec)+sum(eb)+sum(ea);
+ return{cash,cashAll,bankIn,ec,eb,ea,inc,pa,ps,part:pa+ps,out,open,left:cash+inc-(pa+ps)}}
+const pname=id=>{const p=R.d.places.find(x=>x.id===id);return p?p.name:''};
+const stf=id=>R.d.staff.find(m=>m.id===id);
+const team=()=>R.d.staff.filter(m=>m.status==='approved');
+function stat(m){const t0=d0(Date.now()),sh=R.d.shifts.filter(s=>s.staff_id===m.id&&s.s>=t0).sort((a,b)=>a.s-b.s)[0];
+ if(!sh)return{c:'s',t:'Դեռ չի սկսել',sh:null};return sh.e?{c:'bl',t:`Ավարտել է ${hm(sh.e)}-ին`,sh}:{c:'gr',t:`Աշխատում է ${hm(sh.s)}-ից`,sh}}
+const km=s=>s.ride_with||s.no_car?null:s.end_odo!=null&&s.start_odo!=null?s.end_odo-s.start_odo:null;
+const overdue=()=>{const td=ymd(Date.now());return R.d.exp.filter(e=>e.status==='open'&&e.due&&e.due<td&&fok(e))};
+const leadsOpen=()=>R.d.leads.filter(l=>['new','fix','confirm','bank'].includes(l.stage));
+function decisions(){const D=R.d,a=[];
+ reqWait().filter(fok).forEach(r=>a.push({k:'req',r}));
+ D.leaves.filter(x=>x.status==='pending').forEach(r=>a.push({k:'leave',r}));
+ D.appeals.forEach(r=>a.push({k:'appeal',r}));
+ overdue().forEach(r=>a.push({k:'due',r}));
+ return a}
+
+// ---------- կմախք ----------
+const NAV=[['today','Այսօր','home'],['money','Գումար','wallet'],['objs','Օբյեկտներ','sun'],['team','Թիմ','users']];
+const sect=()=>({today:'today',money:'money',reqs:'money',debts:'money',nofirm:'money',objs:'objs',obj:'objs',team:'team',person:'team'}[R.view.n]||'today');
+const badge=k=>{if(!R.d)return '';const n=k==='today'?decisions().length:0;return n?`<span class="bdg">${n}</span>`:''};
+function side(){return `<aside class="side glass"><div class="brand"><i>${ic('sun')}</i>Arev Service</div>${NAV.map(([k,t,i])=>`<button class="nav ${sect()===k?'on':''}" data-go="${k}">${ic(i)}<span class="l">${t}</span>${badge(k)}</button>`).join('')}
+ <span class="sp"></span><button class="nav sm" data-act="reload">${ic('clock')}<span class="l">Թարմացնել</span></button><a class="nav sm" href="../" style="text-decoration:none">${ic('left')}<span class="l">Հին ադմին</span></a><p class="proto">Նոր ադմին · իրական տվյալներ${window.AREV_TEST?' · ԹԵՍՏ':''}${R.at?' · '+hm(R.at):''}</p></aside>`}
+function tabs(){const b=([k,t,i])=>`<button class="${sect()===k?'on':''}" data-go="${k}">${ic(i)}${t}${badge(k)}</button>`;return `<nav class="tabs">${NAV.map(b).join('')}</nav>`}
+function hdr(title,sub,back){const f=(k,inner)=>`<button class="${R.firm===k?'on':''}" data-firm="${k}" aria-pressed="${R.firm===k}">${inner}</button>`;
+ return `<header class="top">${back?`<button class="back glass" data-go="${back}">${ic('left')}Հետ</button>`:''}<h1><small>${sub||'Ադմին'}</small>${title}</h1><div class="fsw glass">${f('','Բոլորը')}${f('ae','<img alt="Arev Energy" src="../icons/firm-ae.png">')}${f('eb','<img alt="EnergoBuild" src="../icons/firm-eb.png">')}</div><button class="bt who" data-go="team" data-id="m" aria-label="Ով որտեղ է">${ic('map')}<span>Ով որտեղ է</span></button></header>${R.err?`<p class="note" style="color:var(--rd);padding:0 4px">${ic('alert')} Կապի սխալ՝ ${esc(R.err)}. Էկրանին նախորդ տվյալներն են։</p>`:''}`}
+const kpi=(icn,c,title,val,note,attrs,sel)=>`<button class="kpi glass ${sel?'sel':''}" style="--c:${c}" ${attrs||''}><span class="t">${ico(icn,c,1)}<span>${title}</span></span><b class="v">${val}</b><small>${note||''}</small></button>`;
+const empty=(icn,t,x)=>`<div class="dec glass">${ico(icn,'var(--gr)')}<div class="tx"><b>${t}</b><span>${x||''}</span></div></div>`;
+const plk=id=>{const m=stf(id);return m?`<button class="lk" data-go="person" data-id="${esc(id)}">${esc(m.name)}</button>`:''};
+const olk=id=>{const n=pname(id);return n?`<button class="lk" data-go="obj" data-id="${esc(id)}">${esc(n)}</button>`:''};
+const OLD=(hash,t)=>`<a class="bt o" href="../#${hash}" style="text-decoration:none">${t||'Բացել հին ադմինում'}</a>`;
+
+// ---------- ԱՅՍՕՐ ----------
+const KIND={fuel:'Վառելիք',personal:'Անձնական',object:'Օբյեկտ',purchase:'Գնում'};
+function decCard(x){const r=x.r;
+ if(x.k==='req'){const msgs=(R.d.msgs[r.id]||[]).filter(m=>m.actor_role==='cashier'||m.actor_role==='worker');
+  return `<article class="dec glass">${ico('cash','var(--am)')}<div class="tx"><b>${plk(r.requester_id)||esc(r.requester_name)} · գումարի հայտ</b><span>${fchip(r.firm)} ${esc(r.purpose||'')}</span><span class="row" style="padding-top:4px"><span class="chip">${dm(r.t)} ${hm(r.t)}</span>${r.status==='waiting'?'<span class="chip am">նշել եք՝ սպասել</span>':''}</span>${msgs.map(m=>`<span class="row" style="padding-top:4px"><span class="chip" style="white-space:normal;padding:4px 10px"><b style="margin-right:4px">${esc(m.actor_name)}՝</b>${esc(m.body)}</span></span>`).join('')}<input type="text" id="rn_${r.id}" placeholder="Նշում (ըստ ցանկության)" style="margin-top:6px;width:100%;min-height:34px;font-size:12.5px"></div><input type="text" inputmode="numeric" id="ra_${r.id}" value="${+r.amount_approved||+r.amount_asked||0}" aria-label="Գումար" style="width:120px;min-height:40px;font-weight:800;text-align:right"><div class="row"><button class="bt" data-act="reqok" data-id="${r.id}">Հաստատել</button><button class="bt r" data-act="reqno" data-id="${r.id}">Մերժել</button></div></article>`}
+ if(x.k==='leave')return `<article class="dec glass">${ico('leave','var(--vi)')}<div class="tx"><b>${plk(r.staff_id)||esc(r.staff_name||'')} · բացակայություն</b><span>${dmy(r.day)} · ${String(r.t_from||'').slice(0,5)}–${String(r.t_to||'').slice(0,5)}${r.reason?' · '+esc(r.reason):''}</span></div><div class="row"><button class="bt" data-act="lvok" data-id="${r.id}">Թույլատրել</button><button class="bt r" data-act="lvno" data-id="${r.id}">Մերժել</button></div></article>`;
+ if(x.k==='appeal')return `<article class="dec glass">${ico('chat','var(--bl)')}<div class="tx"><b>${plk(r.staff_id)||esc(r.staff_name||'')} · ${r.kind==='approve'?'հաստատման խնդրանք':'դիմում'}</b><span>${r.body?'«'+esc(String(r.body).slice(0,200))+'»':'ձայնային կամ ֆայլով'} · ${dm(ms(r.created_at))}</span></div><div class="row">${OLD('a-appeals','Պատասխանել')}</div></article>`;
+ return `<article class="dec glass">${ico('clock','var(--rd)')}<div class="tx"><b>${olk(r.place_id)||esc(r.source||'')} · վճարման ժամկետն անցել է</b><span>${fchip(r.firm)} ժամկետը՝ ${dmy(r.due)} · ${r.kind==='bank'?'փոխանցում':r.kind==='cash'?'առձեռն':'ըստ օբյեկտի'}</span></div><b class="amt">${fm(r.amount)}</b>${r.place_id?`<div class="row"><button class="bt o" data-go="obj" data-id="${r.place_id}">Բացել</button></div>`:''}</article>`}
+const DG={money:['Գումար','cash','var(--am)',['req']],people:['Թիմ','users','var(--bl)',['leave','appeal']],objs:['Օբյեկտներ','sun','var(--rd)',['due']]};
+function man(m){const s=stat(m),p=R.d.pos.find(x=>x.staff_id===m.id),k=s.sh?km(s.sh):null;
+ return `<button class="man glass wc" data-go="person" data-id="${m.id}"><span class="nt"></span><span class="go">${ic('ne')}</span><span class="av">${esc((m.name||'?')[0])}</span><span><span class="wn">${esc(m.name)}</span><span class="wr">${m.is_cashier?'դրամարկղ':m.kind==='office'?'գրասենյակ':esc(m.car_model||'')}</span></span><span class="bot"><span style="min-width:0"><span class="lb">Հիմա</span><span class="chip" style="white-space:normal;padding:4px 10px"><i class="dot" style="background:var(--${s.c})"></i>${s.t}</span></span><span><span class="lb">${k!=null?'Այսօր':'Վերջին կետ'}</span><span class="chip">${k!=null?k+' կմ':p?hm(p.t):'—'}</span></span></span></button>`}
+function vToday(){const m=M(),d=decisions(),tg=R.view.tg,fo=R.view.fin;
+ const mt=(l,v,c)=>`<button class="kpi glass" style="--c:${c}" data-go="money"><span class="t"><span>${l}</span></span><b class="v">${v}</b></button>`;
+ const hero=`<section class="card glass" style="padding:12px 16px"><div class="row" style="flex-wrap:nowrap">${ico('wallet','var(--p)')}<div style="flex:1;min-width:0"><b style="font-size:15px">Գումար</b><br><small class="mu">${firmName()}</small></div><button class="bt o" data-act="sumtg">${ic(fo?'x':'chev')}${fo?'Փակել':'Ցույց տալ'}</button></div>${fo?`<div class="g4 pop" style="padding-top:12px">${mt('Դրամարկղ',fm(m.cash),'var(--gr)')}${mt('Սպասվող մուտք',fm(m.inc),'var(--gr)')}${mt('Պարտք գործընկերներին',fm(m.part),'var(--rd)')}${mt('Մուտք − ծախս',sg(m.left),m.left<0?'var(--rd)':'var(--p)')}</div>${lost(m.open,'սպասվող մուտք')}`:''}</section>`;
+ const groups=`<div class="g3">${Object.keys(DG).map(k=>{const g=DG[k],n=d.filter(x=>g[3].includes(x.k)).length;return `<button class="kpi glass ${tg===k?'sel':''}" style="--c:${g[2]}" data-act="tg" data-id="${k}"><span class="t">${ico(g[1],g[2],1)}<span style="font-size:15px">${g[0]}</span><span class="sp"></span>${n?`<span class="bdg">${n}</span>`:`<span class="chip gr">${ic('check')}</span>`}</span><small>${n?'սպասում է ձեր որոշմանը':'ամեն ինչ կարգին է'}</small></button>`}).join('')}</div>`;
+ const show=tg?d.filter(x=>DG[tg][3].includes(x.k)):d.slice(0,3),lo=leadsOpen().length;
+ return hdr('Այսօր')+hero+`<h2 class="h">Սպասում են ձեր որոշմանը ${d.length?`<span class="bdg">${d.length}</span>`:''}</h2>`+groups+lost(reqWait(),'գումարի հայտ')+
+ `<h2 class="h">${tg?DG[tg][0]:'Ուշադրության կարիք ունի'}${tg?` <button class="lk" data-act="tg" data-id="${tg}" style="font-size:12.5px">փակել</button>`:''}${tg==='money'?` <button class="lk" data-go="reqs" style="font-size:12.5px">բոլոր հայտերի պատմությունը</button>`:''}</h2><div class="stg" style="display:flex;flex-direction:column;gap:12px">${show.map(decCard).join('')||empty('check','Ամեն ինչ կարգին է','Որոշում պահանջող բան չկա։')}</div>${!tg&&d.length>3?`<p class="note" style="padding:0 4px">Եվս ${d.length-3}-ը՝ վերևի խմբերում։</p>`:''}${lo?`<p class="note" style="padding:0 4px">Չափագրման հայտեր ընթացքում՝ <b>${lo}</b>. ${OLD('a-leads','Բացել')}</p>`:''}
+ <h2 class="h">Թիմն այսօր <button class="lk" data-go="team" data-id="m" style="font-size:12.5px">ով որտեղ է</button></h2><div class="g4 stg">${team().map(man).join('')||'<p class="note">Աշխատակից չկա։</p>'}</div>`}
+
+// ---------- ԳՈՒՄԱՐ ----------
+const HOW={cash:'առձեռն',bank:'փոխանցում',any:'ըստ օբյեկտի'};
+function vMoney(){const m=M(),D=R.d,sel=R.view.id||'',f=R.firm;
+ const tl=(k,icn,c,t,v,n)=>kpi(icn,c,t,v,n,`data-act="tile" data-id="${k}"`,sel===k);
+ const pair=(t,v,a,b,cl)=>`<div class="pair ${cl}"><div class="g2 keep" style="gap:10px">${a}${b}</div><div class="pairh"><span>${t}</span><b>${v}</b></div></div>`;
+ const eline=e=>`<div class="li"><b style="flex:none;width:46px">${e.due?dmy(e.due):'—'}</b><span class="a">${olk(e.place_id)||esc(e.source||'—')} ${fchip(e.firm)}<br><small class="mu">${e.place_id?esc(e.source||''):''}${e.partner?' · '+esc(e.partner):''}${e.amount_total&&e.amount_total>e.amount?` · ընդամենը ${fm(e.amount_total)}, ստացված ${fm(e.amount_total-e.amount)}`:''}</small></span><b class="v">${fm(e.amount)}</b></div>`;
+ const cline=x=>`<div class="li"><b style="flex:none;width:46px">${dm(x.t)}</b><span class="a">${x.kind==='topup'?esc(x.partner||x.purpose||'Մուտք'):(plk(x.staff_id)||esc(x.staff_name||'—'))} ${fchip(x.firm)}<br><small class="mu">${esc(x.kind==='topup'?(x.note||''):(x.purpose||'')+(x.note?' · '+x.note:''))}</small></span><b class="v" style="color:var(--${x.kind==='topup'?'gr':'rd'})">${x.kind==='topup'?'+ ':'− '}${fm(x.amount)}</b></div>`;
+ const bline=l=>`<div class="li"><b style="flex:none;width:46px">${dm(l.t)}</b><span class="a">${olk(l.place_id)||esc(l.source||'—')} ${fchip(l.firm)}<br><small class="mu">${esc(l.by_name||'')}${l.note?' · '+esc(l.note):''}</small></span><b class="v" style="color:var(--gr)">+ ${fm(l.amount)}</b></div>`;
+ const c30=D.cash.filter(x=>x.t>=Date.now()-30*864e5&&x.note!=='Начальный остаток'&&fok(x));
+ const L={cash:['Դրամարկղ · վերջին 30 օրը',c30,cline,D.cash.filter(x=>x.t>=Date.now()-30*864e5),'գրառում'],bank:['Բանկ · ստացված այս ամիս',m.bankIn,bline,D.log.filter(l=>l.how==='bank'&&l.t>=m0()),'փոխանցում'],ec:['Սպասվող վճարում',m.ec,eline,m.open.filter(e=>e.kind==='cash'),'գրառում'],eb:['Սպասվող փոխանցում',m.eb,eline,m.open.filter(e=>e.kind==='bank'),'գրառում'],ea:['Սպասվում է՝ ըստ օբյեկտի',m.ea,eline,m.open.filter(e=>e.kind==='any'),'գրառում'],out:['Արդեն ծախսված՝ դրամարկղից · այս ամիս',m.out,cline,D.cash.filter(x=>x.kind==='issue'&&x.t>=m0()),'ելք']};
+ const list=sel&&L[sel]?`<section class="card glass pop" id="mlist" style="box-shadow:inset 0 1px 0 #fff,0 18px 28px -16px rgba(16,48,42,.34),0 0 0 2.5px var(--${sel==='out'?'rd':'gr'})"><h2 class="h" style="padding:0 0 6px">${L[sel][0]} <small>${L[sel][1].length} գրառում${sel==='cash'?'':' · '+fm(sum(L[sel][1]))} · ${firmName()}</small><span class="sp"></span><button class="bt s o" data-act="tile" data-id="${sel}">${ic('x')}Փակել</button></h2>${lost(L[sel][3],L[sel][4])}${L[sel][1].length?L[sel][1].slice(0,200).map(L[sel][2]).join('')+(L[sel][1].length>200?'<p class="note">Ցույց են տրված առաջին 200-ը։</p>':''):'<p class="note">Գրառում չկա։</p>'}</section>`:'';
+ const na=`<span style="font-size:15px;color:var(--s)">դեռ չի լրացվում</span>`;
+ return hdr('Գումար')+
+ `<h2 class="h">${ico('down','var(--gr)',1)} Մուտք <small>${firmName()}</small></h2><div class="g2">${pair(f?'Ֆիրմայի մուտք − ելք դրամարկղում':'Դրամարկղում հիմա',fm(m.cash),tl('cash','cash','var(--gr)','Դրամարկղ',fm(m.cash),f?`դրամարկղը ընդհանուր է՝ ${fm(m.cashAll)}`:'այս պահին'),tl('bank','bank','var(--gr)','Բանկ · ստացված',fm(sum(m.bankIn)),'այս ամիս · մնացորդը բազայում չկա'),'in')}${pair('Սպասվում է',fm(m.inc),tl('ec','clock','var(--gr)','Սպասվող վճարում',fm(sum(m.ec)),m.ec.length+' գրառում'),tl('eb','clock','var(--gr)','Սպասվող փոխանցում',fm(sum(m.eb)),m.eb.length+' գրառում'),'in')}</div>${m.ea.length?`<div class="g2">${tl('ea','sun','var(--gr)','Սպասվում է՝ ըստ օբյեկտի',fm(sum(m.ea)),m.ea.length+' գրառում · ձևը նշված չէ')}</div>`:''}${lost(m.open,'սպասվող մուտք')}${['cash','bank','ec','eb','ea'].includes(sel)?list:''}
+ <h2 class="h">${ico('up','var(--rd)',1)} Ծախս</h2><div class="g2">${pair('Պարտք գործընկերներին',fm(m.part),kpi('doc','var(--rd)','Գործընկերների մնացորդ',fm(m.part),D.debts.length+' գործընկեր'+(D.debtAsOf?' · '+dmy(D.debtAsOf)+'-ի ֆայլ':''),'data-go="debts"'),`<button class="kpi glass" style="--c:var(--rd)" data-go="debts"><span class="t">${ico('users','var(--rd)',1)}<span>Արև / Սոլար</span></span><span style="display:flex;flex-direction:column;gap:2px"><span class="row" style="justify-content:space-between;flex-wrap:nowrap"><small style="font-size:13px;font-weight:700">Արև</small><b class="v">${fm(m.pa)}</b></span><span class="row" style="justify-content:space-between;flex-wrap:nowrap"><small style="font-size:13px;font-weight:700">Սոլար</small><b class="v">${fm(m.ps)}</b></span></span><small>առանձին թվերով</small></button>`,'out')}${pair('Սպասվող ծախսեր','—',kpi('sun','var(--rd)','Կանխատեսվող՝ ըստ հաստատված գործերի',na,'կլրացնի Թամարան՝ դրամարկղի էջում','disabled'),kpi('cal','var(--rd)','Ամսական ֆիքսված ծախսեր',na,'վարձ, հարկեր, աշխատավարձ','disabled'),'out')}</div>${f?`<p class="note" style="padding:0 4px">${ic('alert')} Գործընկերների մնացորդը ֆայլում բաժանված է «Արև / Սոլար» թերթերով, ոչ թե Arev Energy / EnergoBuild-ով, ուստի ֆիրմայի ֆիլտրը դրա վրա չի ազդում։</p>`:''}
+ <section class="hero" style="align-items:center"><span class="tag">${firmName()}</span><div style="flex:1 1 220px"><span class="lb">Ընդհանուր բյուջե</span><b class="big cu">${sg(m.left)}</b></div><span class="lb" style="max-width:360px">Դրամարկղ և սպասվող մուտքեր՝ հանած գործընկերների մնացորդը։ Բանկի մնացորդը և սպասվող ծախսերը դեռ հաշվի առնված չեն։</span></section>
+ <div class="row"><button class="bt o" data-act="tile" data-id="out">${ic(sel==='out'?'x':'chev')}Արդեն ծախսվածը · ${fm(sum(m.out))}</button><button class="bt o" data-go="reqs">${ic('cash')}Գումարի հայտերի պատմություն</button>${OLD('a-cash','Դրամարկղը՝ հին ադմինում')}</div>${sel==='out'?list:''}`}
+const RST={new:['դրամարկղում է','am'],forwarded:['տնօրենի մոտ է','am'],waiting:['սպասում է','am'],approved:['հաստատված է · վճարման ենթակա','gr'],paid:['վճարված է','gr'],rejected:['մերժված է','rd'],cancelled:['չեղարկված է','']};
+const rchip=r=>{const s=RST[r.status]||[r.status,''];return `<span class="chip ${s[1]}">${s[0]}</span>`};
+function vReqs(){const st=R.view.st||'all',base=R.d.reqs.filter(r=>r.status!=='cancelled'),all=base.filter(fok);
+ const G={all,wait:all.filter(r=>['new','forwarded','waiting','approved'].includes(r.status)),paid:all.filter(r=>r.status==='paid'),no:all.filter(r=>r.status==='rejected')},L=G[st]||all,a=r=>+r.amount_approved||+r.amount_asked||0;
+ return hdr('Գումարի հայտեր','Գումար','money')+`<div class="g3">${kpi('clock','var(--am)','Ընթացքում',fm(sum(G.wait,a)),G.wait.length+' հայտ','disabled')}${kpi('check','var(--gr)','Վճարված',fm(sum(G.paid,a)),G.paid.length+' հայտ','disabled')}${kpi('x','var(--rd)','Մերժված',fm(sum(G.no,a)),G.no.length+' հայտ','disabled')}</div>${lost(base,'հայտ')}
+ <div class="seg">${[['all','Բոլորը'],['wait','Ընթացքում'],['paid','Վճարված'],['no','Մերժված']].map(([k,t])=>`<button class="${st===k?'on':''}" data-act="rst" data-id="${k}">${t}</button>`).join('')}</div>
+ <section class="card glass">${L.slice(0,300).map(r=>`<div class="li"><b style="flex:none;width:46px">${dm(r.t)}</b><span class="a">${plk(r.requester_id)||esc(r.requester_name||'')} ${fchip(r.firm)}<br><small class="mu">${esc(r.purpose||'')}</small></span><span style="text-align:right;flex:none"><b class="v">${fm(a(r))}</b><br>${rchip(r)}</span></div>`).join('')||'<p class="note">Հայտ չկա։</p>'}</section>`}
+function vDebts(){const D=R.d,g=R.view.g||'',L=D.debts.filter(x=>!g||(g==='s'?x.g==='Սոլար':x.g!=='Սոլար'));
+ return hdr('Գործընկերների մնացորդ','Գումար','money')+`<div class="row"><div class="seg">${[['','Բոլորը'],['a','Արև'],['s','Սոլար']].map(([k,t])=>`<button class="${g===k?'on':''}" data-act="dg" data-id="${k}">${t}</button>`).join('')}</div><span class="chip">${D.debtAsOf?dmy(D.debtAsOf)+'-ի ֆայլ':'ֆայլ բեռնված չէ'}</span>${OLD('a-debts','Ֆայլ, պլան, վճարումներ՝ հին ադմինում')}</div>${R.firm?`<p class="note" style="padding:0 4px">${ic('alert')} Ֆիրմայի ֆիլտրն այստեղ չի գործում․ ֆայլը բաժանված է «Արև / Սոլար» թերթերով։</p>`:''}
+ <section class="card glass"><h2 class="h" style="padding:0 0 6px">${L.length} գործընկեր <span class="sp"></span><b class="rd">${fm(sum(L,x=>x.debt))}</b></h2>${L.map(x=>`<div class="li"><span class="a">${esc(x.name)} <span class="chip ${x.g==='Սոլար'?'am':'ae'}">${x.g==='Սոլար'?'Սոլար':'Արև'}</span>${x.plan?`<br><small class="mu">պլանավորված վճարում՝ ${fm(x.plan)}</small>`:''}</span><b class="v">${fm(x.debt)}</b></div>`).join('')||'<p class="note">Տվյալ չկա։</p>'}</section>`}
+function vNoFirm(){const D=R.d,E=D.exp.filter(e=>e.status==='open'&&!e.firm),P=D.places.filter(p=>!p.firm),Q=reqWait().filter(r=>!r.firm);
+ const btn=(k,id)=>`<div class="row"><button class="bt s" style="background:#0f55a8" data-act="fset" data-k="${k}" data-id="${id}" data-v="ae">Arev</button><button class="bt s" style="background:#f26a1b" data-act="fset" data-k="${k}" data-id="${id}" data-v="eb">Energo</button><button class="bt s o" data-act="fset" data-k="${k}" data-id="${id}" data-v="common">Ընդհանուր</button></div>`;
+ const sec=(t,L,row)=>`<h2 class="h">${t} <span class="chip">${L.length}</span></h2><section class="card glass">${L.slice(0,150).map(row).join('')||'<p class="note">Բոլորի ֆիրման նշված է։</p>'}</section>`;
+ return hdr('Առանց ֆիրմայի','Գումար','money')+`<p class="note" style="padding:0 4px">Այս գրառումների ֆիրման նշված չէ, ուստի ֆիրմա ընտրելիս դրանք չեն հաշվվում։ Նշեք ֆիրման՝ մեկ սեղմումով։ Օբյեկտին նշված ֆիրման անցնում է նաև նրա սպասվող վճարումներին։</p>`+
+ sec('Օբյեկտներ',P,p=>`<div class="li"><span class="a">${esc(p.name)}<br><small class="mu">${esc(p.client_name||p.address||'')}</small></span>${btn('place',p.id)}</div>`)+
+ sec('Սպասվող մուտքեր',E,e=>`<div class="li"><span class="a">${esc(pname(e.place_id)||e.source||'—')}<br><small class="mu">${HOW[e.kind]||''} · ${fm(e.amount)}</small></span>${btn('exp',e.id)}</div>`)+
+ sec('Գումարի հայտեր՝ ձեր որոշմանը սպասող',Q,r=>`<div class="li"><span class="a">${esc(r.requester_name||'')}<br><small class="mu">${esc(r.purpose||'')} · ${fm(r.amount_asked)}</small></span>${btn('req',r.id)}</div>`)}
+
+// ---------- ՕԲՅԵԿՏՆԵՐ ----------
+function ost(p){const D=R.d,E=D.exp.filter(e=>e.place_id===p.id),open=E.filter(e=>e.status==='open'),got=sum(D.log.filter(l=>l.place_id===p.id));return{E,open,wait:sum(open),got}}
+function vObjs(){const D=R.d,of=R.view.of||'wait',q=(R.form.q||'').trim().toLowerCase();
+ const all=D.places.filter(p=>p.kind==='client'||!p.kind),base=all.filter(fok).map(p=>({p,s:ost(p)}));
+ const L=base.filter(x=>of==='wait'?x.s.wait>0:true).filter(x=>!q||(x.p.name+' '+(x.p.client_name||'')+' '+(x.p.address||'')).toLowerCase().includes(q)).sort((a,b)=>b.s.wait-a.s.wait||a.p.name.localeCompare(b.p.name));
+ const card=({p,s})=>`<button class="man glass wc" data-go="obj" data-id="${p.id}"><span class="nt"></span><span class="go">${ic('ne')}</span><span class="av">${ic('sun')}</span><span><span class="wn">${esc(p.name)}</span><span class="wr">${fchip(p.firm)} ${p.power_kw?esc(p.power_kw)+' կՎտ':''}</span></span><span class="bot"><span style="min-width:0"><span class="lb">Սպասվում է</span><span class="chip ${s.wait?'am':''}">${s.wait?fm(s.wait):'—'}</span></span><span><span class="lb">Ստացված</span><span class="chip ${s.got?'gr':''}">${s.got?fm(s.got):'—'}</span></span></span></button>`;
+ return hdr('Օբյեկտներ')+`<div class="g3">${kpi('sun','var(--p)','Օբյեկտներ',base.length,firmName(),'disabled')}${kpi('clock','var(--am)','Սպասվող վճարումով',base.filter(x=>x.s.wait>0).length,fm(sum(base,x=>x.s.wait)),'disabled')}${kpi('check','var(--gr)','Ստացված',fm(sum(base,x=>x.s.got)),'բոլոր վճարումները','disabled')}</div>${lost(all,'օբյեկտ')}
+ <div class="row"><div class="seg">${[['wait','Սպասվող վճարումով'],['all','Բոլորը']].map(([k,t])=>`<button class="${of===k?'on':''}" data-act="of" data-id="${k}">${t}</button>`).join('')}</div><input type="search" data-in="q" value="${esc(R.form.q||'')}" placeholder="Որոնում" style="flex:1 1 180px;max-width:320px;min-height:40px">${OLD('a-places','Նոր օբյեկտ, քարտեզ՝ հին ադմինում')}</div>
+ <p class="note" style="padding:0 4px">Փուլերը (չափագրում → … → ֆինանսական) այս բազայում դեռ չկան, ուստի այստեղ օբյեկտները ցույց են տրվում վճարումներով։</p>
+ <div class="g4 stg">${L.slice(0,120).map(card).join('')||'<p class="note">Օբյեկտ չկա։</p>'}</div>${L.length>120?'<p class="note">Ցույց են տրված առաջին 120-ը․ օգտվեք որոնումից։</p>':''}`}
+function vObj(){const D=R.d,p=D.places.find(x=>x.id===R.view.id);if(!p)return hdr('Օբյեկտ','Օբյեկտներ','objs')+empty('alert','Օբյեկտը չի գտնվել');
+ const s=ost(p),lg=D.log.filter(l=>l.place_id===p.id).sort((a,b)=>b.t-a.t),ld=D.leads.filter(l=>l.place_id===p.id);
+ return hdr(esc(p.name),'Օբյեկտներ','objs')+`<div class="row">${fchip(p.firm)}${p.client_name?`<span class="chip">${esc(p.client_name)}</span>`:''}${p.phone?`<a class="chip" href="tel:${esc(p.phone)}">${ic('phone')}${esc(p.phone)}</a>`:''}${p.power_kw?`<span class="chip">${esc(p.power_kw)} կՎտ</span>`:''}${p.lat!=null?`<a class="chip" target="_blank" rel="noopener" href="https://www.google.com/maps?q=${p.lat},${p.lng}">${ic('map')}քարտեզ</a>`:''}</div>${p.address?`<p class="note" style="padding:0 4px">${esc(p.address)}</p>`:''}
+ <div class="g3">${kpi('clock','var(--am)','Սպասվում է',fm(s.wait),s.open.length+' գրառում','disabled')}${kpi('check','var(--gr)','Ստացված',fm(s.got),lg.length+' վճարում','disabled')}${kpi('doc','var(--p)','Ընդամենը',fm(s.wait+s.got),'սպասվող + ստացված','disabled')}</div>
+ <h2 class="h">Սպասվող վճարումներ</h2><section class="card glass">${s.open.map(e=>`<div class="li"><b style="flex:none;width:46px">${e.due?dmy(e.due):'—'}</b><span class="a">${esc(e.source||'')}<br><small class="mu">${HOW[e.kind]||''}${e.by_name?' · '+esc(e.by_name):''}</small></span><b class="v">${fm(e.amount)}</b></div>`).join('')||'<p class="note">Սպասվող վճարում չկա։</p>'}</section>
+ <h2 class="h">Ստացված վճարումներ</h2><section class="card glass">${lg.map(l=>`<div class="li"><b style="flex:none;width:46px">${dm(l.t)}</b><span class="a">${l.how==='bank'?'Փոխանցում':'Առձեռն'}<br><small class="mu">${esc(l.by_name||'')}${l.note?' · '+esc(l.note):''}</small></span><b class="v" style="color:var(--gr)">+ ${fm(l.amount)}</b></div>`).join('')||'<p class="note">Վճարում դեռ չկա։</p>'}</section>
+ ${ld.length?`<h2 class="h">Չափագրման հայտ</h2><section class="card glass">${ld.map(l=>`<div class="li"><span class="a">${esc(l.client_name||'')} · ${esc(l.staff_name||'')}<br><small class="mu">${esc(l.equipment||'')}</small></span><b class="v">${l.price?fm(l.price):''}</b></div>`).join('')}</section>`:''}`}
+
+// ---------- ԹԻՄ ----------
+function vTeam(){const D=R.d,mp=R.view.id==='m',T=team();
+ const where=T.map(m=>({m,p:D.pos.find(x=>x.staff_id===m.id),s:stat(m)})).sort((a,b)=>(b.p?b.p.t:0)-(a.p?a.p.t:0));
+ return hdr('Թիմ')+`<div class="seg"><button class="${mp?'':'on'}" data-go="team">Աշխատակիցներ</button><button class="${mp?'on':''}" data-go="team" data-id="m">Ով որտեղ է</button></div>`+
+ (mp?`<section class="card glass">${where.map(({m,p,s})=>`<div class="li"><span class="a">${plk(m.id)} <span class="chip"><i class="dot" style="background:var(--${s.c})"></i>${s.t}</span><br><small class="mu">${p?`վերջին կետը՝ ${dm(p.t)} ${hm(p.t)}${p.mocked?' · GPS-ի կեղծում':''}`:'վերջին 2 օրում կետ չկա'}</small></span>${p?`<a class="bt s o" target="_blank" rel="noopener" style="text-decoration:none" href="https://www.google.com/maps?q=${p.lat},${p.lng}">${ic('map')}Քարտեզ</a>`:''}</div>`).join('')}</section><div class="row">${OLD('a-map','Քարտեզ և երթուղիներ՝ հին ադմինում')}</div>`
+ :`<div class="g4 stg">${T.map(man).join('')}</div>${D.staff.filter(m=>m.status==='pending').length?`<p class="note" style="padding:0 4px">Նոր հայտեր աշխատանքի՝ <b>${D.staff.filter(m=>m.status==='pending').length}</b>. ${OLD('a-staff','Բացել')}</p>`:''}`)}
+function vPerson(){const D=R.d,m=stf(R.view.id);if(!m)return hdr('Աշխատակից','Թիմ','team')+empty('alert','Չի գտնվել');
+ const tab=R.view.tab||'days',s=stat(m),sh=D.shifts.filter(x=>x.staff_id===m.id).sort((a,b)=>b.s-a.s),mon=sh.filter(x=>x.s>=m0());
+ const payB=D.cash.filter(x=>x.kind==='issue'&&x.staff_id===m.id),pay=payB.filter(fok),rq=D.reqs.filter(r=>r.requester_id===m.id&&r.status!=='cancelled'),rqf=rq.filter(fok);
+ const kmM=sum(mon,x=>km(x)||0),hrs=sum(mon,x=>x.e?(x.e-x.s)/36e5:0);
+ const body=tab==='days'?`<section class="card glass">${sh.slice(0,62).map(x=>{const k=km(x);return `<div class="li"><b style="flex:none;width:46px">${dm(x.s)}</b><span class="a">${hm(x.s)} – ${x.e?hm(x.e):'<span class="chip gr">աշխատում է</span>'}<br><small class="mu">${x.ride_with?'ուղևոր':x.no_car?'առանց մեքենայի':x.start_odo!=null?`օդոմետր՝ ${x.start_odo}${x.end_odo!=null?' → '+x.end_odo:''}`:''}</small></span><b class="v">${k!=null?k+' կմ':''}</b></div>`}).join('')||'<p class="note">Վերջին 2 ամսում աշխատանքային օր չկա։</p>'}</section>`
+  :tab==='pay'?lost(payB,'վճարում')+`<section class="card glass">${pay.slice(0,200).map(x=>`<div class="li"><b style="flex:none;width:46px">${dm(x.t)}</b><span class="a">${esc(x.purpose||'')} ${fchip(x.firm)}<br><small class="mu">${esc(x.note||'')}${x.status==='pending'?' · դեռ չի հաստատել ստացումը':x.status==='disputed'?' · վիճարկել է':''}</small></span><b class="v">${fm(x.amount)}</b></div>`).join('')||'<p class="note">Վճարում չկա։</p>'}</section>`
+  :lost(rq,'հայտ')+`<section class="card glass">${rqf.slice(0,200).map(r=>`<div class="li"><b style="flex:none;width:46px">${dm(r.t)}</b><span class="a">${esc(r.purpose||'')} ${fchip(r.firm)}</span><span style="text-align:right;flex:none"><b class="v">${fm(+r.amount_approved||+r.amount_asked||0)}</b><br>${rchip(r)}</span></div>`).join('')||'<p class="note">Հայտ չկա։</p>'}</section>`;
+ return hdr(esc(m.name),'Թիմ','team')+`<div class="row"><span class="chip"><i class="dot" style="background:var(--${s.c})"></i>${s.t}</span>${m.phone?`<a class="chip" href="tel:${esc(m.phone)}">${ic('phone')}${esc(m.phone)}</a>`:''}${m.car_model?`<span class="chip">${ic('truck')}${esc(m.car_model)} ${esc(m.car_plate||'')}</span>`:''}${OLD('a-emp|'+m.id,'Երթուղին և լուսանկարները՝ հին ադմինում')}</div>
+ <div class="g4">${kpi('cal','var(--p)','Աշխատանքային օրեր',mon.length,'այս ամիս',`data-act="ptab" data-id="days"`,tab==='days')}${kpi('clock','var(--bl)','Ժամեր',Math.round(hrs),'այս ամիս','disabled')}${kpi('truck','var(--am)','Վազք',kmM+' կմ','ըստ օդոմետրի · այս ամիս','disabled')}${kpi('cash','var(--gr)','Ստացել է',fm(sum(pay.filter(x=>x.t>=m0()))),'այս ամիս · '+firmName(),`data-act="ptab" data-id="pay"`,tab==='pay')}</div>
+ <div class="seg">${[['days','Աշխատանքային օրեր'],['pay','Գումար'],['req','Հայտեր']].map(([k,t])=>`<button class="${tab===k?'on':''}" data-act="ptab" data-id="${k}">${t}</button>`).join('')}</div>${body}`}
+
+// ---------- նկարում ----------
+function gate(t,x,link){return `<div class="app"><main style="max-width:560px;margin:12vh auto"><section class="card glass" style="text-align:center;padding:28px"><div class="brand" style="justify-content:center;margin-bottom:10px"><i>${ic('sun')}</i>Arev Service</div><h1 style="font-size:20px;margin:0 0 8px">${t}</h1><p class="note">${x}</p>${link?`<a class="bt" href="../" style="text-decoration:none;display:inline-flex;margin-top:12px">Բացել հին ադմինը</a>`:''}</section></main></div>`}
+let SCR=0;
+function render(nav){document.documentElement.dataset.firm=R.firm;const r=document.getElementById('root');
+ if(R.boot)return void(r.innerHTML=gate('Բեռնվում է…','Տվյալները կարդացվում են բազայից։'));
+ if(R.auth==='none')return void(r.innerHTML=gate('Մուտք գործեք','Նոր ադմինը օգտագործում է նույն մուտքը, ինչ հինը։ Մուտք գործեք հին ադմինում և վերադարձեք այս էջ։',1));
+ if(R.auth==='deny')return void(r.innerHTML=gate('Մուտքը փակ է','Այս էջը միայն տնօրենի համար է։',1));
+ if(!R.d)return void(r.innerHTML=gate(R.err?'Չհաջողվեց բեռնել':'Բեռնվում է…',R.err?esc(R.err):'Տվյալները կարդացվում են բազայից։',!!R.err));
+ const V={today:vToday,money:vMoney,reqs:vReqs,debts:vDebts,nofirm:vNoFirm,objs:vObjs,obj:vObj,team:vTeam,person:vPerson}[R.view.n]||vToday;
+ const ae=document.activeElement,fid=ae&&ae.dataset&&ae.dataset.in,pos=fid?ae.selectionStart:0;
+ r.innerHTML=`<div class="app ${nav?'anim':''}">${side()}<main>${V()}</main></div>${tabs()}${toastMsg?`<div class="toast" role="status">${esc(toastMsg)}</div>`:''}`;
+ if(fid){const e=r.querySelector(`[data-in="${fid}"]`);if(e){e.focus();try{e.setSelectionRange(pos,pos)}catch(_){}}}
+ const ml=document.getElementById('mlist');if(ml&&SCR)setTimeout(()=>ml.scrollIntoView({block:'nearest',behavior:'smooth'}),60);SCR=0}
+function go(view){const run=()=>{R.view=view;render(true);window.scrollTo(0,0)};if(document.startViewTransition&&!matchMedia('(prefers-reduced-motion:reduce)').matches){try{document.startViewTransition(run);return}catch(e){}}run()}
+
+// ---------- գործողություններ (նույն RPC-ները, ինչ հին ադմինում) ----------
+const rpcErr=x=>x.error?x.error.message:(x.data&&x.data.error)||'';
+async function act(fn,okMsg){if(R.busy)return;R.busy=true;try{const x=await fn(),e=rpcErr(x);if(e){toast('Չհաջողվեց՝ '+e);return}await load();toast(okMsg)}catch(e){toast('Չհաջողվեց՝ '+(e.message||e))}finally{R.busy=false}}
+const A={
+ tg(id){R.view={...R.view,tg:R.view.tg===id?'':id};render()},
+ sumtg(){R.view={...R.view,fin:!R.view.fin};render()},
+ tile(id){R.view={...R.view,id:R.view.id===id?'':id};SCR=1;render()},
+ rst(id){R.view={...R.view,st:id};render()},dg(id){R.view={...R.view,g:id};render()},of(id){R.view={...R.view,of:id};render()},ptab(id){R.view={...R.view,tab:id};render()},
+ reload(){toast('Թարմացվում է…');load()},
+ reqok(id){const r=R.d.reqs.find(x=>x.id===id);if(!r)return;const amt=parseInt(String((document.getElementById('ra_'+id)||{}).value||'').replace(/\D/g,''),10)||0,note=((document.getElementById('rn_'+id)||{}).value||'').trim()||null;if(!amt)return toast('Գրեք գումարը');
+  if(!confirm(`Հաստատե՞լ ${fm(amt)} · ${r.requester_name||''}`))return;act(()=>sb.rpc('req_decide',{p_id:id,p_decision:'approve',p_amount:amt,p_note:note,p_extra:null,p_task:null}),'Հաստատված է · Թամարան կվճարի')},
+ reqno(id){const r=R.d.reqs.find(x=>x.id===id);if(!r)return;const note=((document.getElementById('rn_'+id)||{}).value||'').trim()||null;if(!confirm(`Մերժե՞լ հայտը · ${r.requester_name||''} · ${fm(r.amount_asked)}`))return;act(()=>sb.rpc('req_decide',{p_id:id,p_decision:'reject',p_amount:null,p_note:note,p_extra:null,p_task:null}),'Մերժված է')},
+ lvok(id){act(()=>sb.rpc('leave_decide',{p_id:id,p_ok:true,p_note:null}),'Թույլատրված է · աշխատակիցը կստանա ծանուցում')},
+ lvno(id){const n=prompt('Մերժման պատճառը (ըստ ցանկության)','');if(n===null)return;act(()=>sb.rpc('leave_decide',{p_id:id,p_ok:false,p_note:n||null}),'Մերժված է · աշխատակիցը կստանա ծանուցում')},
+ fset(id,el){act(()=>sb.rpc('firm_set',{p_kind:el.dataset.k,p_id:id,p_firm:el.dataset.v}),'Ֆիրման նշված է')}
+};
+document.addEventListener('click',e=>{const fb=e.target.closest('button[data-firm]');if(fb){R.firm=fb.dataset.firm;LSS('firm',R.firm);render();return}
+ const g=e.target.closest('[data-go]');if(g&&!g.disabled){const v={n:g.dataset.go};if(g.dataset.id)v.id=g.dataset.id;go(v);return}
+ const a=e.target.closest('[data-act]');if(a&&!a.disabled&&A[a.dataset.act])A[a.dataset.act](a.dataset.id,a)});
+document.addEventListener('input',e=>{const k=e.target.dataset&&e.target.dataset.in;if(k){R.form[k]=e.target.value;render()}});
+async function start(s){R.boot=false;if(!s){R.auth='none';render();return}let r;try{r=await sb.rpc('is_admin')}catch(e){r={data:false}}if(!r.data){R.auth='deny';render();return}R.auth='ok';render();try{await load()}catch(e){R.err=e.message||String(e);render()}rtSub()}
+render();sb.auth.getSession().then(({data})=>start(data.session||null)).catch(()=>start(null));
+setInterval(()=>{if(R.auth==='ok'&&!R.busy&&!document.hidden&&!document.querySelector('#root input:focus'))load()},120000);
+</script>
+</body>
+</html>
