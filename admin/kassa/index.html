@@ -290,7 +290,7 @@ function recvBlock(){
 function issueForm(){
   var f=S.form;
   if(S.step){var p=S.step.staff?(S.people.find(function(x){return x.id===S.step.staff})||{}):{name:S.step.catName||(S.step.boss?'Директор':'Офис')};
-    return '<section class="card"><h2>Проверьте выдачу</h2><p class="muted small" style="margin:0 0 8px">Выдача уйдёт директору на подтверждение.</p><p style="font-size:18px;margin:0 0 6px">'+firmChip(S.step.firm)+' <b>'+money(S.step.amount)+'</b> → '+hu(p.name||'')+'</p><p class="muted" style="margin:0 0 12px">'+hu(puT(S.step.purpose))+(S.step.note?' · '+S.step.note:'')+'</p>'+(!S.step.staff&&FUEL_RE.test(S.step.purpose)?'<div class="fuelq"><b>Похоже, это деньги на топливо.</b><div class="small">Чтобы они засчитались сотруднику в расчёте топлива, выберите, кому выданы:</div><div class="row" style="margin-top:8px;flex-wrap:wrap;gap:6px">'+S.people.map(function(x){return '<button class="sm" data-a="fuelwho" data-id="'+h(x.id)+'" data-noi18n>'+h(x.name)+'</button>'}).join('')+'</div><div class="tiny muted" style="margin-top:6px">Если это не топливо сотрудника, просто нажмите «Отправить директору».</div></div>':'')+'<div class="row"><button class="out" data-a="issueok"'+(S.busy?' disabled':'')+'>Отправить директору</button><button data-a="issueback">Изменить</button></div></section>'}
+    return '<section class="card"><h2>Проверьте выдачу</h2><p class="muted small" style="margin:0 0 8px">Выдача уйдёт директору на подтверждение.</p><p style="font-size:18px;margin:0 0 6px">'+firmChip(S.step.firm)+' <b>'+money(S.step.amount)+'</b> → '+hu(p.name||'')+'</p><p class="muted" style="margin:0 0 12px">'+hu(puT(S.step.purpose))+(S.step.note?' · '+S.step.note:'')+'</p>'+(!S.step.staff&&FUEL_RE.test(S.step.purpose)?'<div class="fuelq"><b>Похоже, это деньги на топливо.</b><div class="small">Чтобы они засчитались сотруднику в расчёте топлива, выберите, кому выданы:</div><div class="row" style="margin-top:8px;flex-wrap:wrap;gap:6px">'+S.people.map(function(x){return '<button class="sm" data-a="fuelwho" data-id="'+h(x.id)+'" data-noi18n>'+h(x.name)+'</button>'}).join('')+'</div><div class="tiny muted" style="margin-top:6px">Если это не топливо сотрудника, просто нажмите «Отправить директору».</div></div>':'')+rqfUI()+'<div class="row" style="margin-top:10px"><button class="out" data-a="issueok"'+(S.busy?' disabled':'')+'>Отправить директору</button><button data-a="issueback">Изменить</button></div></section>'}
   return '<section class="card"><h2 class="hh"><span class="hic o"><img src="../icons/cash-out.png" alt=""></span><span>Расход из кассы</span></h2><p class="muted small" style="margin:0 0 10px">Любая выдача сначала подтверждается директором. После одобрения она появится выше в блоке «К выдаче».</p>'+firmField('Расход какой фирмы','ifm',true)+'<div class="row" style="align-items:flex-end;margin-top:10px">'+
    '<div class="field"><label for="i-s">Кому</label><select id="i-s" data-f="is"><option value="">— выберите —</option>'+NOAPP.map(function(c){return '<option value="'+c[0]+'"'+(f.is===c[0]?' selected':'')+'>'+c[1]+'</option>'}).join('')+S.people.map(function(x){return '<option value="'+h(x.id)+'"'+(f.is===x.id?' selected':'')+'>'+h(x.name)+'</option>'}).join('')+'</select></div>'+
    '<div class="field"><label for="i-a">Сумма, ֏</label><input id="i-a" data-f="ia" inputmode="numeric" placeholder="50000" value="'+h(f.ia||'')+'"></div>'+
@@ -468,7 +468,7 @@ function rThread(r){
     return '<div class="small" style="padding:4px 0"><span class="tiny muted">'+fT(ms(m.at))+' · '+who+'</span><div>'+txt+'</div></div>'}).join(''):'<div class="small muted">Сообщений пока нет.</div>';
   var closed=r.status==='paid'||r.status==='cancelled'||r.status==='rejected';
   return '<div style="margin-top:8px;border-top:1px solid var(--line,#ddd);padding-top:8px">'+items+(closed?'':
-   '<div class="row" style="align-items:flex-end;margin-top:6px"><div class="field" style="flex:1;min-width:200px"><label>Ваше сообщение</label><input data-f="rq_say" maxlength="500" value="'+h(f.rq_say||'')+'"></div><button class="p" data-a="reqsay" data-id="'+h(r.id)+'"'+(S.busy?' disabled':'')+'>Отправить</button></div>'+recUI('say:'+r.id))+'</div>'}
+   '<div class="row" style="align-items:flex-end;margin-top:6px"><div class="field" style="flex:1;min-width:200px"><label>Ваше сообщение</label><input data-f="rq_say" maxlength="500" value="'+h(f.rq_say||'')+'"></div><button class="p" data-a="reqsay" data-id="'+h(r.id)+'"'+(S.busy?' disabled':'')+'>Отправить</button></div>'+recUI('say:'+r.id))+(r.status==='cancelled'||r.status==='rejected'?'':'<div class="row" style="margin-top:8px"><button class="sm" data-a="rqpick" data-id="'+h(r.id)+'"'+(S.busy?' disabled':'')+'>📎 Прикрепить чек</button></div>')+'</div>'}
 function rRow(r,role){
   var open=S.reqOpen===r.id,btns='';
   btns+='<button class="sm" data-a="reqopen" data-id="'+h(r.id)+'">'+(open?'Свернуть':'Открыть')+'</button>';
@@ -488,7 +488,7 @@ function reqWorker(){
    '<div class="row" style="align-items:flex-end;margin-bottom:10px"><div class="field"><label for="rq-a">Сумма, ֏</label><input id="rq-a" data-f="rq_a" inputmode="numeric" style="width:130px" value="'+h(f.rq_a||'')+'"></div>'+
    '<div class="field" style="flex:2;min-width:200px"><label for="rq-p">На что нужны деньги</label><input id="rq-p" data-f="rq_p" maxlength="200" placeholder="впишите вручную" value="'+h(f.rq_p||'')+'"></div>'+
    '<div class="field" style="flex:2;min-width:200px"><label for="rq-n">Комментарий (необязательно)</label><input id="rq-n" data-f="rq_n" maxlength="500" value="'+h(f.rq_n||'')+'"></div>'+
-   '<button class="p" data-a="reqsend"'+(S.busy?' disabled':'')+'>Отправить запрос</button></div>'+
+   '<button class="p" data-a="reqsend"'+(S.busy?' disabled':'')+'>Отправить запрос</button></div>'+rqfUI()+'<div style="height:10px"></div>'+
    (cur.length?'<div style="display:flex;flex-direction:column;gap:8px">'+cur.map(function(r){return rRow(r,'worker')}).join('')+'</div>':'<p class="muted">В этом месяце запросов нет.</p>')+
    (old.length?'<details style="margin-top:10px"><summary class="small muted">Архив прошлых месяцев ('+old.length+')</summary><div style="display:flex;flex-direction:column;gap:8px;margin-top:8px">'+old.map(function(r){return rRow(r,'worker')}).join('')+'</div></details>':'')+'</section>'}
 function reqSplit(){
@@ -517,6 +517,14 @@ async function loadRlog(id){
   var L=r.error?[]:(r.data||[]);S.rurls=S.rurls||{};
   await Promise.all(L.filter(function(m){return (m.kind==='voice'||m.kind==='photo')&&m.path&&!S.rurls[m.path]}).map(async function(m){try{var u=await sb.storage.from('photos').createSignedUrl(m.path,3600);if(u.data)S.rurls[m.path]=u.data.signedUrl}catch(e){}}));
   if(S.reqOpen===id){S.rlog=L;render()}}
+function pickImgs(cb){var i=document.createElement('input');i.type='file';i.accept='image/*';i.multiple=true;i.onchange=function(){cb([].slice.call(i.files||[]))};i.click()}
+function rqfUI(){var L=S.rqf||[];return '<div class="row" style="margin-top:8px;align-items:center;flex-wrap:wrap;gap:8px"><button class="sm" data-a="rqpick">📎 Прикрепить чек</button>'+L.map(function(x,i){return '<span class="chip"><span data-noi18n>'+h(x.name)+'</span> <button class="linkbtn" data-a="rqdel" data-v="'+i+'" aria-label="Убрать" style="border:0;background:none;cursor:pointer;padding:0 0 0 4px">✕</button></span>'}).join('')+'</div>'}
+async function reqAttach(id,files){var n=0;for(var k=0;k<files.length;k++){var fl=files[k];if(!/^image\//.test(fl.type)){toast('Можно прикрепить только фото');continue}if(fl.size>25*1024*1024){toast('Файл больше 25 МБ');continue}
+    var blob=fl,nm=fl.name;if(fl.type!=='image/gif'){try{blob=await shrink(fl);nm=nm.replace(/\.[^.]*$/,'')+'.jpg'}catch(x){blob=fl}}
+    var ext=(nm.match(/\.([A-Za-z0-9]{1,8})$/)||[])[1]||'jpg',path=S.sess.user.id+'/reqchk_'+Date.now()+'_'+k+'.'+ext.toLowerCase();
+    var up=await sb.storage.from('photos').upload(path,blob,{contentType:blob.type||'image/jpeg',upsert:false});if(up.error){toast('Ошибка: '+up.error.message);continue}
+    var r=await sb.rpc('req_attach',{p_id:id,p_path:path,p_name:null,p_device:'web'});var e=errOf(r);if(e){toast(e);continue}n++}
+  return n}
 async function upVoice(){
   var R=S.rec;if(!R||!R.blob)return null;
   var path=S.sess.user.id+'/req_'+Date.now()+'.webm';
@@ -841,7 +849,10 @@ var A={
   reqsend:function(){return run(async function(){var f=S.form,a=parseInt(String(f.rq_a||'').replace(/\D/g,''),10),p=String(f.rq_p||'').trim();
     if(!a||a<=0)return toast('Укажите сумму');if(!p)return toast('Впишите, на что нужны деньги');
     var r=await sb.rpc('req_create',{p_amount:a,p_purpose:p,p_note:String(f.rq_n||'').trim()||null,p_device:'web'});var e=errOf(r);if(e)return toast(e);
+    if((S.rqf||[]).length&&r.data&&r.data.id){toast('Загружаю чек…');await reqAttach(r.data.id,S.rqf)}S.rqf=[];
     f.rq_a='';f.rq_p='';f.rq_n='';toast('Запрос отправлен кассиру');await load()})},
+  rqpick:function(d){if(d.id){var id=d.id;pickImgs(function(files){if(!files.length)return;run(async function(){toast('Загружаю чек…');var n=await reqAttach(id,files);if(n)toast('Чек прикреплён');await loadRlog(id)})})}else pickImgs(function(files){S.rqf=(S.rqf||[]).concat(files).slice(0,5);render()})},
+  rqdel:function(d){(S.rqf||[]).splice(+d.v,1);render()},
   reqopen:function(d){if(S.reqOpen===d.id){S.reqOpen=null;return render()}S.reqOpen=d.id;S.rlog=null;S.form.rq_say='';recClear();render();return loadRlog(d.id)},
   reqcancel:function(d){return run(async function(){var r=await sb.rpc('req_cancel',{p_id:d.id});var e=errOf(r);if(e)return toast(e);toast('Запрос отменён');await load()})},
   reqsay:function(d){return run(async function(){var t=String(S.form.rq_say||'').trim(),voice=null;
@@ -1067,6 +1078,7 @@ var A={
   fuelwho:function(d){if(!S.step)return;S.step.staff=d.id;S.step.boss=false;S.step.cat=null;S.step.catName=null;S.form.is=d.id;render()},
   issueok:function(){return run(async function(){var st=S.step;var r=await sb.rpc('req_cashier_create',{p_staff:st.staff,p_amount:st.amount,p_purpose:st.purpose,p_note:st.note||null,p_device:'web',p_boss:!!st.boss,p_cat:st.cat||null});var e=errOf(r);if(e)return toast(e);
     if(st.firm&&r.data&&r.data.id){var fr=await sb.rpc('firm_set',{p_kind:'req',p_id:r.data.id,p_firm:st.firm});if(errOf(fr))toast('Запрос создан, но фирма не записана — отметьте её в журнале')}delete S.form.ifm;
+    if((S.rqf||[]).length&&r.data&&r.data.id){toast('Загружаю чек…');await reqAttach(r.data.id,S.rqf)}S.rqf=[];
     S.step=null;S.panel=null;S.form.ia='';S.form.is='';S.form.ip='';S.form.in='';toast('Отправлено директору. Выдать можно после его одобрения.');await load()})},
   voidopen:function(d){S.voidId=d.id;S.form.vr='';render()},
   voidno:function(){S.voidId=null;render()},
@@ -1117,6 +1129,8 @@ function onSession(s){S.sess=s;S.loaded=false;S.me=null;if(s){if(!S.registering)
 async function doLock(){try{await sb.rpc('cash_lock')}catch(_){}if(S.pin){S.pin.unlocked=false}S.bal=null;S.people=[];render()}
 ['click','keydown','mousemove','touchstart','scroll'].forEach(function(ev){document.addEventListener(ev,function(){S.last=Date.now()},{passive:true})});
 setInterval(function(){if(S.sess&&S.pin&&S.pin.unlocked&&Date.now()-S.last>15*60*1000){doLock();toast('Касса заблокирована: 15 минут без действий')}},15000);
+// пока кассир двигает мышь, печатает или листает, касса продлевается сама (раз в 3 минуты); без движения 15 минут — закрывается
+setInterval(function(){if(!(S.sess&&S.me&&S.me.is_cashier&&S.pin&&S.pin.unlocked))return;if(!S.last||Date.now()-S.last>3*60*1000||Date.now()-(S.touchAt||0)<3*60*1000)return;S.touchAt=Date.now();sb.rpc('cash_touch').then(function(){},function(){})},30000);
 sb.auth.getSession().then(function(r){onSession(r.data.session||null)});
 sb.auth.onAuthStateChange(function(ev,s){if(ev==='SIGNED_IN'&&!S.sess)onSession(s);if(ev==='SIGNED_OUT')onSession(null)});
 var seenN={},baseT=document.title,newCnt=0;
