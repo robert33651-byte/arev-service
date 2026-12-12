@@ -67,6 +67,14 @@ button img.bi{width:24px;height:24px;filter:invert(1);vertical-align:-6px;margin
 .khero{background:linear-gradient(135deg,#123a33,#1f6a59);color:#fff;border-radius:22px;padding:20px 22px;box-shadow:0 10px 28px rgba(18,58,51,.22)}
 .khero .hl{font-size:13px;opacity:.85;font-weight:600}.khero b{display:block;font-size:44px;font-weight:500;letter-spacing:-.02em;line-height:1.15;font-variant-numeric:tabular-nums}
 .khero.neg b{color:#ffb3a7}.khero .sub{display:flex;flex-wrap:wrap;gap:6px 20px;margin-top:8px;padding-top:8px;border-top:1px solid rgba(255,255,255,.18);font-size:13px;opacity:.92}
+.fpn{border-radius:26px;padding:14px;margin-bottom:14px}.fpn.in{background:color-mix(in srgb,var(--ok) 14%,var(--bg));--fc:var(--ok)}.fpn.out{background:color-mix(in srgb,var(--bad) 13%,var(--bg));--fc:var(--bad)}
+.fph{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:2px 6px 12px;font-weight:800;color:var(--fc)}.fph b{font-size:22px;font-variant-numeric:tabular-nums}
+.fg{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}@media(max-width:900px){.fg{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.ft{background:var(--surface);border:0;border-radius:20px;padding:14px;box-shadow:var(--sh);text-align:left;display:flex;flex-direction:column;gap:4px;cursor:pointer;font:inherit;color:inherit;min-width:0}
+.ft:hover{box-shadow:0 2px 4px rgba(18,58,51,.06),0 14px 32px rgba(18,58,51,.12)}.ft .fn{font-weight:700;font-size:14px;line-height:1.25;overflow-wrap:anywhere}
+.ft b{color:var(--fc);font-size:22px;font-weight:800;font-variant-numeric:tabular-nums;white-space:nowrap}.ft .f2{display:flex;justify-content:space-between;align-items:baseline;gap:6px;font-size:13px;flex-wrap:wrap}.ft .f2 b{font-size:17px}
+.ft .more{margin-top:auto;align-self:flex-start;font-size:12px;font-weight:700;color:var(--sun-ink,#8a5a00);background:var(--sun-soft);border-radius:999px;padding:3px 11px}
+@media(max-width:480px){.ft{padding:12px}.ft b{font-size:18px}.ft .f2 b{font-size:15px}}
 .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px}
 .kpi{background:var(--surface);border:0;border-radius:20px;padding:16px 18px;box-shadow:var(--sh);text-align:left;display:flex;flex-direction:column;gap:2px}
 button.kpi{cursor:pointer;font:inherit;color:inherit}button.kpi:hover{box-shadow:0 2px 4px rgba(18,58,51,.06),0 14px 32px rgba(18,58,51,.12)}
@@ -227,10 +235,18 @@ async function load(){
     sb.from('cash_expected_log').select('id,exp_id,at,amount,ack_note,ack_voice,cash_expected(source)').eq('ack_status','dispute').order('at',{ascending:false}).limit(50),
     sb.from('bank_accounts').select('*').order('created_at',{ascending:true}).limit(100)
   ]);
-  try{var sq=await Promise.all([sb.from('stage_defs').select('firm,idx,name,grp').order('idx').limit(200),sb.from('places').select('id,stage,stage_done,stage_at,forecast,forecast_mat,forecast_work,forecast_mech').limit(2000)]);
+  try{var sq=await Promise.all([sb.from('stage_defs').select('firm,idx,name,grp').order('idx').limit(200),sb.from('places').select('id,firm,stage,stage_done,stage_at,forecast,forecast_mat,forecast_work,forecast_mech').limit(2000)]);
     if(sq[0].error||sq[1].error)S.sdef=null;else{S.sdef={ae:[],eb:[]};(sq[0].data||[]).forEach(function(x){if(S.sdef[x.firm])S.sdef[x.firm].push(x)});S.pstage={};(sq[1].data||[]).forEach(function(x){S.pstage[x.id]=x})}}catch(e){S.sdef=null}
   try{var fq=await sb.from('fixed_costs').select('*').order('created_at',{ascending:true}).limit(300);S.fix=fq.error?null:(fq.data||[]).filter(function(x){return x.active!==false})}catch(e){S.fix=null}
   try{var uq=await sb.from('unplanned_costs').select('*').eq('state','open').order('created_at',{ascending:false}).limit(300);S.unpl=uq.error?null:(uq.data||[])}catch(e){S.unpl=null}
+  // остатки партнёров: тот же расчёт, что в админке — последний загруженный файл минус оплаты после него
+  S.debt=null;try{if(q[0].data&&q[0].data.is_cashier){var du=await sb.from('debt_uploads').select('id,as_of,uploaded_at').order('uploaded_at',{ascending:false}).limit(300);
+    if(!du.error){var U=(du.data||[]).slice().sort(function(a,b){return a.as_of<b.as_of?-1:a.as_of>b.as_of?1:(a.uploaded_at<b.uploaded_at?-1:1)}),nd=new Date(),td=nd.getFullYear()+'-'+('0'+(nd.getMonth()+1)).slice(-2)+'-'+('0'+nd.getDate()).slice(-2),last=null;U.forEach(function(x){if(x.as_of<=td)last=x});
+      S.debt={a:0,s:0,asof:''};
+      if(last){var dr=await sb.from('debt_rows').select('firm,name,amount,gone').eq('upload_id',last.id).order('id').range(0,9999),dp=await sb.from('debt_pays').select('firm,name,amount,paid_on,created_at').gt('created_at',last.uploaded_at).range(0,9999);
+        if(dr.error)S.debt=null;else{var DM={},dk=function(x){return x.firm+'|'+String(x.name||'').trim()};(dr.data||[]).forEach(function(x){if(x.gone)return;var k=dk(x),m=DM[k]||(DM[k]={g:x.firm,debt:0});m.debt+=+x.amount||0});
+          (dp.error?[]:(dp.data||[])).forEach(function(p){var m=DM[dk(p)];if(m&&p.paid_on<=td)m.debt-=+p.amount||0});
+          Object.keys(DM).forEach(function(k){var m=DM[k];if(Math.round(m.debt)===0)return;if(m.g==='Սոլար')S.debt.s+=m.debt;else S.debt.a+=m.debt});S.debt.asof=last.as_of}}}}}catch(e){S.debt=null}
   S.bank=q[13]&&!q[13].error?(q[13].data||[]).filter(function(x){return x.active!==false}):null;
   S.payDisp=q[12]&&!q[12].error?(q[12].data||[]):[];
   S.leads=q[11]&&!q[11].error?(q[11].data||[]):null;
@@ -428,6 +444,33 @@ function fcRow(x){if(S.fix==null)return '';var p=(S.pstage||{})[x.id]||{},sp=spe
   var one=function(key,col,lab){var kk='fc'+key+'_'+x.id;return '<div class="field" style="min-width:0;flex:1 1 120px"><label class="tiny muted" for="'+kk+'">'+lab+'</label><input id="'+kk+'" data-f="'+kk+'" inputmode="numeric" placeholder="'+(p[col]!=null?h(String(p[col])):'0')+'" value="'+h(S.form[kk]==null?'':S.form[kk])+'"></div>'};
   return '<div style="margin-top:8px"><div class="small muted" style="margin-bottom:4px"><span>Планируем потратить</span>'+(p.forecast!=null?': <b>'+money(+p.forecast)+'</b>':'')+' · <span>уже потрачено</span> <b>'+money(sp)+'</b></div><div class="row" style="align-items:flex-end;gap:8px;flex-wrap:wrap">'+one('m','forecast_mat','Материалы')+one('w','forecast_work','Работа')+one('h','forecast_mech','Техника')+'<button class="sm" data-a="fcsave" data-id="'+h(x.id)+'"'+(S.busy?' disabled':'')+'>Сохранить</button></div></div>'}
 // незапланированные расходы: то, что ещё предстоит оплатить
+// «Финансы»: те же 8 окошек, что у директора в «Գումար»; нажатие ведёт туда, где это число заполняется
+function finCalc(){
+  var sm=function(L,f){return L.reduce(function(a,x){return a+(+(f?f(x):x.amount)||0)},0)};
+  var ex=S.exp||[],ec=ex.filter(function(x){return x.kind==='cash'}),eb=ex.filter(function(x){return x.kind==='bank'});
+  var bk=S.bank||[],ba=sm(bk.filter(function(x){return x.grp!=='solar'}),function(x){return x.balance}),bs=sm(bk.filter(function(x){return x.grp==='solar'}),function(x){return x.balance});
+  var fc=Object.keys(S.pstage||{}).map(function(k){return S.pstage[k]}).filter(function(p){return p.forecast!=null&&!p.stage_done});
+  var fore=sm(fc,function(p){return Math.max(0,(+p.forecast||0)-spentOn(p.id))});
+  var nofc=Object.keys(S.pstage||{}).filter(function(k){var p=S.pstage[k];return p.forecast==null&&!p.stage_done&&p.stage!=null}).length;
+  var r={cash:S.bal,ba:ba,bs:bs,bn:bk.length,s3:sm(ec),n3:ec.length,s4:sm(eb),n4:eb.length,pa:S.debt?S.debt.a:null,ps:S.debt?S.debt.s:null,asof:S.debt?S.debt.asof:'',fore:fore,nfc:fc.length,nofc:nofc,fix:sm(S.fix||[]),nfix:(S.fix||[]).length,un:sm(S.unpl||[]),nun:(S.unpl||[]).length};
+  r.inn=(+r.cash||0)+ba+bs+r.s3+r.s4;r.out=(+r.pa||0)+(+r.ps||0)+r.fore+r.fix+r.un;return r}
+function finView(){
+  var m=finCalc(),ok=S.fix!=null;
+  var tl=function(v,name,val,sub,go){return '<button class="ft" data-a="nav" data-v="'+v+'"><span class="fn" data-noi18n>'+name+'</span>'+val+'<span class="tiny muted">'+sub+'</span><span class="more">'+go+' →</span></button>'};
+  var one=function(n){return '<b data-noi18n>'+money(n)+'</b>'};
+  var two=function(a,b){return '<span class="f2"><span data-noi18n>Արև</span><b data-noi18n>'+money(a)+'</b></span><span class="f2"><span data-noi18n>Սոլար</span><b data-noi18n>'+money(b)+'</b></span>'};
+  var cnt=function(n){return 'записей: <span data-noi18n>'+n+'</span>'};
+  return '<p class="muted small" style="margin:0 0 12px">Те же восемь окошек, что видит директор. Нажмите на окошко — откроется место, где это число заполняется.</p>'+
+   '<div class="fpn in"><div class="fph"><span data-noi18n>Առկա միջոցներ</span><b data-noi18n>'+money(m.inn)+'</b></div><div class="fg">'+
+    tl('cash','1․ Դրամարկղ',one(m.cash),'считается само','Касса')+
+    tl('bank','2․ Բանկում առկա',two(m.ba,m.bs),m.bn?'счетов: <span data-noi18n>'+m.bn+'</span>':'счета ещё не добавлены','Заполнить')+
+    tl('exp','3․ Սպասվող վճարում',one(m.s3),cnt(m.n3),'Заполнить')+
+    tl('exp','4․ Սպասվող փոխանցում',one(m.s4),cnt(m.n4),'Заполнить')+'</div></div>'+
+   '<div class="fpn out"><div class="fph"><span data-noi18n>Ծախս</span><b data-noi18n>'+money(m.out)+'</b></div><div class="fg">'+
+    tl('debt','5․ Գործընկերների մնացորդներ',m.pa==null?one(null):two(m.pa,m.ps),m.asof?'файл от <span data-noi18n>'+h(m.asof.split('-').reverse().join('.'))+'</span>':'файл не загружен','Загрузить файл')+
+    tl('obj','6․ Կանխատեսվող ծախսեր ըստ օբյեկտների',one(ok?m.fore:null),'объектов с прогнозом: <span data-noi18n>'+m.nfc+'</span>'+(m.nofc?' · без прогноза: <span data-noi18n>'+m.nofc+'</span>':''),'Заполнить')+
+    tl('fix','7․ Ամսական ֆիքսված ծախսեր',one(ok?m.fix:null),'строк: <span data-noi18n>'+m.nfix+'</span>','Заполнить')+
+    tl('fix','8․ Չնախատեսված ծախսեր',one(S.unpl!=null?m.un:null),'ещё не оплачено: <span data-noi18n>'+m.nun+'</span>','Заполнить')+'</div></div>'}
 function unplBlock(){if(S.unpl==null)return '';
   var tot=S.unpl.reduce(function(a,x){return a+(+x.amount||0)},0);
   var rows=S.unpl.map(function(x){var t=FIRMS[x.firm];return '<tr><td><span class="tiny muted" data-noi18n>'+fT(ms(x.created_at))+'</span></td><td>'+(t?'<span class="ff '+t[2]+'"'+(x.firm==='common'?'':' data-noi18n')+'>'+t[1]+'</span> ':'')+'<b data-noi18n>'+h(x.name)+'</b></td><td class="n"><b>'+money(+x.amount||0)+'</b></td><td><div class="row" style="gap:6px;flex-wrap:nowrap;justify-content:flex-end"><button class="ok" data-a="unpaid" data-id="'+h(x.id)+'"'+(S.busy?' disabled':'')+'>Оплачено</button><button data-a="uncancel" data-id="'+h(x.id)+'">Удалить</button></div></td></tr>'}).join('');
@@ -788,7 +831,7 @@ function menu(){
   var m=S.me,cs=m.is_cashier,off=m.kind==='office',L=[];
   var nt=(S.tasks||[]).filter(function(x){return x.status==='new'}).length;
   if(cs){var q=S.reqs?reqSplit():{nw:[],pay:[]};
-    L.push(['cash','Касса','Касса',0]);L.push(['req','Запросы','Запросы',q.nw.length+q.pay.length]);L.push(['exp','Ожидаемые приходы','Ожидаемые',(S.exp||[]).length]);L.push(['bank','Счета в банке','Счета',0]);L.push(['fix','Постоянные расходы','Расходы',0]);L.push(['log','Журнал кассы','Журнал',0]);L.push(['prt','Партнёры','Партнёры',0]);L.push(['leads','Заявки','Заявки',(S.leads||[]).filter(function(x){return x.stage==='new'||x.stage==='fix'}).length]);L.push(['obj','Объекты','Объекты',0]);L.push(['debt','Долги','Долги',0])}
+    L.push(['cash','Касса','Касса',0]);L.push(['fin','Финансы','Финансы',0]);L.push(['req','Запросы','Запросы',q.nw.length+q.pay.length]);L.push(['exp','Ожидаемые приходы','Ожидаемые',(S.exp||[]).length]);L.push(['bank','Счета в банке','Счета',0]);L.push(['fix','Постоянные расходы','Расходы',0]);L.push(['log','Журнал кассы','Журнал',0]);L.push(['prt','Партнёры','Партнёры',0]);L.push(['leads','Заявки','Заявки',(S.leads||[]).filter(function(x){return x.stage==='new'||x.stage==='fix'}).length]);L.push(['obj','Объекты','Объекты',0]);L.push(['debt','Долги','Долги',0])}
   if(off)L.push(['tasks','Мои задачи','Задачи',nt]);
   if(off)L.push(['leave','Отпроситься','Отпроситься',0]);
   if(!cs)L.push(['money','Мои деньги','Деньги',0]);
@@ -820,6 +863,7 @@ function mainView(){
   else if(v==='money')s+=title('Мои деньги')+shiftBlock()+recvBlock()+reqWorker()+myHistory();
   else if(locked)s+=title('Касса')+(v==='cash'?shiftBlock()+recvBlock():'')+lockView();
   else if(v==='req'){var r=reqCashier();s+=title('Запросы')+r.top+r.mid+r.pend+reqClosed()}
+  else if(v==='fin')s+=title('Финансы')+finView();
   else if(v==='exp')s+=title('Ожидаемые приходы')+expBlock();
   else if(v==='bank')s+=title('Счета в банке')+bankBlock();
   else if(v==='fix')s+=title('Постоянные расходы')+fixBlock()+unplBlock();
