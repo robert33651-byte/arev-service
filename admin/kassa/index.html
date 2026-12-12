@@ -67,6 +67,7 @@ button img.bi{width:24px;height:24px;filter:invert(1);vertical-align:-6px;margin
 .khero{background:linear-gradient(135deg,#123a33,#1f6a59);color:#fff;border-radius:22px;padding:20px 22px;box-shadow:0 10px 28px rgba(18,58,51,.22)}
 .khero .hl{font-size:13px;opacity:.85;font-weight:600}.khero b{display:block;font-size:44px;font-weight:500;letter-spacing:-.02em;line-height:1.15;font-variant-numeric:tabular-nums}
 .khero.neg b{color:#ffb3a7}.khero .sub{display:flex;flex-wrap:wrap;gap:6px 20px;margin-top:8px;padding-top:8px;border-top:1px solid rgba(255,255,255,.18);font-size:13px;opacity:.92}
+.fxr{display:flex;align-items:center;gap:10px 14px;flex-wrap:wrap;padding:12px 4px;border-bottom:1px solid var(--line)}.fxr .fxn{flex:1 1 200px;min-width:0;overflow-wrap:anywhere}.fxr .fxa{flex:none;font-variant-numeric:tabular-nums;white-space:nowrap}.fxr .fxb{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}.fxr.sk .fxn b,.fxr.sk .fxa{opacity:.5}.fxr.sk .fxa{text-decoration:line-through}.fxr.ed{align-items:flex-end;background:var(--surface-2);border-radius:16px;padding:12px;border:0}
 .fpn{border-radius:26px;padding:14px;margin-bottom:14px}.fpn.in{background:color-mix(in srgb,var(--ok) 14%,var(--bg));--fc:var(--ok)}.fpn.out{background:color-mix(in srgb,var(--bad) 13%,var(--bg));--fc:var(--bad)}
 .fph{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:2px 6px 12px;font-weight:800;color:var(--fc)}.fph b{font-size:22px;font-variant-numeric:tabular-nums}
 .fg{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}@media(max-width:900px){.fg{grid-template-columns:repeat(2,minmax(0,1fr))}}
@@ -428,15 +429,17 @@ function expBlock(){
    '<div class="field" style="flex:2;min-width:200px"><label for="x-s">За что (необязательно, если выбран партнёр)</label><input id="x-s" data-f="xs" maxlength="200" placeholder="впишите вручную" value="'+h(f.xs||'')+'"></div>'+
    '<div class="field"><label for="x-d">Когда ждём (необязательно)</label><input id="x-d" type="date" data-f="xd" value="'+h(f.xd||'')+'"></div>'+
    '<button data-a="expadd"'+(S.busy?' disabled':'')+'>Добавить ожидаемый приход</button></div></section>'}
+function fixSkip(x){var d=new Date();return !!x.skip_month&&x.skip_month===d.getFullYear()+'-'+('0'+(d.getMonth()+1)).slice(-2)}
 function fixBlock(){
   if(S.fix==null)return '<section class="card"><p class="muted">Раздел пока недоступен: администратору нужно обновить базу.</p></section>';
-  var tot=S.fix.reduce(function(a,x){return a+(+x.amount||0)},0);
-  var rows=S.fix.map(function(x){var k='fx_'+x.id,t=FIRMS[x.firm];
-    return '<tr><td>'+(t?'<span class="ff '+t[2]+'"'+(x.firm==='common'?'':' data-noi18n')+'>'+t[1]+'</span> ':'')+'<b data-noi18n>'+h(x.name)+'</b></td><td class="n"><b>'+money(+x.amount||0)+'</b></td>'+
-      '<td><div class="row" style="gap:6px;flex-wrap:nowrap;justify-content:flex-end"><input data-f="'+k+'" inputmode="numeric" placeholder="новая сумма" aria-label="Новая сумма" style="width:140px" value="'+h(S.form[k]==null?'':S.form[k])+'"><button class="ok" data-a="fixsave" data-id="'+h(x.id)+'"'+(S.busy?' disabled':'')+'>Сохранить</button><button data-a="fixoff" data-id="'+h(x.id)+'" title="Убрать">✕</button></div></td></tr>'}).join('');
+  var sm=function(L){return L.reduce(function(a,x){return a+(+x.amount||0)},0)},on=S.fix.filter(function(x){return !fixSkip(x)}),off=S.fix.filter(fixSkip),dis=S.busy?' disabled':'';
+  var rows=S.fix.map(function(x){var t=FIRMS[x.firm],sk=fixSkip(x),id=h(x.id),chip=(t?'<span class="ff '+t[2]+'"'+(x.firm==='common'?'':' data-noi18n')+'>'+t[1]+'</span> ':'');
+    if(S.form.fxe===x.id)return '<div class="fxr ed"><div class="field" style="flex:2 1 200px;min-width:0"><label for="fxe-n">Название</label><input id="fxe-n" data-f="fxen" maxlength="80" value="'+h(S.form.fxen==null?x.name:S.form.fxen)+'"></div><div class="field" style="flex:1 1 130px;min-width:0"><label for="fxe-a">Сумма в месяц, ֏</label><input id="fxe-a" data-f="fxea" inputmode="numeric" value="'+h(S.form.fxea==null?String(+x.amount||0):S.form.fxea)+'"></div><button class="ok" data-a="fixsave" data-id="'+id+'"'+dis+'>Сохранить</button><button data-a="fixedit" data-id="">Отмена</button></div>';
+    return '<div class="fxr'+(sk?' sk':'')+'"><div class="fxn">'+chip+'<b data-noi18n>'+h(x.name)+'</b>'+(sk?'<div class="tiny"><span class="chip c-ok">В этом месяце уже оплачено</span> <span class="muted">в сумму не входит, со следующего месяца вернётся само</span></div>':'')+'</div><b class="fxa" data-noi18n>'+money(+x.amount||0)+'</b><div class="fxb">'+
+      (sk?'<button data-a="fixskip" data-id="'+id+'" data-v="0"'+dis+'>Вернуть в сумму</button>':'<button data-a="fixedit" data-id="'+id+'">Изменить</button><button data-a="fixskip" data-id="'+id+'" data-v="1"'+dis+'>В этом месяце оплачено</button>')+'<button data-a="fixoff" data-id="'+id+'">Удалить</button></div></div>'}).join('');
   return '<section class="card"><h2>Расходы каждого месяца</h2><p class="muted small" style="margin:0 0 10px">Аренда, налоги, зарплаты, связь — всё, что платится каждый месяц. Директор видит общую сумму в админке.</p>'+
-   '<div class="kpis" style="margin-bottom:12px"><div class="kpi"><span class="muted small">Всего в месяц</span><b>'+money(tot)+'</b></div></div>'+
-   (rows?'<div style="overflow:auto"><table><tbody>'+rows+'</tbody></table></div>':'<p class="muted">Пока ничего не внесено. Добавьте первую строку ниже.</p>')+
+   '<div class="kpis" style="margin-bottom:12px"><div class="kpi"><span class="muted small">Всего в месяц</span><b>'+money(sm(on))+'</b>'+(off.length?'<span class="tiny muted">уже оплачено в этом месяце и не считается: <span data-noi18n>'+money(sm(off))+'</span></span>':'')+'</div></div>'+
+   (rows?'<div>'+rows+'</div>':'<p class="muted">Пока ничего не внесено. Добавьте первую строку ниже.</p>')+
    '<h3 style="margin:16px 0 6px">Новая строка</h3>'+firmField('Чей расход','fxf',true)+
    '<div class="row" style="align-items:flex-end;margin-top:12px"><div class="field" style="flex:2;min-width:200px"><label for="fx-n">Название</label><input id="fx-n" data-f="fxn" maxlength="80" placeholder="например: аренда офиса" value="'+h(S.form.fxn||'')+'"></div><div class="field"><label for="fx-a">Сумма в месяц, ֏</label><input id="fx-a" data-f="fxa" inputmode="numeric" placeholder="0" value="'+h(S.form.fxa||'')+'"></div><button data-a="fixadd"'+(S.busy?' disabled':'')+'>Добавить</button></div></section>'}
 function spentOn(id){return (S.reqs||[]).filter(function(r){return r.place_id===id&&r.status==='paid'}).reduce(function(a,r){return a+(+r.amount_approved||+r.amount_asked||0)},0)}
@@ -452,7 +455,7 @@ function finCalc(){
   var fc=Object.keys(S.pstage||{}).map(function(k){return S.pstage[k]}).filter(function(p){return p.forecast!=null&&!p.stage_done});
   var fore=sm(fc,function(p){return Math.max(0,(+p.forecast||0)-spentOn(p.id))});
   var nofc=Object.keys(S.pstage||{}).filter(function(k){var p=S.pstage[k];return p.forecast==null&&!p.stage_done&&p.stage!=null}).length;
-  var r={cash:S.bal,ba:ba,bs:bs,bn:bk.length,s3:sm(ec),n3:ec.length,s4:sm(eb),n4:eb.length,pa:S.debt?S.debt.a:null,ps:S.debt?S.debt.s:null,asof:S.debt?S.debt.asof:'',fore:fore,nfc:fc.length,nofc:nofc,fix:sm(S.fix||[]),nfix:(S.fix||[]).length,un:sm(S.unpl||[]),nun:(S.unpl||[]).length};
+  var r={cash:S.bal,ba:ba,bs:bs,bn:bk.length,s3:sm(ec),n3:ec.length,s4:sm(eb),n4:eb.length,pa:S.debt?S.debt.a:null,ps:S.debt?S.debt.s:null,asof:S.debt?S.debt.asof:'',fore:fore,nfc:fc.length,nofc:nofc,fix:sm((S.fix||[]).filter(function(x){return !fixSkip(x)})),nfix:(S.fix||[]).filter(function(x){return !fixSkip(x)}).length,nskip:(S.fix||[]).filter(fixSkip).length,un:sm(S.unpl||[]),nun:(S.unpl||[]).length};
   r.inn=(+r.cash||0)+ba+bs+r.s3+r.s4;r.out=(+r.pa||0)+(+r.ps||0)+r.fore+r.fix+r.un;return r}
 function finView(){
   var m=finCalc(),ok=S.fix!=null;
@@ -469,7 +472,7 @@ function finView(){
    '<div class="fpn out"><div class="fph"><span data-noi18n>Ծախս</span><b data-noi18n>'+money(m.out)+'</b></div><div class="fg">'+
     tl('debt','5․ Գործընկերների մնացորդներ',m.pa==null?one(null):two(m.pa,m.ps),m.asof?'файл от <span data-noi18n>'+h(m.asof.split('-').reverse().join('.'))+'</span>':'файл не загружен','Загрузить файл')+
     tl('obj','6․ Կանխատեսվող ծախսեր ըստ օբյեկտների',one(ok?m.fore:null),'объектов с прогнозом: <span data-noi18n>'+m.nfc+'</span>'+(m.nofc?' · без прогноза: <span data-noi18n>'+m.nofc+'</span>':''),'Заполнить')+
-    tl('fix','7․ Ամսական ֆիքսված ծախսեր',one(ok?m.fix:null),'строк: <span data-noi18n>'+m.nfix+'</span>','Заполнить')+
+    tl('fix','7․ Ամսական ֆիքսված ծախսեր',one(ok?m.fix:null),'строк: <span data-noi18n>'+m.nfix+'</span>'+(m.nskip?' · оплачено в этом месяце: <span data-noi18n>'+m.nskip+'</span>':''),'Заполнить')+
     tl('fix','8․ Չնախատեսված ծախսեր',one(S.unpl!=null?m.un:null),'ещё не оплачено: <span data-noi18n>'+m.nun+'</span>','Заполнить')+'</div></div>'}
 function unplBlock(){if(S.unpl==null)return '';
   var tot=S.unpl.reduce(function(a,x){return a+(+x.amount||0)},0);
@@ -1109,8 +1112,10 @@ var A={
     S.form.xa='';S.form.xs='';S.form.xd='';S.form.xp='';S.form.xst='';delete S.form.xfm;toast('Ожидаемый приход добавлен');await load()})},
   fixadd:function(){return run(async function(){var f=S.form,n=String(f.fxn||'').trim(),a=parseInt(String(f.fxa||'').replace(/\D/g,''),10)||0;if(!n)return toast('Впишите название');if(!a)return toast('Введите сумму');if(!f.fxf)return toast('Выберите фирму');
     var r=await sb.rpc('fixed_cost_save',{p_id:null,p_name:n,p_amount:a,p_firm:f.fxf,p_active:true,p_device:'web'});var e=errOf(r);if(e)return toast(e);S.form.fxn='';S.form.fxa='';delete S.form.fxf;toast('Добавлено');await load()})},
-  fixsave:function(d){return run(async function(){var x=(S.fix||[]).filter(function(y){return y.id===d.id})[0],raw=String(S.form['fx_'+d.id]==null?'':S.form['fx_'+d.id]).replace(/\D/g,'');if(!x||raw==='')return toast('Введите сумму');
-    var r=await sb.rpc('fixed_cost_save',{p_id:x.id,p_name:x.name,p_amount:parseInt(raw,10),p_firm:x.firm,p_active:true,p_device:'web'});var e=errOf(r);if(e)return toast(e);delete S.form['fx_'+d.id];toast('Сохранено');await load()})},
+  fixedit:function(d){S.form.fxe=d.id||null;delete S.form.fxen;delete S.form.fxea;render()},
+  fixsave:function(d){return run(async function(){var x=(S.fix||[]).filter(function(y){return y.id===d.id})[0];if(!x)return;var n=String(S.form.fxen==null?x.name:S.form.fxen).trim(),raw=String(S.form.fxea==null?(+x.amount||0):S.form.fxea).replace(/\D/g,'');if(!n)return toast('Впишите название');if(raw==='')return toast('Введите сумму');
+    var r=await sb.rpc('fixed_cost_save',{p_id:x.id,p_name:n,p_amount:parseInt(raw,10),p_firm:x.firm,p_active:true,p_device:'web'});var e=errOf(r);if(e)return toast(e);S.form.fxe=null;delete S.form.fxen;delete S.form.fxea;toast('Сохранено');await load()})},
+  fixskip:function(d){return run(async function(){var r=await sb.rpc('fixed_cost_skip',{p_id:d.id,p_skip:d.v==='1',p_device:'web'});var e=errOf(r);if(e)return toast(e);toast(d.v==='1'?'Отмечено: в этом месяце оплачено':'Возвращено в сумму');await load()})},
   fixoff:function(d){return run(async function(){var x=(S.fix||[]).filter(function(y){return y.id===d.id})[0];if(!x||!confirm(puT('Убрать эту строку?')+' '+x.name))return;
     var r=await sb.rpc('fixed_cost_save',{p_id:x.id,p_name:x.name,p_amount:+x.amount||0,p_firm:x.firm,p_active:false,p_device:'web'});var e=errOf(r);if(e)return toast(e);toast('Убрано');await load()})},
   fcsave:function(d){return run(async function(){var p=(S.pstage||{})[d.id]||{},val=function(key,col){var raw=S.form['fc'+key+'_'+d.id];if(raw==null||String(raw).trim()==='')return p[col]!=null?+p[col]:null;var n=String(raw).replace(/\D/g,'');return n===''?null:parseInt(n,10)};
