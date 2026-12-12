@@ -236,7 +236,7 @@ async function load(){
     sb.from('cash_expected_log').select('id,exp_id,at,amount,ack_note,ack_voice,cash_expected(source)').eq('ack_status','dispute').order('at',{ascending:false}).limit(50),
     sb.from('bank_accounts').select('*').order('created_at',{ascending:true}).limit(100)
   ]);
-  try{var sq=await Promise.all([sb.from('stage_defs').select('firm,idx,name,grp').order('idx').limit(200),sb.from('places').select('id,firm,stage,stage_done,stage_at,forecast,forecast_mat,forecast_work,forecast_mech').limit(2000)]);
+  try{var sq=await Promise.all([sb.from('stage_defs').select('firm,idx,name,grp').order('idx').limit(200),sb.from('places').select('id,firm,active,lat,stage,stage_done,stage_at,forecast,forecast_mat,forecast_work,forecast_mech').limit(2000)]);
     if(sq[0].error||sq[1].error)S.sdef=null;else{S.sdef={ae:[],eb:[]};(sq[0].data||[]).forEach(function(x){if(S.sdef[x.firm])S.sdef[x.firm].push(x)});S.pstage={};(sq[1].data||[]).forEach(function(x){S.pstage[x.id]=x})}}catch(e){S.sdef=null}
   try{var fq=await sb.from('fixed_costs').select('*').order('created_at',{ascending:true}).limit(300);S.fix=fq.error?null:(fq.data||[]).filter(function(x){return x.active!==false})}catch(e){S.fix=null}
   try{var uq=await sb.from('unplanned_costs').select('*').eq('state','open').order('created_at',{ascending:false}).limit(300);S.unpl=uq.error?null:(uq.data||[])}catch(e){S.unpl=null}
@@ -453,9 +453,9 @@ function finCalc(){
   var sm=function(L,f){return L.reduce(function(a,x){return a+(+(f?f(x):x.amount)||0)},0)};
   var ex=S.exp||[],ec=ex.filter(function(x){return x.kind==='cash'}),eb=ex.filter(function(x){return x.kind==='bank'});
   var bk=S.bank||[],ba=sm(bk.filter(function(x){return x.grp!=='solar'}),function(x){return x.balance}),bs=sm(bk.filter(function(x){return x.grp==='solar'}),function(x){return x.balance});
-  var fc=Object.keys(S.pstage||{}).map(function(k){return S.pstage[k]}).filter(function(p){return p.forecast!=null&&!p.stage_done});
+  var live=function(p){return p.active!==false||p.lat==null};var fc=Object.keys(S.pstage||{}).map(function(k){return S.pstage[k]}).filter(function(p){return live(p)&&p.forecast!=null&&!p.stage_done});
   var fore=sm(fc,function(p){return Math.max(0,(+p.forecast||0)-spentOn(p.id))});
-  var nofc=Object.keys(S.pstage||{}).filter(function(k){var p=S.pstage[k];return p.forecast==null&&!p.stage_done&&p.stage!=null}).length;
+  var nofc=Object.keys(S.pstage||{}).filter(function(k){var p=S.pstage[k];return live(p)&&p.forecast==null&&!p.stage_done&&p.stage!=null}).length;
   var r={cash:S.bal,ba:ba,bs:bs,bn:bk.length,s3:sm(ec),n3:ec.length,s4:sm(eb),n4:eb.length,pa:S.debt?S.debt.a:null,ps:S.debt?S.debt.s:null,asof:S.debt?S.debt.asof:'',fore:fore,nfc:fc.length,nofc:nofc,fix:sm((S.fix||[]).filter(function(x){return !fixSkip(x)})),nfix:(S.fix||[]).filter(function(x){return !fixSkip(x)}).length,nskip:(S.fix||[]).filter(fixSkip).length,un:sm(S.unpl||[]),nun:(S.unpl||[]).length};
   r.inn=(+r.cash||0)+ba+bs+r.s3+r.s4;r.out=(+r.pa||0)+(+r.ps||0)+r.fore+r.fix+r.un;return r}
 function finView(){
