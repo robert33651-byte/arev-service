@@ -288,6 +288,7 @@ function firmChip(f){var t=FIRMS[f];return t?'<span class="ff '+t[2]+'"'+(f==='c
 // метка фирмы у записи: по нажатию — выбор (и для старых записей без фирмы)
 function firmCell(kind,id,cur){var key=kind+':'+id,t=FIRMS[cur];
   if(S.firmEd===key)return '<span class="fpick">'+['ae','eb','common'].filter(function(f){return kind!=='place'&&kind!=='exp'||f!=='common'}).map(function(f){return '<button class="ff '+FIRMS[f][2]+'" data-a="firmset" data-k="'+kind+'" data-id="'+h(id)+'" data-v="'+f+'"'+(f==='common'?'':' data-noi18n')+'>'+FIRMS[f][1]+'</button>'}).join('')+(cur?'<button class="ff fno" data-a="firmset" data-k="'+kind+'" data-id="'+h(id)+'" data-v="">снять</button>':'')+'<button class="ff fno" data-a="firmopen" data-v="">✕</button></span>';
+  if(kind==='place'&&!cur)return '<span class="fpick" style="display:inline-flex;align-items:center;gap:6px;flex-wrap:wrap"><span class="small" style="color:var(--warn);font-weight:700">Чей объект?</span>'+['ae','eb'].map(function(f){return '<button class="ff '+FIRMS[f][2]+'" style="padding:6px 12px;font-size:13px" data-a="firmset" data-k="place" data-id="'+h(id)+'" data-v="'+f+'" data-noi18n'+(S.busy?' disabled':'')+'>'+FIRMS[f][0]+'</button>'}).join('')+'</span><br>';
   return '<button class="ff '+(t?t[2]:'fno')+'" data-a="firmopen" data-v="'+h(key)+'" title="'+h(puT('Фирма'))+'"'+(t&&cur!=='common'?' data-noi18n':'')+'>'+(t?t[1]:'фирма?')+'</button>'}
 // выбор фирмы в форме: key — поле формы, common — можно ли «Общее»
 function firmField(label,key,common){return '<div class="field" style="min-width:230px"><label>'+label+'</label>'+seg([['ae','<span data-noi18n>Arev Energy</span>'],['eb','<span data-noi18n>Energobuild</span>']].concat(common?[['common','Общее']]:[]),S.form[key]||'','ffirm',key)+'</div>'}
@@ -1197,7 +1198,7 @@ document.addEventListener('click',function(e){var b=e.target.closest&&e.target.c
   if(!a.paused){a.pause();return}
   document.querySelectorAll('audio').forEach(function(x){if(x!==a&&!x.paused)x.pause()});
   a.onended=a.onpause=function(){if(lab)lab.textContent='Слушать'};a.play().then(function(){if(lab)lab.textContent='Пауза'}).catch(function(){toast('Не удалось воспроизвести')})});
-document.addEventListener('click',function(e){var b=e.target.closest('[data-a]');if(!b)return;if(b.tagName==='A')e.preventDefault();var f=A[b.dataset.a];if(f)f({id:b.dataset.id,v:b.dataset.v})});
+document.addEventListener('click',function(e){var b=e.target.closest('[data-a]');if(!b)return;if(b.tagName==='A')e.preventDefault();var f=A[b.dataset.a];if(f)f({id:b.dataset.id,v:b.dataset.v,k:b.dataset.k})});
 document.addEventListener('input',function(e){var el=e.target;if(el.dataset.f)S.form[el.dataset.f]=el.value});
 document.addEventListener('change',function(e){var el=e.target;if(!el||!el.dataset||!el.dataset.bkgrp)return;var x=(S.bank||[]).filter(function(y){return y.id===el.dataset.bkgrp})[0],v=el.value;if(!x)return;
   run(async function(){var r=await sb.rpc('bank_acc_save2',{p_id:x.id,p_name:x.name,p_grp:v,p_active:true,p_device:'web'});var er=errOf(r);if(er){toast(er);await load();return}toast('Сохранено');await load()})});
