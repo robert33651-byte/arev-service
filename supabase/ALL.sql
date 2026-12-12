@@ -5458,3 +5458,19 @@ end $$;
 revoke all on function public.place_stage_set(uuid, int, boolean, text, text), public.stage_def_save(text, int, int, text) from public, anon;
 grant execute on function public.place_stage_set(uuid, int, boolean, text, text), public.stage_def_save(text, int, int, text) to authenticated;
 notify pgrst, 'reload schema';
+
+-- 12.12: cash_touch — продление не дольше часа после последнего настоящего действия
+create or replace function public.cash_touch() returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare n int;
+begin
+  update public.staff
+     set cash_unlock_until = least(now() + interval '15 minutes', cash_last_act + interval '75 minutes')
+   where id = auth.uid() and status = 'approved' and is_cashier and web_access
+     and cash_unlock_until is not null and cash_unlock_until > now()
+     and cash_last_act is not null and cash_last_act > now() - interval '60 minutes';
+  get diagnostics n = row_count;
+  return jsonb_build_object('ok', n > 0);
+end $$;
+revoke all on function public.cash_touch() from public, anon;
+grant execute on function public.cash_touch() to authenticated;

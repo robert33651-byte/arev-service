@@ -1137,10 +1137,13 @@ document.addEventListener('keydown',function(e){
 function onSession(s){S.sess=s;S.loaded=false;S.me=null;if(s){if(!S.registering){var tm=setTimeout(function(){if(!S.loaded){S.loadErr='нет ответа от сервера за 20 секунд';render()}},20000);load().then(function(){clearTimeout(tm);S.loadErr=''},function(e){clearTimeout(tm);S.loadErr=String((e&&e.message)||e);render()})}else render()}else render()}
 
 async function doLock(){try{await sb.rpc('cash_lock')}catch(_){}if(S.pin){S.pin.unlocked=false}S.bal=null;S.people=[];render()}
-['click','keydown','mousemove','touchstart','scroll'].forEach(function(ev){document.addEventListener(ev,function(){S.last=Date.now()},{passive:true})});
+['click','keydown','touchstart','scroll'].forEach(function(ev){document.addEventListener(ev,function(){S.last=Date.now()},{passive:true})});
+// мышь считается работой только при настоящем движении: дрожание лежащей мыши на 1–2 точки не продлевает кассу
+var mLast=null;document.addEventListener('mousemove',function(e){if(!mLast){mLast={x:e.screenX,y:e.screenY};return}if(Math.abs(e.screenX-mLast.x)+Math.abs(e.screenY-mLast.y)>=40){mLast={x:e.screenX,y:e.screenY};S.last=Date.now()}},{passive:true});
 setInterval(function(){if(S.sess&&S.pin&&S.pin.unlocked&&Date.now()-S.last>15*60*1000){doLock();toast('Касса заблокирована: 15 минут без действий')}},15000);
-// пока кассир двигает мышь, печатает или листает, касса продлевается сама (раз в 3 минуты); без движения 15 минут — закрывается
-setInterval(function(){if(!(S.sess&&S.me&&S.me.is_cashier&&S.pin&&S.pin.unlocked))return;if(!S.last||Date.now()-S.last>3*60*1000||Date.now()-(S.touchAt||0)<3*60*1000)return;S.touchAt=Date.now();sb.rpc('cash_touch').then(function(){},function(){})},30000);
+// пока кассир двигает мышь, печатает или листает, касса продлевается сама (раз в 3 минуты); без движения 15 минут — закрывается.
+// Сервер продлевает не дольше часа после последнего настоящего действия (сохранение, PIN или код): дальше снова нужен код из Google Authenticator
+setInterval(function(){if(!(S.sess&&S.me&&S.me.is_cashier&&S.pin&&S.pin.unlocked))return;if(!S.last||Date.now()-S.last>3*60*1000||Date.now()-(S.touchAt||0)<3*60*1000)return;S.touchAt=Date.now();sb.rpc('cash_touch').then(function(r){if(r&&r.data&&r.data.ok===false&&!S.busy&&!S.step)load()},function(){})},30000);
 sb.auth.getSession().then(function(r){onSession(r.data.session||null)});
 sb.auth.onAuthStateChange(function(ev,s){if(ev==='SIGNED_IN'&&!S.sess)onSession(s);if(ev==='SIGNED_OUT')onSession(null)});
 var seenN={},baseT=document.title,newCnt=0;
