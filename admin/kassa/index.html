@@ -233,6 +233,7 @@ input,select,textarea{background:#fff;border:1px solid #cfd6de;border-radius:8px
 .fwr{display:flex;align-items:baseline;gap:10px;padding:8px 2px;border-bottom:1px solid var(--line)}.fwr>b:first-child{flex:none;width:18px;font-size:17px}.fwr span{flex:1;min-width:0;overflow-wrap:anywhere}.fwr>b:last-child{white-space:nowrap;font-variant-numeric:tabular-nums}
 .fwr.tot{border-bottom:0;border-top:2px solid var(--ink);font-weight:700}.fwr.tot>b:last-child{font-size:18px}
 @media(max-width:480px){.fbl b{font-size:26px}}
+.fwarn{background:var(--warn-soft);color:var(--warn);border-radius:999px;padding:4px 12px;font-size:13px;font-weight:700}
 /* главная: плитки и диаграммы */
 .dgrid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr) minmax(0,1fr) 310px;gap:12px;align-items:start}
 .dcol{display:flex;flex-direction:column;gap:12px;min-width:0}.dk2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
@@ -384,7 +385,7 @@ function firmCell(kind,id,cur){var key=kind+':'+id,t=FIRMS[cur];
 // выбор фирмы в форме: key — поле формы, common — можно ли «Общее»
 function firmField(label,key,common){return '<div class="field" style="min-width:230px"><label>'+label+'</label>'+seg([['ae','<span data-noi18n>Arev Energy</span>'],['eb','<span data-noi18n>Energobuild</span>']].concat(common?[['common','Общее']]:[]),S.form[key]||'','ffirm',key)+'</div>'}
 function firmBar(){var v=curView();if(!S.me||!S.me.is_cashier||!(S.pin&&S.pin.unlocked)||['cash','log','obj','exp'].indexOf(v)<0)return '';
-  return '<div class="fbar"><span class="small muted">Показывать:</span>'+seg([['','Все'],['ae','<span data-noi18n>Arev Energy</span>'],['eb','<span data-noi18n>Energobuild</span>'],['common','Общее'],['none','Без фирмы']],S.firmView||'','fview')+'</div>'}
+  return '<div class="fbar"><span class="small muted">Показывать:</span>'+seg([['','Все'],['ae','<span data-noi18n>Arev Energy</span>'],['eb','<span data-noi18n>Energobuild</span>'],['common','Общее'],['none','Без фирмы']],S.firmView||'','fview')+(S.firmView?'<span class="fwarn">Фильтр включён: остальные записи скрыты</span><button class="sm p" data-a="fview" data-v="">Показать все</button>':'')+'</div>'}
 function firmOk(x){var v=S.firmView;return !v||(v==='none'?!x.firm:x.firm===v)}
 // результат фирмы за текущий месяц: приход минус расход
 function firmMonth(){var m0=+monthStart(),r={ae:0,eb:0};(S.cash||[]).forEach(function(x){if(x.voided_at||ms(x.at)<m0||!(x.firm in r))return;r[x.firm]+=x.kind==='topup'?x.amount:-x.amount});
@@ -952,7 +953,7 @@ function objList(){if(S.places==null)return '<section class="card"><p class="mut
   var q=String(S.form.oq||'').trim().toLowerCase();var L=S.places.filter(function(x){return firmOk(x)&&(!q||[x.name,x.client_name,x.address,x.phone,x.note].join(' ').toLowerCase().indexOf(q)>=0)});
   var ORG={admin:'директор',cashier:'касса',worker:'работник'};
   var nol=S.places.filter(function(x){return x.lat==null}).length;
-  return payDisputes()+'<section class="card"><div class="row between"><h2 style="margin:0">Все объекты · <span data-noi18n>'+S.places.length+'</span></h2><input style="max-width:280px" data-f="oq" placeholder="поиск: название, клиент, адрес" value="'+h(S.form.oq||'')+'"></div>'+(nol?'<p class="small" style="margin:8px 0 0;color:var(--warn)">Без места: <span data-noi18n>'+nol+'</span>. Пока место не указано, объект не появится на маршрутах работников.</p>':'')+'<div style="margin-top:6px">'+
+  return payDisputes()+'<section class="card"><div class="row between"><h2 style="margin:0">Все объекты · <span data-noi18n>'+S.places.length+'</span></h2>'+(L.length<S.places.length?'<span class="fwarn">показано: <span data-noi18n>'+L.length+'</span> из <span data-noi18n>'+S.places.length+'</span></span><button class="sm p" data-a="objall">Показать все</button>':'')+'<input style="max-width:280px" data-f="oq" placeholder="поиск: название, клиент, адрес" value="'+h(S.form.oq||'')+'"></div>'+(nol?'<p class="small" style="margin:8px 0 0;color:var(--warn)">Без места: <span data-noi18n>'+nol+'</span>. Пока место не указано, объект не появится на маршрутах работников.</p>':'')+'<div style="margin-top:6px">'+
    (L.length?L.slice(0,300).map(function(x){return '<div class="lrow" style="grid-template-columns:minmax(0,1fr) auto"><div style="min-width:0">'+firmCell('place',x.id,x.firm)+' <b data-noi18n>'+h(x.name)+'</b>'+
      (x.client_name&&x.client_name!==x.name?'<div class="small"><span class="muted">Клиент: </span><b data-noi18n>'+h(x.client_name)+'</b></div>':'')+
      (x.note?'<div class="small" style="white-space:pre-wrap;overflow-wrap:anywhere"><span class="muted">Описание: </span><span data-noi18n>'+h(x.note)+'</span></div>':'')+
@@ -1182,6 +1183,7 @@ var A={
   per:function(d){S.flt.per=d.v;render()},
   ffirm:function(d){S.form[d.id]=d.v;render()},
   fview:function(d){S.firmView=d.v||'';render()},
+  objall:function(){S.firmView='';S.form.oq='';render()},
   firmopen:function(d){S.firmEd=d.v||null;render()},
   firmset:function(d){return run(async function(){var r=await sb.rpc('firm_set',{p_kind:d.k,p_id:d.id,p_firm:d.v||null});var e=errOf(r);if(e)return toast(e);S.firmEd=null;toast(d.v?'Фирма записана':'Фирма снята');await load()})},
   lper:function(d){S.lper=d.v;render()},
