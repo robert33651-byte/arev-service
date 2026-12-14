@@ -494,7 +494,8 @@ async function load(){
   sb.from('fixed_costs').select('*').order('created_at',{ascending:true}).limit(300),
   sb.from('unplanned_costs').select('*').eq('state','open').order('created_at',{ascending:false}).limit(300),
   sb.from('cash_backfill_req').select('*').eq('status','wait').order('created_at',{ascending:false}).limit(100),
-  sb.from('vehicles').select('*').limit(300)
+  sb.from('vehicles').select('*').limit(300),
+  sb.from('place_files').select('id,place_id,path,name,by_name,created_at').is('deleted_at',null).order('created_at',{ascending:true}).limit(3000)
  ]);
  const bad=q.slice(0,6).find(r=>r&&r.error);if(bad){R.err=bad.error.message||'սխալ';if(R.d){render();return}}else R.err='';
  const D={};D.cfg=q[0].data||{};D.staff=q[1].data||[];
@@ -508,7 +509,7 @@ D.unpl=q[17]&&!q[17].error?(q[17].data||[]).map(x=>({...x,amount:+x.amount||0,t:
  D.fix=q[16]&&!q[16].error?(q[16].data||[]).filter(x=>x.active!==false).map(x=>{const sk=!!x.skip_month&&x.skip_month===ymd(now).slice(0,7);return{...x,full:+x.amount||0,skip:sk,amount:sk?0:+x.amount||0}}):null;
  D.sdef=null;if(q[15]&&!q[15].error&&(q[15].data||[]).length){D.sdef={ae:[],eb:[]};q[15].data.forEach(x=>{if(D.sdef[x.firm])D.sdef[x.firm].push(x)})}
  D.bank=q[14]&&!q[14].error?(q[14].data||[]).filter(x=>x.active!==false).map(x=>({...x,amount:+x.balance||0,t:ms(x.updated_at)})):null;
- D.bal=!q[10].error&&q[10].data!=null?Number(q[10].data):null;D.appeals=q[11].error?[]:(q[11].data||[]);D.bf=q[18]&&!q[18].error?(q[18].data||[]):[];D.veh=q[19]&&!q[19].error?(q[19].data||[]):[];
+ D.bal=!q[10].error&&q[10].data!=null?Number(q[10].data):null;D.appeals=q[11].error?[]:(q[11].data||[]);D.bf=q[18]&&!q[18].error?(q[18].data||[]):[];D.veh=q[19]&&!q[19].error?(q[19].data||[]):[];D.pfiles=q[20]&&!q[20].error?(q[20].data||[]):[];
  // վճարումների պատմությունը՝ ըստ պատվերների
  D.log=(await inChunks('cash_expected_log','exp_id',D.exp.map(x=>x.id),'*','at')).filter(l=>l.how!=='edit').map(l=>({...l,t:ms(l.at)}));
  const ef={};D.exp.forEach(e=>{ef[e.id]=e});D.log.forEach(l=>{const e=ef[l.exp_id]||{};l.firm=e.firm||null;l.place_id=e.place_id||null;l.source=e.source||''});
@@ -529,7 +530,7 @@ D.unpl=q[17]&&!q[17].error?(q[17].data||[]).map(x=>({...x,amount:+x.amount||0,t:
  R.d=D;R.at=now;render();
 }
 let rtCh=null,rtT=null;
-function rtSub(){if(rtCh)return;try{rtCh=sb.channel('arev-v2');['cash_ledger','cash_requests','cash_expected','cash_backfill_req','leaves','appeals','bank_accounts','places','fixed_costs','unplanned_costs'].forEach(t=>rtCh.on('postgres_changes',{event:'*',schema:'public',table:t},()=>{clearTimeout(rtT);rtT=setTimeout(function go(){if(R.busy||document.querySelector('#root input:focus'))return void(rtT=setTimeout(go,4000));load()},1500)}));rtCh.subscribe()}catch(e){rtCh=null}}
+function rtSub(){if(rtCh)return;try{rtCh=sb.channel('arev-v2');['cash_ledger','cash_requests','cash_expected','cash_backfill_req','place_files','leaves','appeals','bank_accounts','places','fixed_costs','unplanned_costs'].forEach(t=>rtCh.on('postgres_changes',{event:'*',schema:'public',table:t},()=>{clearTimeout(rtT);rtT=setTimeout(function go(){if(R.busy||document.querySelector('#root input:focus'))return void(rtT=setTimeout(go,4000));load()},1500)}));rtCh.subscribe()}catch(e){rtCh=null}}
 
 // ---------- հաշվարկներ (բոլորը՝ ֆիրմայի ֆիլտրով) ----------
 const sg1=x=>x.kind==='topup'?x.amount:-x.amount;
@@ -690,6 +691,7 @@ function vObj(){const D=R.d,p=D.places.find(x=>x.id===R.view.id);if(!p)return hd
   if(R.plog!==p.id&&!R.plogBusy){R.plogBusy=1;setTimeout(async()=>{let r={data:[]};try{r=await sb.from('place_stage_log').select('*').eq('place_id',p.id).order('at',{ascending:false}).limit(60)}catch(e){}R.plogL=r.error?[]:(r.data||[]);R.plog=p.id;R.plogBusy=0;if(R.view.n==='obj'&&R.view.id===p.id)render()},0)}
   const nm=i=>i==null?'—':(SD.find(x=>x.idx===i)?(i+1)+'. '+SD.find(x=>x.idx===i).name:String(i+1));let g='';
   return `<h2 class="h">Փուլ ${schip(cs)}${cs&&!cs.done?`<small>${cs.days} օր այս փուլում${cs.lim?' · ժամկետը՝ '+cs.lim+' օր':''}</small>`:''}</h2><section class="card glass">${cs?sbar(cs):''}<div class="row" style="padding-top:8px"><select id="stsel" aria-label="Փուլ" style="flex:1 1 240px;min-width:0;min-height:42px"><option value="">— փուլը նշված չէ —</option>${SD.map(d=>{let o='';if(d.grp&&d.grp!==g){o=(g?'</optgroup>':'')+`<optgroup label="${esc(d.grp)}">`;g=d.grp}return o+`<option value="${d.idx}" ${cs&&!cs.done&&cs.d.idx===d.idx?'selected':''}>${d.idx+1}. ${esc(d.name)}${d.lim_days?' · '+d.lim_days+' օր':''}</option>`}).join('')+(g?'</optgroup>':'')}<option value="done" ${cs&&cs.done?'selected':''}>✓ Օբյեկտն ավարտված է</option></select><button class="bt" data-act="stset" data-id="${p.id}">Պահպանել փուլը</button></div>${cs&&!cs.done?`<p class="note" style="padding-top:8px">Պատասխանատու՝ ${RNM[cs.d.role]||'—'}</p>`:''}${R.plog===p.id&&R.plogL.length?`<details style="padding-top:8px"><summary class="note" style="cursor:pointer">Փուլերի պատմություն · ${R.plogL.length}</summary>${R.plogL.map(l=>`<div class="li"><b style="flex:none;width:92px">${dm(ms(l.at))} ${hm(ms(l.at))}</b><span class="a">${esc(nm(l.from_stage))} → ${l.done?'ավարտված է':esc(nm(l.to_stage))}<br><small class="mu">${esc(l.by_name||'')}</small></span></div>`).join('')}</details>`:''}</section>`})()}
+ ${(()=>{const F=(D.pfiles||[]).filter(f=>f.place_id===p.id);return `<h2 class="h">Ֆայլեր <span class="chip">${F.length}</span><small>կցում է Թամարան դրամարկղից</small></h2><section class="card glass">${F.length?F.map(f=>`<div class="li lnk" data-act="pfview" data-id="${f.id}" role="button" tabindex="0">${ico('doc','var(--bl)',1)}<span class="a"><b>${esc(f.name||'ֆայլ')}</b><br><small class="mu">${esc(f.by_name||'')} · ${dm(ms(f.created_at))}</small></span><span class="mu" style="flex:none">բացել ${ic('chev')}</span></div>`).join(''):'<p class="note">Այս օբյեկտին դեռ ֆայլ կցված չէ։</p>'}</section>`})()}
  ${(()=>{if(D.fix===null)return '';const sp=D.reqs.filter(r=>r.place_id===p.id&&r.status!=='cancelled'&&r.status!=='rejected').sort((a,b)=>b.t-a.t),paid=spent(p.id);return `<h2 class="h">Ծախսեր այս օբյեկտի վրա</h2><div class="g3">${kpi('doc','var(--p)','Նախատեսված',p.forecast!=null?fm(+p.forecast):'—',p.forecast!=null?'':'գումարը նշում է Թամարան','disabled')}${kpi('up','var(--rd)','Արդեն ծախսված',fm(paid),'վճարված հայտեր','disabled')}${kpi('clock',p.forecast!=null&&paid>+p.forecast?'var(--rd)':'var(--am)','Մնում է ծախսել',p.forecast!=null?fm(Math.max(0,+p.forecast-paid)):'—',p.forecast!=null&&paid>+p.forecast?'գերազանցվել է '+fm(paid-+p.forecast)+'-ով':'','disabled')}</div>${sp.length?`<section class="card glass">${sp.map(r=>`<div class="li"><b style="flex:none;width:46px">${dm(r.t)}</b><span class="a">${esc(r.purpose||'')}<br><small class="mu">${esc(r.requester_name||'')}</small></span><span style="text-align:right;flex:none"><b class="v">${fm(+r.amount_approved||+r.amount_asked||0)}</b><br>${rchip(r)}</span></div>`).join('')}</section>`:''}`})()}
  <h2 class="h">Սպասվող վճարումներ</h2><section class="card glass">${s.open.map(e=>`<div class="li lnk" data-go="exp" data-id="${e.id}" role="button" tabindex="0"><b style="flex:none;width:46px">${e.due?dmy(e.due):'—'}</b><span class="a">${esc(e.source||'')}<br><small class="mu">${HOW[e.kind]||''}${e.by_name?' · '+esc(e.by_name):''}</small></span><b class="v">${fm(e.amount)}</b></div>`).join('')||'<p class="note">Սպասվող վճարում չկա։</p>'}</section>
  <h2 class="h">Ստացված վճարումներ</h2><section class="card glass">${lg.map(l=>`<div class="li"><b style="flex:none;width:46px">${dm(l.t)}</b><span class="a">${l.how==='bank'?'Փոխանցում':'Առձեռն'}<br><small class="mu">${esc(l.by_name||'')}${l.note?' · '+esc(l.note):''}</small></span><b class="v" style="color:var(--gr)">+ ${fm(l.amount)}</b></div>`).join('')||'<p class="note">Վճարում դեռ չկա։</p>'}</section>
@@ -846,6 +848,7 @@ const A={
  why(){R.view={...R.view,why:!R.view.why};WHY=1;render()},
  tile(id){R.view={...R.view,id:R.view.id===id?'':id};SCR=1;render()},
  lpm(id){R.view={...R.view,pm:id==='1'};render()},
+ pfview(id){const f=(R.d.pfiles||[]).find(x=>x.id===id);if(!f)return;const w=window.open('about:blank','_blank');sb.storage.from('photos').createSignedUrl(f.path,600).then(u=>{if(u.error||!u.data){if(w)w.close();return toast('Չհաջողվեց բացել ֆայլը')}if(w)w.location=u.data.signedUrl;else location.href=u.data.signedUrl})},
  fper(id){R.view={...R.view,per:id};render()},
  rst(id){R.view={...R.view,st:id};render()},dg(id){R.view={...R.view,g:id};render()},of(id){R.view={...R.view,of:id};render()},ptab(id){R.view={...R.view,tab:id};render()},
  reload(){toast('Թարմացվում է…');load()},

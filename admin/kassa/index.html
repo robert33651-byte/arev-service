@@ -330,6 +330,7 @@ async function load(){
   try{var sq=await Promise.all([sb.from('stage_defs').select('firm,idx,name,grp').order('idx').limit(200),sb.from('places').select('id,firm,active,lat,stage,stage_done,stage_at,forecast,forecast_mat,forecast_work,forecast_mech').limit(2000)]);
     if(sq[0].error||sq[1].error)S.sdef=null;else{S.sdef={ae:[],eb:[]};(sq[0].data||[]).forEach(function(x){if(S.sdef[x.firm])S.sdef[x.firm].push(x)});S.pstage={};(sq[1].data||[]).forEach(function(x){S.pstage[x.id]=x})}}catch(e){S.sdef=null}
   try{var fq=await sb.from('fixed_costs').select('*').order('created_at',{ascending:true}).limit(300);S.fix=fq.error?null:(fq.data||[]).filter(function(x){return x.active!==false})}catch(e){S.fix=null}
+  try{var pfq=await sb.from('place_files').select('id,place_id,path,name,by_name,created_at').is('deleted_at',null).order('created_at',{ascending:true}).limit(3000);S.pfiles=pfq.error?null:(pfq.data||[])}catch(e){S.pfiles=null}
   try{var uq=await sb.from('unplanned_costs').select('*').eq('state','open').order('created_at',{ascending:false}).limit(300);S.unpl=uq.error?null:(uq.data||[])}catch(e){S.unpl=null}
   // остатки партнёров: тот же расчёт, что в админке — последний загруженный файл минус оплаты после него
   S.debt=null;try{if(q[0].data&&q[0].data.is_cashier){var du=await sb.from('debt_uploads').select('id,as_of,uploaded_at').order('uploaded_at',{ascending:false}).limit(300);
@@ -958,10 +959,16 @@ function objList(){if(S.places==null)return '<section class="card"><p class="mut
      (x.client_name&&x.client_name!==x.name?'<div class="small"><span class="muted">Клиент: </span><b data-noi18n>'+h(x.client_name)+'</b></div>':'')+
      (x.note?'<div class="small" style="white-space:pre-wrap;overflow-wrap:anywhere"><span class="muted">Описание: </span><span data-noi18n>'+h(x.note)+'</span></div>':'')+
      '<div class="small muted">'+(x.address?'<span data-noi18n>'+h(x.address)+'</span> · ':'')+(x.phone?'<span data-noi18n>'+h(x.phone)+'</span> · ':'')+'добавил(а): '+(x.created_by_name?'<span data-noi18n>'+h(x.created_by_name)+'</span>':(ORG[x.origin]||'директор'))+' · '+fT(ms(x.created_at))+'</div>'+
-     stageSel(x)+fcRow(x)+objOrders(x)+'</div>'+
+     stageSel(x)+fcRow(x)+objFiles(x)+objOrders(x)+'</div>'+
      '<div class="row" style="flex-direction:column;align-items:flex-end;gap:6px">'+(x.lat==null?'<button class="sm" style="white-space:nowrap;border-color:var(--warn);color:var(--warn)" data-a="objfix" data-id="'+h(x.id)+'">📍 Указать место</button>':'<a class="sm" style="white-space:nowrap" href="https://www.google.com/maps?q='+(+x.lat).toFixed(6)+','+(+x.lng).toFixed(6)+'" target="_blank" rel="noopener">📍 На карте</a><button class="sm" style="white-space:nowrap" data-a="objfix" data-id="'+h(x.id)+'">✏️ Изменить место</button>')+(S.oord===x.id?'':'<button class="sm in" style="white-space:nowrap" data-a="ordopen" data-id="'+h(x.id)+'">💰 + Заказ</button>')+'</div></div>'+(S.oord===x.id?'<div class="ordinl">'+'<div style="margin-top:8px">'+ordFields('z')+'<div class="row" style="margin-top:10px"><button class="p" data-a="ordsave" data-id="'+h(x.id)+'"'+(S.busy?' disabled':'')+'>Добавить заказ</button><button data-a="ordopen" data-id="'+h(x.id)+'">Отмена</button></div></div>'+'</div>':'')}).join(''):'<p class="muted">Ничего не найдено.</p>')+'</div>'+
    '<p class="tiny muted" style="margin:10px 0 0">Исправить или удалить объект может директор в админке.</p></section>'+objNoPlace()}
 // ожидаемые приходы, у которых нет объекта: те же строки, что директор видит внизу раздела «Օբյեկտներ»
+// файлы объекта: договор, проект, акты, фото. Видят кассир и директор
+function objFiles(x){
+  if(S.pfiles==null)return '';
+  var L=S.pfiles.filter(function(f){return f.place_id===x.id}),open=S.form.pfo===x.id,id=h(x.id);
+  return '<div class="row" style="margin-top:8px;align-items:center;gap:8px;flex-wrap:wrap"><button class="sm" data-a="pfopen" data-id="'+id+'">📎 <span>Файлы</span>'+(L.length?' <span data-noi18n>· '+L.length+'</span>':'')+'</button>'+(open?'<button class="sm p" data-a="pfpick" data-id="'+id+'"'+(S.busy?' disabled':'')+'>Прикрепить файл</button>':'')+'</div>'+
+   (open?'<div style="margin-top:6px">'+(L.length?L.map(function(f){return '<div class="row" style="align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid var(--line);flex-wrap:wrap"><button class="sm" data-a="pfview" data-id="'+h(f.id)+'" style="max-width:100%;overflow-wrap:anywhere;text-align:left" data-noi18n>'+h(f.name||'file')+'</button><span class="tiny muted" data-noi18n>'+h(f.by_name||'')+' · '+fT(ms(f.created_at))+'</span><button class="sm" data-a="pfdel" data-id="'+h(f.id)+'" style="margin-left:auto">Удалить</button></div>'}).join(''):'<p class="tiny muted" style="margin:4px 0">Файлов пока нет. Можно прикрепить договор, проект, акт, фото — до 25 МБ каждый.</p>')+'</div>':'')}
 function objNoPlace(){
   var L=(S.exp||[]).filter(function(x){return !x.place_id&&firmOk(x)});if(!L.length)return '';
   var tot=L.reduce(function(a,x){return a+(+x.amount||0)},0);
@@ -1194,6 +1201,19 @@ var A={
   ffirm:function(d){S.form[d.id]=d.v;render()},
   fview:function(d){S.firmView=d.v||'';render()},
   objall:function(){S.firmView='';S.form.oq='';render()},
+  pfopen:function(d){S.form.pfo=S.form.pfo===d.id?null:d.id;render()},
+  pfpick:function(d){var i=document.createElement('input');i.type='file';i.multiple=true;i.onchange=function(){var fl=[].slice.call(i.files||[]);if(fl.length)A.pfup({id:d.id,files:fl})};i.click()},
+  pfup:function(d){return run(async function(){var ok=0,i;
+    for(i=0;i<d.files.length;i++){var fl=d.files[i];if(fl.size>25*1024*1024){toast('Файл больше 25 МБ');continue}
+      toast('Загружаю файл…');var isImg=/^image\//.test(fl.type),blob=fl,nm=fl.name||'file';
+      if(isImg&&fl.type!=='image/gif'){try{blob=await shrink(fl);nm=nm.replace(/\.[^.]*$/,'')+'.jpg'}catch(x){blob=fl}}
+      var ext=(nm.match(/\.([A-Za-z0-9]{1,8})$/)||[])[1]||'bin',path=S.sess.user.id+'/place_'+Date.now()+'_'+i+'.'+ext.toLowerCase();
+      var up=await sb.storage.from('photos').upload(path,blob,{contentType:blob.type||'application/octet-stream',upsert:false});if(up.error){toast('Ошибка: '+up.error.message);continue}
+      var r=await sb.rpc('place_file_add',{p_place:d.id,p_path:path,p_name:nm,p_device:'web'});var e=errOf(r);if(e){toast(e);continue}ok++}
+    if(ok)toast(ok>1?'Файлы прикреплены':'Файл прикреплён');S.form.pfo=d.id;await load()})},
+  pfview:function(d){var f=(S.pfiles||[]).filter(function(y){return y.id===d.id})[0];if(!f)return;var w=window.open('about:blank','_blank');
+    sb.storage.from('photos').createSignedUrl(f.path,600).then(function(u){if(u.error||!u.data){if(w)w.close();return toast('Не удалось открыть файл')}if(w)w.location=u.data.signedUrl;else location.href=u.data.signedUrl})},
+  pfdel:function(d){if(!confirm(puT('Удалить этот файл из объекта?')))return;return run(async function(){var r=await sb.rpc('place_file_del',{p_id:d.id,p_device:'web'});var e=errOf(r);if(e)return toast(e);toast('Удалено');await load()})},
   exprefopen:function(d){S.form.refid=d.id||null;if(!d.id)delete S.form.refn;render();var e=document.getElementById('ref-n');if(e)e.focus()},
   exprefuse:function(d){return run(async function(){var note=String(S.form.refn||'').trim();
     var r=await sb.rpc('exp_refuse',{p_id:d.id,p_note:note||null,p_device:'web'});var e=errOf(r);if(e)return toast(e);
