@@ -896,6 +896,11 @@ document.addEventListener('input',e=>{const k=e.target.dataset&&e.target.dataset
 async function start(s){R.boot=false;if(!s){R.auth='none';render();return}let r;try{r=await sb.rpc('is_admin')}catch(e){r={data:false}}if(!r.data){R.auth='deny';render();return}R.auth='ok';render();try{await load()}catch(e){R.err=e.message||String(e);render()}rtSub()}
 render();sb.auth.getSession().then(({data})=>start(data.session||null)).catch(()=>start(null));
 setInterval(()=>{if(R.auth==='ok'&&!R.busy&&!document.hidden&&!document.querySelector('#root input:focus'))load()},120000);
+// Նոր տարբերակի ստուգում. բաց էջը ինքը չի փոխվում, մինչև չթարմացնես։ Համեմատում ենք կայքի ֆայլի նշիչը (ETag) էջը բացելու պահի հետ։
+(function(){if(location.protocol==='file:')return;let base=null;const tag=()=>fetch(location.pathname,{method:'HEAD',cache:'no-store'}).then(r=>r.ok?(r.headers.get('etag')||r.headers.get('last-modified')):null).catch(()=>null);
+ const show=()=>{if(document.getElementById('newver'))return;const b=document.createElement('button');b.id='newver';b.type='button';b.textContent='Նոր տարբերակ կա · սեղմեք՝ թարմացնելու համար';b.style.cssText='position:fixed;z-index:9999;left:50%;top:10px;transform:translateX(-50%);max-width:92vw;border:0;border-radius:999px;padding:12px 20px;font:inherit;font-weight:700;color:#fff;background:#b3261e;box-shadow:0 8px 24px rgba(0,0,0,.25);cursor:pointer';b.onclick=()=>location.reload();document.body.appendChild(b)};
+ tag().then(t=>{base=t});setInterval(()=>{if(document.hidden||!base)return;tag().then(t=>{if(t&&t!==base)show()})},90000);
+ document.addEventListener('visibilitychange',()=>{if(!document.hidden&&base)tag().then(t=>{if(t&&t!==base)show()})})})();
 </script>
 </body>
 </html>

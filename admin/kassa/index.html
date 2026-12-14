@@ -1469,6 +1469,11 @@ var rtCh=null,rtT=null;
 function rtHit(){clearTimeout(rtT);rtT=setTimeout(function go(){if(!S.sess||!S.loaded)return;if(S.busy||S.step||S.dispute||S.voidId||S.totp||document.activeElement.matches('input,select,textarea')){rtT=setTimeout(go,4000);return}load()},1200)}
 function rtSub(){if(rtCh||!S.sess)return;try{rtCh=sb.channel('arev-cash-kassa');['cash_ledger','cash_requests','cash_expected','cash_backfill_req'].forEach(function(t){rtCh.on('postgres_changes',{event:'*',schema:'public',table:t},rtHit)});rtCh.subscribe()}catch(e){rtCh=null}}
 setInterval(function(){if(S.sess&&S.loaded)rtSub()},5000);
+// Новая версия страницы: открытая вкладка сама не обновляется. Сравниваем метку файла на сайте (ETag) с той, что была при открытии.
+(function(){if(location.protocol==='file:')return;var base=null;function tag(){return fetch(location.pathname,{method:'HEAD',cache:'no-store'}).then(function(r){return r.ok?(r.headers.get('etag')||r.headers.get('last-modified')):null}).catch(function(){return null})}
+ function show(){if(document.getElementById('newver'))return;var b=document.createElement('button');b.id='newver';b.type='button';b.setAttribute('data-noi18n','');b.textContent=window.ARLANG==='hy'?'Նոր տարբերակ կա · սեղմեք՝ թարմացնելու համար':'Есть новая версия · нажмите, чтобы обновить';b.style.cssText='position:fixed;z-index:9999;left:50%;top:10px;transform:translateX(-50%);max-width:92vw;border:0;border-radius:999px;padding:12px 20px;font:inherit;font-weight:700;color:#fff;background:#b3261e;box-shadow:0 8px 24px rgba(0,0,0,.25);cursor:pointer;min-height:44px';b.onclick=function(){location.reload()};document.body.appendChild(b)}
+ function chk(){if(document.visibilityState!=='visible'||!base)return;tag().then(function(t){if(t&&t!==base)show()})}
+ tag().then(function(t){base=t});setInterval(chk,90000);document.addEventListener('visibilitychange',chk)})();
 setInterval(pollNew,45000);
 setInterval(function(){if(S.sess&&S.loaded&&!S.step&&!S.dispute&&!S.voidId&&document.visibilityState==='visible'&&!document.activeElement.matches('input,select'))load()},60000);
 render();
