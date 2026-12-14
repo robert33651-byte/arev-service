@@ -493,7 +493,8 @@ async function load(){
   sb.from('stage_defs').select('*').order('idx').limit(200),
   sb.from('fixed_costs').select('*').order('created_at',{ascending:true}).limit(300),
   sb.from('unplanned_costs').select('*').eq('state','open').order('created_at',{ascending:false}).limit(300),
-  sb.from('cash_backfill_req').select('*').eq('status','wait').order('created_at',{ascending:false}).limit(100)
+  sb.from('cash_backfill_req').select('*').eq('status','wait').order('created_at',{ascending:false}).limit(100),
+  sb.from('vehicles').select('*').limit(300)
  ]);
  const bad=q.slice(0,6).find(r=>r&&r.error);if(bad){R.err=bad.error.message||'սխալ';if(R.d){render();return}}else R.err='';
  const D={};D.cfg=q[0].data||{};D.staff=q[1].data||[];
@@ -507,7 +508,7 @@ D.unpl=q[17]&&!q[17].error?(q[17].data||[]).map(x=>({...x,amount:+x.amount||0,t:
  D.fix=q[16]&&!q[16].error?(q[16].data||[]).filter(x=>x.active!==false).map(x=>{const sk=!!x.skip_month&&x.skip_month===ymd(now).slice(0,7);return{...x,full:+x.amount||0,skip:sk,amount:sk?0:+x.amount||0}}):null;
  D.sdef=null;if(q[15]&&!q[15].error&&(q[15].data||[]).length){D.sdef={ae:[],eb:[]};q[15].data.forEach(x=>{if(D.sdef[x.firm])D.sdef[x.firm].push(x)})}
  D.bank=q[14]&&!q[14].error?(q[14].data||[]).filter(x=>x.active!==false).map(x=>({...x,amount:+x.balance||0,t:ms(x.updated_at)})):null;
- D.bal=!q[10].error&&q[10].data!=null?Number(q[10].data):null;D.appeals=q[11].error?[]:(q[11].data||[]);D.bf=q[18]&&!q[18].error?(q[18].data||[]):[];
+ D.bal=!q[10].error&&q[10].data!=null?Number(q[10].data):null;D.appeals=q[11].error?[]:(q[11].data||[]);D.bf=q[18]&&!q[18].error?(q[18].data||[]):[];D.veh=q[19]&&!q[19].error?(q[19].data||[]):[];
  // վճարումների պատմությունը՝ ըստ պատվերների
  D.log=(await inChunks('cash_expected_log','exp_id',D.exp.map(x=>x.id),'*','at')).filter(l=>l.how!=='edit').map(l=>({...l,t:ms(l.at)}));
  const ef={};D.exp.forEach(e=>{ef[e.id]=e});D.log.forEach(l=>{const e=ef[l.exp_id]||{};l.firm=e.firm||null;l.place_id=e.place_id||null;l.source=e.source||''});
@@ -733,10 +734,38 @@ function mapInit(){const el=document.getElementById('map');
  const v=R.mapv[k];if(v)MAP.setView(v.c,v.z);else if(B.length>1)MAP.fitBounds(B,{padding:[36,36],maxZoom:16});else if(B.length)MAP.setView(B[0],14);else MAP.setView([40.18,44.51],11)}
 
 // ---------- ԹԻՄ ----------
-function vTeam(){const D=R.d,mp=R.view.id==='m',T=team();
+// ---------- ՎԱՌԵԼԻՔ ----------
+// Հաշվարկը նույնն է, ինչ հին ադմինում. հասնում է = վազք × դրույք (֏ 100 կմ-ին), ստացել է = դրամարկղից տրվածը, որի նպատակում վառելիք է գրված։
+const FUEL_RE=/топлив|бензин|заправ|газ|дизел|пропан|метан|վառել|բենզ|լիցք|գազ|դիզել|պրոպան|մեթան|benzin|gaz|fuel/i,ODO_CAP=Date.UTC(2026,11,6,20,0,0);
+const fPrice=t=>+((R.d.cfg||{})['price_'+(t||'petrol')])||0;
+const fRateM=m=>+m.fuel_rate||((+m.norm_approved&&fPrice(m.fuel_type))?Math.round(+m.norm_approved*fPrice(m.fuel_type)):0);
+const fVeh=id=>id?(R.d.veh||[]).find(v=>v.id===id)||null:null;
+const fRateS=(m,z)=>{const v=fVeh(z.vehicle_id);return v?(+v.fuel_rate||((+v.norm&&fPrice(v.fuel_type))?Math.round(+v.norm*fPrice(v.fuel_type)):0)||fRateM(m)):fRateM(m)};
+const fOdo=z=>z.ride_with?null:z.e&&z.end_odo!=null&&z.start_odo!=null?z.end_odo-z.start_odo:null;
+const fMiss=z=>!z.ride_with&&!z.no_car&&z.s>=ODO_CAP&&!!z.e&&!(fOdo(z)!=null&&fOdo(z)>=0);
+function fGps(z){if(z.gps_km!=null)return +z.gps_km;const T=R.trk[z.staff_id+'|'+ymd(z.s)];if(!T||!T.pts)return null;const p=T.pts.filter(x=>x.t>=z.s&&x.t<=(z.e||Date.now()));if(p.length<2)return null;let d=0;for(let i=1;i<p.length;i++){const x=distM(p[i-1],p[i]),dt=(p[i].t-p[i-1].t)/1000;if(dt>0&&x/dt<55)d+=x}return d/1000}
+function fKm(z){if(z.ride_with||z.no_car)return 0;const g=fGps(z);let k=g!=null&&g>=1?g:(z.route_km!=null?+z.route_km:0);if(z.s>=ODO_CAP){if(fMiss(z))return 0;const o=fOdo(z);if(o!=null&&o>=0&&o<k)k=o}return k}
+function fuelOf(m,from){const D=R.d,sh=D.shifts.filter(z=>z.staff_id===m.id&&z.s>=from),G={};
+ sh.forEach(z=>{const v=fVeh(z.vehicle_id),k=v?v.id:'-',g=G[k]||(G[k]={name:v?v.name:(m.car_model||'հիմնական մեքենա'),km:0,rate:fRateS(m,z),main:!v});g.km+=fKm(z)});
+ const L=Object.values(G).filter(g=>g.km>0||g.main),rate=fRateM(m),base=sum(sh,fKm),multi=L.some(g=>!g.main);
+ const due=multi?(L.some(g=>g.rate)?Math.round(sum(L,g=>g.km*g.rate/100)):null):(rate?Math.round(base*rate/100):null);
+ const got=sum(D.cash.filter(x=>x.kind==='issue'&&x.staff_id===m.id&&x.t>=from&&x.t<Date.now()+864e5&&FUEL_RE.test(x.purpose||'')));
+ const diff=due==null?null:got-due,ok=diff!=null&&Math.abs(diff)<=Math.max(300,(due||0)*0.03);
+ return{m,base,rate,due,got,diff,ok,miss:sh.filter(fMiss).length,open:sh.filter(z=>!z.e&&!z.ride_with&&!z.no_car).length,L,multi,days:new Set(sh.map(z=>ymd(z.s))).size}}
+const fuelFrom=p=>{const t0=new Date(new Date().setHours(0,0,0,0)).getTime();return p==='today'?t0:p==='week'?t0-6*864e5:m0()};
+function vFuel(){const D=R.d,per=R.view.per||'week',from=fuelFrom(per),T=D.staff.filter(m=>m.status==='approved'&&m.kind!=='office');
+ // բաց (չփակված) օրվա GPS վազքը հաշվելու համար բեռնում ենք այսօրվա հետքը
+ D.shifts.filter(z=>!z.e&&z.s>=from&&z.gps_km==null&&!z.ride_with&&!z.no_car).forEach(z=>{const k=z.staff_id+'|'+ymd(z.s);if(!R.trk[k])setTimeout(()=>loadTrk(z.staff_id,ymd(z.s)).then(()=>{if(R.view.n==='team'&&R.view.id==='f')render()}),0)});
+ const rows=T.map(m=>fuelOf(m,from)).sort((a,b)=>(a.diff==null?1:a.diff)-(b.diff==null?1:b.diff)),gotT=sum(rows,x=>x.got),dueT=sum(rows,x=>x.due||0),need=rows.filter(x=>x.diff!=null&&!x.ok&&x.diff<0);
+ const chip=x=>x.diff==null?'<span class="chip am">դրույք նշված չէ</span>':x.ok?'<span class="chip gr">համընկնում է</span>':x.diff<0?`<span class="chip rd">պետք է տալ ${fm(-x.diff)}</span>`:`<span class="chip am">ավել է տրվել ${fm(x.diff)}</span>`;
+ return `<div class="row"><div class="seg">${[['today','Այսօր'],['week','7 օր'],['month','Այս ամիս']].map(([k,t])=>`<button class="${per===k?'on':''}" data-act="fper" data-id="${k}">${t}</button>`).join('')}</div>${OLD('a-fuel','Չեկերը՝ հին ադմինում')}</div>
+ <div class="g4">${kpi('users','var(--rd)','Վառելիքի գումար է պետք',need.length,need.length?fm(sum(need,x=>-x.diff)):'բոլորին տրված է','disabled')}${kpi('cash','var(--p)','Տրվել է վառելիքի համար',fm(gotT),'դրամարկղից','disabled')}${kpi('truck','var(--bl)','Հասնում է ըստ վազքի',fm(dueT),'','disabled')}${kpi('alert','var(--am)','Տարբերություն',(gotT-dueT<0?'− ':gotT-dueT>0?'+ ':'')+fm(Math.abs(gotT-dueT)),gotT<dueT?'տրված է պակաս':'','disabled')}</div>
+ <section class="card glass">${rows.map(x=>`<div class="li lnk" data-go="person" data-id="${x.m.id}" role="button" tabindex="0"><span class="av">${esc((x.m.name||'?')[0])}</span><span class="a"><b>${esc(x.m.name)}</b><br><small class="mu">վազք՝ ${Math.round(x.base*10)/10} կմ${x.rate?' · '+fm(x.rate)+' / 100 կմ':''}${x.miss?` · <span class="rd">առանց օդոմետրի օր՝ ${x.miss}</span>`:''}${x.open?' · այսօրվա օրը դեռ բաց է':''}</small></span><span style="text-align:right;flex:none"><small class="mu">ստացել է</small><br><b>${fm(x.got)}</b></span><span style="text-align:right;flex:none"><small class="mu">հասնում է</small><br><b>${x.due!=null?fm(x.due):'—'}</b></span>${chip(x)}</div>`).join('')||'<p class="note">Դաշտային աշխատակից չկա։</p>'}</section>
+ <p class="note" style="padding:0 4px">«Հասնում է»՝ վազքը բազմապատկած մեքենայի դրույքով։ Օրը չի հաշվվում, եթե առավոտյան կամ երեկոյան օդոմետրը գրված չէ։ «Ստացել է»՝ դրամարկղից տրված գումարները, որոնց նպատակում վառելիք է նշված։</p>`}
+function vTeam(){const D=R.d,mp=R.view.id==='m',fu=R.view.id==='f',T=team();
  const where=T.map(m=>({m,p:D.pos.find(x=>x.staff_id===m.id),s:stat(m)})).sort((a,b)=>(b.p?b.p.t:0)-(a.p?a.p.t:0));
- return hdr('Թիմ')+`<div class="seg"><button class="${mp?'':'on'}" data-go="team">Աշխատակիցներ</button><button class="${mp?'on':''}" data-go="team" data-id="m">Ով որտեղ է</button></div>`+
- (mp?`<section class="card glass" style="padding:8px"><div id="map" data-kind="now" data-k="now" style="height:min(60vh,540px);border-radius:20px;overflow:hidden"></div></section><p class="note" style="padding:0 4px">Քարտեզի վրա՝ յուրաքանչյուրի վերջին կետը վերջին 2 օրում։ Սեղմեք նշանի վրա՝ օրվա երթուղին բացելու համար։</p><section class="card glass">${where.map(({m,p,s})=>`<div class="li"><span class="a">${plk(m.id)} <span class="chip"><i class="dot" style="background:var(--${s.c})"></i>${s.t}</span><br><small class="mu">${p?`վերջին կետը՝ ${dm(p.t)} ${hm(p.t)}${p.mocked?' · GPS-ի կեղծում':''}`:'վերջին 2 օրում կետ չկա'}</small></span>${p?`<a class="bt s o" target="_blank" rel="noopener" style="text-decoration:none" href="https://www.google.com/maps?q=${p.lat},${p.lng}">${ic('map')}Քարտեզ</a>`:''}</div>`).join('')}</section>`
+ return hdr('Թիմ')+`<div class="seg"><button class="${mp||fu?'':'on'}" data-go="team">Աշխատակիցներ</button><button class="${mp?'on':''}" data-go="team" data-id="m">Ով որտեղ է</button><button class="${fu?'on':''}" data-go="team" data-id="f">Վառելիք</button></div>`+
+ (fu?vFuel():mp?`<section class="card glass" style="padding:8px"><div id="map" data-kind="now" data-k="now" style="height:min(60vh,540px);border-radius:20px;overflow:hidden"></div></section><p class="note" style="padding:0 4px">Քարտեզի վրա՝ յուրաքանչյուրի վերջին կետը վերջին 2 օրում։ Սեղմեք նշանի վրա՝ օրվա երթուղին բացելու համար։</p><section class="card glass">${where.map(({m,p,s})=>`<div class="li"><span class="a">${plk(m.id)} <span class="chip"><i class="dot" style="background:var(--${s.c})"></i>${s.t}</span><br><small class="mu">${p?`վերջին կետը՝ ${dm(p.t)} ${hm(p.t)}${p.mocked?' · GPS-ի կեղծում':''}`:'վերջին 2 օրում կետ չկա'}</small></span>${p?`<a class="bt s o" target="_blank" rel="noopener" style="text-decoration:none" href="https://www.google.com/maps?q=${p.lat},${p.lng}">${ic('map')}Քարտեզ</a>`:''}</div>`).join('')}</section>`
  :`<div class="g4 stg">${T.map(man).join('')}</div>${D.staff.filter(m=>m.status==='pending').length?`<p class="note" style="padding:0 4px">Նոր հայտեր աշխատանքի՝ <b>${D.staff.filter(m=>m.status==='pending').length}</b>. ${OLD('a-staff','Բացել')}</p>`:''}`)}
 function vPerson(){const D=R.d,m=stf(R.view.id);if(!m)return hdr('Աշխատակից','Թիմ','team')+empty('alert','Չի գտնվել');
  const tab=R.view.tab||'route',day=R.view.day||ymd(Date.now()),tk=m.id+'|'+day,T=R.trk[tk],s=stat(m),sh=D.shifts.filter(x=>x.staff_id===m.id).sort((a,b)=>b.s-a.s),mon=sh.filter(x=>x.s>=m0());
@@ -816,6 +845,7 @@ const A={
  why(){R.view={...R.view,why:!R.view.why};WHY=1;render()},
  tile(id){R.view={...R.view,id:R.view.id===id?'':id};SCR=1;render()},
  lpm(id){R.view={...R.view,pm:id==='1'};render()},
+ fper(id){R.view={...R.view,per:id};render()},
  rst(id){R.view={...R.view,st:id};render()},dg(id){R.view={...R.view,g:id};render()},of(id){R.view={...R.view,of:id};render()},ptab(id){R.view={...R.view,tab:id};render()},
  reload(){toast('Թարմացվում է…');load()},
  rshift(id){const d=new Date((R.view.day||ymd(Date.now()))+'T12:00:00');d.setDate(d.getDate()+(+id));const v=ymd(d.getTime());if(v>ymd(Date.now()))return;R.view={...R.view,tab:'route',day:v};render()},
