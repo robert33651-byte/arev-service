@@ -960,7 +960,16 @@ function objList(){if(S.places==null)return '<section class="card"><p class="mut
      '<div class="small muted">'+(x.address?'<span data-noi18n>'+h(x.address)+'</span> · ':'')+(x.phone?'<span data-noi18n>'+h(x.phone)+'</span> · ':'')+'добавил(а): '+(x.created_by_name?'<span data-noi18n>'+h(x.created_by_name)+'</span>':(ORG[x.origin]||'директор'))+' · '+fT(ms(x.created_at))+'</div>'+
      stageSel(x)+fcRow(x)+objOrders(x)+'</div>'+
      '<div class="row" style="flex-direction:column;align-items:flex-end;gap:6px">'+(x.lat==null?'<button class="sm" style="white-space:nowrap;border-color:var(--warn);color:var(--warn)" data-a="objfix" data-id="'+h(x.id)+'">📍 Указать место</button>':'<a class="sm" style="white-space:nowrap" href="https://www.google.com/maps?q='+(+x.lat).toFixed(6)+','+(+x.lng).toFixed(6)+'" target="_blank" rel="noopener">📍 На карте</a><button class="sm" style="white-space:nowrap" data-a="objfix" data-id="'+h(x.id)+'">✏️ Изменить место</button>')+(S.oord===x.id?'':'<button class="sm in" style="white-space:nowrap" data-a="ordopen" data-id="'+h(x.id)+'">💰 + Заказ</button>')+'</div></div>'+(S.oord===x.id?'<div class="ordinl">'+'<div style="margin-top:8px">'+ordFields('z')+'<div class="row" style="margin-top:10px"><button class="p" data-a="ordsave" data-id="'+h(x.id)+'"'+(S.busy?' disabled':'')+'>Добавить заказ</button><button data-a="ordopen" data-id="'+h(x.id)+'">Отмена</button></div></div>'+'</div>':'')}).join(''):'<p class="muted">Ничего не найдено.</p>')+'</div>'+
-   '<p class="tiny muted" style="margin:10px 0 0">Исправить или удалить объект может директор в админке.</p></section>'}
+   '<p class="tiny muted" style="margin:10px 0 0">Исправить или удалить объект может директор в админке.</p></section>'+objNoPlace()}
+// ожидаемые приходы, у которых нет объекта: те же строки, что директор видит внизу раздела «Օբյեկտներ»
+function objNoPlace(){
+  var L=(S.exp||[]).filter(function(x){return !x.place_id&&firmOk(x)});if(!L.length)return '';
+  var tot=L.reduce(function(a,x){return a+(+x.amount||0)},0);
+  return '<section class="card"><div class="row between"><h2 style="margin:0">Ожидаемые приходы без объекта · <span data-noi18n>'+L.length+'</span></h2><b data-noi18n style="font-size:18px">'+money(tot)+'</b></div><p class="small muted" style="margin:6px 0 4px">Эти суммы записаны без объекта, поэтому в списке выше их нет. Директор видит их у себя в объектах так же.</p>'+
+   L.map(function(x){var t=FIRMS[x.firm],wk=(x.origin||'worker')==='worker';return '<div class="lrow" style="grid-template-columns:minmax(0,1fr) auto"><div style="min-width:0">'+(t?'<span class="ff '+t[2]+'"'+(x.firm==='common'?'':' data-noi18n')+'>'+t[1]+'</span> ':'')+'<b data-noi18n>'+h(srvT(x.partner||x.source||'—'))+'</b>'+
+     '<div class="small muted">'+(wk?'Заказ работника':'записал(а)')+(x.by_name?': <span data-noi18n>'+h(x.by_name)+'</span>':'')+' · '+fT(ms(x.created_at))+' · '+(x.kind==='bank'?'Перевод':x.kind==='cash'?'На руки':'Банк или наличными')+'</div></div>'+
+     '<b data-noi18n style="white-space:nowrap">'+money(x.amount)+'</b></div>'}).join('')+
+   '<div class="row" style="margin-top:10px"><button data-a="nav" data-v="exp">Открыть ожидаемые приходы</button></div></section>'}
 // меню: что видит кассир, что — офисный сотрудник
 // ---------- долги партнёрам: общий модуль ../debts.js ----------
 function menu(){
