@@ -513,7 +513,8 @@ D.unpl=q[17]&&!q[17].error?(q[17].data||[]).map(x=>({...x,amount:+x.amount||0,t:
  D.bal=!q[10].error&&q[10].data!=null?Number(q[10].data):null;D.appeals=q[11].error?[]:(q[11].data||[]);D.bf=q[18]&&!q[18].error?(q[18].data||[]):[];D.veh=q[19]&&!q[19].error?(q[19].data||[]):[];D.pfiles=q[20]&&!q[20].error?(q[20].data||[]):[];
  // վճարումների պատմությունը՝ ըստ պատվերների
  // Բազայից եկող համակարգային ռուսերեն արտահայտությունները («Офис», «Машины и механизмы», «По запросу»…) ցույց ենք տալիս հայերեն
- const sv=s=>{if(s==null)return s;const t=String(s);if(SVD.x[t])return SVD.x[t];for(const [p,h] of SVD.p)if(t.startsWith(p))return h+t.slice(p.length);return s};
+ const sv1=t=>{if(SVD.x[t])return SVD.x[t];for(const [p,h] of SVD.p)if(t.startsWith(p))return h+t.slice(p.length);const m=t.match(/^получатель исправлен с «(.+)» на сотрудника(.*)$/);if(m)return 'ստացողը ուղղվել է՝ «'+(SVD.x[m[1]]||m[1])+'»-ից աշխատակցի'+m[2];return t};
+ const sv=s=>s==null?s:String(s).split(' · ').map(sv1).join(' · ');
  D.cash.forEach(x=>{x.init=x.note==='Начальный остаток';x.purpose0=x.purpose;['note','purpose','staff_name','who','partner'].forEach(k=>{if(x[k])x[k]=sv(x[k])})});
  D.reqs.forEach(r=>{['requester_name','purpose'].forEach(k=>{if(r[k])r[k]=sv(r[k])})});
  (D.bf||[]).forEach(r=>{['who','purpose'].forEach(k=>{if(r[k])r[k]=sv(r[k])})});
