@@ -330,6 +330,8 @@ async function load(){
   try{var sq=await Promise.all([sb.from('stage_defs').select('firm,idx,name,grp').order('idx').limit(200),sb.from('places').select('id,firm,active,lat,stage,stage_done,stage_at,forecast,forecast_mat,forecast_work,forecast_mech').limit(2000)]);
     if(sq[0].error||sq[1].error)S.sdef=null;else{S.sdef={ae:[],eb:[]};(sq[0].data||[]).forEach(function(x){if(S.sdef[x.firm])S.sdef[x.firm].push(x)});S.pstage={};(sq[1].data||[]).forEach(function(x){S.pstage[x.id]=x})}}catch(e){S.sdef=null}
   try{var fq=await sb.from('fixed_costs').select('*').order('created_at',{ascending:true}).limit(300);S.fix=fq.error?null:(fq.data||[]).filter(function(x){return x.active!==false})}catch(e){S.fix=null}
+  // оплаты по объектам: чтобы видеть «вся оплата получена, работы идут»
+  try{var eq=await sb.from('cash_expected').select('place_id,status,amount,amount_total').neq('status','cancelled').not('place_id','is',null).limit(5000);S.expP=eq.error?null:(eq.data||[])}catch(e){S.expP=null}
   try{var pfq=await sb.from('place_files').select('id,place_id,path,name,by_name,created_at').is('deleted_at',null).order('created_at',{ascending:true}).limit(3000);S.pfiles=pfq.error?null:(pfq.data||[])}catch(e){S.pfiles=null}
   try{var uq=await sb.from('unplanned_costs').select('*').eq('state','open').order('created_at',{ascending:false}).limit(300);S.unpl=uq.error?null:(uq.data||[])}catch(e){S.unpl=null}
   // остатки партнёров: тот же расчёт, что в админке — последний загруженный файл минус оплаты после него
@@ -951,11 +953,11 @@ function stageSel(x){if(!S.sdef)return '';var D=S.sdef[x.firm];
   var opts=D.map(function(d){var o='';if(d.grp&&d.grp!==g){o=(g?'</optgroup>':'')+'<optgroup label="'+h(d.grp)+'">';g=d.grp}return o+'<option value="'+d.idx+'"'+(v===String(d.idx)?' selected':'')+'>'+(d.idx+1)+'. '+h(d.name)+'</option>'}).join('')+(g?'</optgroup>':'');
   return '<div class="row" style="margin-top:6px;align-items:center;gap:8px;flex-wrap:wrap"><label class="small muted" for="stg-'+h(x.id)+'">Стадия</label><select id="stg-'+h(x.id)+'" data-stg="'+h(x.id)+'" data-noi18n style="max-width:100%;min-width:0;flex:1 1 220px"'+(S.busy?' disabled':'')+'><option value="">'+h(puT('— стадия не указана —'))+'</option>'+opts+'<option value="done"'+(v==='done'?' selected':'')+'>'+h(puT('✓ Объект завершён'))+'</option></select>'+(cur&&cur.stage_at?'<span class="tiny muted"><span>с</span> <span data-noi18n>'+fT(ms(cur.stage_at))+'</span></span>':'')+'</div>'}
 function objList(){if(S.places==null)return '<section class="card"><p class="muted">Список объектов недоступен.</p></section>';
-  var q=String(S.form.oq||'').trim().toLowerCase();var L=S.places.filter(function(x){return firmOk(x)&&(!q||[x.name,x.client_name,x.address,x.phone,x.note].join(' ').toLowerCase().indexOf(q)>=0)});
+  var q=String(S.form.oq||'').trim().toLowerCase();var nPaid=S.places.filter(function(x){return firmOk(x)&&objPaid(x)}).length;var L=S.places.filter(function(x){return firmOk(x)&&(!S.form.opaid||objPaid(x))&&(!q||[x.name,x.client_name,x.address,x.phone,x.note].join(' ').toLowerCase().indexOf(q)>=0)});
   var ORG={admin:'директор',cashier:'касса',worker:'работник'};
   var nol=S.places.filter(function(x){return x.lat==null}).length;
-  return payDisputes()+'<section class="card"><div class="row between"><h2 style="margin:0">Все объекты · <span data-noi18n>'+S.places.length+'</span></h2>'+(L.length<S.places.length?'<span class="fwarn">показано: <span data-noi18n>'+L.length+'</span> из <span data-noi18n>'+S.places.length+'</span></span><button class="sm p" data-a="objall">Показать все</button>':'')+'<input style="max-width:280px" data-f="oq" placeholder="поиск: название, клиент, адрес" value="'+h(S.form.oq||'')+'"></div>'+(nol?'<p class="small" style="margin:8px 0 0;color:var(--warn)">Без места: <span data-noi18n>'+nol+'</span>. Пока место не указано, объект не появится на маршрутах работников.</p>':'')+'<div style="margin-top:6px">'+
-   (L.length?L.slice(0,300).map(function(x){return '<div class="lrow" style="grid-template-columns:minmax(0,1fr) auto"><div style="min-width:0">'+firmCell('place',x.id,x.firm)+' <b data-noi18n>'+h(x.name)+'</b>'+
+  return payDisputes()+'<section class="card"><div class="row between"><h2 style="margin:0">Все объекты · <span data-noi18n>'+S.places.length+'</span></h2>'+(L.length<S.places.length?'<span class="fwarn">показано: <span data-noi18n>'+L.length+'</span> из <span data-noi18n>'+S.places.length+'</span></span><button class="sm p" data-a="objall">Показать все</button>':'')+'<input style="max-width:280px" data-f="oq" placeholder="поиск: название, клиент, адрес" value="'+h(S.form.oq||'')+'"></div>'+(nPaid||S.form.opaid?'<div class="row" style="margin-top:8px"><button class="sm'+(S.form.opaid?' p':'')+'" data-a="objpaid" aria-pressed="'+(!!S.form.opaid)+'">Вся оплата получена, работы идут <span data-noi18n>· '+nPaid+'</span></button></div>':'')+(nol?'<p class="small" style="margin:8px 0 0;color:var(--warn)">Без места: <span data-noi18n>'+nol+'</span>. Пока место не указано, объект не появится на маршрутах работников.</p>':'')+'<div style="margin-top:6px">'+
+   (L.length?L.slice(0,300).map(function(x){return '<div class="lrow" style="grid-template-columns:minmax(0,1fr) auto"><div style="min-width:0">'+firmCell('place',x.id,x.firm)+' <b data-noi18n>'+h(x.name)+'</b>'+(objPaid(x)?' <span class="chip c-ok">Вся оплата получена · работы идут</span>':'')+
      (x.client_name&&x.client_name!==x.name?'<div class="small"><span class="muted">Клиент: </span><b data-noi18n>'+h(x.client_name)+'</b></div>':'')+
      (x.note?'<div class="small" style="white-space:pre-wrap;overflow-wrap:anywhere"><span class="muted">Описание: </span><span data-noi18n>'+h(x.note)+'</span></div>':'')+
      '<div class="small muted">'+(x.address?'<span data-noi18n>'+h(x.address)+'</span> · ':'')+(x.phone?'<span data-noi18n>'+h(x.phone)+'</span> · ':'')+'добавил(а): '+(x.created_by_name?'<span data-noi18n>'+h(x.created_by_name)+'</span>':(ORG[x.origin]||'директор'))+' · '+fT(ms(x.created_at))+'</div>'+
@@ -964,6 +966,10 @@ function objList(){if(S.places==null)return '<section class="card"><p class="mut
    '<p class="tiny muted" style="margin:10px 0 0">Исправить или удалить объект может директор в админке.</p></section>'+objNoPlace()}
 // ожидаемые приходы, у которых нет объекта: те же строки, что директор видит внизу раздела «Օբյեկտներ»
 // файлы объекта: договор, проект, акты, фото. Видят кассир и директор
+// вся оплата по объекту получена, а последняя стадия ещё не закрыта
+function objPaid(x){if(S.expP==null)return false;var E=S.expP.filter(function(e){return e.place_id===x.id});if(!E.length)return false;
+  var st=(S.pstage||{})[x.id]||{};if(st.stage_done)return false;
+  return !E.some(function(e){return e.status==='open'})&&E.some(function(e){return e.status==='received'||(+e.amount_total||0)>(+e.amount||0)})}
 function objFiles(x){
   if(S.pfiles==null)return '';
   var L=S.pfiles.filter(function(f){return f.place_id===x.id}),open=S.form.pfo===x.id,id=h(x.id);
@@ -1200,7 +1206,8 @@ var A={
   per:function(d){S.flt.per=d.v;render()},
   ffirm:function(d){S.form[d.id]=d.v;render()},
   fview:function(d){S.firmView=d.v||'';render()},
-  objall:function(){S.firmView='';S.form.oq='';render()},
+  objall:function(){S.firmView='';S.form.oq='';S.form.opaid=false;render()},
+  objpaid:function(){S.form.opaid=!S.form.opaid;render()},
   pfopen:function(d){S.form.pfo=S.form.pfo===d.id?null:d.id;render()},
   pfpick:function(d){var i=document.createElement('input');i.type='file';i.multiple=true;i.onchange=function(){var fl=[].slice.call(i.files||[]);if(fl.length)A.pfup({id:d.id,files:fl})};i.click()},
   pfup:function(d){return run(async function(){var ok=0,i;
