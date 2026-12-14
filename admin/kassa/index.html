@@ -968,7 +968,8 @@ function objNoPlace(){
   return '<section class="card"><div class="row between"><h2 style="margin:0">Ожидаемые приходы без объекта · <span data-noi18n>'+L.length+'</span></h2><b data-noi18n style="font-size:18px">'+money(tot)+'</b></div><p class="small muted" style="margin:6px 0 4px">Эти суммы записаны без объекта, поэтому в списке выше их нет. Директор видит их у себя в объектах так же.</p>'+
    L.map(function(x){var t=FIRMS[x.firm],wk=(x.origin||'worker')==='worker';return '<div class="lrow" style="grid-template-columns:minmax(0,1fr) auto"><div style="min-width:0">'+(t?'<span class="ff '+t[2]+'"'+(x.firm==='common'?'':' data-noi18n')+'>'+t[1]+'</span> ':'')+'<b data-noi18n>'+h(srvT(x.partner||x.source||'—'))+'</b>'+
      '<div class="small muted">'+(wk?'Заказ работника':'записал(а)')+(x.by_name?': <span data-noi18n>'+h(x.by_name)+'</span>':'')+' · '+fT(ms(x.created_at))+' · '+(x.kind==='bank'?'Перевод':x.kind==='cash'?'На руки':'Банк или наличными')+'</div></div>'+
-     '<div class="row" style="flex-direction:column;align-items:flex-end;gap:6px"><b data-noi18n style="white-space:nowrap">'+money(x.amount)+'</b><button class="sm p" style="white-space:nowrap" data-a="expobj" data-id="'+h(x.id)+'"'+(S.busy?' disabled':'')+'>Создать объект</button><button class="sm" style="white-space:nowrap" data-a="expno" data-id="'+h(x.id)+'"'+(S.busy?' disabled':'')+'>Клиент отказался</button></div></div>'}).join('')+
+     '<div class="row" style="flex-direction:column;align-items:flex-end;gap:6px"><b data-noi18n style="white-space:nowrap">'+money(x.amount)+'</b><button class="sm p" style="white-space:nowrap" data-a="expobj" data-id="'+h(x.id)+'"'+(S.busy?' disabled':'')+'>Создать объект</button><button class="sm" style="white-space:nowrap" data-a="exprefopen" data-id="'+h(x.id)+'"'+(S.busy?' disabled':'')+'>Клиент отказался</button></div></div>'+
+     (S.form.refid===x.id?'<div class="ordinl" style="margin:0 0 10px;padding:12px;background:var(--surface-2);border-radius:8px"><div class="field"><label for="ref-n">Комментарий: почему клиент отказался (директор увидит его в журнале)</label><textarea id="ref-n" data-f="refn" rows="2" maxlength="500" placeholder="например: нашёл дешевле, перенёс на весну">'+h(S.form.refn||'')+'</textarea></div><div class="row" style="margin-top:10px"><button class="out" data-a="exprefuse" data-id="'+h(x.id)+'"'+(S.busy?' disabled':'')+'>Подтвердить отказ</button><button data-a="exprefopen" data-id="">Назад</button></div></div>':'')}).join('')+
    '<div class="row" style="margin-top:10px"><button data-a="nav" data-v="exp">Открыть ожидаемые приходы</button></div></section>'}
 // меню: что видит кассир, что — офисный сотрудник
 // ---------- долги партнёрам: общий модуль ../debts.js ----------
@@ -1193,6 +1194,10 @@ var A={
   ffirm:function(d){S.form[d.id]=d.v;render()},
   fview:function(d){S.firmView=d.v||'';render()},
   objall:function(){S.firmView='';S.form.oq='';render()},
+  exprefopen:function(d){S.form.refid=d.id||null;if(!d.id)delete S.form.refn;render();var e=document.getElementById('ref-n');if(e)e.focus()},
+  exprefuse:function(d){return run(async function(){var note=String(S.form.refn||'').trim();
+    var r=await sb.rpc('exp_refuse',{p_id:d.id,p_note:note||null,p_device:'web'});var e=errOf(r);if(e)return toast(e);
+    S.form.refid=null;delete S.form.refn;toast(note?'Отказ записан вместе с комментарием':'Отказ записан');await load()})},
   expobj:function(d){var x=(S.exp||[]).filter(function(y){return y.id===d.id})[0];if(!x)return;
     if(!confirm(puT('Создать объект из этой записи?')+' «'+(x.partner||x.source||'')+'»'))return;
     return run(async function(){var r=await sb.rpc('exp_make_place',{p_exp:x.id,p_device:'web'});var e=errOf(r);if(e)return toast(e);
