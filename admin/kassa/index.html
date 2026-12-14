@@ -968,7 +968,7 @@ function objNoPlace(){
   return '<section class="card"><div class="row between"><h2 style="margin:0">Ожидаемые приходы без объекта · <span data-noi18n>'+L.length+'</span></h2><b data-noi18n style="font-size:18px">'+money(tot)+'</b></div><p class="small muted" style="margin:6px 0 4px">Эти суммы записаны без объекта, поэтому в списке выше их нет. Директор видит их у себя в объектах так же.</p>'+
    L.map(function(x){var t=FIRMS[x.firm],wk=(x.origin||'worker')==='worker';return '<div class="lrow" style="grid-template-columns:minmax(0,1fr) auto"><div style="min-width:0">'+(t?'<span class="ff '+t[2]+'"'+(x.firm==='common'?'':' data-noi18n')+'>'+t[1]+'</span> ':'')+'<b data-noi18n>'+h(srvT(x.partner||x.source||'—'))+'</b>'+
      '<div class="small muted">'+(wk?'Заказ работника':'записал(а)')+(x.by_name?': <span data-noi18n>'+h(x.by_name)+'</span>':'')+' · '+fT(ms(x.created_at))+' · '+(x.kind==='bank'?'Перевод':x.kind==='cash'?'На руки':'Банк или наличными')+'</div></div>'+
-     '<b data-noi18n style="white-space:nowrap">'+money(x.amount)+'</b></div>'}).join('')+
+     '<div class="row" style="flex-direction:column;align-items:flex-end;gap:6px"><b data-noi18n style="white-space:nowrap">'+money(x.amount)+'</b><button class="sm p" style="white-space:nowrap" data-a="expobj" data-id="'+h(x.id)+'"'+(S.busy?' disabled':'')+'>Создать объект</button></div></div>'}).join('')+
    '<div class="row" style="margin-top:10px"><button data-a="nav" data-v="exp">Открыть ожидаемые приходы</button></div></section>'}
 // меню: что видит кассир, что — офисный сотрудник
 // ---------- долги партнёрам: общий модуль ../debts.js ----------
@@ -1193,6 +1193,10 @@ var A={
   ffirm:function(d){S.form[d.id]=d.v;render()},
   fview:function(d){S.firmView=d.v||'';render()},
   objall:function(){S.firmView='';S.form.oq='';render()},
+  expobj:function(d){var x=(S.exp||[]).filter(function(y){return y.id===d.id})[0];if(!x)return;
+    if(!confirm(puT('Создать объект из этой записи?')+' «'+(x.partner||x.source||'')+'»'))return;
+    return run(async function(){var r=await sb.rpc('exp_make_place',{p_exp:x.id,p_device:'web'});var e=errOf(r);if(e)return toast(e);
+      toast(r.data&&r.data.no_location?'Объект создан. Осталось указать место на карте':'Объект создан — он уже в списке выше');await load()})},
   firmopen:function(d){S.firmEd=d.v||null;render()},
   firmset:function(d){return run(async function(){var r=await sb.rpc('firm_set',{p_kind:d.k,p_id:d.id,p_firm:d.v||null});var e=errOf(r);if(e)return toast(e);S.firmEd=null;toast(d.v?'Фирма записана':'Фирма снята');await load()})},
   lper:function(d){S.lper=d.v;render()},
