@@ -7,6 +7,7 @@ import { C, Btn, Card, H2, Label, Muted, T, Field, Chip } from './ui';
 import { tr, loc } from './i18n';
 import { CameraSheet, uploadPhoto } from './photo';
 import { getFix } from './device';
+import { MapPicker } from './MapPicker';
 
 const money = (n) => String(Math.round(n || 0)).replace(/\B(?=(\d{3})+(?!\d))/g, ' ') + ' ֏';
 const fmt = (iso) => { const d = new Date(iso); return d.toLocaleDateString(loc(), { day: 'numeric', month: 'short' }) + ', ' + String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); };
@@ -58,6 +59,7 @@ export default function LeadsScreen({ ctx }) {
   const [cam, setCam] = useState(false);
   const [busy, setBusy] = useState(false);
   const [geoBusy, setGeoBusy] = useState(false);
+  const [map, setMap] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const refresh = useCallback(async () => {
     const r = await supabase.from('leads').select('*').eq('staff_id', uid).order('created_at', { ascending: false }).limit(60);
@@ -101,6 +103,7 @@ export default function LeadsScreen({ ctx }) {
         <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>
           <Btn title={'📷 ' + tr('Добавить фото') + (photos.length ? ' (' + photos.length + ')' : '')} kind="ghost" onPress={() => setCam(true)} />
           <Btn title={(fix ? '✓ ' : '📍 ') + (fix ? tr('Место добавлено') : tr('Добавить место'))} kind="ghost" busy={geoBusy} onPress={takeGeo} />
+          <Btn title={'🗺 ' + tr('На карте')} kind="ghost" onPress={() => setMap(true)} />
         </View>
         {photos.length ? (
           <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>
@@ -110,7 +113,9 @@ export default function LeadsScreen({ ctx }) {
                 <Text style={{ position: 'absolute', right: 4, top: 2, color: '#fff', fontWeight: '700' }}>✕</Text>
               </Pressable>))}
           </View>) : null}
+        {fix ? <Muted>{'📍 ' + fix.lat.toFixed(5) + ', ' + fix.lng.toFixed(5)}</Muted> : null}
         <Btn title={tr('Отправить замер')} onPress={send} busy={busy} big />
+        <MapPicker open={map} start={fix} onClose={() => setMap(false)} onPick={(p) => setFix({ ...(fix || {}), lat: p.lat, lng: p.lng, manual: true })} />
         <Muted>{tr('Замер получит кассир. После банка вам придёт просьба подтвердить цену и оборудование — только после этого заявка станет объектом.')}</Muted>
       </Card>
       <H2>{tr('Мои замеры')}</H2>

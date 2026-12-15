@@ -262,7 +262,8 @@ function Main({ session }) {
       if (!d) return;
       if (d.taskId) { setView({ name: 'home' }); setTab('tasks'); setOpenTask(d.taskId); }
       else if (d.link === 'task') { setView({ name: 'home' }); setTab('tasks'); }
-      else if (SCREEN[d.link]) { setTab('home'); setView({ name: SCREEN[d.link] }); }
+      else if (/^place:/.test(String(d.link || ''))) { load(); setTab('objects'); setView({ name: 'obj', id: String(d.link).slice(6) }); }
+      else if (SCREEN[String(d.link || '').split(':')[0]]) { setTab('home'); setView({ name: SCREEN[String(d.link).split(':')[0]] }); }
     };
     lastTap().then(async (d) => {
       if (!d) return;

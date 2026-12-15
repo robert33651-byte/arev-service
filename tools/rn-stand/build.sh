@@ -6,7 +6,7 @@ mkdir -p $(dirname $OUT)
 sed "s#../arev-service/mobile/App.js#$M/App.js#" /home/claude/rn-stand/main.jsx > /home/claude/rn-stand/main.build.jsx
 NODE_PATH=/opt/npm-tools/node_modules /opt/npm-tools/node_modules/esbuild/bin/esbuild /home/claude/rn-stand/main.build.jsx --bundle --outfile=$OUT --loader:.js=jsx --jsx=transform \
  --define:process.env.NODE_ENV='"development"' --define:__DEV__=false --log-level=warning \
- --alias:react-native=$S/rn.js --alias:@expo/vector-icons=$S/icons.js --alias:@supabase/supabase-js=$S/supabase.js \
+ --alias:react-native=$S/rn.js --alias:react-native-webview=$S/webview.js --alias:@expo/vector-icons=$S/icons.js --alias:@supabase/supabase-js=$S/supabase.js \
  --alias:@react-native-async-storage/async-storage=$S/async-storage.js --alias:@react-native-community/netinfo=$S/netinfo.js \
  --alias:expo-application=$S/expo-application.js --alias:expo-device=$S/expo-device.js --alias:expo-document-picker=$S/expo-document-picker.js \
  --alias:expo-file-system=$S/expo-file-system.js --alias:expo-location=$S/expo-location.js --alias:expo-notifications=$S/expo-notifications.js \
