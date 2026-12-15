@@ -807,7 +807,7 @@ function ldNotes(x,live){var open=S.form.lno===x.id,L=x.log||[],id=h(x.id);
   if(live)s+='<div class="field" style="margin-top:8px"><label for="ln-'+id+'">Новая заметка</label><textarea id="ln-'+id+'" data-f="ln_'+id+'" rows="2" maxlength="1000">'+h(S.form['ln_'+x.id]||'')+'</textarea></div>'+
     '<div class="row" style="margin-top:6px;gap:6px;flex-wrap:wrap"><button class="sm" data-a="leadpick" data-id="'+id+'"'+(S.busy?' disabled':'')+'>📎 Прикрепить файл</button><button class="sm p" data-a="leadnote" data-id="'+id+'"'+(S.busy?' disabled':'')+'>Отправить заметку</button></div><p class="tiny muted" style="margin:4px 0 0">Файл до 25 МБ. Заметку и файлы видит работник, у которого клиент.</p>';
   return s+'</div>'}
-function ldAssign(x){if(x.stage!=='new'&&x.stage!=='fix')return '';var P=S.lpeople||[],k='la_'+x.id,id=h(x.id);
+function ldAssign(x){if(x.stage!=='new'&&x.stage!=='fix'&&x.stage!=='bank')return '';var P=S.lpeople||[],k='la_'+x.id,id=h(x.id);
   return '<div class="row" style="margin-top:8px;gap:6px;flex-wrap:wrap;align-items:center"><select data-f="'+k+'" aria-label="Кому передать" style="max-width:220px"><option value="">— передать кому —</option>'+P.map(function(p){return '<option value="'+h(p.id)+'"'+(S.form[k]===p.id?' selected':'')+' data-noi18n>'+h(p.name)+'</option>'}).join('')+'</select>'+
     '<button class="sm in" data-a="leadassign" data-id="'+id+'"'+(S.busy?' disabled':'')+'>Передать</button>'+(x.holder_id&&!x.need_meas?'<button class="sm" data-a="leadback" data-id="'+id+'">↩ Вернуть в кассу</button>':'')+'</div>'}
 function leadCard(x){var ed=S.leadEd===x.id,f=S.form,live=x.stage!=='object'&&x.stage!=='closed';
@@ -833,14 +833,19 @@ function leadCard(x){var ed=S.leadEd===x.id,f=S.form,live=x.stage!=='object'&&x.
     if(x.stage==='bank')B.push('<button class="sm in" data-a="leadconf" data-id="'+h(x.id)+'">✓ Банк одобрил → работнику на подтверждение</button>');
     if(x.stage!=='confirm')B.push('<button class="sm" data-a="leadedit" data-id="'+h(x.id)+'">✏️ Изменить</button>');
     B.push('<button class="sm" data-a="leadclose" data-id="'+h(x.id)+'">Не состоялась</button>');
-    s+='<div class="row" style="margin-top:10px;gap:6px;flex-wrap:wrap">'+B.join('')+'</div>'+ldAssign(x)}
+    s+='<div class="row" style="margin-top:10px;gap:6px;flex-wrap:wrap">'+B.join('')+'</div>'+preStageSel('lead',x)+ldAssign(x)}
   else if(x.stage==='closed'&&x.closed_reason)s+='<div class="small muted" style="margin-top:6px"><span data-noi18n>'+h(x.closed_reason)+'</span></div>';
+  if(x.stage==='object'&&x.place_id){var pl=(S.places||[]).filter(function(y){return y.id===x.place_id})[0];if(pl&&!pl.client_at)s+=stageSel(pl)+holderSel(pl)}
   return s+ldNotes(x,live)+'</div>'}
 function clientObjCard(x){
   return '<div class="ldc"><div class="row between" style="flex-wrap:wrap;gap:6px;align-items:flex-start"><div style="min-width:0"><b data-noi18n>'+h(x.name)+'</b>'+(x.firm&&FIRMS[x.firm]?' <span class="chip" data-noi18n>'+FIRMS[x.firm][1]+'</span>':'')+(x.phone?' <span class="muted" data-noi18n>'+h(x.phone)+'</span>':'')+
     '<div class="tiny muted">'+(x.client_name&&x.client_name!==x.name?'клиент: <span data-noi18n>'+h(x.client_name)+'</span>':'')+(x.address?' · <span data-noi18n>'+h(x.address)+'</span>':'')+'</div></div><span class="chip c-ok">работа закончена</span></div>'+
     '<div class="tiny muted" style="margin-top:4px">передано в клиенты: <span data-noi18n>'+fT(ms(x.client_at))+(x.client_by?' · '+h(x.client_by):'')+'</span></div>'+objFiles(x)+
-    '<div class="row" style="margin-top:8px"><button class="sm" data-a="objclient" data-id="'+h(x.id)+'" data-v="0">↩ Вернуть в объекты</button></div></div>'}
+    stageSel(x)+holderSel(x)+'<div class="row" style="margin-top:8px"><button class="sm" data-a="objclient" data-id="'+h(x.id)+'" data-v="0">↩ Вернуть в объекты</button></div></div>'}
+function clObjCard(x){var st=(S.pstage||{})[x.id]||{},done=st.stage_done||x.client_at;
+  return '<div class="ldc"><div class="row between" style="flex-wrap:wrap;gap:6px;align-items:flex-start"><div style="min-width:0">'+firmCell('place',x.id,x.firm)+' <b data-noi18n>'+h(x.name)+'</b>'+(x.phone?' <span class="muted" data-noi18n>'+h(x.phone)+'</span>':'')+
+    '<div class="tiny muted">'+(x.client_name&&x.client_name!==x.name?'клиент: <span data-noi18n>'+h(x.client_name)+'</span>':'')+(x.address?' · <span data-noi18n>'+h(x.address)+'</span>':'')+'</div></div>'+(x.client_at?'<span class="chip c-ok">в клиентах</span>':done?'<span class="chip c-ok">работа закончена</span>':'<span class="chip c-info">объект в работе</span>')+'</div>'+
+    stageSel(x)+holderSel(x)+objFiles(x)+objToClient(x)+'</div>'}
 function leadNewForm(){var f=S.form,m=f.lc_m==='meas',P=S.lpeople||[];
   return '<section class="card"><h2>Новый клиент</h2><div class="row" style="gap:6px;flex-wrap:wrap" role="group" aria-label="Замер">'+
     '<button class="sm'+(!m?' p':'')+'" data-a="lmode" data-v="done" aria-pressed="'+(!m)+'">Замер уже сделан</button><button class="sm'+(m?' p':'')+'" data-a="lmode" data-v="meas" aria-pressed="'+m+'">Замер ещё нужен</button></div>'+
@@ -857,17 +862,24 @@ function leadNewForm(){var f=S.form,m=f.lc_m==='meas',P=S.lpeople||[];
     '<p class="tiny muted" style="margin:6px 0 0">'+(m?'Работник получит заявку на замер в приложении, а замер и фото добавит сам.':'Работник увидит клиента у себя и сможет подтвердить цену после банка.')+'</p>'+
     '<div class="row" style="margin-top:10px;justify-content:flex-end"><button data-a="lnewopen">Отмена</button><button class="p" data-a="leadnew"'+(S.busy?' disabled':'')+'>Создать клиента</button></div></section>'}
 function leadsBlock(){if(S.leads==null)return '<section class="card"><p class="muted">Раздел пока недоступен: администратору нужно обновить базу.</p></section>';
-  var tab=S.form.ltab||'work',live=function(x){return x.stage!=='object'&&x.stage!=='closed'},W=S.leads.filter(live),O=S.leads.filter(function(x){return x.stage==='object'}),C=S.leads.filter(function(x){return x.stage==='closed'}),P=(S.places||[]).filter(function(x){return x.client_at}),nO=O.length+P.length;
+  var tab=S.form.ltab||'all',live=function(x){return x.stage!=='object'&&x.stage!=='closed'},W=S.leads.filter(live),C=S.leads.filter(function(x){return x.stage==='closed'}),
+    byPl={};S.leads.forEach(function(x){if(x.stage==='object'&&x.place_id)byPl[x.place_id]=x});
+  var X=(S.exp||[]).filter(function(x){return !x.place_id&&firmOk(x)});
+  var PL=(S.places||[]).filter(firmOk),isDone=function(p){return p.client_at||((S.pstage||{})[p.id]||{}).stage_done},
+    PW=PL.filter(function(p){return !isDone(p)}),PD=PL.filter(isDone);
   var s=(S.form.lnew?leadNewForm():'');
-  s+='<div class="row" style="gap:6px;flex-wrap:wrap;margin-bottom:8px" role="tablist">'+[['work','Ведём',W.length],['obj','Стали объектами',nO],['closed','Отказались',C.length]].map(function(t){return '<button class="sm'+(tab===t[0]?' p':'')+'" role="tab" aria-selected="'+(tab===t[0])+'" data-a="ltab" data-v="'+t[0]+'"><span>'+t[1]+'</span> <span data-noi18n>· '+t[2]+'</span></button>'}).join('')+'</div>';
-  if(tab==='work'){
+  s+='<div class="row" style="gap:6px;flex-wrap:wrap;margin-bottom:8px" role="tablist" aria-label="Фильтр">'+[['all','Все',W.length+X.length+PW.length+PD.length+C.length],['work','Клиенты (ещё не объекты)',W.length],['wait','Приход без объекта',X.length],['prog','Объекты в работе',PW.length],['done','Закончены',PD.length],['closed','Отказались',C.length]].map(function(t){return '<button class="sm'+(tab===t[0]?' p':'')+'" role="tab" aria-selected="'+(tab===t[0])+'" data-a="ltab" data-v="'+t[0]+'"><span>'+t[1]+'</span> <span data-noi18n>· '+t[2]+'</span></button>'}).join('')+'</div>';
+  var all=tab==='all',any=false;
+  var sec=function(t,n,body){any=true;return '<section class="card"><h2>'+t+' <span class="muted small" data-noi18n>'+n+'</span></h2>'+body+'</section>'};
+  var oc=function(p){var l=byPl[p.id];return l?leadCard(l):clObjCard(p)};
+  if(all||tab==='work'){
     var G=[['fix','Вернул работник — исправить',function(x){return x.stage==='fix'}],['new','Новые клиенты',function(x){return x.stage==='new'&&!x.need_meas}],['meas','Ждут замера',function(x){return x.stage==='new'&&x.need_meas}],['bank','В банке',function(x){return x.stage==='bank'}],['confirm','Ждут подтверждения работника',function(x){return x.stage==='confirm'}]];
-    G.forEach(function(g){var L=W.filter(g[2]);if(!L.length)return;s+='<section class="card"><h2>'+g[1]+' <span class="muted small" data-noi18n>'+L.length+'</span></h2>'+L.map(leadCard).join('')+'</section>'});
-    if(!W.length)s+='<section class="card"><p class="muted">Сейчас клиентов в работе нет. Нажмите «Новый клиент» или дождитесь замера от работника.</p></section>'}
-  else if(tab==='obj'){
-    if(!nO)s+='<section class="card"><p class="muted">Пока никого. Сюда попадают клиенты, ставшие объектами, и законченные объекты, переданные кнопкой «Передать в клиенты».</p></section>';
-    else s+='<section class="card">'+P.map(clientObjCard).join('')+O.slice(0,80).map(leadCard).join('')+'</section>'}
-  else{if(!C.length)s+='<section class="card"><p class="muted">Отказавшихся нет.</p></section>';else s+='<section class="card">'+C.slice(0,80).map(leadCard).join('')+'</section>'}
+    G.forEach(function(g){var L=W.filter(g[2]);if(!L.length)return;s+=sec(g[1],L.length,L.map(leadCard).join(''))})}
+  if(all||tab==='wait'){if(X.length)s+=sec('Приход без объекта',X.length,X.map(expRow).join('')+'<p class="tiny muted" style="margin:6px 0 0">Деньги записаны, а объекта ещё нет. Укажите стадию работ, а когда будет готово, нажмите «Создать объект»: стадия перейдёт объекту.</p>')}
+  if(all||tab==='prog'){if(PW.length)s+=sec('Объекты в работе',PW.length,PW.slice(0,all?40:150).map(oc).join('')+(all&&PW.length>40?'<p class="tiny muted" style="margin:6px 0 0">Показаны первые 40. Остальные: фильтр «Объекты в работе».</p>':''))}
+  if(all||tab==='done'){if(PD.length)s+=sec('Закончены',PD.length,PD.slice(0,all?20:150).map(oc).join('')+(all&&PD.length>20?'<p class="tiny muted" style="margin:6px 0 0">Показаны первые 20. Остальные: фильтр «Закончены».</p>':''))}
+  if(all||tab==='closed'){if(C.length)s+=sec('Отказались',C.length,C.slice(0,all?10:80).map(leadCard).join(''))}
+  if(!any)s+='<section class="card"><p class="muted">'+(all?'Пока никого. Нажмите «Новый клиент» или дождитесь замера от работника.':'В этой группе пока никого.')+'</p></section>';
   return s}
 function objToClient(x){var st=(S.pstage||{})[x.id]||{},id=h(x.id);
   if(x.client_at)return '<div class="row" style="margin-top:8px;align-items:center;gap:8px;flex-wrap:wrap"><span class="chip c-ok">в клиентах</span><button class="sm" data-a="objclient" data-id="'+id+'" data-v="0">↩ Вернуть из клиентов</button></div>';
@@ -1023,14 +1035,19 @@ function objFiles(x){
   var L=S.pfiles.filter(function(f){return f.place_id===x.id}),open=S.form.pfo===x.id,id=h(x.id);
   return '<div class="row" style="margin-top:8px;align-items:center;gap:8px;flex-wrap:wrap"><button class="sm" data-a="pfopen" data-id="'+id+'">📎 <span>Файлы</span>'+(L.length?' <span data-noi18n>· '+L.length+'</span>':'')+'</button>'+(open?'<button class="sm p" data-a="pfpick" data-id="'+id+'"'+(S.busy?' disabled':'')+'>Прикрепить файл</button>':'')+'</div>'+
    (open?'<div style="margin-top:6px">'+(L.length?L.map(function(f){return '<div class="row" style="align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid var(--line);flex-wrap:wrap"><button class="sm" data-a="pfview" data-id="'+h(f.id)+'" style="max-width:100%;overflow-wrap:anywhere;text-align:left" data-noi18n>'+h(f.name||'file')+'</button><span class="tiny muted" data-noi18n>'+h(f.by_name||'')+' · '+fT(ms(f.created_at))+'</span><button class="sm" data-a="pfdel" data-id="'+h(f.id)+'" style="margin-left:auto">Удалить</button></div>'}).join(''):'<p class="tiny muted" style="margin:4px 0">Файлов пока нет. Можно прикрепить договор, проект, акт, фото — до 25 МБ каждый.</p>')+'</div>':'')}
+function expRow(x){var t=FIRMS[x.firm],wk=(x.origin||'worker')==='worker';return '<div class="lrow" style="grid-template-columns:minmax(0,1fr) auto"><div style="min-width:0">'+(t?'<span class="ff '+t[2]+'"'+(x.firm==='common'?'':' data-noi18n')+'>'+t[1]+'</span> ':'')+'<b data-noi18n>'+h(srvT(x.partner||x.source||'—'))+'</b>'+
+     '<div class="small muted">'+(wk?'Заказ работника':'записал(а)')+(x.by_name?': <span data-noi18n>'+h(x.by_name)+'</span>':'')+' · '+fT(ms(x.created_at))+' · '+(x.kind==='bank'?'Перевод':x.kind==='cash'?'На руки':'Банк или наличными')+'</div></div>'+
+     '<div class="row" style="flex-direction:column;align-items:flex-end;gap:6px"><b data-noi18n style="white-space:nowrap">'+money(x.amount)+'</b><button class="sm p" style="white-space:nowrap" data-a="expobj" data-id="'+h(x.id)+'"'+(S.busy?' disabled':'')+'>Создать объект</button><button class="sm" style="white-space:nowrap" data-a="exprefopen" data-id="'+h(x.id)+'"'+(S.busy?' disabled':'')+'>Клиент отказался</button></div></div>'+
+     preStageSel('exp',x)+(S.form.refid===x.id?'<div class="ordinl" style="margin:0 0 10px;padding:12px;background:var(--surface-2);border-radius:8px"><div class="field"><label for="ref-n">Комментарий: почему клиент отказался (директор увидит его в журнале)</label><textarea id="ref-n" data-f="refn" rows="2" maxlength="500" placeholder="например: нашёл дешевле, перенёс на весну">'+h(S.form.refn||'')+'</textarea></div><div class="row" style="margin-top:10px"><button class="out" data-a="exprefuse" data-id="'+h(x.id)+'"'+(S.busy?' disabled':'')+'>Подтвердить отказ</button><button data-a="exprefopen" data-id="">Назад</button></div></div>':'')}
+function preStageSel(kind,x){if(!S.sdef)return '';var D=S.sdef[x.firm],id=h(x.id),v=x.work_stage==null?'':String(x.work_stage);
+  if(!D||!D.length)return '<div class="small" style="margin:4px 0 6px"><span class="muted">Стадия: </span><span style="color:var(--warn)">сначала выберите фирму</span></div>';
+  var g='',opts=D.map(function(d){var o='';if(d.grp&&d.grp!==g){o=(g?'</optgroup>':'')+'<optgroup label="'+h(d.grp)+'">';g=d.grp}return o+'<option value="'+d.idx+'"'+(v===String(d.idx)?' selected':'')+'>'+(d.idx+1)+'. '+h(d.name)+'</option>'}).join('')+(g?'</optgroup>':'');
+  return '<div class="row" style="margin:4px 0 6px;align-items:center;gap:8px;flex-wrap:wrap"><label class="small muted" for="ps-'+id+'">Стадия</label><select id="ps-'+id+'" data-pstg="'+kind+':'+id+'" data-noi18n style="max-width:100%;min-width:0;flex:1 1 220px"'+(S.busy?' disabled':'')+'><option value="">'+h(puT('— стадия не указана —'))+'</option>'+opts+'</select>'+(x.work_stage_at&&v!==''?'<span class="tiny muted"><span>с</span> <span data-noi18n>'+fT(ms(x.work_stage_at))+'</span></span>':'')+'</div>'}
 function objNoPlace(){
   var L=(S.exp||[]).filter(function(x){return !x.place_id&&firmOk(x)});if(!L.length)return '';
   var tot=L.reduce(function(a,x){return a+(+x.amount||0)},0);
   return '<section class="card"><div class="row between"><h2 style="margin:0">Ожидаемые приходы без объекта · <span data-noi18n>'+L.length+'</span></h2><b data-noi18n style="font-size:18px">'+money(tot)+'</b></div><p class="small muted" style="margin:6px 0 4px">Эти суммы записаны без объекта, поэтому в списке выше их нет. Директор видит их у себя в объектах так же.</p>'+
-   L.map(function(x){var t=FIRMS[x.firm],wk=(x.origin||'worker')==='worker';return '<div class="lrow" style="grid-template-columns:minmax(0,1fr) auto"><div style="min-width:0">'+(t?'<span class="ff '+t[2]+'"'+(x.firm==='common'?'':' data-noi18n')+'>'+t[1]+'</span> ':'')+'<b data-noi18n>'+h(srvT(x.partner||x.source||'—'))+'</b>'+
-     '<div class="small muted">'+(wk?'Заказ работника':'записал(а)')+(x.by_name?': <span data-noi18n>'+h(x.by_name)+'</span>':'')+' · '+fT(ms(x.created_at))+' · '+(x.kind==='bank'?'Перевод':x.kind==='cash'?'На руки':'Банк или наличными')+'</div></div>'+
-     '<div class="row" style="flex-direction:column;align-items:flex-end;gap:6px"><b data-noi18n style="white-space:nowrap">'+money(x.amount)+'</b><button class="sm p" style="white-space:nowrap" data-a="expobj" data-id="'+h(x.id)+'"'+(S.busy?' disabled':'')+'>Создать объект</button><button class="sm" style="white-space:nowrap" data-a="exprefopen" data-id="'+h(x.id)+'"'+(S.busy?' disabled':'')+'>Клиент отказался</button></div></div>'+
-     (S.form.refid===x.id?'<div class="ordinl" style="margin:0 0 10px;padding:12px;background:var(--surface-2);border-radius:8px"><div class="field"><label for="ref-n">Комментарий: почему клиент отказался (директор увидит его в журнале)</label><textarea id="ref-n" data-f="refn" rows="2" maxlength="500" placeholder="например: нашёл дешевле, перенёс на весну">'+h(S.form.refn||'')+'</textarea></div><div class="row" style="margin-top:10px"><button class="out" data-a="exprefuse" data-id="'+h(x.id)+'"'+(S.busy?' disabled':'')+'>Подтвердить отказ</button><button data-a="exprefopen" data-id="">Назад</button></div></div>':'')}).join('')+
+   L.map(expRow).join('')+
    '<div class="row" style="margin-top:10px"><button data-a="nav" data-v="exp">Открыть ожидаемые приходы</button></div></section>'}
 // меню: что видит кассир, что — офисный сотрудник
 // ---------- долги партнёрам: общий модуль ../debts.js ----------
@@ -1470,6 +1487,8 @@ document.addEventListener('change',function(e){var el=e.target;if(!el||!el.datas
   run(async function(){var r=await sb.rpc('exp_set_staff',{p_id:id,p_staff:v,p_device:'web'});var er=errOf(r);if(er){toast(er);await load();return}toast(v?'Сохранено. Работник будет подтверждать каждую оплату.':'Сохранено');await load()})});
 document.addEventListener('change',function(e){var el=e.target;if(!el||!el.dataset||!el.dataset.hold)return;var id=el.dataset.hold,v=el.value||null;
   run(async function(){var r=await sb.rpc('place_handover',{p_place:id,p_to:v,p_note:null,p_device:'web'});var er=errOf(r);if(er){toast(er);await load();return}toast(v?'Ответственный назначен, работнику пришло уведомление':'Ответственный снят');await load()})});
+document.addEventListener('change',function(e){var el=e.target;if(!el||!el.dataset||!el.dataset.pstg)return;var pr=el.dataset.pstg.split(':'),v=el.value===''?null:parseInt(el.value,10);
+  run(async function(){var r=await sb.rpc('pre_stage_set',{p_kind:pr[0],p_id:pr[1],p_stage:v,p_device:'web'});var er=errOf(r);if(er){toast(er);await load();return}toast(v===null?'Стадия снята':'Стадия сохранена');await load()})});
 document.addEventListener('change',function(e){var el=e.target;if(!el||!el.dataset||!el.dataset.stg)return;var id=el.dataset.stg,v=el.value,x=(S.places||[]).filter(function(y){return y.id===id})[0];if(!x)return;
   run(async function(){var D=S.sdef[x.firm]||[],done=v==='done',st=v===''?null:done?D[D.length-1].idx:parseInt(v,10);
     var r=await sb.rpc('place_stage_set',{p_place:id,p_stage:st,p_done:done,p_note:null,p_device:'web'});var er=errOf(r);if(er){toast(er);await load();return}toast(v===''?'Стадия снята':done?'Объект отмечен завершённым':'Стадия сохранена');await load()})});
