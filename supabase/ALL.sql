@@ -1,4 +1,4 @@
--- Arev Service — ВСЯ база одним файлом. Собран автоматически из schema.sql и миграций (2026-12-15).
+-- Arev Service — ВСЯ база одним файлом. Собран автоматически из schema.sql и миграций (2026-12-09).
 -- Supabase → SQL Editor → New query → вставить целиком → Run. Можно запускать повторно, данные не удаляются.
 -- Порядок внутри: schema → tasks v2 → tasks geo → tasks v3 → admin name → talks → registry → cash → task files → requests → simplify → recurring.
 
@@ -5199,10 +5199,735 @@ do $$ begin
 end $$;
 grant select, insert, update, delete on public.place_admin to authenticated;
 notify pgrst, 'reload schema';
+-- Счета в банке (остатки вводит кассир вручную) и ожидаемый приход с партнёром и фирмой.
+-- Только добавления: существующие таблицы, функции и данные не меняются. Можно запускать повторно.
 
--- ===================================================================
--- >>> migration_clients.sql
--- ===================================================================
+create table if not exists public.bank_accounts(
+  id uuid primary key default gen_random_uuid(),
+  name text not null,
+  firm text check (firm is null or firm in ('ae','eb','common')),
+  balance bigint not null default 0,
+  active boolean not null default true,
+  updated_at timestamptz,          -- когда последний раз вписан остаток
+  updated_by text,
+  created_at timestamptz not null default now(),
+  created_by text
+);
+create table if not exists public.bank_balance_log(
+  id bigserial primary key,
+  account_id uuid not null references public.bank_accounts(id) on delete cascade,
+  at timestamptz not null default now(),
+  balance bigint not null,
+  by_name text
+);
+create index if not exists bank_balance_log_acc on public.bank_balance_log(account_id, at);
+alter table public.bank_accounts enable row level security;
+alter table public.bank_balance_log enable row level security;
+do $$ begin
+  drop policy if exists bank_acc_read on public.bank_accounts;
+  create policy bank_acc_read on public.bank_accounts for select to authenticated using (public.is_admin() or public._is_cashier());
+  drop policy if exists bank_log_read on public.bank_balance_log;
+  create policy bank_log_read on public.bank_balance_log for select to authenticated using (public.is_admin() or public._is_cashier());
+end $$;
+
+-- кто действует: директор или кассир с открытой кассой
+create or replace function public._bank_actor(p_device text, out who text, out err text)
+language plpgsql security definer set search_path = public as $$
+declare s public.staff;
+begin
+  if public.is_admin() then who := public._actor_name(auth.uid()); return; end if;
+  s := public._staff();
+  if s.id is null or not coalesce(s.is_cashier, false) then err := 'NOT_CASHIER'; return; end if;
+  err := public._cash_guard(s, p_device);
+  who := s.name;
+end $$;
+revoke all on function public._bank_actor(text) from public, anon, authenticated;
+
+-- завести счёт (p_id пусто) или изменить название / фирму / убрать из списка
+create or replace function public.bank_acc_save(p_id uuid, p_name text, p_firm text default null, p_active boolean default true, p_device text default null)
+returns jsonb language plpgsql security definer set search_path = public as $$
+declare a record; f text := nullif(trim(coalesce(p_firm, '')), ''); n text := nullif(left(trim(coalesce(p_name, '')), 80), ''); x public.bank_accounts;
+begin
+  select * into a from public._bank_actor(p_device);
+  if a.err is not null then return jsonb_build_object('error', a.err); end if;
+  if f is not null and f not in ('ae','eb','common') then return jsonb_build_object('error', 'BAD_FIRM'); end if;
+  if p_id is null then
+    if n is null then return jsonb_build_object('error', 'NEED_NAME'); end if;
+    insert into public.bank_accounts(name, firm, created_by) values (n, f, a.who) returning * into x;
+  else
+    update public.bank_accounts set name = coalesce(n, name), firm = f, active = coalesce(p_active, true) where id = p_id returning * into x;
+    if x.id is null then return jsonb_build_object('error', 'NOT_FOUND'); end if;
+  end if;
+  return to_jsonb(x);
+end $$;
+
+-- вписать остаток по счёту (история сохраняется)
+create or replace function public.bank_bal_set(p_id uuid, p_balance bigint, p_device text default null)
+returns jsonb language plpgsql security definer set search_path = public as $$
+declare a record; x public.bank_accounts;
+begin
+  select * into a from public._bank_actor(p_device);
+  if a.err is not null then return jsonb_build_object('error', a.err); end if;
+  if p_balance is null or p_balance < -100000000000 or p_balance > 100000000000 then return jsonb_build_object('error', 'BAD_AMOUNT'); end if;
+  update public.bank_accounts set balance = p_balance, updated_at = now(), updated_by = a.who where id = p_id and active returning * into x;
+  if x.id is null then return jsonb_build_object('error', 'NOT_FOUND'); end if;
+  insert into public.bank_balance_log(account_id, balance, by_name) values (x.id, p_balance, a.who);
+  return to_jsonb(x);
+end $$;
+revoke all on function public.bank_acc_save(uuid, text, text, boolean, text), public.bank_bal_set(uuid, bigint, text) from public, anon;
+grant execute on function public.bank_acc_save(uuid, text, text, boolean, text), public.bank_bal_set(uuid, bigint, text) to authenticated;
+
+-- ожидаемый приход без объекта: то же, что exp_add, плюс партнёр и фирма. Сама exp_add не меняется.
+create or replace function public.exp_add2(p_kind text, p_amount int, p_source text, p_due date default null, p_device text default null,
+                                           p_partner text default null, p_firm text default null)
+returns jsonb language plpgsql security definer set search_path = public as $$
+declare r jsonb; f text := nullif(trim(coalesce(p_firm, '')), ''); pt text := nullif(left(trim(coalesce(p_partner, '')), 120), '');
+begin
+  if f is not null and f not in ('ae','eb','common') then return jsonb_build_object('error', 'BAD_FIRM'); end if;
+  r := public.exp_add(p_kind, p_amount, coalesce(nullif(trim(coalesce(p_source, '')), ''), pt), p_due, p_device);
+  if r ? 'error' then return r; end if;
+  update public.cash_expected set partner = pt, firm = coalesce(f, firm) where id = (r->>'id')::uuid;
+  return r || jsonb_build_object('partner', pt, 'firm', f);
+end $$;
+revoke all on function public.exp_add2(text, int, text, date, text, text, text) from public, anon;
+grant execute on function public.exp_add2(text, int, text, date, text, text, text) to authenticated;
+
+-- когда ожидаемые наличные получены, партнёр переходит в запись прихода кассы (как фирма в _firm_pay_ins)
+create or replace function public._partner_pay_ins() returns trigger language plpgsql security definer set search_path = public as $$
+declare p text;
+begin
+  if coalesce(new.how, '') <> 'cash' then return new; end if;
+  select partner into p from public.cash_expected where id = new.exp_id;
+  if p is null then return new; end if;
+  update public.cash_ledger set partner = p
+   where id = (select id from public.cash_ledger where kind = 'topup' and partner is null and amount = new.amount and at = now() order by id desc limit 1);
+  return new;
+end $$;
+drop trigger if exists partner_pay_ins on public.cash_expected_log;
+create trigger partner_pay_ins after insert on public.cash_expected_log for each row execute function public._partner_pay_ins();
+revoke all on function public._partner_pay_ins() from public, anon, authenticated;
+
+notify pgrst, 'reload schema';
+-- Чек (фото) к запросу денег с компьютера или к уже созданному запросу; продление открытой кассы, пока кассир работает на странице.
+-- Только добавления. Можно запускать повторно.
+create or replace function public.req_attach(p_id uuid, p_path text, p_name text default null, p_device text default null)
+returns jsonb language plpgsql security definer set search_path = public as $$
+declare s public.staff; r public.cash_requests; e text; role text; uid uuid := auth.uid();
+begin
+  select * into r from public.cash_requests where id = p_id;
+  if r.id is null then return jsonb_build_object('error', 'NOT_FOUND'); end if;
+  if public.is_admin() then role := 'admin';
+  else
+    s := public._staff();
+    if s.is_cashier then
+      role := 'cashier';
+      e := public._cash_guard(s, p_device); if e is not null then return jsonb_build_object('error', e); end if;
+    elsif r.requester_id = s.id then role := 'worker';
+    else return jsonb_build_object('error', 'NOT_FOUND'); end if;
+  end if;
+  if r.status in ('cancelled','rejected') then return jsonb_build_object('error', 'REQ_CLOSED'); end if;
+  if p_path is null or p_path not like uid::text || '/%' then return jsonb_build_object('error', 'BAD_PATH'); end if;
+  if (select count(*) from public.cash_request_log where request_id = r.id and kind = 'photo') >= 20 then return jsonb_build_object('error', 'TOO_MANY'); end if;
+  perform public._req_log(r.id, uid, role, 'photo', null, nullif(left(trim(coalesce(p_name, '')), 120), ''), p_path);
+  return jsonb_build_object('ok', true);
+end $$;
+revoke all on function public.req_attach(uuid, text, text, text) from public, anon;
+grant execute on function public.req_attach(uuid, text, text, text) to authenticated;
+
+-- касса уже открыта и кассир работает на странице: продлить ещё на 15 минут. Закрытую кассу не открывает.
+create or replace function public.cash_touch() returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare n int;
+begin
+  update public.staff set cash_unlock_until = now() + interval '15 minutes', cash_last_act = now()
+   where id = auth.uid() and status = 'approved' and is_cashier and web_access
+     and cash_unlock_until is not null and cash_unlock_until > now();
+  get diagnostics n = row_count;
+  return jsonb_build_object('ok', n > 0);
+end $$;
+revoke all on function public.cash_touch() from public, anon;
+grant execute on function public.cash_touch() to authenticated;
+notify pgrst, 'reload schema';
+-- Стадии объектов: справочник стадий по фирмам, текущая стадия у объекта и история переходов.
+-- Только добавления. Можно запускать повторно.
+create table if not exists public.stage_defs(
+  firm text not null check (firm in ('ae','eb')),
+  idx int not null,
+  name text not null,
+  kind text,
+  role text,
+  grp text,
+  lim_days int not null default 0,
+  per10 boolean not null default false,
+  primary key (firm, idx)
+);
+insert into public.stage_defs(firm, idx, name, kind, role, grp, lim_days, per10) values
+('ae',0,'Չափագրում','meas','meas',null,2,false),
+('ae',1,'3D մոդելավորում',null,'design',null,2,false),
+('ae',2,'Գնառաջարկ','offer','meas',null,1,false),
+('ae',3,'Վարկավորում կամ կանխավճար','fin','office',null,2,false),
+('ae',4,'ՀԷՑ / տեխ. պայման',null,'office',null,2,false),
+('ae',5,'Շինապրանքի առաքում',null,'supply',null,2,false),
+('ae',6,'Շինարարական փուլ','build','build',null,3,true),
+('ae',7,'Որակի վերահսկում','qc','qc',null,2,false),
+('ae',8,'Ավարտական փուլ','final','office',null,0,false),
+('ae',9,'Ֆինանսական փուլ','money','office',null,0,false),
+('eb',0,'Չափագրում','meas','meas','Նախագծում',2,false),
+('eb',1,'Տեխ. պայման','tp','office','Նախագծում',0,false),
+('eb',2,'URBAN համաձայնություն',null,'office','Նախագծում',0,false),
+('eb',3,'Պայմանագրային փուլ',null,'office','Նախագծում',1,false),
+('eb',4,'Նախագիծ՝ ամբողջական',null,'design','Նախագծում',5,false),
+('eb',5,'Գնառաջարկ / էսքիզ','offer','meas','Նախագծում',0,false),
+('eb',6,'ՀԷՑ համաձայնություն',null,'office','Նախագծում',0,false),
+('eb',7,'Նախագծման ավարտ',null,'design','Նախագծում',0,false),
+('eb',8,'Շին. պրոցեսի մեկնարկ',null,'office','Շինարարություն',0,false),
+('eb',9,'Տեխզննում և նոր օբյեկտի ձևավորում',null,'meas','Շինարարություն',0,false),
+('eb',10,'Գնառաջարկ','offer','meas','Շինարարություն',0,false),
+('eb',11,'Պայմանագիր','fin','office','Շինարարություն',0,false),
+('eb',12,'Ապրանքի գնում',null,'supply','Շինարարություն',0,false),
+('eb',13,'Շին. խմբի բանակցություն','crew','build','Շինարարություն',0,false),
+('eb',14,'Շին. խմբի հրահանգավորում',null,'build','Շինարարություն',0,false),
+('eb',15,'Շին. աշխատանքների սկիզբ','start','build','Շինարարություն',0,false),
+('eb',16,'Հիմնական ապրանքի մատակարարում',null,'supply','Շինարարություն',0,false),
+('eb',17,'Ընթացիկ առաքում','rep','supply','Շինարարություն',0,false),
+('eb',18,'Ավարտ','qc','qc','Շինարարություն',0,false),
+('eb',19,'7/9 արձանագրություն',null,'office','Հանձնում',0,false),
+('eb',20,'Տեսչականի դիմում',null,'office','Հանձնում',0,false),
+('eb',21,'Տեսչական կամ ԷլՏեխ','pick','office','Հանձնում',0,false),
+('eb',22,'Տեսչական ստուգայց','insp','office','Հանձնում',0,false),
+('eb',23,'Լարման տակ դնելու կարգադրություն',null,'office','Հանձնում',0,false),
+('eb',24,'Հանձնված է','money','office','Հանձնում',0,false)
+on conflict (firm, idx) do nothing;
+alter table public.places add column if not exists stage int;
+alter table public.places add column if not exists stage_at timestamptz;
+alter table public.places add column if not exists stage_done boolean not null default false;
+create table if not exists public.place_stage_log(
+  id bigserial primary key,
+  place_id uuid not null references public.places(id) on delete cascade,
+  at timestamptz not null default now(),
+  from_stage int,
+  to_stage int,
+  done boolean not null default false,
+  by_name text,
+  note text
+);
+create index if not exists place_stage_log_place on public.place_stage_log(place_id, at);
+alter table public.stage_defs enable row level security;
+alter table public.place_stage_log enable row level security;
+do $$ begin
+  drop policy if exists stage_defs_read on public.stage_defs;
+  create policy stage_defs_read on public.stage_defs for select to authenticated using (true);
+  drop policy if exists place_stage_log_read on public.place_stage_log;
+  create policy place_stage_log_read on public.place_stage_log for select to authenticated using (public.is_admin() or public._is_cashier());
+end $$;
+
+-- поставить объект на стадию / снять со стадий (p_stage пусто) / отметить завершённым: директор или кассир
+create or replace function public.place_stage_set(p_place uuid, p_stage int, p_done boolean default false, p_note text default null, p_device text default null)
+returns jsonb language plpgsql security definer set search_path = public as $$
+declare a record; x public.places; d boolean := coalesce(p_done, false);
+begin
+  select * into a from public._bank_actor(p_device);
+  if a.err is not null then return jsonb_build_object('error', a.err); end if;
+  select * into x from public.places where id = p_place for update;
+  if x.id is null then return jsonb_build_object('error', 'NOT_FOUND'); end if;
+  if p_stage is not null then
+    if x.firm is null or x.firm not in ('ae','eb') then return jsonb_build_object('error', 'NEED_FIRM'); end if;
+    if not exists(select 1 from public.stage_defs where firm = x.firm and idx = p_stage) then return jsonb_build_object('error', 'BAD_STAGE'); end if;
+  else d := false;
+  end if;
+  if x.stage is not distinct from p_stage and x.stage_done = d then return jsonb_build_object('ok', true, 'same', true); end if;
+  insert into public.place_stage_log(place_id, from_stage, to_stage, done, by_name, note)
+    values (x.id, x.stage, p_stage, d, a.who, nullif(left(trim(coalesce(p_note, '')), 300), ''));
+  update public.places set stage = p_stage, stage_done = d,
+         stage_at = case when x.stage is distinct from p_stage then now() else coalesce(stage_at, now()) end
+   where id = x.id;
+  return jsonb_build_object('ok', true);
+end $$;
+-- срок стадии в днях: директор или кассир
+create or replace function public.stage_def_save(p_firm text, p_idx int, p_lim int, p_device text default null)
+returns jsonb language plpgsql security definer set search_path = public as $$
+declare a record; n int;
+begin
+  select * into a from public._bank_actor(p_device);
+  if a.err is not null then return jsonb_build_object('error', a.err); end if;
+  if p_lim is null or p_lim < 0 or p_lim > 365 then return jsonb_build_object('error', 'BAD_AMOUNT'); end if;
+  update public.stage_defs set lim_days = p_lim where firm = p_firm and idx = p_idx; get diagnostics n = row_count;
+  if n = 0 then return jsonb_build_object('error', 'NOT_FOUND'); end if;
+  return jsonb_build_object('ok', true);
+end $$;
+revoke all on function public.place_stage_set(uuid, int, boolean, text, text), public.stage_def_save(text, int, int, text) from public, anon;
+grant execute on function public.place_stage_set(uuid, int, boolean, text, text), public.stage_def_save(text, int, int, text) to authenticated;
+notify pgrst, 'reload schema';
+
+-- 12.12: cash_touch — продление не дольше часа после последнего настоящего действия
+create or replace function public.cash_touch() returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare n int;
+begin
+  update public.staff
+     set cash_unlock_until = least(now() + interval '15 minutes', cash_last_act + interval '75 minutes')
+   where id = auth.uid() and status = 'approved' and is_cashier and web_access
+     and cash_unlock_until is not null and cash_unlock_until > now()
+     and cash_last_act is not null and cash_last_act > now() - interval '60 minutes';
+  get diagnostics n = row_count;
+  return jsonb_build_object('ok', n > 0);
+end $$;
+revoke all on function public.cash_touch() from public, anon;
+grant execute on function public.cash_touch() to authenticated;
+-- Ожидаемый приход без объекта (в т.ч. старый долг): указать сотрудника, через которого приходят деньги.
+-- Тогда каждая записанная оплата уходит ему на подтверждение (существующий механизм pay_ack). Только добавления.
+create or replace function public.exp_set_staff(p_id uuid, p_staff uuid, p_device text default null)
+returns jsonb language plpgsql security definer set search_path = public as $$
+declare a record; x public.cash_expected; nm text;
+begin
+  select * into a from public._bank_actor(p_device);
+  if a.err is not null then return jsonb_build_object('error', a.err); end if;
+  select * into x from public.cash_expected where id = p_id and status <> 'cancelled' for update;
+  if x.id is null then return jsonb_build_object('error', 'NOT_FOUND'); end if;
+  if p_staff is not null then
+    select name into nm from public.staff where id = p_staff and status = 'approved';
+    if nm is null then return jsonb_build_object('error', 'NOT_FOUND'); end if;
+  end if;
+  update public.cash_expected set staff_id = p_staff, brought_name = nm, origin = coalesce(origin, 'cashier') where id = x.id;
+  return jsonb_build_object('ok', true, 'name', nm);
+end $$;
+revoke all on function public.exp_set_staff(uuid, uuid, text) from public, anon;
+grant execute on function public.exp_set_staff(uuid, uuid, text) to authenticated;
+
+drop function if exists public.exp_add2(text, int, text, date, text, text, text);
+create or replace function public.exp_add2(p_kind text, p_amount int, p_source text, p_due date default null, p_device text default null,
+                                           p_partner text default null, p_firm text default null, p_staff uuid default null)
+returns jsonb language plpgsql security definer set search_path = public as $$
+declare r jsonb; f text := nullif(trim(coalesce(p_firm, '')), ''); pt text := nullif(left(trim(coalesce(p_partner, '')), 120), ''); nm text;
+begin
+  if f is not null and f not in ('ae','eb','common') then return jsonb_build_object('error', 'BAD_FIRM'); end if;
+  if p_staff is not null then
+    select name into nm from public.staff where id = p_staff and status = 'approved';
+    if nm is null then return jsonb_build_object('error', 'NOT_FOUND'); end if;
+  end if;
+  r := public.exp_add(p_kind, p_amount, coalesce(nullif(trim(coalesce(p_source, '')), ''), pt), p_due, p_device);
+  if r ? 'error' then return r; end if;
+  update public.cash_expected set partner = pt, firm = coalesce(f, firm),
+         staff_id = coalesce(p_staff, staff_id), brought_name = coalesce(nm, brought_name),
+         origin = case when p_staff is not null then coalesce(origin, 'cashier') else origin end
+   where id = (r->>'id')::uuid;
+  return r || jsonb_build_object('partner', pt, 'firm', f, 'staff', nm);
+end $$;
+revoke all on function public.exp_add2(text, int, text, date, text, text, text, uuid) from public, anon;
+grant execute on function public.exp_add2(text, int, text, date, text, text, text, uuid) to authenticated;
+notify pgrst, 'reload schema';
+-- Расходы для раздела «Գումար»: ежемесячные фиксированные расходы, прогноз расходов по объекту, привязка запроса денег к объекту.
+-- Только добавления. Можно запускать повторно.
+create table if not exists public.fixed_costs(
+  id uuid primary key default gen_random_uuid(),
+  name text not null,
+  amount bigint not null default 0 check (amount >= 0),
+  firm text check (firm is null or firm in ('ae','eb','common')),
+  active boolean not null default true,
+  updated_at timestamptz not null default now(),
+  updated_by text,
+  created_at timestamptz not null default now()
+);
+alter table public.fixed_costs enable row level security;
+do $$ begin
+  drop policy if exists fixed_costs_read on public.fixed_costs;
+  create policy fixed_costs_read on public.fixed_costs for select to authenticated using (public.is_admin() or public._is_cashier());
+end $$;
+create or replace function public.fixed_cost_save(p_id uuid, p_name text, p_amount bigint, p_firm text default null, p_active boolean default true, p_device text default null)
+returns jsonb language plpgsql security definer set search_path = public as $$
+declare a record; f text := nullif(trim(coalesce(p_firm, '')), ''); n text := nullif(left(trim(coalesce(p_name, '')), 80), ''); x public.fixed_costs;
+begin
+  select * into a from public._bank_actor(p_device);
+  if a.err is not null then return jsonb_build_object('error', a.err); end if;
+  if f is not null and f not in ('ae','eb','common') then return jsonb_build_object('error', 'BAD_FIRM'); end if;
+  if p_amount is null or p_amount < 0 or p_amount > 100000000000 then return jsonb_build_object('error', 'BAD_AMOUNT'); end if;
+  if p_id is null then
+    if n is null then return jsonb_build_object('error', 'NEED_NAME'); end if;
+    insert into public.fixed_costs(name, amount, firm, updated_by) values (n, p_amount, f, a.who) returning * into x;
+  else
+    update public.fixed_costs set name = coalesce(n, name), amount = p_amount, firm = coalesce(f, firm), active = coalesce(p_active, true), updated_at = now(), updated_by = a.who
+     where id = p_id returning * into x;
+    if x.id is null then return jsonb_build_object('error', 'NOT_FOUND'); end if;
+  end if;
+  return to_jsonb(x);
+end $$;
+
+alter table public.places add column if not exists forecast bigint;
+create or replace function public.place_forecast_set(p_place uuid, p_amount bigint, p_device text default null)
+returns jsonb language plpgsql security definer set search_path = public as $$
+declare a record; n int;
+begin
+  select * into a from public._bank_actor(p_device);
+  if a.err is not null then return jsonb_build_object('error', a.err); end if;
+  if p_amount is not null and (p_amount < 0 or p_amount > 100000000000) then return jsonb_build_object('error', 'BAD_AMOUNT'); end if;
+  update public.places set forecast = p_amount where id = p_place; get diagnostics n = row_count;
+  if n = 0 then return jsonb_build_object('error', 'NOT_FOUND'); end if;
+  return jsonb_build_object('ok', true);
+end $$;
+
+alter table public.cash_requests add column if not exists place_id uuid references public.places(id) on delete set null;
+create index if not exists cash_requests_place on public.cash_requests(place_id) where place_id is not null;
+create or replace function public.req_set_place(p_id uuid, p_place uuid, p_device text default null)
+returns jsonb language plpgsql security definer set search_path = public as $$
+declare a record; pf text; n int;
+begin
+  select * into a from public._bank_actor(p_device);
+  if a.err is not null then return jsonb_build_object('error', a.err); end if;
+  if p_place is not null then
+    select firm into pf from public.places where id = p_place;
+    if not found then return jsonb_build_object('error', 'NOT_FOUND'); end if;
+  end if;
+  update public.cash_requests set place_id = p_place, firm = coalesce(firm, pf) where id = p_id; get diagnostics n = row_count;
+  if n = 0 then return jsonb_build_object('error', 'NOT_FOUND'); end if;
+  return jsonb_build_object('ok', true);
+end $$;
+revoke all on function public.fixed_cost_save(uuid, text, bigint, text, boolean, text), public.place_forecast_set(uuid, bigint, text), public.req_set_place(uuid, uuid, text) from public, anon;
+grant execute on function public.fixed_cost_save(uuid, text, bigint, text, boolean, text), public.place_forecast_set(uuid, bigint, text), public.req_set_place(uuid, uuid, text) to authenticated;
+notify pgrst, 'reload schema';
+-- Раздел «Գումար» по схеме директора: банк делится на Արև / Սոլար, прогноз по объекту — три вида, незапланированные расходы.
+-- Только добавления. Можно запускать повторно.
+alter table public.bank_accounts add column if not exists grp text check (grp is null or grp in ('arev','solar'));
+update public.bank_accounts set grp = 'arev' where grp is null;
+create or replace function public.bank_acc_save2(p_id uuid, p_name text, p_grp text, p_active boolean default true, p_device text default null)
+returns jsonb language plpgsql security definer set search_path = public as $$
+declare a record; n text := nullif(left(trim(coalesce(p_name, '')), 80), ''); x public.bank_accounts;
+begin
+  select * into a from public._bank_actor(p_device);
+  if a.err is not null then return jsonb_build_object('error', a.err); end if;
+  if p_grp is null or p_grp not in ('arev','solar') then return jsonb_build_object('error', 'BAD_FIRM'); end if;
+  if p_id is null then
+    if n is null then return jsonb_build_object('error', 'NEED_NAME'); end if;
+    insert into public.bank_accounts(name, grp, created_by) values (n, p_grp, a.who) returning * into x;
+  else
+    update public.bank_accounts set name = coalesce(n, name), grp = p_grp, active = coalesce(p_active, true) where id = p_id returning * into x;
+    if x.id is null then return jsonb_build_object('error', 'NOT_FOUND'); end if;
+  end if;
+  return to_jsonb(x);
+end $$;
+
+alter table public.places add column if not exists forecast_mat bigint;
+alter table public.places add column if not exists forecast_work bigint;
+alter table public.places add column if not exists forecast_mech bigint;
+create or replace function public.place_forecast_set3(p_place uuid, p_mat bigint, p_work bigint, p_mech bigint, p_device text default null)
+returns jsonb language plpgsql security definer set search_path = public as $$
+declare a record; n int;
+begin
+  select * into a from public._bank_actor(p_device);
+  if a.err is not null then return jsonb_build_object('error', a.err); end if;
+  if least(coalesce(p_mat, 0), coalesce(p_work, 0), coalesce(p_mech, 0)) < 0 or greatest(coalesce(p_mat, 0), coalesce(p_work, 0), coalesce(p_mech, 0)) > 100000000000 then
+    return jsonb_build_object('error', 'BAD_AMOUNT'); end if;
+  update public.places set forecast_mat = p_mat, forecast_work = p_work, forecast_mech = p_mech,
+         forecast = case when p_mat is null and p_work is null and p_mech is null then null else coalesce(p_mat, 0) + coalesce(p_work, 0) + coalesce(p_mech, 0) end
+   where id = p_place; get diagnostics n = row_count;
+  if n = 0 then return jsonb_build_object('error', 'NOT_FOUND'); end if;
+  return jsonb_build_object('ok', true);
+end $$;
+
+create table if not exists public.unplanned_costs(
+  id uuid primary key default gen_random_uuid(),
+  name text not null,
+  amount bigint not null check (amount > 0),
+  firm text check (firm is null or firm in ('ae','eb','common')),
+  state text not null default 'open' check (state in ('open','paid','cancel')),
+  created_at timestamptz not null default now(),
+  by_name text,
+  closed_at timestamptz
+);
+alter table public.unplanned_costs enable row level security;
+do $$ begin
+  drop policy if exists unplanned_costs_read on public.unplanned_costs;
+  create policy unplanned_costs_read on public.unplanned_costs for select to authenticated using (public.is_admin() or public._is_cashier());
+end $$;
+-- добавить (p_id пусто) или закрыть: 'paid' — оплачено, 'cancel' — убрать
+create or replace function public.unplanned_save(p_id uuid, p_name text, p_amount bigint, p_firm text default null, p_state text default 'open', p_device text default null)
+returns jsonb language plpgsql security definer set search_path = public as $$
+declare a record; f text := nullif(trim(coalesce(p_firm, '')), ''); n text := nullif(left(trim(coalesce(p_name, '')), 120), ''); x public.unplanned_costs;
+begin
+  select * into a from public._bank_actor(p_device);
+  if a.err is not null then return jsonb_build_object('error', a.err); end if;
+  if p_id is null then
+    if n is null then return jsonb_build_object('error', 'NEED_NAME'); end if;
+    if p_amount is null or p_amount <= 0 or p_amount > 100000000000 then return jsonb_build_object('error', 'BAD_AMOUNT'); end if;
+    if f is not null and f not in ('ae','eb','common') then return jsonb_build_object('error', 'BAD_FIRM'); end if;
+    insert into public.unplanned_costs(name, amount, firm, by_name) values (n, p_amount, f, a.who) returning * into x;
+  else
+    if p_state not in ('open','paid','cancel') then return jsonb_build_object('error', 'BAD_DECISION'); end if;
+    update public.unplanned_costs set state = p_state, closed_at = case when p_state = 'open' then null else now() end where id = p_id returning * into x;
+    if x.id is null then return jsonb_build_object('error', 'NOT_FOUND'); end if;
+  end if;
+  return to_jsonb(x);
+end $$;
+revoke all on function public.bank_acc_save2(uuid, text, text, boolean, text), public.place_forecast_set3(uuid, bigint, bigint, bigint, text), public.unplanned_save(uuid, text, bigint, text, text, text) from public, anon;
+grant execute on function public.bank_acc_save2(uuid, text, text, boolean, text), public.place_forecast_set3(uuid, bigint, bigint, bigint, text), public.unplanned_save(uuid, text, bigint, text, text, text) to authenticated;
+notify pgrst, 'reload schema';
+
+
+-- ===== migration_fix_skip.sql =====
+-- Постоянные расходы: «в этом месяце уже оплачено» — строка не считается до конца месяца, со следующего считается снова
+alter table public.fixed_costs add column if not exists skip_month text;
+create or replace function public.fixed_cost_skip(p_id uuid, p_skip boolean, p_device text default null)
+returns jsonb language plpgsql security definer set search_path = public as $$
+declare a record; x public.fixed_costs;
+begin
+  select * into a from public._bank_actor(p_device);
+  if a.err is not null then return jsonb_build_object('error', a.err); end if;
+  update public.fixed_costs set skip_month = case when coalesce(p_skip, true) then to_char(now() at time zone 'Asia/Yerevan', 'YYYY-MM') else null end,
+         updated_at = now(), updated_by = a.who where id = p_id returning * into x;
+  if x.id is null then return jsonb_build_object('error', 'NOT_FOUND'); end if;
+  return to_jsonb(x);
+end $$;
+revoke all on function public.fixed_cost_skip(uuid, boolean, text) from public, anon;
+grant execute on function public.fixed_cost_skip(uuid, boolean, text) to authenticated;
+notify pgrst, 'reload schema';
+
+
+-- ===== migration_cash_sid.sql =====
+-- Касса на компьютере: открытие привязано к конкретному входу (сеансу браузера), а не к человеку.
+-- Раньше «касса открыта» хранилось у сотрудника: пока Тамара работала на своём компьютере,
+-- касса без всякого кода открывалась в любом другом браузере/устройстве, где выполнен её вход.
+alter table public.staff add column if not exists cash_unlock_sid text;
+alter table public.staff add column if not exists cash_totp_sid text;
+
+create or replace function public._cash_sid() returns text
+language sql stable as $$ select nullif(auth.jwt()->>'session_id', '') $$;
+
+-- чтобы не прерывать работу кассира прямо сейчас: открытым остаётся тот вход, где был введён код Google Authenticator
+update public.staff s set cash_unlock_sid = x.sid, cash_totp_sid = x.sid
+  from (select distinct on (user_id) user_id, id::text as sid from auth.sessions where aal::text = 'aal2' order by user_id, updated_at desc nulls last) x
+ where x.user_id = s.id and s.is_cashier and s.cash_unlock_sid is null;
+
+create or replace function public._cash_guard(s public.staff, p_device text) returns text
+language plpgsql security definer set search_path = public as $$
+begin
+  if p_device = 'web' then
+    if not s.web_access then return 'WEB_NOT_ALLOWED'; end if;
+    -- кассир на компьютере: нужен разблокированный сеанс (кассовый PIN) именно в этом входе; действие продлевает его на 15 минут
+    if s.is_cashier then
+      if s.cash_pin_hash is null then return 'NO_PIN'; end if;
+      if s.cash_unlock_until is null or s.cash_unlock_until < now() then return 'LOCKED'; end if;
+      if s.cash_unlock_sid is null or s.cash_unlock_sid is distinct from public._cash_sid() then return 'LOCKED'; end if;
+      update public.staff set cash_unlock_until = now() + interval '15 minutes', cash_last_act = now() where id = s.id;
+    end if;
+    return null;
+  end if;
+  return public._guard(s, p_device, false);
+end $$;
+
+create or replace function public.cash_pin_state() returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare s public.staff; tt boolean; un boolean; sid text;
+begin
+  s := public._staff();
+  sid := public._cash_sid();
+  tt := public._has_totp(s.id);
+  un := s.cash_unlock_until is not null and s.cash_unlock_until > now() and s.cash_unlock_sid is not null and s.cash_unlock_sid = sid;
+  return jsonb_build_object('set', s.cash_pin_hash is not null,
+    'unlocked', un,
+    'totp', tt,
+    -- больше часа без действий или новый вход (другой браузер/устройство): PIN не подходит, нужен код из Google Authenticator
+    'need_totp', tt and not un and (s.cash_last_act is null or s.cash_last_act < now() - interval '1 hour' or s.cash_totp_sid is distinct from sid),
+    'locked_until', case when s.cash_pin_locked_until > now() then s.cash_pin_locked_until end);
+end $$;
+
+create or replace function public.cash_set_pin(p_pin text, p_old text default null) returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare s public.staff; salt text;
+begin
+  s := public._staff();
+  if not s.is_cashier or not s.web_access then return jsonb_build_object('error', 'NOT_CASHIER'); end if;
+  if p_pin is null or p_pin !~ '^[0-9]{4,6}$' then return jsonb_build_object('error', 'BAD_PIN_FORMAT'); end if;
+  if s.cash_pin_hash is not null then
+    if s.cash_pin_locked_until > now() then return jsonb_build_object('error', 'PIN_LOCKED', 'until', s.cash_pin_locked_until); end if;
+    if p_old is null or split_part(s.cash_pin_hash, '$', 2) <> public._cash_pin_hash(split_part(s.cash_pin_hash, '$', 1), p_old) then
+      return jsonb_build_object('error', 'PIN_WRONG');
+    end if;
+  end if;
+  salt := replace(gen_random_uuid()::text, '-', '');
+  update public.staff set cash_pin_hash = salt || '$' || public._cash_pin_hash(salt, p_pin), cash_pin_fails = 0,
+         cash_pin_locked_until = null, cash_unlock_until = now() + interval '15 minutes', cash_last_act = now(),
+         cash_unlock_sid = public._cash_sid() where id = s.id;
+  return jsonb_build_object('ok', true);
+end $$;
+
+create or replace function public.cash_unlock(p_pin text) returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare s public.staff; fails int; sid text;
+begin
+  s := public._staff();
+  sid := public._cash_sid();
+  if not s.is_cashier or not s.web_access then return jsonb_build_object('error', 'NOT_CASHIER'); end if;
+  if sid is null then return jsonb_build_object('error', 'LOCKED'); end if;
+  if s.cash_pin_hash is null then return jsonb_build_object('error', 'NO_PIN'); end if;
+  if s.cash_pin_locked_until > now() then return jsonb_build_object('error', 'PIN_LOCKED', 'until', s.cash_pin_locked_until); end if;
+  if public._has_totp(s.id) and (s.cash_last_act is null or s.cash_last_act < now() - interval '1 hour' or s.cash_totp_sid is distinct from sid) then
+    return jsonb_build_object('error', 'NEED_TOTP');
+  end if;
+  if split_part(s.cash_pin_hash, '$', 2) = public._cash_pin_hash(split_part(s.cash_pin_hash, '$', 1), coalesce(p_pin, '')) then
+    update public.staff set cash_pin_fails = 0, cash_unlock_until = now() + interval '15 minutes', cash_last_act = now(), cash_unlock_sid = sid where id = s.id;
+    return jsonb_build_object('ok', true);
+  end if;
+  fails := s.cash_pin_fails + 1;
+  if fails >= 5 then
+    update public.staff set cash_pin_fails = 0, cash_pin_locked_until = now() + interval '15 minutes', cash_unlock_until = null where id = s.id;
+    insert into public.alerts(staff_id, level, kind, message)
+    values (s.id, 'bad', 'cash', 'Кассовый PIN введён неверно 5 раз подряд (' || s.name || '). Касса на компьютере заблокирована на 15 минут.');
+    return jsonb_build_object('error', 'PIN_LOCKED', 'until', now() + interval '15 minutes');
+  end if;
+  update public.staff set cash_pin_fails = fails where id = s.id;
+  return jsonb_build_object('error', 'PIN_WRONG', 'left', 5 - fails);
+end $$;
+
+create or replace function public.cash_lock() returns jsonb
+language plpgsql security definer set search_path = public as $$
+begin
+  -- закрыть кассу может только тот вход, в котором она открыта (чужая вкладка не выбьет работающего кассира)
+  update public.staff set cash_unlock_until = null
+   where id = auth.uid() and (cash_unlock_sid is null or cash_unlock_sid is not distinct from public._cash_sid());
+  return jsonb_build_object('ok', true);
+end $$;
+
+create or replace function public.cash_unlock_totp() returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare s public.staff; ts bigint; sid text;
+begin
+  s := public._staff();
+  sid := public._cash_sid();
+  if not s.is_cashier or not s.web_access then return jsonb_build_object('error', 'NOT_CASHIER'); end if;
+  if sid is null then return jsonb_build_object('error', 'LOCKED'); end if;
+  if s.cash_pin_hash is null then return jsonb_build_object('error', 'NO_PIN'); end if;
+  if not public._has_totp(s.id) then return jsonb_build_object('error', 'NO_TOTP'); end if;
+  if coalesce(auth.jwt()->>'aal', '') <> 'aal2' then return jsonb_build_object('error', 'TOTP_REQUIRED'); end if;
+  select max((a->>'timestamp')::bigint) into ts from jsonb_array_elements(coalesce(auth.jwt()->'amr', '[]'::jsonb)) a where a->>'method' = 'totp';
+  if ts is null or ts < extract(epoch from now())::bigint - 180 then return jsonb_build_object('error', 'TOTP_REQUIRED'); end if;
+  update public.staff set cash_pin_fails = 0, cash_pin_locked_until = null, cash_unlock_until = now() + interval '15 minutes', cash_last_act = now(),
+         cash_unlock_sid = sid, cash_totp_sid = sid where id = s.id;
+  return jsonb_build_object('ok', true);
+end $$;
+
+create or replace function public.cash_touch() returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare n int;
+begin
+  update public.staff
+     set cash_unlock_until = least(now() + interval '15 minutes', cash_last_act + interval '75 minutes')
+   where id = auth.uid() and status = 'approved' and is_cashier and web_access
+     and cash_unlock_until is not null and cash_unlock_until > now()
+     and cash_unlock_sid is not null and cash_unlock_sid is not distinct from public._cash_sid()
+     and cash_last_act is not null and cash_last_act > now() - interval '60 minutes';
+  get diagnostics n = row_count;
+  return jsonb_build_object('ok', n > 0);
+end $$;
+
+revoke all on function public._cash_sid() from public, anon;
+grant execute on function public._cash_sid() to authenticated;
+notify pgrst, 'reload schema';
+
+
+-- ===== migration_exp_place.sql =====
+-- Ожидаемый приход без объекта (заказ работника или запись кассы) → настоящий объект.
+-- Создаёт объект с тем же именем, фирмой и местом (если оно было в заказе) и привязывает приход к нему.
+create or replace function public.exp_make_place(p_exp uuid, p_device text default null)
+returns jsonb language plpgsql security definer set search_path = public as $$
+declare a record; x public.cash_expected; r jsonb; pid uuid; nm text;
+begin
+  select * into a from public._bank_actor(p_device);
+  if a.err is not null then return jsonb_build_object('error', a.err); end if;
+  select * into x from public.cash_expected where id = p_exp for update;
+  if x.id is null then return jsonb_build_object('error', 'NOT_FOUND'); end if;
+  if x.status <> 'open' then return jsonb_build_object('error', 'CLOSED'); end if;
+  if x.place_id is not null then return jsonb_build_object('error', 'HAS_PLACE'); end if;
+  nm := coalesce(nullif(trim(coalesce(x.partner, '')), ''), nullif(trim(coalesce(x.source, '')), ''));
+  if nm is null then return jsonb_build_object('error', 'EMPTY'); end if;
+  r := public.place_add(nm, x.lat, x.lng, nm, null, null, null, 'client', 200, true);
+  if r ? 'error' or (r->>'id') is null then return r; end if;
+  pid := (r->>'id')::uuid;
+  update public.places set firm = coalesce(x.firm, firm) where id = pid;
+  update public.cash_expected set place_id = pid where id = x.id;
+  return jsonb_build_object('ok', true, 'place_id', pid, 'name', r->>'name', 'no_location', (r->>'no_location')::boolean);
+end $$;
+revoke all on function public.exp_make_place(uuid, text) from public, anon;
+grant execute on function public.exp_make_place(uuid, text) to authenticated;
+notify pgrst, 'reload schema';
+
+
+-- ===== migration_exp_refuse.sql =====
+-- «Клиент отказался»: отмена ожидаемого прихода с комментарием (причина видна директору в журнале)
+alter table public.cash_expected add column if not exists close_note text;
+create or replace function public.exp_refuse(p_id uuid, p_note text default null, p_device text default null)
+returns jsonb language plpgsql security definer set search_path = public as $$
+declare r jsonb;
+begin
+  r := public.exp_close(p_id, false, p_device);
+  if r ? 'error' then return r; end if;
+  update public.cash_expected set close_note = nullif(left(trim(coalesce(p_note, '')), 500), '') where id = p_id and status = 'cancelled';
+  return r;
+end $$;
+revoke all on function public.exp_refuse(uuid, text, text) from public, anon;
+grant execute on function public.exp_refuse(uuid, text, text) to authenticated;
+notify pgrst, 'reload schema';
+
+
+-- ===== migration_place_files.sql =====
+-- Файлы объекта (договор, проект, акты, фото): прикрепляет кассир или директор, видят оба.
+create table if not exists public.place_files(
+  id uuid primary key default gen_random_uuid(),
+  place_id uuid not null references public.places(id) on delete cascade,
+  path text not null,
+  name text,
+  by_id uuid,
+  by_name text,
+  created_at timestamptz not null default now(),
+  deleted_at timestamptz,
+  deleted_by text
+);
+create index if not exists place_files_place on public.place_files(place_id);
+alter table public.place_files enable row level security;
+drop policy if exists place_files_read on public.place_files;
+create policy place_files_read on public.place_files for select to authenticated
+  using (public.is_admin() or public._is_cashier());
+
+create or replace function public.place_file_add(p_place uuid, p_path text, p_name text default null, p_device text default null)
+returns jsonb language plpgsql security definer set search_path = public as $$
+declare a record; uid uuid := auth.uid(); x public.place_files;
+begin
+  select * into a from public._bank_actor(p_device);
+  if a.err is not null then return jsonb_build_object('error', a.err); end if;
+  if not exists(select 1 from public.places where id = p_place) then return jsonb_build_object('error', 'NOT_FOUND'); end if;
+  if p_path is null or p_path not like uid::text || '/%' then return jsonb_build_object('error', 'BAD_PATH'); end if;
+  if (select count(*) from public.place_files where place_id = p_place and deleted_at is null) >= 60 then return jsonb_build_object('error', 'TOO_MANY'); end if;
+  insert into public.place_files(place_id, path, name, by_id, by_name)
+  values (p_place, p_path, nullif(left(trim(coalesce(p_name, '')), 160), ''), uid, a.who) returning * into x;
+  return to_jsonb(x);
+end $$;
+
+create or replace function public.place_file_del(p_id uuid, p_device text default null)
+returns jsonb language plpgsql security definer set search_path = public as $$
+declare a record; x public.place_files;
+begin
+  select * into a from public._bank_actor(p_device);
+  if a.err is not null then return jsonb_build_object('error', a.err); end if;
+  update public.place_files set deleted_at = now(), deleted_by = a.who where id = p_id and deleted_at is null returning * into x;
+  if x.id is null then return jsonb_build_object('error', 'NOT_FOUND'); end if;
+  return jsonb_build_object('ok', true);
+end $$;
+
+revoke all on function public.place_file_add(uuid, text, text, text) from public, anon;
+grant execute on function public.place_file_add(uuid, text, text, text) to authenticated;
+revoke all on function public.place_file_del(uuid, text) from public, anon;
+grant execute on function public.place_file_del(uuid, text) to authenticated;
+
+-- сам файл в хранилище читают директор и кассир (пока файл не удалён из объекта)
+do $$ begin
+  drop policy if exists photos_read_place on storage.objects;
+  create policy photos_read_place on storage.objects for select to authenticated
+    using (bucket_id = 'photos' and exists(
+      select 1 from public.place_files f
+       where f.path = storage.objects.name and f.deleted_at is null
+         and (public.is_admin() or public._is_cashier())));
+end $$;
+notify pgrst, 'reload schema';
+
+-- ===== migration_clients.sql =====
 -- ===================================================================
 -- Клиенты (15.12.2026)
 --  1) заявку (клиента) может завести кассир: кто замерил / кому передать замер, «ждёт замера», фирма;
@@ -5740,4 +6465,17 @@ revoke all on function public.place_msg_send(uuid, uuid, text, text, text, text,
 grant execute on function public.place_msg_send(uuid, uuid, text, text, text, text, bigint, int, text, text), public.place_photo_add(uuid, uuid, text, text, double precision, double precision, real, boolean, text, timestamptz, text),
   public.place_seen(uuid), public.place_unread(), public.place_handover(uuid, uuid, text, text), public.place_pass(uuid, uuid, text, text), public.place_qc_ok(uuid, text),
   public.req_create_obj(uuid, text, int, text, text, text, text), public.place_reqs(uuid) to authenticated;
+notify pgrst, 'reload schema';
+
+-- ===================================================================
+-- >>> migration_worker3b.sql
+-- ===================================================================
+-- Список коллег для передачи объекта (одобренные сотрудники, кроме кассиров). Только чтение. Можно запускать повторно.
+create or replace function public.place_people() returns jsonb
+language sql stable security definer set search_path = public as $$
+  select case when public._can_see_places() then coalesce((
+    select jsonb_agg(jsonb_build_object('id', s.id, 'name', s.name, 'kind', s.kind) order by s.name)
+      from public.staff s where s.status = 'approved' and not coalesce(s.is_cashier, false)), '[]'::jsonb) else '[]'::jsonb end $$;
+revoke all on function public.place_people() from public, anon;
+grant execute on function public.place_people() to authenticated;
 notify pgrst, 'reload schema';
