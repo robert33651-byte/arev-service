@@ -45,7 +45,7 @@ export const Pressable = forwardRef(function Pressable({ style, children, onPres
   const [pressed, setP] = useState(false);
   const st = Object.assign({}, base, { cursor: disabled ? 'default' : 'pointer', userSelect: 'none' }, css(typeof style === 'function' ? style({ pressed }) : style));
   return <div ref={ref} role="button" aria-label={accessibilityLabel} aria-disabled={!!disabled} data-rn="Pressable" data-testid={testID} style={st}
-    onClick={(e) => { if (!disabled && onPress) onPress(e); }} onMouseDown={() => setP(true)} onMouseUp={() => setP(false)} onMouseLeave={() => setP(false)}>{typeof children === 'function' ? children({ pressed }) : children}</div>;
+    onClick={(e) => { if (onPress) { e.stopPropagation(); if (!disabled) onPress(e); } }} onMouseDown={() => setP(true)} onMouseUp={() => setP(false)} onMouseLeave={() => setP(false)}>{typeof children === 'function' ? children({ pressed }) : children}</div>;
 });
 export const ScrollView = forwardRef(function ScrollView({ style, contentContainerStyle, children, horizontal, refreshControl, showsVerticalScrollIndicator, showsHorizontalScrollIndicator, keyboardShouldPersistTaps, onScroll, scrollEventThrottle, onContentSizeChange, ...r }, ref) {
   const el = useRef(null);

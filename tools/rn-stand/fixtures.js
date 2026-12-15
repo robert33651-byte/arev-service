@@ -28,6 +28,38 @@
     { id: 'm3', place_id: 'p1', at: iso(now - 2 * H), staff_id: 'u-tamara', by_name: 'Թամարա', role: 'cashier', kind: 'text', body: 'Գնացեք վաղը առավոտյան', stage: 5 },
     { id: 'm4', place_id: 'p1', at: iso(now - 1 * D), staff_id: null, by_name: 'Համակարգ', role: 'system', kind: 'sys', body: 'Փոխանցվել է՝ Արսեն Ղազարյան · Թամարա', stage: 5 },
   ];
+
+  // --- серверные функции объектов (как на сервере: проверка ответственного, идемпотентность по client_id) ---
+  window.__FX.place_reads = [{ place_id: 'p1', staff_id: 'u-tamara', seen_at: iso(now - 30 * 60000) }];
+  const PL = (id) => window.__FX.places.find((x) => x.id === id);
+  const addMsg = (m) => { const row = Object.assign({ id: 'srv' + Math.random().toString(36).slice(2, 8), at: new Date().toISOString(), staff_id: window.__UID, by_name: 'Արսեն Ղազարյան', role: 'worker' }, m); window.__FX.place_msgs.push(row); return row; };
+  R.place_msg_send = (a) => {
+    const x = PL(a.p_place); if (!x) return { error: 'NOT_FOUND' };
+    const ex = window.__FX.place_msgs.find((m) => m.place_id === a.p_place && m.client_id === a.p_client); if (ex) return ex;
+    if (x.holder_id !== window.__UID) return { error: 'NOT_HOLDER' };
+    if (a.p_kind === 'photo') return { error: 'WRONG_KIND' };
+    if (a.p_kind === 'text' && !String(a.p_body || '').trim()) return { error: 'EMPTY' };
+    if (a.p_kind !== 'text' && !(a.p_path || '').startsWith(window.__UID + '/')) return { error: 'NEED_FILE' };
+    return addMsg({ place_id: a.p_place, client_id: a.p_client, kind: a.p_kind, body: a.p_body, path: a.p_path, fname: a.p_name, size_b: a.p_size, dur_s: a.p_dur, stage: x.stage, tag: a.p_tag || null });
+  };
+  R.place_photo_add = (a) => {
+    const x = PL(a.p_place); if (!x) return { error: 'NOT_FOUND' };
+    const ex = window.__FX.place_msgs.find((m) => m.place_id === a.p_place && m.client_id === a.p_client); if (ex) return ex;
+    if (x.holder_id !== window.__UID) return { error: 'NOT_HOLDER' };
+    if (!window.__FX.shifts.some((s) => !s.end_at)) return { error: 'NO_OPEN_SHIFT' };
+    return addMsg({ place_id: a.p_place, client_id: a.p_client, kind: 'photo', path: a.p_path, stage: x.stage, tag: a.p_tag === 'qc' ? 'qc' : 'stage', body: a.p_note });
+  };
+  R.place_seen = (a) => { const r = window.__FX.place_reads.find((x) => x.place_id === a.p_place && x.staff_id === window.__UID); if (r) r.seen_at = new Date().toISOString(); else window.__FX.place_reads.push({ place_id: a.p_place, staff_id: window.__UID, seen_at: new Date().toISOString() }); return { ok: true }; };
+  R.place_people = () => [{ id: 'u-arsen', name: 'Արսեն Ղազարյան', kind: 'master' }, { id: 'u-hayk', name: 'Հայկ Սարգսյան', kind: 'master' }, { id: 'u-vigen', name: 'Վիգեն Ավետիսյան', kind: 'master' }];
+  R.place_pass = (a) => {
+    const x = PL(a.p_place); if (!x) return { error: 'NOT_FOUND' };
+    if (x.holder_id !== window.__UID) return { error: 'NOT_HOLDER' };
+    if (!window.__FX.place_msgs.some((m) => m.place_id === x.id && m.kind === 'photo' && m.tag === 'stage' && m.stage === x.stage)) return { error: 'NEED_PHOTO' };
+    const defs = window.__FX.stage_defs.filter((d) => d.firm === x.firm).sort((p, q) => p.idx - q.idx);
+    const nxt = defs.find((d) => d.idx > x.stage);
+    if (!nxt) { x.stage_done = true; return { ok: true, done: true }; }
+    const who = R.place_people().find((p) => p.id === a.p_to); if (!who) return { error: 'NEED_STAFF' };
+    x.stage = nxt.idx; x.stage_at = new Date().toISOString(); x.holder_id = who.id; x.holder_name = who.name; return { ok: true, stage: nxt.idx };
+  };
   R.place_unread = () => [{ place_id: 'p1', n: 1 }];
-  R.place_seen = () => ({ ok: true });
 })();

@@ -1,8 +1,10 @@
 // Объекты работника: данные, карточка, список и страница объекта (вкладки «Дела», «Данные», «Заметки», «Ход»).
 import React, { useCallback, useEffect, useState } from 'react';
-import { View, Text, ScrollView, RefreshControl, Linking, useWindowDimensions } from 'react-native';
-import { supabase } from './supabase';
-import { C, Card, Tap, Icon, Ring, Muted, T, Row, Skeleton } from './ui';
+import { View, Text, ScrollView, RefreshControl, Linking, Modal, Pressable, Alert, TextInput, useWindowDimensions } from 'react-native';
+import { supabase, rpc, errText } from './supabase';
+import { deviceId } from './device';
+import { NotesFeed } from './NotesFeed';
+import { C, Card, Tap, Icon, Ring, Muted, T, Row, Skeleton, Btn, flash } from './ui';
 import { FirmChip, StageDots, GREEN, FIRM } from './ui3';
 import { tr, loc } from './i18n';
 
@@ -169,39 +171,57 @@ export function ObjectPage({ ctx, id }) {
   const { st, uid } = ctx;
   const p = (st.places || []).find((x) => x.id === id);
   const [tab, setTab] = useState('todo');
-  const narrow = useWindowDimensions().width < 360;
   const [msgs, setMsgs] = useState(null);
-  const loadMsgs = useCallback(async () => {
-    const r = await supabase.from('place_msgs').select('*').eq('place_id', id).order('at', { ascending: true }).limit(200);
-    if (!r.error) setMsgs(r.data || []);
-    supabase.rpc('place_seen', { p_place: id }).then(() => {}, () => {});
+  const [reads, setReads] = useState([]);
+  const narrow = useWindowDimensions().width < 360;
+  const reload = useCallback(async () => {
+    const [m, r] = await Promise.all([
+      supabase.from('place_msgs').select('*').eq('place_id', id).order('at', { ascending: true }).limit(300),
+      supabase.from('place_reads').select('staff_id,seen_at').eq('place_id', id),
+    ]);
+    if (!m.error) setMsgs(m.data || []);
+    if (!r.error) setReads(r.data || []);
   }, [id]);
-  useEffect(() => { loadMsgs(); const t = setInterval(loadMsgs, 15000); return () => clearInterval(t); }, [loadMsgs]);
+  useEffect(() => { reload(); const t = setInterval(reload, 12000); return () => clearInterval(t); }, [reload]);
+  const unread = (msgs || []).filter((m) => m.role !== 'system' && m.staff_id !== uid && new Date(m.at) > new Date(((reads.find((r) => r.staff_id === uid)) || {}).seen_at || 0)).length;
+  const onSeen = useCallback(async () => {
+    try { await rpc('place_seen', { p_place: id }); const r = await supabase.from('place_reads').select('staff_id,seen_at').eq('place_id', id); if (!r.error) setReads(r.data || []); ctx.load(); } catch (e) {}
+  }, [id]);
   if (!p) return <View style={{ padding: 16 }}><Muted>{tr('Объект не найден.')}</Muted></View>;
   const sc = stageScope((st.obj || {}).defs, p);
   const isMine = p.holder_id === uid;
+  const banner = !isMine ? (
+    <View style={{ backgroundColor: C.infoSoft, borderRadius: 18, padding: 12, flexDirection: 'row', gap: 10, alignItems: 'center' }}>
+      <Icon name="eye-outline" size={20} color={C.info} />
+      <Text style={{ flex: 1, color: C.ink, fontSize: 14 }}>{tr('Вы только смотрите. Ответственный')}{': '}<Text style={{ fontWeight: '800' }}>{p.holder_name || '—'}</Text></Text>
+    </View>
+  ) : null;
   return (
     <View style={{ flex: 1 }}>
       <View style={{ flexDirection: 'row', backgroundColor: 'rgba(18,58,51,0.09)', borderRadius: 24, padding: 5, marginHorizontal: 16, gap: 2 }}>
         {TABS.map(([k, l]) => (
           <Tap key={k} onPress={() => setTab(k)} accessibilityRole="tab" accessibilityState={{ selected: tab === k }} style={{ flexGrow: 1, flexShrink: 1, flexBasis: 0, minHeight: 44, borderRadius: 20, alignItems: 'center', justifyContent: 'center', backgroundColor: tab === k ? '#fff' : 'transparent' }}>
-            <Text numberOfLines={1} style={{ fontSize: narrow ? 12.5 : 14, fontWeight: tab === k ? '800' : '600', color: tab === k ? C.ink : C.muted }}>{tr(l)}</Text>
+            <View>
+              <Text numberOfLines={1} style={{ fontSize: narrow ? 12.5 : 14, fontWeight: tab === k ? '800' : '600', color: tab === k ? C.ink : C.muted }}>{tr(l)}</Text>
+              {k === 'notes' && unread ? <View style={{ position: 'absolute', top: -8, right: -16, minWidth: 18, height: 18, borderRadius: 9, paddingHorizontal: 4, backgroundColor: C.bad, alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: '#fff', fontSize: 10, fontWeight: '800' }}>{unread}</Text></View> : null}
+            </View>
           </Tap>
         ))}
       </View>
-      <ScrollView style={{ flex: 1 }} contentContainerStyle={{ padding: 16, gap: 14, paddingBottom: 40 }}
-        refreshControl={<RefreshControl refreshing={!!ctx.refreshing} onRefresh={() => { ctx.refresh(); loadMsgs(); }} colors={[C.pine]} />}>
-        {!isMine ? (
-          <View style={{ backgroundColor: C.infoSoft, borderRadius: 18, padding: 12, flexDirection: 'row', gap: 10, alignItems: 'center' }}>
-            <Icon name="eye-outline" size={20} color={C.info} />
-            <Text style={{ flex: 1, color: C.ink, fontSize: 14 }}>{tr('Вы только смотрите. Ответственный')}{': '}<Text style={{ fontWeight: '800' }}>{p.holder_name || '—'}</Text></Text>
-          </View>
-        ) : null}
-        {tab === 'todo' ? <TodoTab p={p} sc={sc} msgs={msgs} isMine={isMine} onNotes={() => setTab('notes')} /> : null}
-        {tab === 'data' ? <DataTab p={p} equip={(st.equip || []).filter((e) => e.place_id === p.id)} /> : null}
-        {tab === 'notes' ? <NotesTab msgs={msgs} uid={uid} /> : null}
-        {tab === 'flow' ? <FlowTab sc={sc} p={p} /> : null}
-      </ScrollView>
+      {tab === 'notes' ? (
+        <View style={{ flex: 1 }}>
+          {banner ? <View style={{ padding: 16, paddingBottom: 0 }}>{banner}</View> : null}
+          <NotesFeed ctx={ctx} place={p} canWrite={isMine} msgs={msgs} reads={reads} reload={reload} onSeen={onSeen} />
+        </View>
+      ) : (
+        <ScrollView style={{ flex: 1 }} contentContainerStyle={{ padding: 16, gap: 14, paddingBottom: 40 }}
+          refreshControl={<RefreshControl refreshing={!!ctx.refreshing} onRefresh={() => { ctx.refresh(); reload(); }} colors={[C.pine]} />}>
+          {banner}
+          {tab === 'todo' ? <TodoTab ctx={ctx} p={p} sc={sc} msgs={msgs} isMine={isMine} onNotes={() => setTab('notes')} /> : null}
+          {tab === 'data' ? <DataTab p={p} equip={(st.equip || []).filter((e) => e.place_id === p.id)} /> : null}
+          {tab === 'flow' ? <FlowTab sc={sc} p={p} /> : null}
+        </ScrollView>
+      )}
     </View>
   );
 }
@@ -225,10 +245,65 @@ function StageCard({ sc }) {
   );
 }
 
-function TodoTab({ p, sc, msgs, isMine, onNotes }) {
+// Кому передать объект: список коллег, потом подтверждение
+function PassSheet({ open, onClose, p, sc, ctx, onDone }) {
+  const [people, setPeople] = useState(null);
+  const [pick, setPick] = useState(null);
+  const [note, setNote] = useState('');
+  const [busy, setBusy] = useState(false);
+  useEffect(() => {
+    if (!open) return;
+    setPick(null); setNote(''); setPeople(null);
+    supabase.rpc('place_people').then((r) => setPeople(Array.isArray(r.data) ? r.data.filter((x) => x.id !== ctx.uid) : []), () => setPeople([]));
+  }, [open]);
+  const go = async () => {
+    if (!pick || busy) return;
+    setBusy(true);
+    try { await rpc('place_pass', { p_place: p.id, p_to: pick.id, p_note: note.trim() || null, p_device: deviceId() }); onClose(); flash(tr('Передано')); onDone(); }
+    catch (e) { Alert.alert(tr('Не получилось'), errText(e)); } finally { setBusy(false); }
+  };
+  const next = sc.defs.find((d) => d.idx > sc.cur.idx);
+  return (
+    <Modal visible={!!open} transparent animationType="fade" onRequestClose={onClose}>
+      <Pressable style={{ flex: 1, backgroundColor: 'rgba(8,30,26,0.45)', justifyContent: 'flex-end' }} onPress={onClose}>
+        <Pressable onPress={() => {}} style={{ backgroundColor: '#f4f8f6', borderTopLeftRadius: 28, borderTopRightRadius: 28, padding: 16, gap: 10, maxHeight: '86%' }}>
+          <Text style={{ color: C.ink, fontWeight: '800', fontSize: 19 }}>{tr('Кому передать объект?')}</Text>
+          {next ? <Muted>{tr('Следующий этап')}{': '}{next.name}</Muted> : null}
+          <ScrollView style={{ maxHeight: 280 }} contentContainerStyle={{ gap: 6 }}>
+            {people == null ? <Skeleton rows={2} /> : !people.length ? <Muted>{tr('Некому передать: других сотрудников нет.')}</Muted> : people.map((x) => (
+              <Tap key={x.id} onPress={() => setPick(x)} accessibilityRole="button" style={{ minHeight: 52, borderRadius: 18, paddingHorizontal: 14, flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: pick && pick.id === x.id ? C.pine : '#fff' }}>
+                <Icon name={pick && pick.id === x.id ? 'checkmark-circle' : 'person-circle-outline'} size={24} color={pick && pick.id === x.id ? '#fff' : C.pine} />
+                <Text style={{ flex: 1, color: pick && pick.id === x.id ? '#fff' : C.ink, fontWeight: '700', fontSize: 16 }}>{x.name}</Text>
+              </Tap>
+            ))}
+          </ScrollView>
+          <View style={{ minHeight: 46, borderRadius: 18, backgroundColor: '#fff', paddingHorizontal: 14, justifyContent: 'center' }}>
+            <TextInput value={note} onChangeText={setNote} placeholder={tr('Комментарий')} placeholderTextColor={C.muted} style={{ color: C.ink, fontSize: 15, paddingVertical: 8 }} />
+          </View>
+          <Btn title={tr('Передать дальше')} onPress={go} busy={busy} disabled={!pick} big />
+        </Pressable>
+      </Pressable>
+    </Modal>
+  );
+}
+
+function TodoTab({ ctx, p, sc, msgs, isMine, onNotes }) {
+  const [pass, setPass] = useState(false);
+  const [busy, setBusy] = useState(false);
   if (!sc) return <Muted>{tr('Для этого объекта ещё не выбрана фирма.')}</Muted>;
   const hasPhoto = (msgs || []).some((m) => m.kind === 'photo' && m.tag === 'stage' && m.stage === p.stage);
-  const qc = sc.cur && /qc/.test(String(sc.cur.kind || '')) ? true : false;
+  const last = !!sc.defs.length && sc.defs[sc.defs.length - 1].idx === sc.cur.idx;
+  const done = () => { ctx.load(); ctx.goTab('objects'); };
+  const finish = () => {
+    Alert.alert(tr('Завершить работу по объекту?'), '', [
+      { text: tr('Отмена'), style: 'cancel' },
+      { text: tr('Завершить работу'), onPress: async () => {
+        setBusy(true);
+        try { await rpc('place_pass', { p_place: p.id, p_to: null, p_note: null, p_device: deviceId() }); flash(tr('Передано')); done(); }
+        catch (e) { Alert.alert(tr('Не получилось'), errText(e)); } finally { setBusy(false); }
+      } },
+    ]);
+  };
   return (
     <>
       <StageCard sc={sc} />
@@ -245,6 +320,9 @@ function TodoTab({ p, sc, msgs, isMine, onNotes }) {
             </View>
             <Icon name="chevron-forward" size={18} color={C.muted} />
           </Tap>
+          <Btn big title={last ? tr('Завершить работу') : tr('Передать дальше') + ' →'} disabled={!hasPhoto} busy={busy} onPress={last ? finish : () => setPass(true)} />
+          {!hasPhoto ? <Muted style={{ textAlign: 'center' }}>{tr('Кнопка включится после фото работы на этом этапе.')}</Muted> : null}
+          <PassSheet open={pass} onClose={() => setPass(false)} p={p} sc={sc} ctx={ctx} onDone={done} />
         </>
       ) : null}
     </>
@@ -270,26 +348,6 @@ function DataTab({ p, equip }) {
         </Card>
       ) : null}
     </>
-  );
-}
-
-function NotesTab({ msgs, uid }) {
-  if (msgs == null) return <Skeleton rows={3} />;
-  if (!msgs.length) return <Card><T style={{ fontWeight: '700' }}>{tr('Заметок пока нет')}</T><Muted>{tr('Здесь будут фото, файлы и сообщения по объекту.')}</Muted></Card>;
-  return (
-    <View style={{ gap: 8 }}>
-      {msgs.map((m) => {
-        if (m.kind === 'sys') return <Text key={m.id} style={{ textAlign: 'center', color: C.muted, fontSize: 12.5, paddingHorizontal: 12 }}>{m.body}</Text>;
-        const me = m.staff_id === uid;
-        return (
-          <View key={m.id} style={{ alignSelf: me ? 'flex-end' : 'flex-start', maxWidth: '84%', backgroundColor: me ? '#dcefd0' : '#fff', borderRadius: 18, padding: 10, gap: 2 }}>
-            {!me ? <Text style={{ color: C.info, fontWeight: '800', fontSize: 12.5 }}>{m.by_name}</Text> : null}
-            <Text style={{ color: C.ink, fontSize: 15 }}>{m.kind === 'text' ? m.body : m.kind === 'photo' ? tr('Фото') : m.kind === 'voice' ? tr('Голосовое') : (m.fname || tr('Файл'))}</Text>
-            <Text style={{ color: C.muted, fontSize: 11, alignSelf: 'flex-end' }}>{hmOf(m.at)}</Text>
-          </View>
-        );
-      })}
-    </View>
   );
 }
 

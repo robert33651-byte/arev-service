@@ -13,6 +13,7 @@ import { BottomBar, PlusSheet } from './src/ui3';
 import { ObjectsList, ObjectPage, MyObjects, loadObjData, placeTitle, deriveObjects } from './src/ObjectsScreen';
 import { setupNotify, planReminders, notifyGranted } from './src/notify';
 import { addToBox, flushBox, boxCount, isNetErr } from './src/outbox';
+import { pqFlush, pqCount, onPq } from './src/placeq';
 import TasksScreen from './src/TasksScreen';
 import RequestsScreen from './src/RequestsScreen';
 import OrdersScreen from './src/OrdersScreen';
@@ -231,19 +232,21 @@ function Main({ session }) {
   const syncBox = useCallback(async () => {
     try {
       const r = await flushBox(uid);
-      setBoxN(r.left);
-      if (r.sent) load();
+      const q = await pqFlush(uid);
+      setBoxN(r.left + q.left);
+      if (r.sent || q.sent) load();
     } catch (e) {}
   }, [uid, load]);
 
   useEffect(() => {
     load();
     syncBox();
-    boxCount().then(setBoxN);
+    Promise.all([boxCount(), pqCount()]).then(([a, b]) => setBoxN(a + b));
+    const offPq = onPq(() => { Promise.all([boxCount(), pqCount()]).then(([a, b]) => setBoxN(a + b)); });
     timer.current = setInterval(load, 30000);
     const sub = AppState.addEventListener('change', (a) => { if (a === 'active') { load(); reviveTrack().catch(() => {}); flushTrack().catch(() => {}); syncBox(); } });
     const net = NetInfo.addEventListener((n) => { if (n.isConnected) syncBox(); });
-    return () => { clearInterval(timer.current); sub.remove(); net(); };
+    return () => { clearInterval(timer.current); sub.remove(); net(); offPq(); };
   }, [load, syncBox]);
 
   const approved = st.staff && st.staff.status === 'approved';

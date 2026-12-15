@@ -1,0 +1,273 @@
+// Лента заметок объекта: сообщения, фото, файлы, голос. Отправка через очередь (placeq.js), статусы «отправлено / увидели».
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { View, Text, ScrollView, TextInput, Image, Modal, Alert, Linking, Pressable } from 'react-native';
+import * as DocumentPicker from 'expo-document-picker';
+import { Audio } from 'expo-av';
+import { supabase, errText } from './supabase';
+import { getFix } from './device';
+import { CameraSheet, preparePhoto } from './photo';
+import { startTalk, stopTalk } from './talk';
+import { pqAdd, pqAll, pqFlush, pqRemove, pqRetry, onPq } from './placeq';
+import { C, Tap, Icon, Muted, Skeleton } from './ui';
+import { tr, loc } from './i18n';
+
+const p2 = (n) => String(n).padStart(2, '0');
+const hm = (ts) => { const d = new Date(ts); return p2(d.getHours()) + ':' + p2(d.getMinutes()); };
+const mmss = (ms) => { const t = Math.floor(ms / 1000); return Math.floor(t / 60) + ':' + p2(t % 60); };
+const sizeTxt = (b) => (!b ? '' : b < 1048576 ? Math.max(1, Math.round(b / 1024)) + ' KB' : (b / 1048576).toFixed(1).replace('.', ',') + ' MB');
+const MAX_MB = 25, MAX_REC_MS = 5 * 60 * 1000;
+
+/* ---- ссылки на файлы в закрытом хранилище ---- */
+const SIGN = new Map();
+const signed = async (path) => {
+  const c = SIGN.get(path);
+  if (c && c.exp > Date.now()) return c.url;
+  const r = await supabase.storage.from('photos').createSignedUrl(path, 3600);
+  const url = r && r.data && r.data.signedUrl;
+  if (url) SIGN.set(path, { url, exp: Date.now() + 50 * 60 * 1000 });
+  return url || null;
+};
+function useSigned(path, skip) {
+  const [u, setU] = useState(() => { const c = path && SIGN.get(path); return c && c.exp > Date.now() ? c.url : null; });
+  useEffect(() => {
+    if (!path || u || skip) return undefined;
+    let off = false;
+    signed(path).then((x) => { if (!off && x) setU(x); }).catch(() => {});
+    return () => { off = true; };
+  }, [path, skip]);
+  return u;
+}
+
+/* ---- голосовое: проигрывание ---- */
+let curSound = null;
+function VoiceBubble({ m, local, me }) {
+  const url = useSigned(m.path, !!local);
+  const src = local || url;
+  const [playing, setPlaying] = useState(false);
+  const [pos, setPos] = useState(0);
+  const ref = useRef(null);
+  const total = (m.dur_s || 0) * 1000;
+  useEffect(() => () => { const s = ref.current; if (s) { s.unloadAsync().catch(() => {}); if (curSound === s) curSound = null; } }, []);
+  const toggle = async () => {
+    try {
+      if (ref.current && playing) { await ref.current.pauseAsync(); setPlaying(false); return; }
+      if (ref.current) { await ref.current.playAsync(); setPlaying(true); return; }
+      if (!src) return;
+      if (curSound) { try { await curSound.unloadAsync(); } catch (e) {} curSound = null; }
+      try { await Audio.setAudioModeAsync({ allowsRecordingIOS: false, playsInSilentModeIOS: true }); } catch (e) {}
+      const { sound } = await Audio.Sound.createAsync({ uri: src }, { shouldPlay: true }, (s) => {
+        if (!s || !s.isLoaded) return;
+        setPos(s.positionMillis || 0);
+        if (s.didJustFinish) { setPlaying(false); setPos(0); sound && sound.setPositionAsync(0).catch(() => {}); }
+      });
+      ref.current = sound; curSound = sound; setPlaying(true);
+    } catch (e) { Alert.alert(tr('Не получилось'), tr('Не удалось воспроизвести запись.')); }
+  };
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, minWidth: 190 }}>
+      <Tap onPress={toggle} accessibilityRole="button" accessibilityLabel={tr('Голосовое')} style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: me ? '#4f9d1a' : C.pine, alignItems: 'center', justifyContent: 'center' }}>
+        <Icon name={playing ? 'pause' : 'play'} size={20} color="#fff" />
+      </Tap>
+      <View style={{ flex: 1, gap: 4 }}>
+        <View style={{ height: 5, borderRadius: 3, backgroundColor: 'rgba(18,58,51,0.18)', overflow: 'hidden' }}>
+          <View style={{ height: 5, width: (total ? Math.min(100, (pos / total) * 100) : 0) + '%', backgroundColor: C.pine }} />
+        </View>
+        <Text style={{ color: C.muted, fontSize: 12 }}>{mmss(playing || pos ? pos : total)}</Text>
+      </View>
+    </View>
+  );
+}
+
+function PhotoThumb({ m, local, onOpen }) {
+  const url = useSigned(m.path, !!local);
+  const src = local || url;
+  return (
+    <Tap onPress={() => src && onOpen(src)} accessibilityRole="button" accessibilityLabel={tr('Фото')} style={{ width: 210, height: 160, borderRadius: 14, backgroundColor: 'rgba(18,58,51,0.1)', overflow: 'hidden', alignItems: 'center', justifyContent: 'center' }}>
+      {src ? <Image source={{ uri: src }} style={{ width: 210, height: 160 }} resizeMode="cover" /> : <Icon name="image-outline" size={30} color={C.muted} />}
+    </Tap>
+  );
+}
+
+function FileRow({ m, local }) {
+  const url = useSigned(m.path, true);
+  const open = async () => { try { const u = local || url || (await signed(m.path)); if (u) Linking.openURL(u); } catch (e) { Alert.alert(tr('Не получилось'), errText(e)); } };
+  return (
+    <Tap onPress={open} accessibilityRole="button" style={{ flexDirection: 'row', alignItems: 'center', gap: 10, minWidth: 180 }}>
+      <View style={{ width: 40, height: 40, borderRadius: 12, backgroundColor: 'rgba(18,58,51,0.1)', alignItems: 'center', justifyContent: 'center' }}><Icon name="document-text" size={22} color={C.pine} /></View>
+      <View style={{ flexShrink: 1 }}>
+        <Text numberOfLines={2} style={{ color: C.ink, fontWeight: '700', fontSize: 14.5 }}>{m.fname || tr('Файл')}</Text>
+        {m.size_b ? <Text style={{ color: C.muted, fontSize: 12 }}>{sizeTxt(m.size_b)}</Text> : null}
+      </View>
+    </Tap>
+  );
+}
+
+function Ticks({ state }) {
+  if (state === 'pending') return <Icon name="time-outline" size={14} color={C.muted} />;
+  if (state === 'seen') return <Icon name="checkmark-done" size={16} color={C.info} />;
+  return <Icon name="checkmark" size={14} color={C.muted} />;
+}
+
+const ROLE = { cashier: 'Кассир', admin: 'Директор' };
+
+function Bubble({ m, me, state, local, onOpen, onRetry, onDelete }) {
+  const dead = state === 'dead';
+  return (
+    <View style={{ alignSelf: me ? 'flex-end' : 'flex-start', maxWidth: '86%', backgroundColor: dead ? C.badSoft : me ? '#dcefd0' : '#fff', borderRadius: 18, padding: 10, gap: 6 }}>
+      {!me ? <Text style={{ color: C.info, fontWeight: '800', fontSize: 12.5 }}>{m.by_name}{ROLE[m.role] ? ' · ' + tr(ROLE[m.role]) : ''}</Text> : null}
+      {m.kind === 'photo' ? <PhotoThumb m={m} local={local} onOpen={(u) => onOpen({ url: u, by: m.by_name, at: m.at })} /> : null}
+      {m.kind === 'voice' ? <VoiceBubble m={m} local={local} me={me} /> : null}
+      {m.kind === 'file' ? <FileRow m={m} local={local} /> : null}
+      {m.body ? <Text style={{ color: C.ink, fontSize: 15 }}>{m.body}</Text> : null}
+      {dead ? (
+        <View style={{ gap: 6 }}>
+          <Text style={{ color: C.bad, fontSize: 12.5, fontWeight: '700' }}>{tr('Не отправлено')}{m.err ? ': ' + errText(m.err) : ''}</Text>
+          <View style={{ flexDirection: 'row', gap: 8 }}>
+            <Tap onPress={onRetry} accessibilityRole="button" style={{ minHeight: 40, paddingHorizontal: 14, borderRadius: 14, backgroundColor: C.pine, justifyContent: 'center' }}><Text style={{ color: '#fff', fontWeight: '700' }}>{tr('Повторить')}</Text></Tap>
+            <Tap onPress={onDelete} accessibilityRole="button" style={{ minHeight: 40, paddingHorizontal: 14, borderRadius: 14, backgroundColor: '#fff', justifyContent: 'center' }}><Text style={{ color: C.bad, fontWeight: '700' }}>{tr('Удалить')}</Text></Tap>
+          </View>
+        </View>
+      ) : null}
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, alignSelf: 'flex-end' }}>
+        {state === 'pending' ? <Text style={{ color: C.muted, fontSize: 11 }}>{tr('Ждёт связи')}</Text> : null}
+        <Text style={{ color: C.muted, fontSize: 11 }}>{hm(m.at)}</Text>
+        {me && !dead ? <Ticks state={state} /> : null}
+      </View>
+    </View>
+  );
+}
+
+export function NotesFeed({ ctx, place, canWrite, msgs, reads, reload, onSeen }) {
+  const { uid, st } = ctx;
+  const [pend, setPend] = useState([]);
+  const [text, setText] = useState('');
+  const [cam, setCam] = useState(false);
+  const [rec, setRec] = useState(null);
+  const [view, setView] = useState(null);
+  const sc = useRef(null);
+  const loadPend = useCallback(async () => { setPend((await pqAll()).filter((x) => x.place === place.id)); }, [place.id]);
+  useEffect(() => { loadPend(); return onPq(loadPend); }, [loadPend]);
+  useEffect(() => () => { stopTalk().catch(() => {}); }, []);
+  const n = (msgs || []).length + pend.length;
+  useEffect(() => { if (msgs && onSeen) onSeen(); }, [n]);
+
+  const flush = async () => { try { const r = await pqFlush(uid); if (r.sent) await reload(); } catch (e) {} ctx.syncBox && ctx.syncBox(); };
+  const add = async (item) => {
+    try { await pqAdd({ place: place.id, ...item }); } catch (e) { return Alert.alert(tr('Не получилось'), tr('Не удалось сохранить. Попробуйте ещё раз.')); }
+    flush();
+  };
+
+  const send = () => { const t = text.trim(); if (!t) return; setText(''); add({ kind: 'text', body: t }); };
+
+  const pickFile = async () => {
+    try {
+      const r = await DocumentPicker.getDocumentAsync({ type: ['*/*'], multiple: true, copyToCacheDirectory: true });
+      if (r.canceled || !r.assets) return;
+      for (const a of r.assets.slice(0, 5)) {
+        if (a.size && a.size > MAX_MB * 1024 * 1024) { Alert.alert(tr('Файл слишком большой'), tr('Можно до 25 МБ')); continue; }
+        await add({ kind: 'file', uri: a.uri, fname: a.name, mime: a.mimeType, size: a.size });
+      }
+    } catch (e) { Alert.alert(tr('Не получилось'), errText(e)); }
+  };
+
+  const openCam = () => {
+    if (!st.open) return Alert.alert(tr('Рабочий день'), tr('Сначала отметьте начало рабочего дня.'));
+    setCam(true);
+  };
+  const onShot = async (uri) => {
+    try {
+      const fix = await getFix();
+      let takenAt = Date.now();
+      if (fix.t && fix.t > 1704067200000) takenAt = Math.round(fix.t); // время от GPS, а не от часов телефона
+      if (fix.mocked) { setCam(false); return Alert.alert(tr('Подмена местоположения'), tr('Отключите подмену местоположения и сфотографируйте снова.')); }
+      const img = await preparePhoto(uri);
+      setCam(false);
+      await add({ kind: 'photo', uri: img.uri, mime: 'image/jpeg', fix, takenAt, tag: 'stage' });
+    } catch (e) { setCam(false); Alert.alert(tr('Не получилось'), errText(e)); }
+  };
+
+  const startRec = async () => {
+    try { setRec({ ms: 0 }); await startTalk((ms) => { setRec({ ms }); if (ms >= MAX_REC_MS) finishRec(true); }); }
+    catch (e) { setRec(null); Alert.alert(tr('Не получилось'), errText(e)); }
+  };
+  const finishRec = async (send) => {
+    const r = await stopTalk().catch(() => null);
+    setRec(null);
+    if (!send || !r) return;
+    if (r.ms < 1000) return Alert.alert(tr('Запись слишком короткая.'));
+    await add({ kind: 'voice', uri: r.uri, dur: r.ms / 1000, mime: 'audio/mp4', fname: 'voice.m4a' });
+  };
+
+  // сервер + очередь
+  const srv = (msgs || []);
+  const have = {}; srv.forEach((m) => { if (m.client_id) have[m.client_id] = 1; });
+  const items = srv.map((m) => ({ m, kind: 'srv' }));
+  pend.filter((x) => !have[x.id]).forEach((x) => items.push({ kind: 'pend', m: { id: x.id, kind: x.kind, body: x.body, fname: x.fname, size_b: x.size, dur_s: x.dur, at: new Date(x.ts).toISOString(), staff_id: uid, by_name: '', err: x.err }, local: x.uri, dead: !!x.dead, q: x }));
+  const others = (reads || []).filter((r) => r.staff_id !== uid);
+  const seenBy = (m) => others.some((r) => new Date(r.seen_at) >= new Date(m.at));
+  let lastDay = '';
+  const rows = [];
+  items.forEach((it) => {
+    const m = it.m;
+    const day = new Date(m.at).toDateString();
+    if (day !== lastDay) { lastDay = day; rows.push(<Text key={'d' + day} style={{ alignSelf: 'center', color: C.muted, fontSize: 12.5, fontWeight: '700', paddingVertical: 4 }}>{new Date(m.at).toLocaleDateString(loc(), { day: 'numeric', month: 'long' })}</Text>); }
+    if (m.kind === 'sys') { rows.push(<Text key={m.id} style={{ textAlign: 'center', color: C.muted, fontSize: 12.5, paddingHorizontal: 12 }}>{m.body}</Text>); return; }
+    const me = m.staff_id === uid;
+    const state = it.kind === 'pend' ? (it.dead ? 'dead' : 'pending') : me && seenBy(m) ? 'seen' : 'sent';
+    rows.push(<Bubble key={m.id} m={m} me={me} state={state} local={it.local} onOpen={setView} onRetry={() => pqRetry(m.id).then(flush)} onDelete={() => pqRemove(m.id)} />);
+  });
+
+  return (
+    <View style={{ flex: 1 }}>
+      <ScrollView ref={sc} style={{ flex: 1 }} contentContainerStyle={{ padding: 16, gap: 8, paddingBottom: 12, flexGrow: 1, justifyContent: rows.length ? 'flex-end' : 'center' }}
+        onContentSizeChange={() => sc.current && sc.current.scrollToEnd({ animated: false })}>
+        {msgs == null ? <Skeleton rows={3} /> : !rows.length ? (
+          <View style={{ alignItems: 'center', gap: 4, padding: 20 }}>
+            <Text style={{ color: C.ink, fontWeight: '800', fontSize: 16 }}>{tr('Заметок пока нет')}</Text>
+            <Muted style={{ textAlign: 'center' }}>{tr('Здесь будут фото, файлы и сообщения по объекту.')}</Muted>
+          </View>
+        ) : rows}
+      </ScrollView>
+      {canWrite ? (
+        <View style={{ paddingHorizontal: 12, paddingTop: 8, paddingBottom: 10, backgroundColor: 'rgba(255,255,255,0.7)', flexDirection: 'row', alignItems: 'flex-end', gap: 8 }}>
+          {rec ? (
+            <>
+              <Tap onPress={() => finishRec(false)} accessibilityRole="button" accessibilityLabel={tr('Отмена')} style={{ width: 46, height: 46, borderRadius: 23, backgroundColor: '#fff', alignItems: 'center', justifyContent: 'center' }}><Icon name="trash-outline" size={22} color={C.bad} /></Tap>
+              <View style={{ flex: 1, minHeight: 46, borderRadius: 23, backgroundColor: '#fff', flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 16 }}>
+                <View style={{ width: 12, height: 12, borderRadius: 6, backgroundColor: C.bad }} />
+                <Text style={{ color: C.ink, fontWeight: '800', fontSize: 16 }}>{mmss(rec.ms)}</Text>
+                <Text style={{ color: C.muted, fontSize: 13 }}>{tr('Запись…')}</Text>
+              </View>
+              <Tap onPress={() => finishRec(true)} accessibilityRole="button" accessibilityLabel={tr('Отправить')} style={{ width: 46, height: 46, borderRadius: 23, backgroundColor: C.pine, alignItems: 'center', justifyContent: 'center' }}><Icon name="send" size={20} color="#fff" /></Tap>
+            </>
+          ) : (
+            <>
+              <Tap onPress={pickFile} accessibilityRole="button" accessibilityLabel={tr('Файл с телефона')} style={{ width: 44, height: 46, alignItems: 'center', justifyContent: 'center' }}><Icon name="attach" size={25} color={C.pine} /></Tap>
+              <View style={{ flex: 1, minHeight: 46, borderRadius: 23, backgroundColor: '#fff', justifyContent: 'center', paddingHorizontal: 14 }}>
+                <TextInput value={text} onChangeText={setText} multiline placeholder={tr('Написать заметку…')} placeholderTextColor={C.muted} style={{ color: C.ink, fontSize: 15.5, maxHeight: 110, paddingVertical: 8 }} />
+              </View>
+              {text.trim() ? (
+                <Tap onPress={send} accessibilityRole="button" accessibilityLabel={tr('Отправить')} style={{ width: 46, height: 46, borderRadius: 23, backgroundColor: C.pine, alignItems: 'center', justifyContent: 'center' }}><Icon name="send" size={20} color="#fff" /></Tap>
+              ) : (
+                <>
+                  <Tap onPress={openCam} accessibilityRole="button" accessibilityLabel={tr('Сфотографировать')} style={{ width: 44, height: 46, alignItems: 'center', justifyContent: 'center' }}><Icon name="camera" size={24} color={C.pine} /></Tap>
+                  <Tap onPress={startRec} accessibilityRole="button" accessibilityLabel={tr('Голосовое')} style={{ width: 46, height: 46, borderRadius: 23, backgroundColor: C.pine, alignItems: 'center', justifyContent: 'center' }}><Icon name="mic" size={22} color="#fff" /></Tap>
+                </>
+              )}
+            </>
+          )}
+        </View>
+      ) : (
+        <View style={{ padding: 12, backgroundColor: 'rgba(255,255,255,0.7)' }}><Muted style={{ textAlign: 'center' }}>{tr('Писать может только ответственный за объект.')}</Muted></View>
+      )}
+      <CameraSheet visible={cam} title={tr('Фото работы')} onClose={() => setCam(false)} onShot={onShot} />
+      <Modal visible={!!view} transparent animationType="fade" onRequestClose={() => setView(null)}>
+        <Pressable style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.92)', justifyContent: 'center' }} onPress={() => setView(null)}>
+          {view ? <Image source={{ uri: view.url }} style={{ width: '100%', height: '80%' }} resizeMode="contain" /> : null}
+          {view ? <Text style={{ color: '#fff', textAlign: 'center', paddingTop: 10 }}>{view.by} · {hm(view.at)}</Text> : null}
+          <View style={{ position: 'absolute', top: 40, right: 16, width: 46, height: 46, borderRadius: 23, backgroundColor: 'rgba(255,255,255,0.2)', alignItems: 'center', justifyContent: 'center' }}><Icon name="close" size={26} color="#fff" /></View>
+        </Pressable>
+      </Modal>
+    </View>
+  );
+}
