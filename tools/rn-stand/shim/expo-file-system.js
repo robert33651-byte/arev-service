@@ -1,0 +1,1 @@
+import {FileSystem as A} from './stubs.js'; export const {documentDirectory,cacheDirectory,EncodingType,deleteAsync,makeDirectoryAsync,copyAsync,getInfoAsync,readAsStringAsync,writeAsStringAsync,moveAsync}=A;

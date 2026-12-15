@@ -1,0 +1,1 @@
+import {Location as A} from './stubs.js'; export const {Accuracy,hasStartedLocationUpdatesAsync,stopLocationUpdatesAsync,startLocationUpdatesAsync,requestForegroundPermissionsAsync,requestBackgroundPermissionsAsync,hasServicesEnabledAsync,getForegroundPermissionsAsync,getBackgroundPermissionsAsync,getCurrentPositionAsync,getLastKnownPositionAsync}=A;

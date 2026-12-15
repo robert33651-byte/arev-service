@@ -1,0 +1,22 @@
+# создаёт по файлу-обёртке на каждый модуль: export * as X from stubs
+cd /home/claude/rn-stand/shim
+w(){ printf "%s\n" "$2" > "$1.js"; }
+w expo-application "import {Application as A} from './stubs.js'; export const {nativeApplicationVersion,getAndroidId,androidId,applicationId}=A;"
+w expo-device "import {Device as A} from './stubs.js'; export const isDevice=A.isDevice, modelName=A.modelName;"
+w expo-document-picker "import {DocumentPicker as A} from './stubs.js'; export const getDocumentAsync=A.getDocumentAsync;"
+w expo-file-system "import {FileSystem as A} from './stubs.js'; export const {documentDirectory,cacheDirectory,EncodingType,deleteAsync,makeDirectoryAsync,copyAsync,getInfoAsync,readAsStringAsync,writeAsStringAsync,moveAsync}=A;"
+w expo-location "import {Location as A} from './stubs.js'; export const {Accuracy,hasStartedLocationUpdatesAsync,stopLocationUpdatesAsync,startLocationUpdatesAsync,requestForegroundPermissionsAsync,requestBackgroundPermissionsAsync,hasServicesEnabledAsync,getForegroundPermissionsAsync,getBackgroundPermissionsAsync,getCurrentPositionAsync,getLastKnownPositionAsync}=A;"
+w expo-notifications "import {Notifications as A} from './stubs.js'; export const {setNotificationHandler,getPermissionsAsync,requestPermissionsAsync,scheduleNotificationAsync,getLastNotificationResponseAsync,addNotificationResponseReceivedListener,addNotificationReceivedListener,AndroidImportance,setNotificationChannelAsync,getExpoPushTokenAsync,getDevicePushTokenAsync,getAllScheduledNotificationsAsync,cancelScheduledNotificationAsync,cancelAllScheduledNotificationsAsync,SchedulableTriggerInputTypes}=A;"
+w expo-task-manager "import {TaskManager as A} from './stubs.js'; export const {isTaskDefined,defineTask}=A;"
+w expo-constants "import {Constants as A} from './stubs.js'; export default A;"
+w async-storage "import {AsyncStorage as A} from './stubs.js'; export default A;"
+w netinfo "import {NetInfo as A} from './stubs.js'; export default A;"
+w expo-av "export {Audio} from './stubs.js';"
+w expo-camera "export {CameraView,useCameraPermissions,Camera} from './stubs.js';"
+w expo-image-manipulator "export {manipulateAsync,SaveFormat} from './stubs.js';"
+w expo-keep-awake "export {activateKeepAwakeAsync,deactivateKeepAwake} from './stubs.js';"
+w base64 "export {decode,encode} from './stubs.js';"
+w expo-local-authentication "import {LocalAuthentication as A} from './stubs.js'; export const {hasHardwareAsync,isEnrolledAsync,authenticateAsync}=A;"
+w icons "export {Ionicons,MaterialCommunityIcons,MaterialIcons,Feather,FontAwesome} from './stubs.js';"
+w expo-status-bar "export {StatusBar} from './stubs.js';"
+w polyfill "export {};"
