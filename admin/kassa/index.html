@@ -807,7 +807,7 @@ function ldNotes(x,live){var open=S.form.lno===x.id,L=x.log||[],id=h(x.id);
   if(live)s+='<div class="field" style="margin-top:8px"><label for="ln-'+id+'">Новая заметка</label><textarea id="ln-'+id+'" data-f="ln_'+id+'" rows="2" maxlength="1000">'+h(S.form['ln_'+x.id]||'')+'</textarea></div>'+
     '<div class="row" style="margin-top:6px;gap:6px;flex-wrap:wrap"><button class="sm" data-a="leadpick" data-id="'+id+'"'+(S.busy?' disabled':'')+'>📎 Прикрепить файл</button><button class="sm p" data-a="leadnote" data-id="'+id+'"'+(S.busy?' disabled':'')+'>Отправить заметку</button></div><p class="tiny muted" style="margin:4px 0 0">Файл до 25 МБ. Заметку и файлы видит работник, у которого клиент.</p>';
   return s+'</div>'}
-function ldAssign(x){if(x.stage!=='new'&&x.stage!=='fix')return '';var P=S.lpeople||[],k='la_'+x.id,id=h(x.id);
+function ldAssign(x){if(x.stage!=='new'&&x.stage!=='fix'&&x.stage!=='bank')return '';var P=S.lpeople||[],k='la_'+x.id,id=h(x.id);
   return '<div class="row" style="margin-top:8px;gap:6px;flex-wrap:wrap;align-items:center"><select data-f="'+k+'" aria-label="Кому передать" style="max-width:220px"><option value="">— передать кому —</option>'+P.map(function(p){return '<option value="'+h(p.id)+'"'+(S.form[k]===p.id?' selected':'')+' data-noi18n>'+h(p.name)+'</option>'}).join('')+'</select>'+
     '<button class="sm in" data-a="leadassign" data-id="'+id+'"'+(S.busy?' disabled':'')+'>Передать</button>'+(x.holder_id&&!x.need_meas?'<button class="sm" data-a="leadback" data-id="'+id+'">↩ Вернуть в кассу</button>':'')+'</div>'}
 function leadCard(x){var ed=S.leadEd===x.id,f=S.form,live=x.stage!=='object'&&x.stage!=='closed';
@@ -835,12 +835,13 @@ function leadCard(x){var ed=S.leadEd===x.id,f=S.form,live=x.stage!=='object'&&x.
     B.push('<button class="sm" data-a="leadclose" data-id="'+h(x.id)+'">Не состоялась</button>');
     s+='<div class="row" style="margin-top:10px;gap:6px;flex-wrap:wrap">'+B.join('')+'</div>'+ldAssign(x)}
   else if(x.stage==='closed'&&x.closed_reason)s+='<div class="small muted" style="margin-top:6px"><span data-noi18n>'+h(x.closed_reason)+'</span></div>';
+  if(x.stage==='object'&&x.place_id){var pl=(S.places||[]).filter(function(y){return y.id===x.place_id})[0];if(pl&&!pl.client_at)s+=stageSel(pl)+holderSel(pl)}
   return s+ldNotes(x,live)+'</div>'}
 function clientObjCard(x){
   return '<div class="ldc"><div class="row between" style="flex-wrap:wrap;gap:6px;align-items:flex-start"><div style="min-width:0"><b data-noi18n>'+h(x.name)+'</b>'+(x.firm&&FIRMS[x.firm]?' <span class="chip" data-noi18n>'+FIRMS[x.firm][1]+'</span>':'')+(x.phone?' <span class="muted" data-noi18n>'+h(x.phone)+'</span>':'')+
     '<div class="tiny muted">'+(x.client_name&&x.client_name!==x.name?'клиент: <span data-noi18n>'+h(x.client_name)+'</span>':'')+(x.address?' · <span data-noi18n>'+h(x.address)+'</span>':'')+'</div></div><span class="chip c-ok">работа закончена</span></div>'+
     '<div class="tiny muted" style="margin-top:4px">передано в клиенты: <span data-noi18n>'+fT(ms(x.client_at))+(x.client_by?' · '+h(x.client_by):'')+'</span></div>'+objFiles(x)+
-    '<div class="row" style="margin-top:8px"><button class="sm" data-a="objclient" data-id="'+h(x.id)+'" data-v="0">↩ Вернуть в объекты</button></div></div>'}
+    stageSel(x)+holderSel(x)+'<div class="row" style="margin-top:8px"><button class="sm" data-a="objclient" data-id="'+h(x.id)+'" data-v="0">↩ Вернуть в объекты</button></div></div>'}
 function leadNewForm(){var f=S.form,m=f.lc_m==='meas',P=S.lpeople||[];
   return '<section class="card"><h2>Новый клиент</h2><div class="row" style="gap:6px;flex-wrap:wrap" role="group" aria-label="Замер">'+
     '<button class="sm'+(!m?' p':'')+'" data-a="lmode" data-v="done" aria-pressed="'+(!m)+'">Замер уже сделан</button><button class="sm'+(m?' p':'')+'" data-a="lmode" data-v="meas" aria-pressed="'+m+'">Замер ещё нужен</button></div>'+
