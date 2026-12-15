@@ -829,8 +829,9 @@ function leadCard(x){var ed=S.leadEd===x.id,f=S.form,live=x.stage!=='object'&&x.
     '<div class="row" style="margin-top:10px;justify-content:flex-end"><button data-a="leadedit" data-id="'+h(x.id)+'">Отмена</button><button class="p" data-a="leadsave" data-id="'+h(x.id)+'"'+(S.busy?' disabled':'')+'>Сохранить</button></div></div>';
   else if(live){var B=[];
     if(x.need_meas)B.push('<button class="sm p" data-a="leadmeas" data-id="'+h(x.id)+'">✓ Замер сделан (цена вписана)</button>');
-    else if(x.stage==='new'||x.stage==='fix'){B.push('<button class="sm p" data-a="leadbank" data-id="'+h(x.id)+'">🏦 Передать в банк</button>');B.push('<button class="sm in" data-a="leadconf" data-id="'+h(x.id)+'">Без кредита → работнику на подтверждение</button>')}
-    if(x.stage==='bank')B.push('<button class="sm in" data-a="leadconf" data-id="'+h(x.id)+'">✓ Банк одобрил → работнику на подтверждение</button>');
+    else if(x.stage==='new'||x.stage==='fix'){B.push('<button class="sm p" data-a="leadbank" data-id="'+h(x.id)+'">🏦 Передать в банк</button>');B.push('<button class="sm in" data-a="leadconf" data-id="'+h(x.id)+'">Без кредита → работнику на подтверждение</button>');B.push('<button class="sm p" data-a="leadobj" data-id="'+h(x.id)+'">🏗 Без кредита → сразу объект</button>')}
+    if(x.stage==='bank'){B.push('<button class="sm in" data-a="leadconf" data-id="'+h(x.id)+'">✓ Банк одобрил → работнику на подтверждение</button>');B.push('<button class="sm p" data-a="leadobj" data-id="'+h(x.id)+'">🏗 Банк одобрил → сразу объект</button>');}
+    if(x.stage==='confirm')B.push('<button class="sm p" data-a="leadobj" data-id="'+h(x.id)+'">🏗 Сделать объектом</button>');
     if(x.stage!=='confirm')B.push('<button class="sm" data-a="leadedit" data-id="'+h(x.id)+'">✏️ Изменить</button>');
     B.push('<button class="sm" data-a="leadclose" data-id="'+h(x.id)+'">Не состоялась</button>');
     s+='<div class="row" style="margin-top:10px;gap:6px;flex-wrap:wrap">'+B.join('')+'</div>'+preStageSel('lead',x)+ldAssign(x)}
@@ -1244,6 +1245,11 @@ var A={
     if(x.stage==='bank'){var v=prompt(puT('Какую сумму одобрил банк, ֏? Если меньше цены — остаток клиент доплатит сам.'),String(x.price));if(v===null)return;amt=parseInt(String(v).replace(/\D/g,''),10)||null;if(amt&&amt>x.price)return toast('Сумма банка не может быть больше цены')}
     else if(!confirm(puT('Отправить работнику на подтверждение?')+' '+x.staff_name+' · '+money(x.price)))return;
     var r=await sb.rpc('lead_stage',{p_id:d.id,p_to:'confirm',p_bank_amount:amt});var e=errOf(r);if(e)return toast(e);toast('Отправлено работнику на подтверждение');await load()})},
+  leadobj:function(d){return run(async function(){var x=(S.leads||[]).filter(function(y){return y.id===d.id})[0];if(!x)return;if(!x.price)return toast('Сначала впишите цену (кнопка «Изменить»)');var amt=null;
+    if(x.stage==='bank'){var v=prompt(puT('Какую сумму одобрил банк, ֏? Если меньше цены — остаток клиент доплатит сам.'),String(x.price));if(v===null)return;amt=parseInt(String(v).replace(/\D/g,''),10)||null;if(amt&&amt>x.price)return toast('Сумма банка не может быть больше цены')}
+    else if(!confirm(puT('Сделать объектом сразу, не дожидаясь замерщика?')+' '+(x.client_name||'')+' · '+money(x.price)))return;
+    var e;if(x.stage!=='confirm'){var r1=await sb.rpc('lead_stage',{p_id:d.id,p_to:'confirm',p_bank_amount:amt});e=errOf(r1);if(e)return toast(e)}
+    var r=await sb.rpc('lead_confirm',{p_id:d.id,p_ok:true,p_note:null});e=errOf(r);if(e){await load();return toast(e)}toast('Объект создан');await load()})},
   leadclose:function(d){return run(async function(){var v=prompt(puT('Почему не состоялась? (отказ банка, клиент передумал…)'),'');if(v===null)return;
     var r=await sb.rpc('lead_stage',{p_id:d.id,p_to:'closed',p_reason:v||null});var e=errOf(r);if(e)return toast(e);toast('Заявка закрыта');await load()})},
   leaveadd:function(){return run(async function(){var f=S.form,today=new Date(Date.now()+4*36e5).toISOString().slice(0,10);
