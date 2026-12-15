@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { SafeAreaView, ScrollView, View, Text, Pressable, RefreshControl, Image, Alert, Linking, StatusBar as RNStatusBar, AppState, BackHandler, Modal } from 'react-native';
+import { SafeAreaView, ScrollView, View, Text, Pressable, RefreshControl, Image, Alert, Linking, StatusBar as RNStatusBar, AppState, BackHandler, Modal, useWindowDimensions } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import NetInfo from '@react-native-community/netinfo';
 import * as Application from 'expo-application';
@@ -9,6 +9,8 @@ import { deviceId, getFix, officeWifiOk, distM, permStatus, askPermissions } fro
 import { startTrack, stopTrack, flushTrack, flushAllTrack, reviveTrack } from './src/track';
 import { CameraSheet, uploadPhoto, preparePhoto, uploadPrepared } from './src/photo';
 import { cap, C, Btn, Card, H1, H2, Label, Muted, T, Field, Flag, Chip, Icon, Tile, Action, Row, Check, TabBar, Bg, Fade, Ring, FlashHost, flash, Skeleton, RoundBtn, GridTile, Tap } from './src/ui';
+import { BottomBar, PlusSheet } from './src/ui3';
+import { ObjectsList, ObjectPage, MyObjects, loadObjData, placeTitle, deriveObjects } from './src/ObjectsScreen';
 import { setupNotify, planReminders, notifyGranted } from './src/notify';
 import { addToBox, flushBox, boxCount, isNetErr } from './src/outbox';
 import TasksScreen from './src/TasksScreen';
@@ -133,8 +135,8 @@ function Auth() {
 }
 
 /* ---------------- основное приложение ---------------- */
-const TAB_TITLE = { home: 'Arev Service', tasks: 'Задачи', day: 'Мой день', history: 'История', profile: 'Профиль' };
-const SUB_TITLE = { appeal: 'Директору', order: 'Новый заказ', shift: 'Рабочий день', fuel: 'Заправка', ticket: 'Заказ', purchase: 'Купил за свои', take: 'Со склада', deliver: 'Сдать материал', work: 'Фото работ', talk: 'Разговор с клиентом', cash: 'Касса', req: 'Запрос денег', task: 'Задача', help: 'Как пользоваться', perms: 'Разрешения' };
+const TAB_TITLE = { home: 'Arev Service', objects: 'Объекты', tasks: 'Задачи', day: 'Мой день', history: 'История', profile: 'Профиль' };
+const SUB_TITLE = { day: 'Мой день', history: 'История', service: 'Обслуживание', appeal: 'Директору', order: 'Новый заказ', shift: 'Рабочий день', fuel: 'Заправка', ticket: 'Заказ', purchase: 'Купил за свои', take: 'Со склада', deliver: 'Сдать материал', work: 'Фото работ', talk: 'Разговор с клиентом', cash: 'Касса', req: 'Запрос денег', task: 'Задача', help: 'Как пользоваться', perms: 'Разрешения' };
 
 function Main({ session }) {
   const uid = session.user.id;
@@ -144,6 +146,7 @@ function Main({ session }) {
   const [refreshing, setRefreshing] = useState(false);
   const [boxN, setBoxN] = useState(0);
   const [openTask, setOpenTask] = useState(null);
+  const [plus, setPlus] = useState(false);
   const timer = useRef(null);
 
   const load = useCallback(async () => {
@@ -157,7 +160,7 @@ function Main({ session }) {
         supabase.rpc('get_pool'),
         supabase.from('purchases').select('*').eq('staff_id', uid).in('status', ['bought', 'partial']).order('created_at'),
         supabase.from('work_photos').select('id,at,kind,object,note,path').eq('staff_id', uid).gte('at', d0.toISOString()).order('at', { ascending: false }),
-        supabase.from('places').select('id,name,kind,lat,lng,radius,client_name,phone,address,power_kw,installed_at,note').eq('active', true).order('name'),
+        supabase.from('places').select('id,name,kind,lat,lng,radius,client_name,phone,address,power_kw,installed_at,note,firm,stage,stage_at,stage_done,holder_id,holder_name,client_at,qc_at,qc_stage').eq('active', true).order('name'),
         supabase.from('equipment').select('id,place_id,kind,model,serial,qty,warranty_until,note').order('created_at'),
         supabase.from('fuel').select('liters,amount,at').eq('staff_id', uid).gte('at', d0.toISOString()),
         supabase.rpc('my_tasks'),
@@ -199,7 +202,10 @@ function Main({ session }) {
         nTasks: (ntR.data || []).filter((t) => t.status === 'new').length,
         err: staffR.error ? errText(staffR.error) : null,
       };
-      setSt(next);
+      // объекты: справочник стадий, непрочитанное, где участвовал (если связи нет — остаётся прежнее)
+      let od = null;
+      try { od = await loadObjData(uid); } catch (e) {}
+      setSt((p) => ({ ...next, obj: od && od.ok ? od : p.obj }));
       if (next.staff) AsyncStorage.setItem('arev.snap.' + uid, JSON.stringify({ staff: next.staff, cfg: next.cfg, shifts: next.shifts.slice(0, 5), open: next.open, places: next.places, equip: next.equip, buys: next.buys })).catch(() => {});
       // смена закрыта (в том числе если ответ сервера о закрытии потерялся) — запись маршрута выключаем
       if (!next.open) stopTrack().catch(() => {});
@@ -301,12 +307,17 @@ function Main({ session }) {
     else if (view.name === 'appeal') body = <AppealsScreen ctx={ctx} />;
     else if (view.name === 'leave') body = <LeaveScreen ctx={ctx} />;
     else if (view.name === 'lead') body = <LeadsScreen ctx={ctx} />;
+    else if (view.name === 'day') body = <MyDay ctx={ctx} />;
+    else if (view.name === 'history') body = <History ctx={ctx} />;
+    else if (view.name === 'service') body = <ServiceScreen ctx={ctx} />;
+    else if (view.name === 'obj') body = <ObjectPage ctx={ctx} id={view.id} />;
     else if (view.name === 'help') body = <Help ctx={ctx} />;
     else if (view.name === 'talk') body = <TalkScreen ctx={ctx} />;
     else if (view.name === 'perms') body = <Page><PermCard always office={st.staff.kind === 'office'} /><NotifyCard /></Page>;
+    const objP = view.name === 'obj' ? (st.places || []).find((x) => x.id === view.id) : null;
     return (
       <>
-        <Header title={tr(SUB_TITLE[view.name] || 'Arev Service')} sub={st.staff.name} onBack={() => nav('home')} />
+        <Header title={objP ? placeTitle(objP) : tr(SUB_TITLE[view.name] || 'Arev Service')} sub={objP ? (objP.firm === 'eb' ? 'EnergoBuild' : 'Arev Energy') : st.staff.name} onBack={() => nav('home')} />
         <Fade k={view.name}>{body}</Fade>
       </>
     );
@@ -315,19 +326,37 @@ function Main({ session }) {
   if (tab === 'day') body = <MyDay ctx={ctx} />;
   else if (tab === 'history') body = <History ctx={ctx} />;
   else if (tab === 'profile') body = <Profile ctx={ctx} />;
+  else if (tab === 'objects') body = <ObjectsList ctx={ctx} />;
   else if (tab === 'tasks') body = <TasksScreen userId={uid} embedded openTaskId={openTask} onOpenedTask={() => setOpenTask(null)} places={st.places} onPurchase={(id) => nav('purchase', { task: id })} />;
   else body = <Home ctx={ctx} />;
-  const left = st.tasks.filter((t) => t.status === 'new').length;
   return (
     <>
       <Header title={tr(TAB_TITLE[tab])} sub={st.staff.name} right={st.cfg.office_phone ? (
         <RoundBtn icon="call" onPress={() => callOffice(st.cfg)} label={tr('Позвонить в офис')} />
       ) : null} />
       <Fade k={tab}>{body}</Fade>
-      <TabBar tab={tab} onTab={goTab} badges={{ home: st.open && left ? left : null, tasks: st.nTasks || null }} />
+      <BottomBar tab={tab} onTab={goTab} onPlus={() => setPlus(true)} badges={{ objects: deriveObjects(st, uid).mine.length || null, tasks: st.nTasks || null }} />
+      <PlusSheet open={plus} onClose={() => setPlus(false)} items={plusItems(st, nav, goTab)} />
     </>
   );
 }
+
+// Меню «+»: всё, что раньше было плитками на главной
+const plusItems = (st, nav, goTab) => {
+  const off = st.staff.kind === 'office';
+  return [
+    { icon: 'wallet', title: 'Запрос денег', sub: 'попросить у кассира', onPress: () => nav('req') },
+    { icon: 'clipboard-outline', title: 'Новый замер', sub: 'заявка на замер', onPress: () => nav('lead') },
+    off ? null : { icon: 'camera-outline', title: 'Фото работ', onPress: () => nav('work') },
+    { icon: 'mic-outline', title: 'Разговор с клиентом', onPress: () => nav('talk') },
+    { icon: 'water-outline', title: 'Заправка', onPress: () => nav('fuel') },
+    { icon: 'receipt-outline', title: 'Купил за свои', onPress: () => nav('purchase') },
+    { icon: 'cash-outline', title: 'Деньги', onPress: () => nav('cash') },
+    { icon: 'briefcase-outline', title: 'Заказы', onPress: () => nav('order') },
+    { icon: 'chatbubble-ellipses-outline', title: 'Директору', onPress: () => nav('appeal') },
+    { icon: 'time-outline', title: 'Отпроситься', onPress: () => nav('leave') },
+  ].filter(Boolean);
+};
 
 const callOffice = (cfg) => { if (cfg && cfg.office_phone) Linking.openURL('tel:' + String(cfg.office_phone).replace(/[^\d+]/g, '')); };
 
@@ -497,6 +526,7 @@ function Home({ ctx }) {
   const fuelL = st.fuelToday.reduce((a, r) => a + (+r.liters || 0), 0);
   const unit = st.staff.fuel_type === 'gas' ? tr('кг') : tr('л');
   const isOff = st.staff.kind === 'office';
+  const narrowW = useWindowDimensions().width < 360;
 
   if (!sh) {
     const last = st.shifts.find((x) => x.end_at);
@@ -522,6 +552,7 @@ function Home({ ctx }) {
           )}
           <Btn title={doneToday ? tr('Начать ещё один рабочий день') : tr('Начало рабочего дня')} onPress={() => nav('shift')} big />
         </View>
+        <MyObjects ctx={ctx} limit={3} />
         {tasks.length ? <TaskList ctx={ctx} tasks={tasks} preview /> : null}
         {last ? (
           <Card>
@@ -545,13 +576,13 @@ function Home({ ctx }) {
       <PermCard office={isOff} />
       <NotifyCard />
       <Card style={{ flexDirection: 'row', alignItems: 'center', gap: 14, borderRadius: 28, paddingVertical: 14 }}>
-        <Ring size={132} part={mins / 480}>
+        <Ring size={narrowW ? 104 : 132} part={mins / 480}>
           <Text style={{ color: C.ink, fontSize: 28, fontWeight: '800' }}>{Math.floor(mins / 60)}:{p2(mins % 60)}</Text>
           <Text style={{ color: C.muted, fontSize: 11 }}>{tr('в работе')}</Text>
         </Ring>
         <View style={{ flex: 1, gap: 4 }}>
           <Text style={{ color: C.muted, fontSize: 12.5 }}>{greet}, {first}</Text>
-          <Text style={{ color: C.ink, fontSize: 16, fontWeight: '700' }}>{tr('Рабочий день идёт · с')}{' '}{hm(sh.start_at)}</Text>
+          <Text style={{ color: C.ink, fontSize: narrowW ? 14.5 : 16, fontWeight: '700' }}>{tr('Рабочий день идёт · с')}{' '}{hm(sh.start_at)}</Text>
           {!isOff && sh.start_odo != null ? <Text style={{ color: C.muted, fontSize: 12.5 }}>{tr('Одометр ')}{sh.start_odo}{tr(' км')}</Text> : null}
           {st.nTasks ? (
             <Tap onPress={() => ctx.goTab('tasks')} style={{ alignSelf: 'flex-start', backgroundColor: C.sun, borderRadius: 12, paddingHorizontal: 10, paddingVertical: 4 }}>
@@ -562,20 +593,45 @@ function Home({ ctx }) {
       </Card>
       {ctx.boxN ? <Flag kind="warn">{tr('Без интернета сохранено фото:')}{' '}{ctx.boxN}{tr('. Они отправятся сами, когда появится связь.')}</Flag> : null}
       <Btn kind="dark" title={tr('Конец рабочего дня')} onPress={() => nav('shift')} />
-      <Action icon="wallet" title={tr('Открыть запрос')} sub={tr('попросить деньги у кассира')} kind="primary" onPress={() => nav('req')} />
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-        <GridTile icon="clipboard-outline" title={tr('Замер')} onPress={() => nav('lead')} />
-        <GridTile icon="chatbubble-ellipses-outline" title={tr('Директору')} onPress={() => nav('appeal')} />
-        <GridTile icon="time-outline" title={tr('Отпроситься')} onPress={() => nav('leave')} />
-        <GridTile icon="briefcase-outline" title={tr('Заказы')} badge={st.ackN || null} hot={!!st.ackN} onPress={() => nav('order')} />
-        <GridTile icon="receipt-outline" title={tr('Купил за свои')} onPress={() => nav('purchase')} />
-        <GridTile icon="cash-outline" title={tr('Деньги')} badge={st.cashPend || null} hot={!!st.cashPend} onPress={() => nav('cash')} />
-        {isOff ? null : <GridTile icon="camera-outline" title={tr('Фото работ')} badge={st.wph.length || null} onPress={() => nav('work')} />}
-        <GridTile icon="mic-outline" title={tr('Разговор')} onPress={() => nav('talk')} />
-        <GridTile icon="calendar-outline" title={tr('Мой день')} onPress={() => ctx.goTab('day')} />
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
+        <QuickTile icon="water-outline" title={tr('Заправка')} onPress={() => nav('fuel')} />
+        <QuickTile icon="receipt-outline" title={tr('Купил за свои')} onPress={() => nav('purchase')} />
+        <QuickTile icon="clipboard-outline" title={tr('Новый замер')} onPress={() => nav('lead')} />
+        <QuickTile icon="construct-outline" title={tr('Обслуживание')} badge={mine.length + st.pool.length || null} onPress={() => nav('service')} />
       </View>
+      <MyObjects ctx={ctx} limit={3} />
       {tasks.length ? <TaskList ctx={ctx} tasks={tasks} /> : null}
       <ReqCard ctx={ctx} />
+      <CallOffice cfg={st.cfg} />
+    </Page>
+  );
+}
+
+function QuickTile({ icon, title, onPress, badge }) {
+  const narrow = useWindowDimensions().width < 380;
+  const ic = (
+    <View style={{ width: 40, height: 40, borderRadius: 20, backgroundColor: C.sunSoft, alignItems: 'center', justifyContent: 'center' }}>
+      <Icon name={icon} size={21} color={C.warn} />
+    </View>
+  );
+  const bd = badge ? <View style={{ minWidth: 22, height: 22, borderRadius: 11, paddingHorizontal: 6, backgroundColor: C.sun, alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: C.sunInk, fontSize: 12, fontWeight: '800' }}>{badge}</Text></View> : null;
+  return (
+    <Tap onPress={onPress} accessibilityRole="button" accessibilityLabel={title} style={{ flexGrow: 1, flexShrink: 1, flexBasis: '45%', minHeight: narrow ? 92 : 64, borderRadius: 24, backgroundColor: '#fff', borderWidth: 1, borderColor: C.glassLine, flexDirection: narrow ? 'column' : 'row', alignItems: narrow ? 'flex-start' : 'center', gap: narrow ? 6 : 10, paddingHorizontal: 12, paddingVertical: 10 }}>
+      {narrow ? <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', alignSelf: 'stretch' }}>{ic}{bd}</View> : ic}
+      <Text style={{ flexShrink: 1, color: C.ink, fontWeight: '700', fontSize: 15 }}>{title}</Text>
+      {narrow ? null : <View style={{ flexGrow: 1 }} />}
+      {narrow ? null : bd}
+    </Tap>
+  );
+}
+
+// Заказы на обслуживание станций: мои и новые (раньше были на главной)
+function ServiceScreen({ ctx }) {
+  const { st, nav } = ctx;
+  const mine = st.mine.filter((t) => ['assigned', 'enroute', 'onsite'].includes(t.status));
+  return (
+    <Page onRefresh={ctx.refresh} refreshing={ctx.refreshing}>
+      {!mine.length && !st.pool.length ? <Card><T style={{ fontWeight: '700' }}>{tr('Заказов на обслуживание нет')}</T></Card> : null}
       {mine.length ? <H2>{mine.length > 1 ? tr('Мои заказы') : tr('Мой заказ')}</H2> : null}
       {mine.map((t) => (
         <Pressable key={t.id} onPress={() => nav('ticket', { id: t.id })}>
@@ -597,7 +653,6 @@ function Home({ ctx }) {
           </Card>
         </Pressable>
       ))}
-      <CallOffice cfg={st.cfg} />
     </Page>
   );
 }
@@ -1863,6 +1918,8 @@ function Profile({ ctx }) {
       </View>
       <Card style={{ paddingVertical: 4 }}>
         {st.cfg.office_phone ? <Row icon="call" title={tr('Позвонить в офис')} sub={st.cfg.office_phone} onPress={() => callOffice(st.cfg)} /> : null}
+        <Row icon="calendar" title={tr('Мой день')} onPress={() => ctx.nav('day')} />
+        <Row icon="time" title={tr('История')} onPress={() => ctx.nav('history')} />
         <Row icon="help-circle" title={tr('Как пользоваться')} onPress={() => ctx.nav('help')} />
         <Row icon="shield-checkmark" title={tr('Разрешения и уведомления')} onPress={() => ctx.nav('perms')} />
         <LangRow last />

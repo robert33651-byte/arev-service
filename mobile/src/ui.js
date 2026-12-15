@@ -45,7 +45,7 @@ export function Fade({ k, children, style }) {
 }
 
 // Круг из 60 штрихов: закрашенная часть = прошедшая доля рабочего дня
-export function Ring({ size = 140, part = 0, children }) {
+export function Ring({ size = 140, part = 0, children, color = C.sun }) {
   const n = Math.max(0, Math.min(60, Math.round(part * 60)));
   const v = useRef(new Animated.Value(0)).current;
   useEffect(() => { Animated.timing(v, { toValue: 1, duration: 700, easing: Easing.out(Easing.cubic), useNativeDriver: true }).start(); }, []);
@@ -54,7 +54,7 @@ export function Ring({ size = 140, part = 0, children }) {
     <Animated.View style={{ width: size, height: size, alignItems: 'center', justifyContent: 'center', opacity: v, transform: [{ scale: v.interpolate({ inputRange: [0, 1], outputRange: [0.86, 1] }) }] }}>
       {Array.from({ length: 60 }, (_, i) => (
         <View key={i} style={{ position: 'absolute', left: (size - w) / 2, top: 0, width: w, height: size, alignItems: 'center', transform: [{ rotate: i * 6 + 'deg' }] }}>
-          <View style={{ width: w, height: len, borderRadius: w / 2, backgroundColor: i < n ? C.sun : 'rgba(18,58,51,0.26)' }} />
+          <View style={{ width: w, height: len, borderRadius: w / 2, backgroundColor: i < n ? color : 'rgba(18,58,51,0.26)' }} />
         </View>
       ))}
       {children}
