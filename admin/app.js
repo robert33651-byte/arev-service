@@ -91,9 +91,11 @@ const shRate=(m,sh)=>{const v=vehOf(sh.vehicle_id);return v?vehRate(v,m):fuelRat
 const ODO_CAP_FROM=Date.UTC(2026,11,6,20,0,0);   // 07.12.2026 00:00 по Еревану
 // День без показаний одометра (нет утреннего или вечернего, либо вечернее меньше утреннего) с этой даты не считается совсем.
 // Пока рабочий день не закрыт, показывается пробег по GPS — предварительно.
+/* километры по одометру за вычетом отлучек (топливо — только рабочее время) */
+const odoNet=z=>{const k=odoKm(z);return k==null?null:Math.max(0,k-lvShift(z).km)};
 const odoMiss=z=>!z.ride_with&&!z.no_car&&z.startAt>=ODO_CAP_FROM&&!!z.endAt&&!(odoKm(z)!=null&&odoKm(z)>=0);
-function fuelKm(z){if(z.ride_with||z.no_car)return 0;const g=shiftGps(z);let km=g!=null&&g>=1?g:routeKm(z);if(z.startAt>=ODO_CAP_FROM){if(odoMiss(z))return 0;const k=odoKm(z);if(k!=null&&k>=0&&k<km)km=k}return km}
-const odoCut=z=>{if(z.no_car||z.ride_with||z.startAt<ODO_CAP_FROM||odoMiss(z))return 0;const g=shiftGps(z),raw=g!=null&&g>=1?g:routeKm(z),k=odoKm(z);return k!=null&&k>=0&&k<raw?raw-k:0};   // сколько км срезано по одометру
+function fuelKm(z){if(z.ride_with||z.no_car)return 0;const g=shiftGps(z);let km=g!=null&&g>=1?g:routeKm(z);if(z.startAt>=ODO_CAP_FROM){if(odoMiss(z))return 0;const k=odoNet(z);if(k!=null&&k>=0&&k<km)km=k}return km}
+const odoCut=z=>{if(z.no_car||z.ride_with||z.startAt<ODO_CAP_FROM||odoMiss(z))return 0;const g=shiftGps(z),raw=g!=null&&g>=1?g:routeKm(z),k=odoNet(z);return k!=null&&k>=0&&k<raw?raw-k:0};   // сколько км срезано по одометру
 const shKm=z=>fuelKm(z);
 // разбивка км по машинам за набор рабочих дней: [{name,km,rate}], и сумма «положено»
 function vehSplit(m,shs){const G={};shs.forEach(z=>{const v=vehOf(z.vehicle_id);const k=v?v.id:'-';const g=G[k]||(G[k]={name:v?v.name:(m.car_model||'основная'),km:0,rate:shRate(m,z),main:!v});g.km+=shKm(z)});
