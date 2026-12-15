@@ -4,6 +4,7 @@ import { View, Text, ScrollView, RefreshControl, Linking, Modal, Pressable, Aler
 import { supabase, rpc, errText } from './supabase';
 import { deviceId } from './device';
 import { NotesFeed } from './NotesFeed';
+import { ObjMoney, QcCard } from './ObjMoney';
 import { C, Card, Tap, Icon, Ring, Muted, T, Row, Skeleton, Btn, flash } from './ui';
 import { FirmChip, StageDots, GREEN, FIRM } from './ui3';
 import { tr, loc } from './i18n';
@@ -217,7 +218,7 @@ export function ObjectPage({ ctx, id }) {
         <ScrollView style={{ flex: 1 }} contentContainerStyle={{ padding: 16, gap: 14, paddingBottom: 40 }}
           refreshControl={<RefreshControl refreshing={!!ctx.refreshing} onRefresh={() => { ctx.refresh(); reload(); }} colors={[C.pine]} />}>
           {banner}
-          {tab === 'todo' ? <TodoTab ctx={ctx} p={p} sc={sc} msgs={msgs} isMine={isMine} onNotes={() => setTab('notes')} /> : null}
+          {tab === 'todo' ? <TodoTab ctx={ctx} p={p} sc={sc} msgs={msgs} isMine={isMine} reload={reload} onNotes={() => setTab('notes')} /> : null}
           {tab === 'data' ? <DataTab p={p} equip={(st.equip || []).filter((e) => e.place_id === p.id)} /> : null}
           {tab === 'flow' ? <FlowTab sc={sc} p={p} /> : null}
         </ScrollView>
@@ -287,7 +288,7 @@ function PassSheet({ open, onClose, p, sc, ctx, onDone }) {
   );
 }
 
-function TodoTab({ ctx, p, sc, msgs, isMine, onNotes }) {
+function TodoTab({ ctx, p, sc, msgs, isMine, reload, onNotes }) {
   const [pass, setPass] = useState(false);
   const [busy, setBusy] = useState(false);
   if (!sc) return <Muted>{tr('Для этого объекта ещё не выбрана фирма.')}</Muted>;
@@ -320,11 +321,13 @@ function TodoTab({ ctx, p, sc, msgs, isMine, onNotes }) {
             </View>
             <Icon name="chevron-forward" size={18} color={C.muted} />
           </Tap>
+          <QcCard ctx={ctx} p={p} msgs={msgs} reload={reload} />
           <Btn big title={last ? tr('Завершить работу') : tr('Передать дальше') + ' →'} disabled={!hasPhoto} busy={busy} onPress={last ? finish : () => setPass(true)} />
           {!hasPhoto ? <Muted style={{ textAlign: 'center' }}>{tr('Кнопка включится после фото работы на этом этапе.')}</Muted> : null}
           <PassSheet open={pass} onClose={() => setPass(false)} p={p} sc={sc} ctx={ctx} onDone={done} />
         </>
       ) : null}
+      <ObjMoney p={p} isMine={isMine} />
     </>
   );
 }

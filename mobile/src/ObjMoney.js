@@ -1,0 +1,203 @@
+// Деньги по объекту и проверка качества: окно запроса денег с видом расхода, список заявок объекта, «Որակի ստուգում».
+import React, { useCallback, useEffect, useState } from 'react';
+import { View, Text, Modal, Pressable, ScrollView, TextInput, Alert, useWindowDimensions } from 'react-native';
+import * as DocumentPicker from 'expo-document-picker';
+import { supabase, rpc, errText } from './supabase';
+import { deviceId, getFix } from './device';
+import { CameraSheet, preparePhoto } from './photo';
+import { pqAdd, pqAll, pqFlush, onPq } from './placeq';
+import { C, Card, Tap, Icon, Muted, Btn, Chip, flash } from './ui';
+import { GREEN } from './ui3';
+import { tr, loc } from './i18n';
+
+const money = (n) => (n == null ? '—' : Math.round(n).toLocaleString('ru-RU') + ' ֏');
+const p2 = (n) => String(n).padStart(2, '0');
+const dt = (iso) => { const d = new Date(iso); return d.toLocaleDateString(loc(), { day: 'numeric', month: 'short' }) + ', ' + p2(d.getHours()) + ':' + p2(d.getMinutes()); };
+
+export const CATS = [
+  ['materials', 'Материалы', 'cube'], ['machinery', 'Техника', 'bus'], ['crew', 'Строительная бригада', 'people'],
+  ['tool', 'Инструмент', 'hammer'], ['fuel', 'Топливо', 'water'], ['other', 'Другое', 'ellipsis-horizontal'],
+];
+const catName = (k) => { const c = CATS.find((x) => x[0] === k); return c ? tr(c[1]) : ''; };
+const ASKS_HOW = { machinery: 1, crew: 1 }; // способ выдачи спрашиваем только тут
+const ST = {
+  new: ['У кассира', 'info'], forwarded: ['У директора', 'warn'], waiting: ['Директор просит подождать', 'warn'],
+  approved: ['Одобрено: получите у кассира', 'ok'], rejected: ['Отклонено директором', 'bad'], paid: ['Деньги выданы', 'ok'], cancelled: ['Отменено', 'note'],
+};
+
+/* ---------- окно запроса ---------- */
+export function ReqSheet({ open, onClose, p, onDone }) {
+  const [cat, setCat] = useState(null);
+  const [amount, setAmount] = useState('');
+  const [how, setHow] = useState('cash');
+  const [note, setNote] = useState('');
+  const [busy, setBusy] = useState(false);
+  const narrow = useWindowDimensions().width < 360;
+  useEffect(() => { if (open) { setCat(null); setAmount(''); setHow('cash'); setNote(''); } }, [open]);
+  const sum = parseInt(String(amount).replace(/\D/g, ''), 10) || 0;
+  const go = async () => {
+    if (busy) return;
+    if (!cat) return Alert.alert(tr('На что нужны деньги'), tr('Выберите, на что нужны деньги'));
+    if (!sum) return Alert.alert(tr('Сумма'), tr('Укажите сумму'));
+    setBusy(true);
+    try {
+      await rpc('req_create_obj', { p_place: p.id, p_cat: cat, p_amount: sum, p_how: ASKS_HOW[cat] ? how : 'cash', p_note: note.trim() || null, p_device: deviceId(), p_voice: null });
+      onClose(); flash(tr('Запрос отправлен кассиру')); onDone();
+    } catch (e) { Alert.alert(tr('Не получилось'), errText(e)); } finally { setBusy(false); }
+  };
+  return (
+    <Modal visible={!!open} transparent animationType="fade" onRequestClose={onClose}>
+      <Pressable style={{ flex: 1, backgroundColor: 'rgba(8,30,26,0.45)', justifyContent: 'flex-end' }} onPress={onClose}>
+        <Pressable onPress={() => {}} style={{ backgroundColor: '#f4f8f6', borderTopLeftRadius: 28, borderTopRightRadius: 28, padding: 16, gap: 10, maxHeight: '92%' }}>
+          <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ gap: 10 }}>
+            <Text style={{ color: C.ink, fontWeight: '800', fontSize: 19 }}>{tr('На что нужны деньги')}</Text>
+            <Muted>{p.name}</Muted>
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+              {CATS.map(([k, l, ic]) => {
+                const on = cat === k;
+                return (
+                  <Tap key={k} onPress={() => setCat(k)} accessibilityRole="button" accessibilityState={{ selected: on }} style={{ width: narrow ? '100%' : '48%', flexGrow: 1, minHeight: narrow ? 50 : 56, borderRadius: 20, paddingHorizontal: 12, flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: on ? C.pine : '#fff' }}>
+                    <Icon name={ic} size={22} color={on ? '#fff' : C.pine} />
+                    <Text numberOfLines={2} style={{ flex: 1, color: on ? '#fff' : C.ink, fontWeight: '700', fontSize: 14.5 }}>{tr(l)}</Text>
+                  </Tap>
+                );
+              })}
+            </View>
+            <View style={{ minHeight: 56, borderRadius: 20, backgroundColor: '#fff', paddingHorizontal: 16, flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+              <TextInput value={amount} onChangeText={setAmount} keyboardType="numeric" placeholder={tr('Сумма, ֏')} placeholderTextColor={C.muted} accessibilityLabel={tr('Сумма, ֏')} style={{ flex: 1, color: C.ink, fontSize: 20, fontWeight: '800', paddingVertical: 10 }} />
+              <Text style={{ color: C.muted, fontWeight: '800', fontSize: 18 }}>֏</Text>
+            </View>
+            {cat && ASKS_HOW[cat] ? (
+              <View style={{ flexDirection: 'row', gap: 8 }}>
+                {[['cash', 'Из рук в руки'], ['transfer', 'Переводом на карту']].map(([k, l]) => (
+                  <Tap key={k} onPress={() => setHow(k)} accessibilityRole="button" accessibilityState={{ selected: how === k }} style={{ flex: 1, minHeight: 48, borderRadius: 20, alignItems: 'center', justifyContent: 'center', backgroundColor: how === k ? C.pine : '#fff', paddingHorizontal: 8 }}>
+                    <Text numberOfLines={1} adjustsFontSizeToFit style={{ color: how === k ? '#fff' : C.ink, fontWeight: '700', fontSize: 15 }}>{tr(l)}</Text>
+                  </Tap>
+                ))}
+              </View>
+            ) : null}
+            <View style={{ minHeight: 46, borderRadius: 18, backgroundColor: '#fff', paddingHorizontal: 14, justifyContent: 'center' }}>
+              <TextInput value={note} onChangeText={setNote} placeholder={tr('Комментарий')} placeholderTextColor={C.muted} maxLength={500} style={{ color: C.ink, fontSize: 15, paddingVertical: 8 }} />
+            </View>
+            <Btn big title={tr('Отправить запрос')} onPress={go} busy={busy} disabled={!cat || !sum} />
+            <Muted style={{ textAlign: 'center' }}>{tr('Запрос идёт кассиру, затем директору. Вы увидите каждый этап и получите уведомление.')}</Muted>
+          </ScrollView>
+        </Pressable>
+      </Pressable>
+    </Modal>
+  );
+}
+
+/* ---------- деньги по объекту ---------- */
+export function ObjMoney({ p, isMine, tick }) {
+  const [open, setOpen] = useState(false);
+  const [rows, setRows] = useState(null);
+  const load = useCallback(async () => {
+    const r = await supabase.rpc('place_reqs', { p_place: p.id });
+    setRows(Array.isArray(r.data) ? r.data : []);
+  }, [p.id]);
+  useEffect(() => { load(); const t = setInterval(load, 15000); return () => clearInterval(t); }, [load, tick]);
+  const live = (rows || []).filter((r) => ['new', 'forwarded', 'waiting', 'approved'].includes(r.status));
+  const total = live.reduce((a, r) => a + (r.amount_approved || r.amount_asked || 0), 0);
+  return (
+    <>
+      <View style={{ gap: 2 }}>
+        <Text style={{ color: C.ink, fontWeight: '800', fontSize: 18 }}>{tr('Деньги по объекту')}</Text>
+        {live.length ? <Muted>{tr('в ожидании')}{': '}{money(total)}</Muted> : null}
+      </View>
+      {isMine ? <Btn kind="dark" icon="wallet" title={tr('Попросить деньги')} onPress={() => setOpen(true)} /> : null}
+      {rows && rows.length ? (
+        <Card style={{ paddingVertical: 4 }}>
+          {rows.slice(0, 6).map((r, i) => {
+            const s = ST[r.status] || [r.status, 'note'];
+            const a = r.amount_approved || r.amount_asked;
+            return (
+              <View key={r.id} style={{ paddingVertical: 10, gap: 4, borderTopWidth: i ? 1 : 0, borderTopColor: 'rgba(18,58,51,0.1)' }}>
+                <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 8 }}>
+                  <Text style={{ color: C.ink, fontWeight: '800', fontSize: 16 }}>{money(a)}</Text>
+                  <Text style={{ color: C.muted, fontSize: 12.5 }}>{dt(r.at)}</Text>
+                </View>
+                <Text style={{ color: C.muted, fontSize: 13.5 }}>{catName(r.cat) || r.purpose}{ASKS_HOW[r.cat] ? ' · ' + (r.pay_how === 'transfer' ? tr('Переводом на карту') : tr('Из рук в руки')) : ''}{r.mine ? '' : ' · ' + r.by}</Text>
+                <Chip kind={s[1]}>{tr(s[0])}</Chip>
+              </View>
+            );
+          })}
+        </Card>
+      ) : rows ? <Muted>{tr('По этому объекту запросов денег пока нет.')}</Muted> : null}
+      <ReqSheet open={open} onClose={() => setOpen(false)} p={p} onDone={load} />
+    </>
+  );
+}
+
+/* ---------- проверка качества и объёма ---------- */
+export function QcCard({ ctx, p, msgs, reload }) {
+  const { uid, st } = ctx;
+  const [cam, setCam] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [pend, setPend] = useState(0);
+  const loadPend = useCallback(async () => { setPend((await pqAll()).filter((x) => x.place === p.id && x.tag === 'qc').length); }, [p.id]);
+  useEffect(() => { loadPend(); return onPq(loadPend); }, [loadPend]);
+  const have = (msgs || []).filter((m) => m.tag === 'qc' && m.path && m.stage === p.stage).length;
+  const ok = p.qc_at && p.qc_stage === p.stage;
+  const flush = async () => { try { const r = await pqFlush(uid); if (r.sent) await reload(); } catch (e) {} ctx.syncBox && ctx.syncBox(); };
+  const add = async (item) => {
+    try { await pqAdd({ place: p.id, tag: 'qc', ...item }); } catch (e) { return Alert.alert(tr('Не получилось'), tr('Не удалось сохранить. Попробуйте ещё раз.')); }
+    flush();
+  };
+  const openCam = () => { if (!st.open) return Alert.alert(tr('Рабочий день'), tr('Сначала отметьте начало рабочего дня.')); setCam(true); };
+  const onShot = async (uri) => {
+    try {
+      const fix = await getFix();
+      let takenAt = Date.now();
+      if (fix.t && fix.t > 1704067200000) takenAt = Math.round(fix.t);
+      if (fix.mocked) { setCam(false); return Alert.alert(tr('Подмена местоположения'), tr('Отключите подмену местоположения и сфотографируйте снова.')); }
+      const img = await preparePhoto(uri);
+      setCam(false);
+      await add({ kind: 'photo', uri: img.uri, mime: 'image/jpeg', fix, takenAt });
+    } catch (e) { setCam(false); Alert.alert(tr('Не получилось'), errText(e)); }
+  };
+  const pickFile = async () => {
+    try {
+      const r = await DocumentPicker.getDocumentAsync({ type: ['*/*'], multiple: true, copyToCacheDirectory: true });
+      if (r.canceled || !r.assets) return;
+      for (const a of r.assets.slice(0, 5)) {
+        if (a.size && a.size > 25 * 1024 * 1024) { Alert.alert(tr('Файл слишком большой'), tr('Можно до 25 МБ')); continue; }
+        await add({ kind: 'file', uri: a.uri, fname: a.name, mime: a.mimeType, size: a.size });
+      }
+    } catch (e) { Alert.alert(tr('Не получилось'), errText(e)); }
+  };
+  const confirm = async () => {
+    if (busy) return;
+    setBusy(true);
+    try { await rpc('place_qc_ok', { p_place: p.id, p_device: deviceId() }); flash(tr('Качество и объём подтверждены')); await reload(); ctx.load(); }
+    catch (e) { Alert.alert(tr('Не получилось'), errText(e)); } finally { setBusy(false); }
+  };
+  if (ok) {
+    return (
+      <View style={{ borderRadius: 24, backgroundColor: C.okSoft, padding: 14, flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+        <Icon name="shield-checkmark" size={26} color={GREEN} />
+        <View style={{ flex: 1 }}>
+          <Text style={{ color: C.ink, fontWeight: '800', fontSize: 16 }}>{tr('Качество и объём подтверждены')}</Text>
+          <Text style={{ color: C.muted, fontSize: 13 }}>{p.qc_by}{p.qc_at ? ' · ' + dt(p.qc_at) : ''}</Text>
+        </View>
+      </View>
+    );
+  }
+  return (
+    <View style={{ borderRadius: 24, backgroundColor: '#fff', borderWidth: 1, borderColor: C.glassLine, padding: 14, gap: 10 }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+        <View style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: C.infoSoft, alignItems: 'center', justifyContent: 'center' }}><Icon name="shield-checkmark-outline" size={22} color={C.info} /></View>
+        <View style={{ flex: 1 }}>
+          <Text style={{ color: C.ink, fontWeight: '800', fontSize: 16 }}>{tr('Проверка качества и объёма')}</Text>
+          <Text style={{ color: C.muted, fontSize: 13 }}>{have ? tr('Приложено') + ': ' + have : pend ? tr('Ждёт связи') + ': ' + pend : tr('Приложите фото или акт, затем подтвердите')}</Text>
+        </View>
+      </View>
+      <View style={{ flexDirection: 'row', gap: 8 }}>
+        <Btn kind="ghost" icon="camera" title={tr('Фото')} onPress={openCam} style={{ flex: 1 }} />
+        <Btn kind="ghost" icon="attach" title={tr('Файл')} onPress={pickFile} style={{ flex: 1 }} />
+      </View>
+      <Btn kind="dark" title={tr('Подтвердить качество и объём')} onPress={confirm} busy={busy} disabled={!have} />
+      <CameraSheet visible={cam} title={tr('Фото для проверки')} onClose={() => setCam(false)} onShot={onShot} />
+    </View>
+  );
+}

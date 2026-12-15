@@ -61,5 +61,20 @@
     const who = R.place_people().find((p) => p.id === a.p_to); if (!who) return { error: 'NEED_STAFF' };
     x.stage = nxt.idx; x.stage_at = new Date().toISOString(); x.holder_id = who.id; x.holder_name = who.name; return { ok: true, stage: nxt.idx };
   };
+  window.__FX.obj_reqs = window.__FX.obj_reqs || [{ id: 'rq1', place_id: 'p1', amount_asked: 40000, amount_approved: null, cat: 'materials', pay_how: 'cash', status: 'forwarded', by: 'Արսեն Ղազարյան', mine: true, at: new Date(Date.now() - 36e5).toISOString(), purpose: 'Նյութեր · Աբովյան' }];
+  R.req_create_obj = (a) => {
+    const x = PL(a.p_place); if (!x) return { error: 'NOT_FOUND' };
+    if (!a.p_amount || a.p_amount <= 0) return { error: 'BAD_AMOUNT' };
+    if (!['materials', 'machinery', 'crew', 'tool', 'fuel', 'other'].includes(a.p_cat)) return { error: 'BAD_KIND' };
+    const r = { id: 'rq' + (window.__FX.obj_reqs.length + 1), place_id: x.id, amount_asked: a.p_amount, amount_approved: null, cat: a.p_cat, pay_how: a.p_how === 'transfer' ? 'transfer' : 'cash', status: 'new', by: 'Արսեն Ղազարյան', mine: true, at: new Date().toISOString(), purpose: a.p_cat };
+    window.__FX.obj_reqs.unshift(r); return r;
+  };
+  R.place_reqs = (a) => window.__FX.obj_reqs.filter((r) => r.place_id === a.p_place);
+  R.place_qc_ok = (a) => {
+    const x = PL(a.p_place); if (!x) return { error: 'NOT_FOUND' };
+    if (x.holder_id !== window.__UID) return { error: 'NOT_HOLDER' };
+    if (!window.__FX.place_msgs.some((m) => m.place_id === x.id && m.tag === 'qc' && m.path && m.stage === x.stage)) return { error: 'NEED_PHOTO' };
+    x.qc_at = new Date().toISOString(); x.qc_by = 'Արսեն Ղազարյան'; x.qc_stage = x.stage; return { ok: true };
+  };
   R.place_unread = () => [{ place_id: 'p1', n: 1 }];
 })();
