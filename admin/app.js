@@ -503,7 +503,7 @@ const ring=(part,col)=>{const r=16,c=2*Math.PI*r,p=Math.max(0,Math.min(1,part||0
 function shiftTop(list){const now=Date.now(),t0=dayStart(now);const staff=approved().filter(m=>(!S.empF||m.id===S.empF)&&kindOk(m.id));
  const onNow=staff.filter(m=>S.shifts.some(x=>x.masterId===m.id&&x.startAt>=t0&&!x.endAt)).length;
  const fl=list.map(x=>shiftFlags(x));const late=fl.filter(f=>f.some(q=>/Опоздание/.test(q.t))).length,dev=fl.filter(f=>f.length).length;
- const hrs=x=>((x.endAt||(x.startAt>=t0?now:x.startAt))-x.startAt)/36e5;const tot=list.reduce((a,x)=>a+hrs(x),0);
+ const hrs=x=>Math.max(0,((x.endAt||(x.startAt>=t0?now:x.startAt))-x.startAt)/36e5-lvShift(x).min/60);const tot=list.reduce((a,x)=>a+hrs(x),0);
  const days=[];for(let i=6;i>=0;i--){const a=t0-i*864e5,b=a+864e5;const L=S.shifts.filter(x=>x.startAt>=a&&x.startAt<b&&(!S.empF||x.masterId===S.empF)&&kindOk(x.masterId));days.push({a,h:L.reduce((q,x)=>q+hrs(x),0),n:L.length,today:i===0})}
  const mx=Math.max(1,...days.map(d=>d.h));
  const tile=(rg,v,l,act,val,on)=>'<button class="rtile ibtn'+(on?' on':'')+'" style="--ic:var(--pine)" data-act="'+act+'" data-v="'+(val||'')+'">'+rg+'<div style="min-width:0"><b>'+v+'</b><span>'+l+'</span></div></button>';
@@ -1037,11 +1037,19 @@ function vLeads(){let s=atop('Заявки');
  return s}
 /* ---------- отпросились на несколько часов ---------- */
 const LV_ST={pending:['ждёт вашего ответа','c-warn'],approved:['разрешено','c-ok'],refused:['отказано','c-bad'],cancelled:['отменено сотрудником','c-muted']};
+function lvTrip(x){if(!x.out_at)return x.status==='approved'?'<div class="tiny muted">Ещё не уходил(а) — отметка «Ухожу» не нажата</div>':'';const t=v=>fT(ms(v));
+  let r='<div class="small" data-noi18n>Ушёл(ла): '+t(x.out_at)+(x.out_odo!=null?' · одометр '+x.out_odo:'')+(x.back_at?' · вернулся(лась): '+t(x.back_at)+(x.back_odo!=null?' · одометр '+x.back_odo:''):'')+'</div>';
+  if(x.back_at){const km=x.back_odo!=null&&x.out_odo!=null?x.back_odo-x.out_odo:null;r+='<div class="small"><b data-noi18n>'+n1((ms(x.back_at)-ms(x.out_at))/36e5)+' ч</b> вычитается из рабочего времени'+(km!=null?', <b data-noi18n>'+km+' км</b> — из рабочих километров':'')+(x.late_min>5?' · <span class="chip c-bad">позже разрешённого на '+x.late_min+' мин</span>':'')+'</div>'}
+  else r+='<div class="small"><span class="chip c-warn">ещё не вернулся(лась)</span></div>';
+  return r+'<div class="row" style="gap:8px;flex-wrap:wrap">'+thumb(x.out_photo,'apimg')+(x.back_photo?thumb(x.back_photo,'apimg'):'')+'</div>'}
+/* отлучки: сколько часов и км вычесть из рабочих (уход и возвращение с фото одометра) */
+function lvCut(mid,a,b){let min=0,km=0;(S.leaves||[]).forEach(x=>{if(x.staff_id!==mid||x.status!=='approved'||!x.out_at)return;const o=ms(x.out_at);if(o<a||o>=b)return;const e=x.back_at?ms(x.back_at):Math.min(Date.now(),b);if(e>o)min+=(e-o)/6e4;if(x.back_odo!=null&&x.out_odo!=null&&x.back_odo>=x.out_odo)km+=x.back_odo-x.out_odo});return{min,km}}
+function lvShift(x){const e=x.endAt||Math.min(Date.now(),x.startAt+16*36e5);return lvCut(x.masterId,x.startAt,e)}
 function vLeaves(){let s=atop('Отпросились');
  if(S.leaves==null)return s+'<div class="flag warn">'+I.alert+'<span>Выполните в Supabase файл migration_leaves.sql.</span></div>';
  const hm=t=>String(t||'').slice(0,5),dd=d=>String(d).split('-').reverse().join('.');
  const row=x=>{const st=LV_ST[x.status]||LV_ST.pending;return '<div class="prow"><div class="grow" style="min-width:0"><b data-noi18n>'+h(x.staff_name||(tech(x.staff_id)||{}).name||'—')+'</b> · <b data-noi18n>'+dd(x.day)+', '+hm(x.t_from)+'–'+hm(x.t_to)+'</b>'+(x.reason?'<div class="small" data-noi18n>'+h(x.reason)+'</div>':'')+
-   '<div class="tiny muted">отправлено '+fT(ms(x.created_at))+(x.decided_by?' · ответил(а): '+hu(x.decided_by)+(x.decide_note?' — <span data-noi18n>'+h(x.decide_note)+'</span>':''):'')+'</div></div>'+
+   lvTrip(x)+'<div class="tiny muted">отправлено '+fT(ms(x.created_at))+(x.decided_by?' · ответил(а): '+hu(x.decided_by)+(x.decide_note?' — <span data-noi18n>'+h(x.decide_note)+'</span>':''):'')+'</div></div>'+
    '<div class="pside"><span class="chip '+st[1]+'">'+st[0]+'</span>'+(x.status==='pending'?'<div class="row" style="gap:6px"><button class="btn primary sm" data-act="lvok" data-id="'+h(x.id)+'">Разрешить</button><button class="btn ghost sm" data-act="lvno" data-id="'+h(x.id)+'">Отказать</button></div>':'')+'</div></div>'};
  const P=S.leaves.filter(x=>x.status==='pending'),O=S.leaves.filter(x=>x.status!=='pending');
  s+='<section class="card"><h2>Ждут ответа <span class="muted small" data-noi18n>'+P.length+'</span></h2>'+(P.length?P.map(row).join(''):'<p class="muted">Новых просьб нет.</p>')+'</section>';
@@ -1342,8 +1350,8 @@ function rpRows(){const[a,b]=rpRange();const today=ymdL(Date.now());
  return approved().filter(m=>!S.empF||m.id===S.empF).map(m=>{
   const sh=S.shifts.filter(x=>x.masterId===m.id&&x.startAt>=a&&x.startAt<b);
   const days=new Set(sh.map(x=>ymdL(x.startAt))).size;
-  const hrs=sh.reduce((s,x)=>s+((x.endAt||Math.min(Date.now(),x.startAt+16*36e5))-x.startAt)/36e5,0);
-  const km=sh.reduce((s,x)=>s+(x.end_odo!=null&&x.start_odo!=null&&x.end_odo>=x.start_odo?x.end_odo-x.start_odo:0),0);
+  const hrs=sh.reduce((s,x)=>s+Math.max(0,((x.endAt||Math.min(Date.now(),x.startAt+16*36e5))-x.startAt)/36e5-lvShift(x).min/60),0);
+  const km=sh.reduce((s,x)=>s+Math.max(0,(x.end_odo!=null&&x.start_odo!=null&&x.end_odo>=x.start_odo?x.end_odo-x.start_odo:0)-lvShift(x).km),0);
   const gk=sh.reduce((s,x)=>s+(gpsKm(m.id,x.startAt,x.endAt||Math.min(Date.now(),x.startAt+16*36e5))||0),0);
   const bad=sh.reduce((s,x)=>s+shiftFlags(x).filter(f=>f.lv==='bad').length,0);
   const mine=S.tasks.filter(t=>(t.staff_id===m.id||t.staff2_id===m.id)&&t.status!=='cancelled');
