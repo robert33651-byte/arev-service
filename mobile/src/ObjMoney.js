@@ -88,11 +88,70 @@ export function ReqSheet({ open, onClose, p, onDone }) {
   );
 }
 
+/* ---------- дополнительная работа за деньги: «+ столько-то» к деньгам объекта ---------- */
+const XERR = { NOT_FOUND: 'Объект не найден', BAD_AMOUNT: 'Проверьте сумму', NEED_NOTE: 'Напишите, какая работа', DUPLICATE: 'Такую запись вы только что уже отправили' };
+const xText = (e) => { const m = (e && (e.error || e.message)) || ''; for (const k of Object.keys(XERR)) if (m.includes(k)) return tr(XERR[k]); return errText(e); };
+export function ExtraSheet({ open, onClose, p, onDone }) {
+  const [what, setWhat] = useState('');
+  const [amount, setAmount] = useState('');
+  const [how, setHow] = useState('cash');
+  const [busy, setBusy] = useState(false);
+  useEffect(() => { if (open) { setWhat(''); setAmount(''); setHow('cash'); } }, [open]);
+  const sum = parseInt(String(amount).replace(/\D/g, ''), 10) || 0;
+  const go = () => {
+    if (busy) return;
+    if (!what.trim()) return Alert.alert(tr('Дополнительная работа'), tr('Напишите, какая работа'));
+    if (!sum) return Alert.alert(tr('Сумма'), tr('Укажите сумму'));
+    Alert.alert(tr('Добавить к объекту') + ' +' + money(sum) + '?', p.name + ' · ' + what.trim(), [
+      { text: tr('Отмена'), style: 'cancel' },
+      { text: tr('Добавить'), onPress: async () => {
+        setBusy(true);
+        try { await rpc('exp_worker_add_obj', { p_place: p.id, p_amount: sum, p_what: what.trim(), p_kind: how }); onClose(); flash(tr('Добавлено') + ': +' + money(sum)); onDone(); }
+        catch (e) { Alert.alert(tr('Не получилось'), xText(e)); } finally { setBusy(false); }
+      } },
+    ]);
+  };
+  return (
+    <Modal visible={!!open} transparent animationType="fade" onRequestClose={onClose}>
+      <Pressable style={{ flex: 1, backgroundColor: 'rgba(8,30,26,0.45)', justifyContent: 'flex-end' }} onPress={onClose}>
+        <Pressable onPress={() => {}} style={{ backgroundColor: '#f4f8f6', borderTopLeftRadius: 28, borderTopRightRadius: 28, padding: 16, gap: 10, maxHeight: '92%' }}>
+          <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ gap: 10 }}>
+            <Text style={{ color: C.ink, fontWeight: '800', fontSize: 19 }}>{tr('Дополнительная работа')}</Text>
+            <Muted>{p.name}</Muted>
+            <Muted>{tr('Какая работа')}</Muted>
+            <View style={{ minHeight: 52, borderRadius: 18, backgroundColor: '#fff', paddingHorizontal: 14, justifyContent: 'center' }}>
+              <TextInput value={what} onChangeText={setWhat} placeholder={tr('Какая работа, например: прокладка кабеля')} placeholderTextColor={C.muted} maxLength={120} accessibilityLabel={tr('Какая работа')} style={{ color: C.ink, fontSize: 16, paddingVertical: 10 }} />
+            </View>
+            <View style={{ minHeight: 56, borderRadius: 20, backgroundColor: '#fff', paddingHorizontal: 16, flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+              <Text style={{ color: GREEN, fontWeight: '800', fontSize: 22 }}>+</Text>
+              <TextInput value={amount} onChangeText={setAmount} keyboardType="numeric" placeholder={tr('Сумма, ֏')} placeholderTextColor={C.muted} accessibilityLabel={tr('Сумма, ֏')} style={{ flex: 1, color: C.ink, fontSize: 20, fontWeight: '800', paddingVertical: 10 }} />
+              <Text style={{ color: C.muted, fontWeight: '800', fontSize: 18 }}>֏</Text>
+            </View>
+            <Muted>{tr('Как клиент заплатит')}</Muted>
+            <View style={{ flexDirection: 'row', gap: 8 }}>
+              {[['cash', 'Из рук в руки'], ['bank', 'Переводом на карту']].map(([k, l]) => (
+                <Tap key={k} onPress={() => setHow(k)} accessibilityRole="button" accessibilityState={{ selected: how === k }} style={{ flex: 1, minHeight: 48, borderRadius: 20, alignItems: 'center', justifyContent: 'center', backgroundColor: how === k ? C.pine : '#fff', paddingHorizontal: 8 }}>
+                  <Text numberOfLines={1} adjustsFontSizeToFit style={{ color: how === k ? '#fff' : C.ink, fontWeight: '700', fontSize: 15 }}>{tr(l)}</Text>
+                </Tap>
+              ))}
+            </View>
+            <Btn big title={tr('Добавить к объекту')} onPress={go} busy={busy} disabled={!what.trim() || !sum} />
+            <Muted style={{ textAlign: 'center' }}>{tr('Сумму сразу увидят директор и кассир. Когда клиент заплатит, оплату отметит кассир.')}</Muted>
+          </ScrollView>
+        </Pressable>
+      </Pressable>
+    </Modal>
+  );
+}
+
 /* ---------- деньги по объекту ---------- */
 export function ObjMoney({ p, isMine, tick }) {
   const [open, setOpen] = useState(false);
   const [rows, setRows] = useState(null);
+  const [xo, setXo] = useState(false);
+  const [extras, setExtras] = useState([]);
   const load = useCallback(async () => {
+    supabase.rpc('place_extras', { p_place: p.id }).then((x) => setExtras(Array.isArray(x.data) ? x.data : []), () => {});
     const r = await supabase.rpc('place_reqs', { p_place: p.id });
     setRows(Array.isArray(r.data) ? r.data : []);
   }, [p.id]);
@@ -106,6 +165,21 @@ export function ObjMoney({ p, isMine, tick }) {
         {live.length ? <Muted>{tr('в ожидании')}{': '}{money(total)}</Muted> : null}
       </View>
       {isMine ? <Btn kind="dark" icon="wallet" title={tr('Попросить деньги')} onPress={() => setOpen(true)} /> : null}
+      <Btn kind="ghost" icon="add-circle" title={tr('Дополнительная работа за деньги')} onPress={() => setXo(true)} />
+      {extras.length ? (
+        <Card style={{ paddingVertical: 4 }}>
+          {extras.slice(0, 6).map((r, i) => (
+            <View key={r.id} style={{ paddingVertical: 10, gap: 3, borderTopWidth: i ? 1 : 0, borderTopColor: 'rgba(18,58,51,0.1)' }}>
+              <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 8 }}>
+                <Text style={{ color: GREEN, fontWeight: '800', fontSize: 16 }}>+{money(r.total)}</Text>
+                <Text style={{ color: C.muted, fontSize: 12.5 }}>{dt(r.at)}</Text>
+              </View>
+              <Text style={{ color: C.ink, fontSize: 14 }}>{String(r.what || '').split('՝ ').slice(1).join('՝ ') || r.what}</Text>
+              <Text style={{ color: C.muted, fontSize: 12.5 }}>{r.by_name}{' · '}{r.status === 'received' ? tr('Оплачено полностью') : r.left < r.total ? tr('Получено') + ' ' + money(r.total - r.left) : tr('Ожидается оплата')}</Text>
+            </View>
+          ))}
+        </Card>
+      ) : null}
       {rows && rows.length ? (
         <Card style={{ paddingVertical: 4 }}>
           {rows.slice(0, 6).map((r, i) => {
@@ -125,6 +199,7 @@ export function ObjMoney({ p, isMine, tick }) {
         </Card>
       ) : rows ? <Muted>{tr('По этому объекту запросов денег пока нет.')}</Muted> : null}
       <ReqSheet open={open} onClose={() => setOpen(false)} p={p} onDone={load} />
+      <ExtraSheet open={xo} onClose={() => setXo(false)} p={p} onDone={load} />
     </>
   );
 }
