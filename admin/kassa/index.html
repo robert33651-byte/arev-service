@@ -805,13 +805,40 @@ function ldChip(x){
   if(x.stage==='new'&&x.need_meas)return '<span class="chip c-warn">ждёт замера: <span data-noi18n>'+h(x.holder_name||x.staff_name||'')+'</span></span>';
   if(x.stage==='new'&&x.holder_id)return '<span class="chip c-info">у работника: <span data-noi18n>'+h(x.holder_name||'')+'</span></span>';
   var st=LD_ST[x.stage]||LD_ST.new;return '<span class="chip '+st[1]+'">'+st[0]+'</span>'}
+// просмотр файлов прямо на странице, как в мессенджере: фото и видео в окне поверх, листание стрелками и свайпом
+var LBX={els:null,list:[],i:0,urls:{}};
+function lbOpen(list,i){LBX.list=list;LBX.i=Math.max(0,i||0);
+ if(!LBX.els){var o=document.createElement('div');o.id='lbx';o.setAttribute('role','dialog');o.setAttribute('aria-modal','true');o.setAttribute('data-noi18n','');
+  o.style.cssText='position:fixed;inset:0;z-index:10000;background:rgba(6,18,15,.93);display:flex;flex-direction:column;touch-action:pan-y';
+  var bt='border:0;background:rgba(255,255,255,.14);color:#fff;font:inherit;font-size:22px;line-height:1;cursor:pointer;border-radius:999px;width:46px;height:46px;flex:none';
+  o.innerHTML='<div style="display:flex;align-items:center;gap:10px;padding:10px 12px;color:#fff"><span id="lbx-n" style="font-weight:700;flex:none"></span><span id="lbx-t" style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;opacity:.8;font-size:14px"></span><button type="button" id="lbx-x" aria-label="Փակել" style="'+bt+'">✕</button></div>'+
+   '<div style="flex:1;min-height:0;display:flex;align-items:center;gap:6px;padding:0 6px 12px"><button type="button" id="lbx-p" aria-label="Նախորդը" style="'+bt+'">‹</button><div id="lbx-b" style="flex:1;min-width:0;height:100%;display:flex;align-items:center;justify-content:center"></div><button type="button" id="lbx-q" aria-label="Հաջորդը" style="'+bt+'">›</button></div>';
+  document.body.appendChild(o);LBX.els=o;
+  o.querySelector('#lbx-x').onclick=lbClose;o.querySelector('#lbx-p').onclick=function(){lbGo(-1)};o.querySelector('#lbx-q').onclick=function(){lbGo(1)};
+  o.addEventListener('click',function(e){if(e.target===o||e.target.id==='lbx-b')lbClose()});
+  var sx=null;o.addEventListener('touchstart',function(e){sx=e.touches[0].clientX},{passive:true});o.addEventListener('touchend',function(e){if(sx==null)return;var d=e.changedTouches[0].clientX-sx;sx=null;if(Math.abs(d)>60)lbGo(d<0?1:-1)},{passive:true});
+  document.addEventListener('keydown',function(e){if(!LBX.els||LBX.els.style.display==='none')return;if(e.key==='Escape')lbClose();else if(e.key==='ArrowLeft')lbGo(-1);else if(e.key==='ArrowRight')lbGo(1)})}
+ LBX.els.style.display='flex';document.documentElement.style.overflow='hidden';lbShow()}
+function lbClose(){if(!LBX.els)return;LBX.els.querySelector('#lbx-b').innerHTML='';LBX.els.style.display='none';document.documentElement.style.overflow=''}
+function lbGo(d){var n=LBX.list.length;if(n<2)return;LBX.i=(LBX.i+d+n)%n;lbShow()}
+function lbShow(){var f=LBX.list[LBX.i],o=LBX.els,b=o.querySelector('#lbx-b'),one=LBX.list.length<2;if(!f)return;
+ o.querySelector('#lbx-n').textContent=(LBX.i+1)+' / '+LBX.list.length;o.querySelector('#lbx-t').textContent=f.name||'';o.querySelector('#lbx-p').style.visibility=o.querySelector('#lbx-q').style.visibility=one?'hidden':'visible';
+ b.innerHTML='<span style="color:#fff;opacity:.7">Բացվում է…</span>';
+ var put=function(u){if(LBX.list[LBX.i]!==f)return;var img=/\.(jpe?g|png|webp|gif)$/i.test(f.path),vid=/\.(mp4|mov|webm|3gp|mkv|m4v)$/i.test(f.path),e;
+  if(img){e=document.createElement('img');e.alt=f.name||'';e.style.cssText='max-width:100%;max-height:100%;object-fit:contain;border-radius:10px'}
+  else if(vid){e=document.createElement('video');e.controls=true;e.autoplay=true;e.playsInline=true;e.style.cssText='max-width:100%;max-height:100%;border-radius:10px;background:#000'}
+  else{e=document.createElement('a');e.target='_blank';e.rel='noopener';e.href=u;e.textContent='Բացել ֆայլը՝ '+(f.name||'');e.style.cssText='color:#fff;font-weight:700;background:rgba(255,255,255,.16);padding:14px 20px;border-radius:999px;text-decoration:none;overflow-wrap:anywhere;text-align:center'}
+  if(img||vid)e.src=u;b.innerHTML='';b.appendChild(e)};
+ if(LBX.urls[f.path])return put(LBX.urls[f.path]);
+ sb.storage.from('photos').createSignedUrl(f.path,3600).then(function(r){if(r.error||!r.data){if(LBX.list[LBX.i]===f)b.innerHTML='<span style="color:#fff">Չհաջողվեց բացել ֆայլը</span>';return}LBX.urls[f.path]=r.data.signedUrl;put(r.data.signedUrl)})}
 function ldFiles(x){var P=(x.photos||[]).filter(function(p){return p&&p.path});if(!P.length)return '';S.lurls=S.lurls||{};S.lreq=S.lreq||{};
   var IMG=/\.(jpe?g|png|webp|gif)$/i,VID=/\.(mp4|mov|webm|3gp|mkv)$/i;
   var need=P.filter(function(p){return IMG.test(p.path)&&!S.lurls[p.path]&&!S.lreq[p.path]}).map(function(p){return p.path});
   if(need.length){need.forEach(function(k){S.lreq[k]=1});sb.storage.from('photos').createSignedUrls(need,3600).then(function(u){var n=0;(u.data||[]).forEach(function(q){if(q&&q.signedUrl&&!q.error){S.lurls[q.path]=q.signedUrl;n++}});if(n)render()},function(){})}
   return '<div class="small" style="margin-top:8px"><div class="tiny muted"><span>Файлы</span> <span data-noi18n>· '+P.length+'</span></div><div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:4px;align-items:center">'+P.map(function(p,i){var img=IMG.test(p.path),u=S.lurls[p.path];
-    if(img&&u)return '<a href="#" data-a="fopen" data-v="'+h(p.path)+'" title="'+h(p.name||'')+'" style="display:block;width:84px;height:84px;border-radius:10px;overflow:hidden;border:1px solid var(--line)"><img src="'+h(u)+'" alt="" loading="lazy" style="width:100%;height:100%;object-fit:cover;display:block"></a>';
-    return '<a href="#" class="flink" data-a="fopen" data-v="'+h(p.path)+'" style="border:1px solid var(--line);border-radius:999px;padding:4px 10px;text-decoration:none">'+(VID.test(p.path)?'🎬 ':img?'📷 ':'📎 ')+'<span data-noi18n>'+h(p.name||String(i+1))+'</span></a>'}).join('')+'</div></div>'}
+    if(img&&u)return '<a href="#" data-a="lfopen" data-id="'+h(x.id)+'" data-v="'+h(p.path)+'" title="'+h(p.name||'')+'" style="display:block;width:84px;height:84px;border-radius:10px;overflow:hidden;border:1px solid var(--line)"><img src="'+h(u)+'" alt="" loading="lazy" style="width:100%;height:100%;object-fit:cover;display:block"></a>';
+    if(VID.test(p.path))return '<a href="#" data-a="lfopen" data-id="'+h(x.id)+'" data-v="'+h(p.path)+'" title="'+h(p.name||'')+'" style="text-decoration:none;width:84px;height:84px;border-radius:14px;border:0;cursor:pointer;background:#14342d;color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;font:inherit;font-size:11px;font-weight:700;padding:4px"><span style="font-size:22px;line-height:1" data-noi18n>▶</span><span>Видео</span></a>';
+    return '<a href="#" class="flink" data-a="lfopen" data-id="'+h(x.id)+'" data-v="'+h(p.path)+'" style="border:1px solid var(--line);border-radius:999px;padding:4px 10px;text-decoration:none">'+(img?'📷 ':'📎 ')+'<span data-noi18n>'+h(p.name||String(i+1))+'</span></a>'}).join('')+'</div></div>'}
 function ldNotes(x,live){var open=S.form.lno===x.id,L=x.log||[],id=h(x.id);
   var s='<div class="row" style="margin-top:8px;gap:6px;flex-wrap:wrap"><button class="sm" data-a="leadnotes" data-id="'+id+'" aria-expanded="'+open+'">💬 <span>Заметки и файлы</span> <span data-noi18n>· '+L.length+'</span></button></div>';
   if(!open)return s;
@@ -1507,6 +1534,7 @@ var A={
     S.form.ta='';S.form.tn='';S.form.tp='';S.tpf=[];S.panel=null;toast('Приход записан');await load()})},
   tppick:function(){var i=document.getElementById('tpfile');if(i)i.click()},
   tpdel:function(d){(S.tpf||[]).splice(+d.v,1);render()},
+  lfopen:function(d){var x=(S.leads||[]).filter(function(y){return y.id===d.id})[0],L=x?(x.photos||[]).filter(function(p){return p&&p.path}):[{path:d.v,name:''}],k=0;L.forEach(function(p,j){if(p.path===d.v)k=j});lbOpen(L,k)},
   fopen:function(d){var w=window.open('','_blank');sb.storage.from('photos').createSignedUrl(d.v,3600).then(function(u){if(u&&u.data){if(w)w.location=u.data.signedUrl;else location.href=u.data.signedUrl}else{if(w)w.close();toast('Файл недоступен')}},function(){if(w)w.close();toast('Файл недоступен')})},
   backadd:function(){return run(async function(){var f=S.form,a=parseInt(String(f.ba||'').replace(/\D/g,''),10);
     if(!a)return toast('Введите сумму');if(!String(f.bp||'').trim())return toast('Впишите, на что или откуда');
