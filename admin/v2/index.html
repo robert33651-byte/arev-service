@@ -610,7 +610,7 @@ const NAV=[['today','Այսօր','home'],['money','Գումար','wallet'],['obj
 const sect=()=>({task:'team',objed:'objs',partners:'money',cash:'money',buys:'money',appeals:'team',today:'today',money:'money',exp:'money',reqs:'money',debts:'money',nofirm:'money',objs:'objs',obj:'objs',team:'team',person:'team',log:'log'}[R.view.n]||'today');
 const badge=k=>{if(!R.d)return '';const n=k==='today'?decisions().length:k==='objs'?lateObjs().length:0;return n?`<span class="bdg">${n}</span>`:''};
 function side(){return `<aside class="side glass"><button class="brand" data-go="today" aria-label="Arev Service · Այսօր"><i>${ic('sun')}</i>Arev Service</button>${NAV.map(([k,t,i])=>`<button class="nav ${sect()===k?'on':''}" data-go="${k}">${ic(i)}<span class="l">${t}</span>${badge(k)}</button>`).join('')}
- <span class="sp"></span><button class="nav sm" data-act="reload">${ic('clock')}<span class="l">Թարմացնել</span></button><a class="nav sm" href="../" style="text-decoration:none">${ic('left')}<span class="l">Հին ադմին</span></a><p class="proto">Նոր ադմին · իրական տվյալներ${window.AREV_TEST?' · ԹԵՍՏ':''}${R.at?' · '+hm(R.at):''}</p></aside>`}
+ <span class="sp"></span><button class="nav sm" data-act="reload">${ic('clock')}<span class="l">Թարմացնել</span></button><p class="proto">Նոր ադմին · իրական տվյալներ${window.AREV_TEST?' · ԹԵՍՏ':''}${R.at?' · '+hm(R.at):''}</p></aside>`}
 function tabs(){const b=([k,t,i])=>`<button class="${sect()===k?'on':''}" data-go="${k}">${ic(i)}${t}${badge(k)}</button>`;return `<nav class="tabs">${NAV.map(b).join('')}</nav>`}
 function hdr(title,sub,back){const f=(k,inner)=>`<button class="${R.firm===k?'on':''}" data-firm="${k}" aria-pressed="${R.firm===k}">${inner}</button>`;
  return `<header class="top">${back?`<button class="back glass" data-go="${back}">${ic('left')}Հետ</button>`:''}<h1><small>${sub||'Ադմին'}</small>${title}</h1><div class="fsw glass">${f('','Բոլորը')}${f('ae','<img alt="Arev Energy" src="../icons/firm-ae.png">')}${f('eb','<img alt="EnergoBuild" src="../icons/firm-eb.png">')}</div><button class="bt who" data-go="team" data-id="m" aria-label="Ով որտեղ է">${ic('map')}<span>Ով որտեղ է</span></button></header>${R.err?`<p class="note" style="color:var(--rd);padding:0 4px">${ic('alert')} Կապի սխալ՝ ${esc(R.err)}. Էկրանին նախորդ տվյալներն են։</p>`:''}`}
@@ -618,7 +618,7 @@ const kpi=(icn,c,title,val,note,attrs,sel)=>`<button class="kpi glass ${sel?'sel
 const empty=(icn,t,x)=>`<div class="dec glass">${ico(icn,'var(--gr)')}<div class="tx"><b>${t}</b><span>${x||''}</span></div></div>`;
 const plk=id=>{const m=stf(id);return m?`<button class="lk" data-go="person" data-id="${esc(id)}">${esc(m.name)}</button>`:''};
 const olk=id=>{const n=pname(id);return n?`<button class="lk" data-go="obj" data-id="${esc(id)}">${esc(n)}</button>`:''};
-const OLD=(hash,t)=>`<a class="bt o" href="../#${hash}" style="text-decoration:none">${t||'Բացել հին ադմինում'}</a>`;
+
 
 // ---------- ԱՅՍՕՐ ----------
 const KIND={fuel:'Վառելիք',personal:'Անձնական',object:'Օբյեկտ',purchase:'Գնում'};
@@ -1157,7 +1157,7 @@ async function doLogin(){if(R.lgBusy)return;const em=(document.getElementById('l
  R.lgBusy=true;R.lgErr='';render();let r;try{r=await sb.auth.signInWithPassword({email:R.lgEm,password:pw})}catch(e){r={error:e}}R.lgBusy=false;
  if(r.error){R.lgErr=/invalid login/i.test(r.error.message||'')?'Էլ. փոստը կամ գաղտնաբառը սխալ է։':/fetch|network/i.test(r.error.message||'')?'Ինտերնետ չկա կամ սերվերը չի պատասխանում։ Փորձեք նորից։':(r.error.message||'Չհաջողվեց մուտք գործել։');render();return}
  if(r.data&&r.data.session)start(r.data.session)}
-function gate(t,x,link){return `<div class="app"><main style="max-width:560px;margin:12vh auto"><section class="card glass" style="text-align:center;padding:28px"><div class="brand" style="justify-content:center;margin-bottom:10px"><i>${ic('sun')}</i>Arev Service</div><h1 style="font-size:20px;margin:0 0 8px">${t}</h1><p class="note">${x}</p>${link?`<a class="bt" href="../" style="text-decoration:none;display:inline-flex;margin-top:12px">Բացել հին ադմինը</a>`:''}</section></main></div>`}
+function gate(t,x,link){return `<div class="app"><main style="max-width:560px;margin:12vh auto"><section class="card glass" style="text-align:center;padding:28px"><div class="brand" style="justify-content:center;margin-bottom:10px"><i>${ic('sun')}</i>Arev Service</div><h1 style="font-size:20px;margin:0 0 8px">${t}</h1><p class="note">${x}</p>${link?`<button class="bt" data-act="reload" style="margin-top:12px">Փորձել նորից</button>`:''}</section></main></div>`}
 let SCR=0,WHY=0;
 // ---------- ՄԱՏՅԱՆ ----------
 // բեռնվում է առանձին՝ բաժինը բացելիս (ադմինի գործողություններ, փուլերի փոփոխություններ, առաջադրանքներ)
