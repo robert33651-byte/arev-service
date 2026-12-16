@@ -497,7 +497,8 @@ async function load(){
   sb.from('unplanned_costs').select('*').eq('state','open').order('created_at',{ascending:false}).limit(300),
   sb.from('cash_backfill_req').select('*').eq('status','wait').order('created_at',{ascending:false}).limit(100),
   sb.from('vehicles').select('*').limit(300),
-  sb.from('place_files').select('id,place_id,path,name,by_name,created_at').is('deleted_at',null).order('created_at',{ascending:true}).limit(3000)
+  sb.from('place_files').select('id,place_id,path,name,by_name,created_at').is('deleted_at',null).order('created_at',{ascending:true}).limit(3000),
+  sb.from('exp_edit_req').select('*').eq('status','wait').order('created_at',{ascending:true}).limit(200)
  ]);
  const bad=q.slice(0,6).find(r=>r&&r.error);if(bad){R.err=bad.error.message||'սխալ';if(R.d){render();return}}else R.err='';
  const D={};D.cfg=q[0].data||{};D.staff=q[1].data||[];
@@ -511,7 +512,7 @@ D.unpl=q[17]&&!q[17].error?(q[17].data||[]).map(x=>({...x,amount:+x.amount||0,t:
  D.fix=q[16]&&!q[16].error?(q[16].data||[]).filter(x=>x.active!==false).map(x=>{const sk=!!x.skip_month&&x.skip_month===ymd(now).slice(0,7);return{...x,full:+x.amount||0,skip:sk,amount:sk?0:+x.amount||0}}):null;
  D.sdef=null;if(q[15]&&!q[15].error&&(q[15].data||[]).length){D.sdef={ae:[],eb:[]};q[15].data.forEach(x=>{if(D.sdef[x.firm])D.sdef[x.firm].push(x)})}
  D.bank=q[14]&&!q[14].error?(q[14].data||[]).filter(x=>x.active!==false).map(x=>({...x,amount:+x.balance||0,t:ms(x.updated_at)})):null;
- D.bal=!q[10].error&&q[10].data!=null?Number(q[10].data):null;D.appeals=q[11].error?[]:(q[11].data||[]);D.bf=q[18]&&!q[18].error?(q[18].data||[]):[];D.veh=q[19]&&!q[19].error?(q[19].data||[]):[];D.pfiles=q[20]&&!q[20].error?(q[20].data||[]):[];
+ D.bal=!q[10].error&&q[10].data!=null?Number(q[10].data):null;D.appeals=q[11].error?[]:(q[11].data||[]);D.bf=q[18]&&!q[18].error?(q[18].data||[]):[];D.veh=q[19]&&!q[19].error?(q[19].data||[]):[];D.pfiles=q[20]&&!q[20].error?(q[20].data||[]):[];D.er=q[21]&&!q[21].error?(q[21].data||[]):[];
  // վճարումների պատմությունը՝ ըստ պատվերների
  // Բազայից եկող համակարգային ռուսերեն արտահայտությունները («Офис», «Машины и механизмы», «По запросу»…) ցույց ենք տալիս հայերեն
  const sv1=t=>{if(SVD.x[t])return SVD.x[t];for(const [p,h] of SVD.p)if(t.startsWith(p))return h+t.slice(p.length);const m=t.match(/^получатель исправлен с «(.+)» на сотрудника(.*)$/);if(m)return 'ստացողը ուղղվել է՝ «'+(SVD.x[m[1]]||m[1])+'»-ից աշխատակցի'+m[2];return t};
@@ -539,7 +540,7 @@ D.unpl=q[17]&&!q[17].error?(q[17].data||[]).map(x=>({...x,amount:+x.amount||0,t:
  R.d=D;R.at=now;render();
 }
 let rtCh=null,rtT=null;
-function rtSub(){if(rtCh)return;try{rtCh=sb.channel('arev-v2');['cash_ledger','cash_requests','cash_expected','cash_backfill_req','place_files','leaves','appeals','bank_accounts','places','fixed_costs','unplanned_costs'].forEach(t=>rtCh.on('postgres_changes',{event:'*',schema:'public',table:t},()=>{clearTimeout(rtT);rtT=setTimeout(function go(){if(R.busy||document.querySelector('#root input:focus'))return void(rtT=setTimeout(go,4000));load()},1500)}));rtCh.subscribe()}catch(e){rtCh=null}}
+function rtSub(){if(rtCh)return;try{rtCh=sb.channel('arev-v2');['cash_ledger','cash_requests','cash_expected','cash_backfill_req','exp_edit_req','place_files','leaves','appeals','bank_accounts','places','fixed_costs','unplanned_costs'].forEach(t=>rtCh.on('postgres_changes',{event:'*',schema:'public',table:t},()=>{clearTimeout(rtT);rtT=setTimeout(function go(){if(R.busy||document.querySelector('#root input:focus'))return void(rtT=setTimeout(go,4000));load()},1500)}));rtCh.subscribe()}catch(e){rtCh=null}}
 
 // ---------- հաշվարկներ (բոլորը՝ ֆիրմայի ֆիլտրով) ----------
 const sg1=x=>x.kind==='topup'?x.amount:-x.amount;
@@ -588,6 +589,7 @@ function decisions(){const D=R.d,a=[];
  // որոշման սպասող հայտը ֆիրմայի ֆիլտրով թաքցվում է միայն, եթե այն ՄՅՈՒՍ ֆիրմայինն է․ առանց ֆիրմայի հայտը միշտ երևում է
  reqWait().filter(r=>fok(r)||nf(r)).forEach(r=>a.push({k:'req',r}));
  (D.bf||[]).forEach(r=>a.push({k:'bf',r}));
+ (D.er||[]).forEach(r=>{const e=D.exp.find(x=>x.id===r.exp_id);if(!e||fok(e)||nf(e))a.push({k:'er',r,e})});
  D.leaves.filter(x=>x.status==='pending').forEach(r=>a.push({k:'leave',r}));
  D.appeals.forEach(r=>a.push({k:'appeal',r}));
  overdue().forEach(r=>a.push({k:'due',r}));
@@ -618,10 +620,12 @@ function decCard(x){const r=x.r;
  if(x.k==='leave')return `<article class="dec glass">${ico('leave','var(--vi)')}<div class="tx"><b>${plk(r.staff_id)||esc(r.staff_name||'')} · բացակայություն</b><span>${dmy(r.day)} · ${String(r.t_from||'').slice(0,5)}–${String(r.t_to||'').slice(0,5)}${r.reason?' · '+esc(r.reason):''}</span></div><div class="row"><button class="bt" data-act="lvok" data-id="${r.id}">Թույլատրել</button><button class="bt r" data-act="lvno" data-id="${r.id}">Մերժել</button></div></article>`;
  if(x.k==='late'){const s=stg(r);return `<article class="dec glass">${ico('clock','var(--rd)')}<div class="tx"><b>${olk(r.id)} · փուլի ժամկետն անցել է</b><span>${fchip(r.firm)} <b class="rd" style="display:inline">${s.days} օր</b> «${esc(s.d.name)}» փուլում, թույլատրելին՝ ${s.lim} օր · ${RNM[s.d.role]||''}</span></div><div class="row"><button class="bt o" data-go="obj" data-id="${r.id}">Բացել</button></div></article>`}
  if(x.k==='disp')return `<article class="dec glass">${ico('alert','var(--rd)')}<div class="tx"><b>Աշխատակիցն առարկել է վճարմանը</b><span>${esc(r.source||'')} · ${dm(r.t)} · ընդունել է՝ ${esc(r.by_name||'')}${r.ack_note?' · «'+esc(r.ack_note)+'»':''}</span></div><b class="amt">${fm(r.amount)}</b><div class="row"><button class="bt o" data-go="exp" data-id="${r.exp_id}">Բացել</button></div></article>`;
+ if(x.k==='er'){const e=x.e||{},ch=[r.total_new!==r.total_old?`պայմանագիր՝ ${fm(r.total_old)} → <b style="display:inline">${fm(r.total_new)}</b>`:'',r.left_new!==r.left_old?`մնացել է ստանալ՝ ${fm(r.left_old)} → <b style="display:inline">${fm(r.left_new)}</b>`:''].filter(Boolean).join(' · ');
+  return `<article class="dec glass">${ico('doc','var(--am)')}<div class="tx"><b>${olk(e.place_id)||esc(e.source||'Պատվեր')} · պատվերի գումարի փոփոխություն</b><span>${fchip(e.firm)} ${ch}</span><span class="row" style="padding-top:4px"><span class="chip">խնդրել է՝ ${esc(r.by_name||'դրամարկղ')} · ${dm(ms(r.created_at))} ${hm(ms(r.created_at))}</span>${r.note?`<span class="chip" style="white-space:normal">«${esc(r.note)}»</span>`:''}</span></div><div class="row"><button class="bt" data-act="erok" data-id="${r.id}">Հաստատել</button><button class="bt r" data-act="erno" data-id="${r.id}">Մերժել</button></div></article>`}
  if(x.k==='bf')return `<article class="dec glass">${ico('cal','var(--am)')}<div class="tx"><b>Դրամարկղ · հետին ամսաթվով գրառում</b><span>${dmy(r.op_date)} · ${r.kind==='topup'?'մուտք':'ելք'}${r.who?' · '+esc(r.who):''} · ${esc(r.purpose||'')}</span><span class="row" style="padding-top:4px"><span class="chip">խնդրել է՝ ${esc(r.by_name||'դրամարկղ')} · ${dm(ms(r.created_at))}</span></span></div><b class="amt" style="color:var(--${r.kind==='topup'?'gr':'rd'})">${r.kind==='topup'?'+ ':'− '}${fm(r.amount)}</b><div class="row"><button class="bt" data-act="bfok" data-id="${r.id}">Թույլատրել</button><button class="bt o" data-act="bfno" data-id="${r.id}">Մերժել</button></div></article>`;
  if(x.k==='appeal'){const ap=r.kind==='approve';return `<article class="dec glass">${ico('chat','var(--bl)')}<div class="tx"><b>${plk(r.staff_id)||esc(r.staff_name||'')} · ${ap?'հաստատման խնդրանք':'դիմում'}</b><span>${r.body?'«'+esc(String(r.body).slice(0,400))+'»':'ձայնային կամ ֆայլով'} · ${dm(ms(r.created_at))}</span><input data-in="apn_${r.id}" value="${esc(R.form['apn_'+r.id]||'')}" placeholder="Ձեր պատասխանը (ըստ ցանկության)" maxlength="1000" style="margin-top:8px;width:100%;min-height:42px" aria-label="Պատասխան"></div><div class="row">${ap?`<button class="bt" data-act="apdec" data-id="${r.id}" data-v="approved">Հաստատել</button><button class="bt o" data-act="apdec" data-id="${r.id}" data-v="changes">Ուղղել</button><button class="bt o" data-act="apdec" data-id="${r.id}" data-v="rejected">Մերժել</button>`:`<button class="bt" data-act="apdec" data-id="${r.id}" data-v="noted">Տեղեկացա</button>`}<button class="bt o" data-act="apsay" data-id="${r.id}">Միայն պատասխանել</button>${OLD('a-appeals','Ձայնը և ֆայլերը')}</div></article>`}
  return `<article class="dec glass">${ico('clock','var(--rd)')}<div class="tx"><b>${olk(r.place_id)||esc(r.source||'')} · վճարման ժամկետն անցել է</b><span>${fchip(r.firm)} ժամկետը՝ ${dmy(r.due)} · ${r.kind==='bank'?'փոխանցում':r.kind==='cash'?'առձեռն':'ըստ օբյեկտի'}</span></div><b class="amt">${fm(r.amount)}</b>${r.place_id?`<div class="row"><button class="bt o" data-go="obj" data-id="${r.place_id}">Բացել</button></div>`:''}</article>`}
-const DG={money:['Գումար','cash','var(--am)',['req','bf','disp']],people:['Թիմ','users','var(--bl)',['leave','appeal']],objs:['Օբյեկտներ','sun','var(--rd)',['due','late']]};
+const DG={money:['Գումար','cash','var(--am)',['req','er','bf','disp']],people:['Թիմ','users','var(--bl)',['leave','appeal']],objs:['Օբյեկտներ','sun','var(--rd)',['due','late']]};
 function man(m){const s=stat(m),p=R.d.pos.find(x=>x.staff_id===m.id),k=s.sh?km(s.sh):null;
  return `<button class="man glass wc" data-go="person" data-id="${m.id}"><span class="nt"></span><span class="go">${ic('ne')}</span><span class="av">${esc((m.name||'?')[0])}</span><span><span class="wn">${esc(m.name)}</span><span class="wr">${m.is_cashier?'դրամարկղ':m.kind==='office'?'գրասենյակ':esc(m.car_model||'')}</span></span><span class="bot"><span style="min-width:0"><span class="lb">Հիմա</span><span class="chip" style="white-space:normal;padding:4px 10px"><i class="dot" style="background:var(--${s.c})"></i>${s.t}</span></span><span><span class="lb">${k!=null?'Այսօր':'Վերջին կետ'}</span><span class="chip">${k!=null?k+' կմ':p?hm(p.t):'—'}</span></span></span></button>`}
 function vToday(){const m=M(),d=decisions(),tg=R.view.tg,fo=R.view.fin;
@@ -908,7 +912,8 @@ function go(view){if(view.n==='exp'&&R.view.n==='money')R.back=R.view;else if(vi
  const run=()=>{hst(0);R.view=view;hst(1);render(true);if(!SCR)window.scrollTo(0,0)};if(document.startViewTransition&&!matchMedia('(prefers-reduced-motion:reduce)').matches){try{document.startViewTransition(run);return}catch(e){}}run()}
 
 // ---------- գործողություններ (նույն RPC-ները, ինչ հին ադմինում) ----------
-const rpcErr=x=>x.error?x.error.message:(x.data&&x.data.error)||'';
+const RERR={CHANGED:'այս ընթացքում պատվերի գումարը փոխվել է կամ վճարում է ընդունվել․ մերժեք և խնդրեք նոր հարցում',EXP_CLOSED:'պատվերն արդեն փակված է'};
+const rpcErr=x=>x.error?x.error.message:(x.data&&x.data.error?(RERR[x.data.error]||x.data.error):'');
 async function act(fn,okMsg){if(R.busy)return;R.busy=true;try{const x=await fn(),e=rpcErr(x);if(e){toast('Չհաջողվեց՝ '+e);return}await load();toast(okMsg)}catch(e){toast('Չհաջողվեց՝ '+(e.message||e))}finally{R.busy=false}}
 const A={
  tg(id){R.view={...R.view,tg:R.view.tg===id?'':id};render()},
@@ -926,6 +931,8 @@ const A={
   if(!confirm(`Հաստատե՞լ ${fm(amt)} · ${r.requester_name||''}`))return;act(()=>sb.rpc('req_decide',{p_id:id,p_decision:'approve',p_amount:amt,p_note:note,p_extra:null,p_task:null}),'Հաստատված է · Թամարան կվճարի')},
  reqno(id){const r=R.d.reqs.find(x=>x.id===id);if(!r)return;const note=((document.getElementById('rn_'+id)||{}).value||'').trim()||null;if(!confirm(`Մերժե՞լ հայտը · ${r.requester_name||''} · ${fm(r.amount_asked)}`))return;act(()=>sb.rpc('req_decide',{p_id:id,p_decision:'reject',p_amount:null,p_note:note,p_extra:null,p_task:null}),'Մերժված է')},
  bfok(id){const r=(R.d.bf||[]).find(x=>x.id===id);if(!r)return;act(()=>sb.rpc('backfill_decide',{p_id:id,p_ok:true,p_amount:r.amount,p_note:null}),'Թույլատրված է · գրառումն ավելացվեց դրամարկղում')},
+ erok(id){act(()=>sb.rpc('exp_edit_decide',{p_id:id,p_ok:true,p_note:null}),'Հաստատված է · գումարը փոխվեց')},
+ erno(id){const n=prompt('Մերժման պատճառը (ըստ ցանկության)','');if(n===null)return;act(()=>sb.rpc('exp_edit_decide',{p_id:id,p_ok:false,p_note:n||null}),'Մերժված է · գումարը չի փոխվել')},
  bfno(id){act(()=>sb.rpc('backfill_decide',{p_id:id,p_ok:false,p_amount:null,p_note:null}),'Մերժված է')},
  apdec(id,el){const v=el&&el.dataset.v,note=String(R.form['apn_'+id]||'').trim()||null;if(v==='changes'&&!note)return toast('Գրեք՝ ինչ ուղղել');act(()=>sb.rpc('appeal_decide',{p_id:id,p_decision:v,p_note:note,p_voice:null}),{approved:'Հաստատված է',rejected:'Մերժված է',changes:'Ուղարկվեց ուղղման',noted:'Նշված է՝ տեղեկացել եք'}[v]+' · աշխատակիցը կստանա ծանուցում')},
  apsay(id){const note=String(R.form['apn_'+id]||'').trim();if(!note)return toast('Գրեք պատասխանը');delete R.form['apn_'+id];act(()=>sb.rpc('appeal_say',{p_id:id,p_body:note,p_voice:null,p_files:[]}),'Պատասխանն ուղարկվեց')},
