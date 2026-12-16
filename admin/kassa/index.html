@@ -1004,6 +1004,14 @@ function kmapInit(){var el=document.getElementById('kmap');
 // изменение суммы заказа ждёт подтверждения директора
 function erChip(x){var r=(S.expReq||[]).filter(function(y){return y.exp_id===x.id})[0];if(!r)return '';
   return '<div class="small" style="color:var(--warn);margin-top:2px">⏳ изменение суммы ждёт подтверждения директора: <span data-noi18n>'+(r.total_new!==r.total_old?h(puT('договор'))+' '+money(r.total_old)+' → <b>'+money(r.total_new)+'</b>':'')+(r.total_new!==r.total_old&&r.left_new!==r.left_old?' · ':'')+(r.left_new!==r.left_old?h(puT('осталось'))+' '+money(r.left_old)+' → <b>'+money(r.left_new)+'</b>':'')+'</span> <a href="#" data-a="ercancel" data-id="'+h(r.id)+'">отозвать запрос</a></div>'}
+// как клиент заплатит: выбирается после того, как клиент стал объектом. Общая сумма не меняется
+function howForm(x){var f=S.form,k=f.hk||'';
+  return '<div class="ordbox paybox"><div class="ordh">Как поступят деньги <span class="muted small" style="font-weight:400" data-noi18n>· '+money(x.amount)+'</span></div>'+seg([['cash','Наличными'],['bank','Банк'],['mix','Часть так, часть так'],['any','Ещё не известно']],k,'howkind')+
+   (k==='mix'?'<div class="row" style="align-items:flex-end;flex-wrap:wrap;margin-top:10px"><div class="field" style="min-width:160px"><label for="h-b">Переводом (банк), ֏</label><input id="h-b" data-f="hb" inputmode="numeric" value="'+h(f.hb||'')+'"></div><div class="field" style="min-width:150px"><label for="h-db">Перевод — до</label><input id="h-db" type="date" data-f="hdb" value="'+h(f.hdb||'')+'"></div><div class="field" style="min-width:150px"><label for="h-d">Наличные — до</label><input id="h-d" type="date" data-f="hd" value="'+h(f.hd||'')+'"></div></div><p class="tiny muted" style="margin:6px 0 0">Остальное клиент заплатит наличными. Общая сумма заказа не меняется.</p>'
+    :k&&k!=='any'?'<div class="row" style="align-items:flex-end;flex-wrap:wrap;margin-top:10px"><div class="field" style="min-width:160px"><label for="h-d">Оплата до</label><input id="h-d" type="date" data-f="hd" value="'+h(f.hd!=null?f.hd:(x.due||''))+'"></div></div>':'')+
+   '<div class="row" style="margin-top:10px;justify-content:flex-end"><button data-a="howlater">Позже</button><button class="p" data-a="howsave" data-id="'+h(x.id)+'"'+(S.busy||!k?' disabled':'')+'>Сохранить</button></div></div>'}
+function howCard(){if(!S.howId)return '';var x=(S.exp||[]).filter(function(y){return y.id===S.howId})[0];if(!x)return '';
+  return '<section class="card" style="border-color:var(--ok)"><h2 style="margin:0 0 4px">✓ Объект создан</h2><p class="small" style="margin:0 0 8px"><b data-noi18n>'+h(x.source||'')+'</b> · теперь выберите, как клиент заплатит.</p>'+howForm(x)+'</section>'}
 function ackChip(x){if(!x.ack_status)return '';
   if(x.ack_status==='wait')return '<div class="tiny" style="color:var(--warn)">⏳ ждёт подтверждения работника</div>';
   if(x.ack_status==='ok')return '<div class="tiny" style="color:var(--ok)">✓ работник подтвердил</div>';
@@ -1030,7 +1038,7 @@ function payForm(x){var f=S.form,full=S.payFull===x.id,how=f.yh||(full?'':(x.kin
    '<p class="tiny muted" style="margin:8px 0 0">Дата и время запишутся сами. Сумма вычтется из ожидаемой.</p></div>'}
 // открытые заказы объекта (ожидаемые приходы)
 function objOrders(x){var L=(S.exp||[]).filter(function(e){return e.place_id===x.id});if(!L.length)return '';
-  return '<div class="ordl">'+L.map(function(e){return '<div class="small"><b style="color:var(--ok)">'+money(e.amount)+'</b> <span class="muted">'+(e.kind==='bank'?'ждём на банк':e.kind==='cash'?'ждём наличными':'ждём')+'</span>'+(bname(e)?' · <span class="muted">принёс:</span> <b data-noi18n>'+h(bname(e))+'</b>':'')+(e.due?' · <span class="muted">срок</span> <span data-noi18n>'+h(String(e.due).split('-').reverse().join('.'))+'</span>':'')+expProg(e)+ackChip(e)+erChip(e)+(S.payId===e.id||S.editId===e.id?'':'<div class="row" style="margin-top:4px;gap:6px;flex-wrap:wrap"><button class="sm in" data-a="payfull" data-id="'+h(e.id)+'">💵 Принять оплату</button><button class="sm" data-a="payopen" data-id="'+h(e.id)+'">Частичная оплата</button><button class="sm" data-a="expedit" data-id="'+h(e.id)+'">✏️ Изменить</button></div>')+'</div>'+(S.payId===e.id?payForm(e):'')+(S.editId===e.id?editForm(e):'')}).join('')+'</div>'}
+  return '<div class="ordl">'+L.map(function(e){return '<div class="small"><b style="color:var(--ok)">'+money(e.amount)+'</b> <span class="muted">'+(e.kind==='bank'?'ждём на банк':e.kind==='cash'?'ждём наличными':'ждём')+'</span>'+(bname(e)?' · <span class="muted">принёс:</span> <b data-noi18n>'+h(bname(e))+'</b>':'')+(e.due?' · <span class="muted">срок</span> <span data-noi18n>'+h(String(e.due).split('-').reverse().join('.'))+'</span>':'')+expProg(e)+ackChip(e)+erChip(e)+(S.payId===e.id||S.editId===e.id||S.howId===e.id?'':'<div class="row" style="margin-top:4px;gap:6px;flex-wrap:wrap"><button class="sm in" data-a="payfull" data-id="'+h(e.id)+'">💵 Принять оплату</button><button class="sm" data-a="payopen" data-id="'+h(e.id)+'">Частичная оплата</button><button class="sm" data-a="expedit" data-id="'+h(e.id)+'">✏️ Изменить</button><button class="sm'+(e.kind==='any'?' p':'')+'" data-a="howopen" data-id="'+h(e.id)+'">Как заплатят</button></div>')+'</div>'+(S.howId===e.id?howForm(e):'')+(S.payId===e.id?payForm(e):'')+(S.editId===e.id?editForm(e):'')}).join('')+'</div>'}
 function payDisputes(){var L=S.payDisp||[];if(!L.length)return '';
   return '<section class="card" style="border-color:var(--bad)"><h2 style="margin:0 0 6px;color:var(--bad)">⚠️ Работник оспорил платёж · <span data-noi18n>'+L.length+'</span></h2>'+L.map(function(l){return '<div class="small" style="padding:6px 0;border-top:1px solid var(--line)"><b data-noi18n>'+money(l.amount)+'</b> · <span data-noi18n>'+h(String(l.at).slice(0,10).split('-').reverse().join('.'))+'</span> · <span data-noi18n>'+h((l.cash_expected||{}).source||'')+'</span>'+(l.ack_note?'<div style="color:var(--bad)" data-noi18n>'+h(l.ack_note)+'</div>':'')+(l.ack_voice?' <a href="#" class="flink" data-a="fopen" data-v="'+h(l.ack_voice)+'">🎤 голосовое</a>':'')+'</div>'}).join('')+'<p class="tiny muted" style="margin:6px 0 0">Деньги по этим платежам уже приняты. Уточните у работника и при необходимости исправьте сумму заказа.</p></section>'}
 function stageSel(x){if(!S.sdef)return '';var D=S.sdef[x.firm];
@@ -1135,7 +1143,7 @@ function mainView(){
   else if(v==='log')s+=title('Журнал')+ledger()+backBlock();
   else if(v==='obj')s+=title('Объекты','<button class="p" data-a="oreqopen">+ Заявка из офиса</button>')+(S.form.oreq?officeReqForm():'')+objForm()+objList();
   else if(v==='prt')s+=title('Партнёры')+prtForm()+prtList();
-  else if(v==='leads')s+=title('Клиенты','<button class="p" data-a="lnewopen">+ Новый клиент</button>')+leadsBlock();
+  else if(v==='leads')s+=title('Клиенты','<button class="p" data-a="lnewopen">+ Новый клиент</button>')+howCard()+leadsBlock();
   else if(v==='debt')s+=title('Долги партнёрам')+ArevDebts.view();
   else s+=shiftBlock()+recvBlock()+cashView();
   return shell(s)}
@@ -1285,7 +1293,16 @@ var A={
     if(x.stage==='bank'){var v=prompt(puT('Какую сумму одобрил банк, ֏? Если меньше цены — остаток клиент доплатит сам.'),String(x.price));if(v===null)return;amt=parseInt(String(v).replace(/\D/g,''),10)||null;if(amt&&amt>x.price)return toast('Сумма банка не может быть больше цены')}
     else if(!confirm(puT('Сделать объектом сразу, не дожидаясь замерщика?')+' '+(x.client_name||'')+' · '+money(x.price)))return;
     var e;if(x.stage!=='confirm'){var r1=await sb.rpc('lead_stage',{p_id:d.id,p_to:'confirm',p_bank_amount:amt});e=errOf(r1);if(e)return toast(e)}
-    var r=await sb.rpc('lead_confirm',{p_id:d.id,p_ok:true,p_note:null});e=errOf(r);if(e){await load();return toast(e)}toast('Объект создан');await load()})},
+    var r=await sb.rpc('lead_confirm',{p_id:d.id,p_ok:true,p_note:null});e=errOf(r);if(e){await load();return toast(e)}await load();
+    var pid=r.data&&r.data.place_id,ex=pid?(S.exp||[]).filter(function(y){return y.place_id===pid&&y.kind==='any'}).sort(function(a,b){return b.amount-a.amount})[0]:null;
+    if(ex){S.howId=ex.id;S.payId=null;S.editId=null;['hk','hb','hd','hdb'].forEach(function(k){delete S.form[k]});toast('Объект создан. Выберите, как клиент заплатит');render();window.scrollTo(0,0)}else toast('Объект создан')})},
+  howopen:function(d){S.howId=S.howId===d.id?null:d.id;S.payId=null;S.editId=null;['hk','hb','hd','hdb'].forEach(function(k){delete S.form[k]});var x=(S.exp||[]).filter(function(y){return y.id===d.id})[0];if(S.howId&&x&&x.kind!=='any')S.form.hk=x.kind;render()},
+  howkind:function(d){S.form.hk=d.v;render()},
+  howlater:function(){S.howId=null;render()},
+  howsave:function(d){return run(async function(){var x=(S.exp||[]).filter(function(y){return y.id===d.id})[0],f=S.form,k=f.hk;if(!x||!k)return;var b=null;
+    if(k==='mix'){b=parseInt(String(f.hb||'').replace(/\D/g,''),10)||0;if(!b)return toast('Впишите, сколько придёт переводом');if(b>=x.amount)return toast('Сумма перевода должна быть меньше суммы заказа')}
+    var r=await sb.rpc('exp_set_how',{p_id:d.id,p_kind:k,p_bank:b,p_due:k==='any'?(x.due||null):(f.hd!=null?(f.hd||null):(x.due||null)),p_due_bank:k==='mix'?(f.hdb||null):null,p_device:'web'});var e=errOf(r);if(e)return toast(e);
+    S.howId=null;['hk','hb','hd','hdb'].forEach(function(q){delete S.form[q]});toast('Сохранено');await load()})},
   leadclose:function(d){return run(async function(){var v=prompt(puT('Почему не состоялась? (отказ банка, клиент передумал…)'),'');if(v===null)return;
     var r=await sb.rpc('lead_stage',{p_id:d.id,p_to:'closed',p_reason:v||null});var e=errOf(r);if(e)return toast(e);toast('Заявка закрыта');await load()})},
   leaveadd:function(){return run(async function(){var f=S.form,today=new Date(Date.now()+4*36e5).toISOString().slice(0,10);
