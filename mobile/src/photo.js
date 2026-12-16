@@ -53,7 +53,7 @@ export function CameraSheet({ visible, title, onClose, onShot }) {
         )}
         <View style={st.bar}>
           <Pressable onPress={onClose} style={st.side}><Text style={st.txt}>{tr('Отмена')}</Text></Pressable>
-          <Pressable onPress={shoot} disabled={busy} style={st.shutter}>
+          <Pressable onPress={shoot} disabled={busy} style={st.shutter} accessibilityRole="button" accessibilityLabel={tr('Сфотографировать')}>
             {busy ? <ActivityIndicator color={C.pine} /> : <View style={st.inner} />}
           </Pressable>
           <View style={st.side}><Text style={[st.txt, { fontSize: 13 }]} numberOfLines={2}>{title}</Text></View>

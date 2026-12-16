@@ -38,8 +38,8 @@ export function StageDots({ total, at, late, done }) {
 }
 
 // Нижняя панель: слева «Сегодня», «Объекты», по центру «+», справа «Задачи», «Я»
-const SLOTS_L = [['home', 'Сегодня', 'home'], ['objects', 'Объекты', 'business']];
-const SLOTS_R = [['tasks', 'Дела', 'checkbox'], ['profile', 'Я', 'people']];
+const SLOTS_L = [['home', 'Сегодня', 'm:home-variant'], ['objects', 'Объекты', 'm:home-city']];
+const SLOTS_R = [['tasks', 'Дела', 'm:clipboard-check'], ['profile', 'Я', 'm:account']];
 export function BottomBar({ tab, onTab, onPlus, badges }) {
   const w = useWindowDimensions().width;
   const small = w < 380, narrow = w < 360;
@@ -49,7 +49,7 @@ export function BottomBar({ tab, onTab, onPlus, badges }) {
     return (
       <Tap key={k} onPress={() => onTab(k)} accessibilityRole="tab" accessibilityState={{ selected: on }} accessibilityLabel={tr(l)} style={u.item}>
         <View>
-          <Icon name={on ? ic : ic + '-outline'} size={23} color={on ? '#fff' : 'rgba(232,241,237,0.72)'} />
+          <Icon name={on ? ic : ic + '-outline'} size={25} color={on ? '#fff' : 'rgba(232,241,237,0.72)'} />
           {b ? <View style={u.badge}><Text style={{ color: '#fff', fontSize: 10, fontWeight: '800' }}>{b}</Text></View> : null}
         </View>
         <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85} style={{ fontSize: small ? 10 : 11.5, fontWeight: on ? '700' : '600', color: on ? '#fff' : 'rgba(232,241,237,0.72)' }}>{tr(l)}</Text>

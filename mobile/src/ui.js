@@ -1,4 +1,4 @@
-import { Ionicons } from '@expo/vector-icons';
+import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import React, { useEffect, useRef, useState } from 'react';
 import { View, Text, Pressable, TextInput, ActivityIndicator, StyleSheet, Animated, Easing, Vibration } from 'react-native';
 
@@ -103,7 +103,7 @@ export function Skeleton({ rows = 4 }) {
 export function RoundBtn({ icon, onPress, label, dark }) {
   return (
     <Tap onPress={onPress} hitSlop={8} accessibilityLabel={label} style={{ width: 46, height: 46, borderRadius: 23, backgroundColor: dark ? C.pine : C.surface, borderWidth: dark ? 0 : 1, borderColor: C.glassLine, alignItems: 'center', justifyContent: 'center' }}>
-      <Ionicons name={icon} size={22} color={dark ? C.pineInk : C.pine} />
+      <Icon name={icon} size={22} color={dark ? C.pineInk : C.pine} />
     </Tap>
   );
 }
@@ -117,7 +117,7 @@ export function Btn({ title, onPress, kind = 'primary', disabled, busy, big, sty
       style={[s.btn, { backgroundColor: bg, minHeight: big ? 56 : 48, borderRadius: big ? 28 : 24 }, line && { borderWidth: 1.5, borderColor: C.pine }, style]}>
       {busy ? <ActivityIndicator color={fg} /> : (
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 }}>
-          {icon ? <Ionicons name={icon} size={20} color={fg} /> : null}
+          {icon ? <Icon name={icon} size={20} color={fg} /> : null}
           <Text style={[s.btnT, { color: fg, fontSize: big ? 16.5 : 15, textAlign: 'center' }]}>{title}</Text>
         </View>
       )}
@@ -174,7 +174,31 @@ export const s = StyleSheet.create({
 });
 
 /* ---------- иконки, плитки, нижнее меню ---------- */
-export const Icon = ({ name, size = 22, color = C.ink, style }) => <Ionicons name={name} size={size} color={color} style={style} />;
+// Значки — залитые Material Design Icons, тот же набор, что в прототипе. Старые имена (Ionicons) переводятся таблицей;
+// «m:имя» — значок Material напрямую. Чего нет в таблице — рисуется прежним набором.
+const MDI = {
+  'chevron-forward': 'chevron-right', 'chevron-back': 'chevron-left', 'arrow-back': 'arrow-left', 'arrow-forward': 'arrow-right',
+  checkmark: 'check-bold', 'checkmark-circle': 'check-circle', 'checkmark-done': 'check-all', 'ellipse-outline': 'circle-outline',
+  checkbox: 'checkbox-marked', 'square-outline': 'checkbox-blank-outline', close: 'close', add: 'plus-thick', send: 'send',
+  call: 'phone', 'trash-outline': 'trash-can-outline', time: 'clock', 'time-outline': 'clock-outline', hourglass: 'timer-sand',
+  calendar: 'calendar', 'shield-checkmark': 'shield-check', 'shield-checkmark-outline': 'shield-check-outline',
+  mic: 'microphone', 'mic-outline': 'microphone-outline', stop: 'stop', play: 'play', pause: 'pause',
+  camera: 'camera', 'camera-outline': 'camera-outline', 'image-outline': 'image-outline', attach: 'paperclip',
+  'document-text': 'file-document', 'eye-outline': 'eye-outline', 'cloud-offline': 'cloud-off-outline', language: 'translate',
+  home: 'home-variant', 'home-outline': 'home-variant-outline', business: 'home-city', 'business-outline': 'home-city-outline',
+  person: 'account', 'person-outline': 'account-outline', people: 'account-group', 'people-outline': 'account-group-outline',
+  'person-circle-outline': 'account-circle-outline', sunny: 'white-balance-sunny',
+  water: 'gas-station', 'water-outline': 'gas-station', cart: 'cart', 'receipt-outline': 'cart', wallet: 'wallet',
+  'cash-outline': 'cash-multiple', location: 'map-marker', navigate: 'navigation-variant',
+  construct: 'wrench', 'construct-outline': 'wrench', hammer: 'hammer', 'clipboard-outline': 'ruler',
+  briefcase: 'briefcase', 'briefcase-outline': 'briefcase-outline', 'help-circle': 'help-circle',
+  'chatbubble-ellipses-outline': 'message-text', cube: 'package-variant-closed', bus: 'truck', 'ellipsis-horizontal': 'dots-horizontal',
+};
+export const Icon = ({ name, size = 22, color = C.ink, style }) => {
+  const n = String(name || '');
+  const m = n.startsWith('m:') ? n.slice(2) : MDI[n];
+  return m ? <MaterialCommunityIcons name={m} size={size} color={color} style={style} /> : <Ionicons name={n} size={size} color={color} style={style} />;
+};
 
 // Плитка с цифрой: «Фото работ 3»
 // подписи показателей всегда с заглавной буквы

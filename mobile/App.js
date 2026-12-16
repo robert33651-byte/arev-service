@@ -20,6 +20,7 @@ import OrdersScreen from './src/OrdersScreen';
 import AppealsScreen from './src/AppealsScreen';
 import LeaveScreen from './src/LeaveScreen';
 import LeadsScreen from './src/LeadsScreen';
+import { FuelCard } from './src/FuelCard';
 import { tr, loc, getLang, setLang, loadLang, onLang } from './src/i18n';
 import { startTalk, stopTalk, uploadTalk, requestTalkAi, talkRecording, TALK_MAX_MS, saveTalkPending, loadTalkPending, clearTalkPending } from './src/talk';
 import { registerPush, onTap, lastTap } from './src/tasks';
@@ -556,6 +557,7 @@ function Home({ ctx }) {
           )}
           <Btn title={doneToday ? tr('Начать ещё один рабочий день') : tr('Начало рабочего дня')} onPress={() => nav('shift')} big />
         </View>
+        {isOff ? null : <FuelCard ctx={ctx} />}
         <MyObjects ctx={ctx} limit={3} />
         {tasks.length ? <TaskList ctx={ctx} tasks={tasks} preview /> : null}
         {last ? (
@@ -597,6 +599,7 @@ function Home({ ctx }) {
       </Card>
       {ctx.boxN ? <Flag kind="warn">{tr('Без интернета сохранено фото:')}{' '}{ctx.boxN}{tr('. Они отправятся сами, когда появится связь.')}</Flag> : null}
       <Btn kind="dark" title={tr('Конец рабочего дня')} onPress={() => nav('shift')} />
+      {isOff ? null : <FuelCard ctx={ctx} />}
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
         <QuickTile icon="water-outline" title={tr('Заправка')} onPress={() => nav('fuel')} />
         <QuickTile icon="receipt-outline" title={tr('Купил за свои')} onPress={() => nav('purchase')} />

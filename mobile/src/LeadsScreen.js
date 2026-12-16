@@ -1,13 +1,18 @@
 // «Замер»: работник отправляет замер объекта (клиент, место, фото, оборудование, цена) → кассир → банк →
 // работник подтверждает цену и оборудование → заявка становится объектом и ожидаемой суммой.
-import React, { useCallback, useEffect, useState } from 'react';
-import { ScrollView, View, Text, Pressable, RefreshControl, Alert, Image, Linking } from 'react-native';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { ScrollView, View, Text, TextInput, RefreshControl, Alert, Image, Linking } from 'react-native';
+import * as DocumentPicker from 'expo-document-picker';
+import * as FileSystem from 'expo-file-system';
+import { Audio } from 'expo-av';
+import { decode } from 'base64-arraybuffer';
 import { supabase, rpc, errText } from './supabase';
-import { C, Btn, Card, H2, Label, Muted, T, Field, Chip } from './ui';
+import { C, Btn, Card, H2, Label, Muted, T, Field, Chip, Tap, Icon, s as US } from './ui';
 import { tr, loc } from './i18n';
 import { CameraSheet, uploadPhoto } from './photo';
 import { getFix } from './device';
-import { MapPicker } from './MapPicker';
+import { MapPicker, MiniMap } from './MapPicker';
+import { startTalk, stopTalk } from './talk';
 
 const money = (n) => String(Math.round(n || 0)).replace(/\B(?=(\d{3})+(?!\d))/g, ' ') + ' ֏';
 const fmt = (iso) => { const d = new Date(iso); return d.toLocaleDateString(loc(), { day: 'numeric', month: 'short' }) + ', ' + String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); };
@@ -45,77 +50,228 @@ function ConfirmBox({ r, onDone }) {
   );
 }
 
+// вид работы: выбирается кнопкой, обязательное поле
+export const LEAD_TYPES = ['Солнечная станция', 'Водонагреватель', 'Электроработы', 'Другое'];
+const MAX_ATT = 12, MAX_MB = 25, MAX_REC_MS = 5 * 60 * 1000;
+const dur = (ms) => { const x = Math.max(0, Math.round(ms / 1000)); return Math.floor(x / 60) + ':' + String(x % 60).padStart(2, '0'); };
+const fsize = (z) => (z >= 1048576 ? (z / 1048576).toFixed(1).replace('.', ',') + ' MB' : Math.max(1, Math.round((z || 0) / 1024)) + ' KB');
+const extOf = (name, def) => { const m = /\.([a-z0-9]{1,5})$/i.exec(name || ''); return m ? m[1].toLowerCase() : def; };
+async function upFile(uri, uid, tag, ext, mime) {
+  const b64 = await FileSystem.readAsStringAsync(uri, { encoding: FileSystem.EncodingType.Base64 });
+  const path = uid + '/lead-' + Date.now() + '-' + tag + '.' + ext;
+  const { error } = await supabase.storage.from('photos').upload(path, decode(b64), { contentType: mime || 'application/octet-stream', upsert: false });
+  if (error) throw error;
+  return path;
+}
+const WAVE = [6, 11, 16, 9, 14, 20, 12, 7, 15, 18, 10, 6, 13, 17, 9, 7, 12, 8, 14, 10, 6, 16, 11, 8, 13, 9];
+
+// поле формы: подпись, красная звёздочка у обязательных, красная рамка, если не заполнено
+function F({ label, req, bad, children, hint }) {
+  return (
+    <View style={{ gap: 6 }}>
+      <Text style={[US.flabel, bad && { color: C.bad }]}>{label}{req ? <Text style={{ color: C.bad, fontWeight: '800' }}> *</Text> : hint ? <Text style={{ color: C.muted, fontWeight: '400', fontSize: 12 }}>{'  ' + hint}</Text> : null}</Text>
+      {children}
+    </View>
+  );
+}
+const inp = (bad, multi) => [US.inp, bad && { borderColor: C.bad, borderWidth: 2 }, multi && { minHeight: 92, textAlignVertical: 'top' }];
+
 export default function LeadsScreen({ ctx }) {
   const { uid } = ctx;
   const [rows, setRows] = useState(null);
   const [client, setClient] = useState('');
   const [phone, setPhone] = useState('');
   const [address, setAddress] = useState('');
+  const [type, setType] = useState('');
   const [equip, setEquip] = useState('');
+  const [other, setOther] = useState('');
   const [price, setPrice] = useState('');
-  const [note, setNote] = useState('');
   const [photos, setPhotos] = useState([]);   // uri снимков (ещё не загружены)
+  const [files, setFiles] = useState([]);     // {uri, name, mime, size}
+  const [voices, setVoices] = useState([]);   // {uri, ms}
+  const [rec, setRec] = useState(null);       // идёт запись: {ms}
+  const [playing, setPlaying] = useState(-1);
+  const [bad, setBad] = useState({});
   const [fix, setFix] = useState(null);
   const [cam, setCam] = useState(false);
   const [busy, setBusy] = useState(false);
   const [geoBusy, setGeoBusy] = useState(false);
-  const [map, setMap] = useState(false);
+  const [map, setMap] = useState(null);       // null | 'gps' | 'manual'
   const [refreshing, setRefreshing] = useState(false);
+  const snd = useRef(null);
   const refresh = useCallback(async () => {
     const r = await supabase.from('leads').select('*').eq('staff_id', uid).order('created_at', { ascending: false }).limit(60);
     const list = r.error ? [] : r.data || [];
     setRows(list.slice().sort((a, b) => (b.stage === 'confirm') - (a.stage === 'confirm')));
   }, [uid]);
   useEffect(() => { refresh(); }, [refresh]);
-  const takeGeo = async () => { setGeoBusy(true); try { setFix(await getFix()); } catch (e) { Alert.alert(tr('Не получилось'), eText(e)); } finally { setGeoBusy(false); } };
-  useEffect(() => { takeGeo(); }, []);
+  useEffect(() => () => { stopTalk().catch(() => {}); if (snd.current) snd.current.unloadAsync().catch(() => {}); }, []);
+  const nAtt = photos.length + files.length + voices.length;
+  const full = () => { if (nAtt >= MAX_ATT) { Alert.alert(tr('Слишком много вложений'), tr('Можно прикрепить до 12 фото, файлов и голосовых.')); return true; } return false; };
+  // место само не подставляется: работник либо говорит «я сейчас на объекте», либо выбирает точку на карте — и в обоих случаях подтверждает её
+  const here = async () => { setGeoBusy(true); try { const p = await getFix(); setMap({ mode: 'gps', start: p }); } catch (e) { Alert.alert(tr('Не получилось'), eText(e)); } finally { setGeoBusy(false); } };
+  const pickFile = async () => {
+    if (full()) return;
+    try {
+      const r = await DocumentPicker.getDocumentAsync({ type: ['*/*'], multiple: true, copyToCacheDirectory: true });
+      if (r.canceled || !r.assets) return;
+      const add = [];
+      for (const a of r.assets.slice(0, MAX_ATT - nAtt)) {
+        if (a.size && a.size > MAX_MB * 1024 * 1024) { Alert.alert(tr('Файл слишком большой'), tr('Можно до 25 МБ')); continue; }
+        add.push({ uri: a.uri, name: a.name || 'file', mime: a.mimeType, size: a.size || 0 });
+      }
+      if (add.length) setFiles((x) => x.concat(add));
+    } catch (e) { Alert.alert(tr('Не получилось'), eText(e)); }
+  };
+  const finishRec = async (keep) => {
+    const r = await stopTalk().catch(() => null);
+    setRec(null);
+    if (!keep || !r) return;
+    if (r.ms < 1000) return Alert.alert(tr('Запись слишком короткая.'));
+    setVoices((x) => x.concat([{ uri: r.uri, ms: r.ms }]));
+  };
+  const startRec = async () => {
+    if (full()) return;
+    try { setRec({ ms: 0 }); await startTalk((ms) => { setRec({ ms }); if (ms >= MAX_REC_MS) finishRec(true); }); }
+    catch (e) { setRec(null); Alert.alert(tr('Не получилось'), String((e && e.message) || e).includes('MIC_DENIED') ? tr('Разрешите приложению доступ к микрофону.') : eText(e)); }
+  };
+  const play = async (i) => {
+    try {
+      if (snd.current) { await snd.current.unloadAsync().catch(() => {}); snd.current = null; }
+      if (playing === i) { setPlaying(-1); return; }
+      const { sound } = await Audio.Sound.createAsync({ uri: voices[i].uri }, { shouldPlay: true });
+      snd.current = sound; setPlaying(i);
+      sound.setOnPlaybackStatusUpdate((s) => { if (s && s.didJustFinish) { setPlaying(-1); sound.unloadAsync().catch(() => {}); if (snd.current === sound) snd.current = null; } });
+    } catch (e) { setPlaying(-1); }
+  };
   const pr = parseInt(String(price).replace(/\D/g, ''), 10) || 0;
   const send = () => {
-    if (!client.trim()) return Alert.alert(tr('Клиент'), tr('Впишите клиента'));
-    Alert.alert(tr('Отправить замер кассиру?'), client.trim() + (pr ? '\n' + money(pr) : ''), [
+    if (rec) return Alert.alert(tr('Голосовое'), tr('Сначала закончите запись голосового.'));
+    const b = {};
+    if (!client.trim()) b.client = 1;
+    if (phone.replace(/\D/g, '').length < 8) b.phone = 1;
+    if (!address.trim()) b.address = 1;
+    if (!type) b.type = 1;
+    if (!(pr > 0)) b.price = 1;
+    setBad(b);
+    const N = { client: 'имя', phone: 'номер телефона', address: 'адрес', type: 'вид', price: 'стоимость' };
+    if (Object.keys(b).length) return Alert.alert(tr('Заполните обязательные поля'), Object.keys(b).map((k) => tr(N[k])).join(', '));
+    Alert.alert(tr('Отправить замер кассиру?'), client.trim() + '\n' + tr(type) + ' · ' + money(pr), [
       { text: tr('Нет'), style: 'cancel' },
       { text: tr('Отправить'), onPress: async () => {
         setBusy(true);
         try {
           const up = [];
           for (const u of photos) up.push({ path: (await uploadPhoto(u, uid, 'lead')).path });
+          let n = 0;
+          for (const f of files) up.push({ path: await upFile(f.uri, uid, 'f' + (n++), extOf(f.name, 'bin'), f.mime), name: f.name });
+          for (const v of voices) up.push({ path: await upFile(v.uri, uid, 'v' + (n++), 'm4a', 'audio/mp4'), name: tr('Голосовое') + ' ' + dur(v.ms) + '.m4a' });
+          const note = [tr('Вид') + ': ' + tr(type), other.trim() ? tr('Другие работы') + ': ' + other.trim() : ''].filter(Boolean).join('\n');
           await rpc('lead_add', { p_client: client.trim(), p_phone: phone.trim() || null, p_address: address.trim() || null, p_lat: fix ? fix.lat : null, p_lng: fix ? fix.lng : null,
-            p_note: note.trim() || null, p_equipment: equip.trim() || null, p_price: pr || null, p_photos: up.length ? up : null });
-          setClient(''); setPhone(''); setAddress(''); setEquip(''); setPrice(''); setNote(''); setPhotos([]);
+            p_note: note, p_equipment: equip.trim() || null, p_price: pr || null, p_photos: up.length ? up : null });
+          setClient(''); setPhone(''); setAddress(''); setType(''); setEquip(''); setOther(''); setPrice(''); setPhotos([]); setFiles([]); setVoices([]); setFix(null); setBad({});
           await refresh();
           Alert.alert(tr('Замер отправлен'), tr('Кассир и директор уже видят его. Когда всё будет готово, вам придёт просьба подтвердить цену и оборудование.'));
         } catch (e) { Alert.alert(tr('Не получилось'), eText(e)); } finally { setBusy(false); }
       } },
     ]);
   };
+  const clr = (k) => { if (bad[k]) setBad({ ...bad, [k]: 0 }); };
+  const tile = (icon, title, onPress) => (
+    <Tap onPress={onPress} accessibilityRole="button" accessibilityLabel={title} style={{ flex: 1, minHeight: 78, borderRadius: 18, borderWidth: 1.5, borderStyle: 'dashed', borderColor: 'rgba(18,58,51,0.28)', backgroundColor: '#fff', alignItems: 'center', justifyContent: 'center', gap: 6, paddingHorizontal: 4 }}>
+      <Icon name={icon} size={26} color={C.pine} />
+      <Text style={{ color: C.ink, fontWeight: '700', fontSize: 13, textAlign: 'center' }}>{title}</Text>
+    </Tap>);
+  const xBtn = (onPress, label, light) => (
+    <Tap onPress={onPress} hitSlop={8} accessibilityRole="button" accessibilityLabel={label} style={{ width: 34, height: 34, borderRadius: 17, backgroundColor: light ? '#fff' : 'rgba(16,48,42,0.14)', alignItems: 'center', justifyContent: 'center' }}>
+      <Icon name="trash-outline" size={17} color={light ? C.bad : C.ink} />
+    </Tap>);
   return (
     <ScrollView style={{ flex: 1, backgroundColor: C.bg }} contentContainerStyle={{ padding: 16, gap: 14, paddingBottom: 40 }} keyboardShouldPersistTaps="handled"
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={async () => { setRefreshing(true); await refresh(); setRefreshing(false); }} />}>
-      <Card>
+      <Card style={{ gap: 14 }}>
         <H2>{tr('Новый замер')}</H2>
-        <Field label={tr('Клиент')} value={client} onChangeText={setClient} maxLength={120} />
-        <Field label={tr('Телефон')} value={phone} onChangeText={setPhone} keyboardType="phone-pad" maxLength={40} />
-        <Field label={tr('Адрес')} value={address} onChangeText={setAddress} maxLength={300} />
-        <Field label={tr('Оборудование, которое предложили')} value={equip} onChangeText={setEquip} maxLength={2000} multiline placeholder={tr('Например: инвертор 10 кВт, 18 панелей')} />
-        <Field label={tr('Цена, которую назвали клиенту, ֏')} value={price} onChangeText={setPrice} keyboardType="number-pad" placeholder="2500000" />
+        <Muted><Text style={{ color: C.bad, fontWeight: '800' }}>* </Text>{tr('поля со звёздочкой обязательны')}</Muted>
+        <F label={tr('Имя')} req bad={bad.client}><TextInput placeholderTextColor="#7b8d87" style={inp(bad.client)} value={client} onChangeText={(v) => { setClient(v); clr('client'); }} maxLength={120} placeholder={tr('Имя и фамилия клиента')} /></F>
+        <F label={tr('Номер телефона')} req bad={bad.phone}><TextInput placeholderTextColor="#7b8d87" style={inp(bad.phone)} value={phone} onChangeText={(v) => { setPhone(v); clr('phone'); }} keyboardType="phone-pad" maxLength={40} placeholder="0xx xx xx xx" /></F>
+        <F label={tr('Адрес')} req bad={bad.address}><TextInput placeholderTextColor="#7b8d87" style={inp(bad.address)} value={address} onChangeText={(v) => { setAddress(v); clr('address'); }} maxLength={300} placeholder={tr('город / село, улица, дом')} /></F>
+        <F label={tr('Вид')} req bad={bad.type}>
+          <View style={[{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }, bad.type && { borderWidth: 2, borderColor: C.bad, borderRadius: 20, padding: 6 }]}>
+            {LEAD_TYPES.map((k) => { const on = type === k; return (
+              <Tap key={k} onPress={() => { setType(k); clr('type'); }} accessibilityRole="radio" accessibilityState={{ selected: on }} style={{ flexGrow: 1, flexBasis: '46%', minHeight: 50, borderRadius: 17, paddingHorizontal: 10, alignItems: 'center', justifyContent: 'center', backgroundColor: on ? C.pine : '#fff', borderWidth: 1.5, borderColor: on ? C.pine : 'rgba(18,58,51,0.16)' }}>
+                <Text style={{ color: on ? '#fff' : C.ink, fontWeight: '700', fontSize: 15, textAlign: 'center' }}>{tr(k)}</Text>
+              </Tap>); })}
+          </View>
+        </F>
+        <F label={tr('Стоимость, ֏')} req bad={bad.price}><TextInput placeholderTextColor="#7b8d87" style={[inp(bad.price), { fontSize: 21, fontWeight: '800' }]} value={price} onChangeText={(v) => { setPrice(v); clr('price'); }} keyboardType="number-pad" placeholder="0" /></F>
         {pr > 0 ? <Muted>{money(pr)}</Muted> : null}
-        <Field label={tr('Заметки по замеру')} value={note} onChangeText={setNote} maxLength={2000} multiline placeholder={tr('Крыша, площадь, счётчик…')} />
-        <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>
-          <Btn title={'📷 ' + tr('Добавить фото') + (photos.length ? ' (' + photos.length + ')' : '')} kind="ghost" onPress={() => setCam(true)} />
-          <Btn title={(fix ? '✓ ' : '📍 ') + (fix ? tr('Место добавлено') : tr('Добавить место'))} kind="ghost" busy={geoBusy} onPress={takeGeo} />
-          <Btn title={'🗺 ' + tr('На карте')} kind="ghost" onPress={() => setMap(true)} />
-        </View>
-        {photos.length ? (
-          <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>
-            {photos.map((u, i) => (
-              <Pressable key={u} onPress={() => setPhotos(photos.filter((_, j) => j !== i))} accessibilityLabel={tr('Убрать фото')}>
-                <Image source={{ uri: u }} style={{ width: 84, height: 84, borderRadius: 10 }} />
-                <Text style={{ position: 'absolute', right: 4, top: 2, color: '#fff', fontWeight: '700' }}>✕</Text>
-              </Pressable>))}
-          </View>) : null}
-        {fix ? <Muted>{'📍 ' + fix.lat.toFixed(5) + ', ' + fix.lng.toFixed(5)}</Muted> : null}
+        <F label={tr('Описание станции')} hint={tr('по желанию')}><TextInput placeholderTextColor="#7b8d87" style={inp(false, true)} value={equip} onChangeText={setEquip} maxLength={2000} multiline placeholder={tr('мощность, панели, инвертор, крыша…')} /></F>
+        <F label={tr('Другие работы')} hint={tr('по желанию')}><TextInput placeholderTextColor="#7b8d87" style={inp(false, true)} value={other} onChangeText={setOther} maxLength={1500} multiline placeholder={tr('например: прокладка кабеля, замена щитка')} /></F>
+        <F label={tr('Место на карте')} hint={tr('по желанию')}>
+          {fix ? (
+            <View style={{ gap: 10 }}>
+              <View>
+                <MiniMap point={fix} />
+                <View style={{ position: 'absolute', left: 10, top: 10, flexDirection: 'row', alignItems: 'center', gap: 5, backgroundColor: C.ok, borderRadius: 14, paddingHorizontal: 11, paddingVertical: 5 }}><Icon name="checkmark" size={14} color="#fff" /><Text style={{ color: '#fff', fontWeight: '800', fontSize: 12.5 }}>{tr('Место указано')}</Text></View>
+              </View>
+              <View style={{ flexDirection: 'row', gap: 8 }}>
+                <Btn style={{ flex: 1 }} kind="ghost" icon="location" title={tr('Изменить место')} onPress={() => setMap({ mode: 'manual', start: fix })} />
+                <Btn kind="ghost" icon="trash-outline" title={tr('Убрать')} onPress={() => setFix(null)} />
+              </View>
+            </View>
+          ) : (
+            <View style={{ gap: 10 }}>
+              <Btn kind="dark" icon="location" title={tr('Я сейчас на объекте')} busy={geoBusy} onPress={here} />
+              <Btn kind="ghost" title={tr('Выбрать место на карте')} onPress={() => setMap({ mode: 'manual', start: null })} />
+              <Muted style={{ textAlign: 'center' }}>{tr('В обоих случаях откроется карта, и вы подтвердите место.')}</Muted>
+            </View>
+          )}
+        </F>
+        <F label={tr('Фото, файл, голосовое')} hint={tr('по желанию')}>
+          <View style={{ gap: 8 }}>
+            {rec ? (
+              <View style={{ gap: 6 }}>
+                <View accessibilityRole="alert" style={{ flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: C.pine, borderRadius: 26, padding: 8 }}>
+                  <Tap onPress={() => finishRec(false)} accessibilityRole="button" accessibilityLabel={tr('Удалить запись')} style={{ width: 46, height: 46, borderRadius: 23, backgroundColor: 'rgba(255,255,255,0.16)', alignItems: 'center', justifyContent: 'center' }}><Icon name="trash-outline" size={21} color="#fff" /></Tap>
+                  <View style={{ width: 11, height: 11, borderRadius: 6, backgroundColor: '#ff4d3d' }} />
+                  <Text style={{ color: '#fff', fontSize: 18, fontWeight: '800', fontVariant: ['tabular-nums'] }}>{dur(rec.ms)}</Text>
+                  <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 2, height: 24, overflow: 'hidden' }}>{WAVE.slice(0, 14).map((h, k) => <View key={k} style={{ width: 3, borderRadius: 2, height: 4 + ((h + Math.floor(rec.ms / 250) * (k % 5 + 1)) % 18), backgroundColor: '#9ee6c3' }} />)}</View>
+                  <Tap onPress={() => finishRec(true)} accessibilityRole="button" accessibilityLabel={tr('Закончить и прикрепить')} style={{ width: 46, height: 46, borderRadius: 23, backgroundColor: C.ok, alignItems: 'center', justifyContent: 'center' }}><Icon name="checkmark" size={24} color="#fff" /></Tap>
+                </View>
+                <Muted style={{ textAlign: 'center' }}>{tr('Идёт запись… говорите, потом нажмите зелёную кнопку.')}</Muted>
+              </View>
+            ) : (
+              <View style={{ flexDirection: 'row', gap: 8 }}>
+                {tile('camera', tr('Сфотографировать'), () => { if (!full()) setCam(true); })}
+                {tile('attach', tr('Файл'), pickFile)}
+                {tile('mic', tr('Голосовое'), startRec)}
+              </View>
+            )}
+            {photos.length ? (
+              <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>
+                {photos.map((u, i) => (
+                  <View key={u}>
+                    <Image source={{ uri: u }} style={{ width: 92, height: 92, borderRadius: 16 }} accessibilityLabel={tr('Фото') + ' ' + (i + 1)} />
+                    <Tap onPress={() => setPhotos(photos.filter((_, j) => j !== i))} hitSlop={8} accessibilityRole="button" accessibilityLabel={tr('Убрать фото')} style={{ position: 'absolute', right: 5, top: 5, width: 28, height: 28, borderRadius: 14, backgroundColor: 'rgba(16,48,42,0.74)', alignItems: 'center', justifyContent: 'center' }}><Icon name="close" size={16} color="#fff" /></Tap>
+                  </View>))}
+              </View>) : null}
+            {voices.map((v, i) => (
+              <View key={v.uri} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: '#dcf5e6', borderRadius: 20, paddingVertical: 8, paddingHorizontal: 10 }}>
+                <Tap onPress={() => play(i)} accessibilityRole="button" accessibilityLabel={playing === i ? tr('Пауза') : tr('Прослушать')} style={{ width: 40, height: 40, borderRadius: 20, backgroundColor: C.ok, alignItems: 'center', justifyContent: 'center' }}><Icon name={playing === i ? 'pause' : 'play'} size={20} color="#fff" /></Tap>
+                <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 2, height: 26, overflow: 'hidden' }}>{WAVE.slice(0, 18).map((h, k) => <View key={k} style={{ width: 3, borderRadius: 2, height: h, backgroundColor: '#2f8f63' }} />)}</View>
+                <Text style={{ color: '#1c5a3e', fontWeight: '800', fontSize: 12.5 }}>{dur(v.ms)}</Text>
+                {xBtn(() => { if (playing === i) play(i); setVoices(voices.filter((_, j) => j !== i)); }, tr('Удалить голосовое'))}
+              </View>))}
+            {files.map((f, i) => (
+              <View key={f.uri + i} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: 'rgba(18,58,51,0.06)', borderRadius: 16, paddingVertical: 10, paddingHorizontal: 12 }}>
+                <Icon name="document-text" size={22} color={C.info} />
+                <View style={{ flex: 1, minWidth: 0 }}><Text numberOfLines={1} style={{ color: C.ink, fontWeight: '700', fontSize: 14 }}>{f.name}</Text><Text style={{ color: C.muted, fontSize: 12 }}>{fsize(f.size)}</Text></View>
+                {xBtn(() => setFiles(files.filter((_, j) => j !== i)), tr('Убрать файл'), true)}
+              </View>))}
+          </View>
+        </F>
         <Btn title={tr('Отправить замер')} onPress={send} busy={busy} big />
-        <MapPicker open={map} start={fix} onClose={() => setMap(false)} onPick={(p) => setFix({ ...(fix || {}), lat: p.lat, lng: p.lng, manual: true })} />
+        <MapPicker open={!!map} gps={map && map.mode === 'gps'} start={map ? map.start : null} onClose={() => setMap(null)} onPick={(p) => setFix({ lat: p.lat, lng: p.lng, manual: true })} />
         <Muted>{tr('Замер получит кассир. После банка вам придёт просьба подтвердить цену и оборудование — только после этого заявка станет объектом.')}</Muted>
       </Card>
       <H2>{tr('Мои замеры')}</H2>
@@ -131,11 +287,11 @@ export default function LeadsScreen({ ctx }) {
             {r.stage === 'confirm' ? <ConfirmBox r={r} onDone={refresh} /> : r.equipment ? <T>{r.equipment}</T> : null}
             {r.stage === 'closed' && r.closed_reason ? <Muted>{r.closed_reason}</Muted> : null}
             {r.stage === 'fix' && r.fix_note ? <Muted>{tr('Вы написали')}: {r.fix_note}</Muted> : null}
-            {r.lat != null ? <Btn title={'📍 ' + tr('Место на карте')} kind="ghost" onPress={() => Linking.openURL('https://www.google.com/maps?q=' + r.lat + ',' + r.lng).catch(() => {})} /> : null}
+            {r.lat != null ? <Btn icon="location" title={tr('Место на карте')} kind="ghost" onPress={() => Linking.openURL('https://www.google.com/maps?q=' + r.lat + ',' + r.lng).catch(() => {})} /> : null}
           </Card>
         );
       })}
-      <CameraSheet visible={cam} title={tr('Фото замера')} onClose={() => setCam(false)} onShot={(uri) => { setCam(false); setPhotos([...photos, uri].slice(0, 12)); }} />
+      <CameraSheet visible={cam} title={tr('Фото замера')} onClose={() => setCam(false)} onShot={(uri) => { setCam(false); setPhotos((x) => x.concat([uri]).slice(0, MAX_ATT)); }} />
     </ScrollView>
   );
 }
