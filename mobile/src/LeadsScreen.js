@@ -1,13 +1,13 @@
 // «Замер»: работник отправляет замер объекта (клиент, место, фото, оборудование, цена) → кассир → банк →
 // работник подтверждает цену и оборудование → заявка становится объектом и ожидаемой суммой.
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { ScrollView, View, Text, TextInput, RefreshControl, Alert, Image, Linking } from 'react-native';
+import { ScrollView, View, Text, TextInput, RefreshControl, Alert, Image, Linking, Modal, Pressable } from 'react-native';
 import * as DocumentPicker from 'expo-document-picker';
 import * as FileSystem from 'expo-file-system';
 import { Audio } from 'expo-av';
 import { decode } from 'base64-arraybuffer';
 import { supabase, rpc, errText } from './supabase';
-import { C, Btn, Card, H2, Label, Muted, T, Field, Chip, Tap, Icon, s as US } from './ui';
+import { C, Btn, Card, H2, Label, Muted, T, Field, Chip, Tap, Icon, flash, s as US } from './ui';
 import { Icon3 } from './icons3';
 const I3MAP = { camera: 'camera', 'camera-outline': 'camera', attach: 'doc', 'document-attach': 'doc', 'document-text': 'doc', mic: 'mic', 'mic-outline': 'mic' };
 import { tr, loc } from './i18n';
@@ -22,7 +22,7 @@ const ST = {
   new: ['у кассира', 'info'], fix: ['кассир исправляет', 'warn'], bank: ['в банке', 'info'], confirm: ['подтвердите цену и оборудование', 'warn'],
   object: ['стала объектом', 'ok'], closed: ['не состоялась', 'note'],
 };
-const ERR = { NEED_CLIENT: 'Впишите клиента', BAD_AMOUNT: 'Проверьте цену', NEED_NOTE: 'Напишите, что не совпадает', BAD_STAGE: 'Заявка уже на другой стадии', NEED_PRICE: 'В заявке нет цены' };
+const ERR = { NEED_STAFF: 'Выберите работника', FORBIDDEN: 'Этот клиент сейчас не у вас', CLOSED: 'Заявка уже закрыта', NEED_CLIENT: 'Впишите клиента', BAD_AMOUNT: 'Проверьте цену', NEED_NOTE: 'Напишите, что не совпадает', BAD_STAGE: 'Заявка уже на другой стадии', NEED_PRICE: 'В заявке нет цены' };
 const eText = (e) => { const m = (e && (e.error || e.message)) || ''; for (const k of Object.keys(ERR)) if (m.includes(k)) return tr(ERR[k]); return errText(e); };
 
 // подтверждение: что предлагал работник и что стоит в заявке сейчас
@@ -49,6 +49,43 @@ function ConfirmBox({ r, onDone }) {
       <Field label={tr('Если не совпадает — напишите, что именно')} value={note} onChangeText={setNote} maxLength={500} multiline />
       <Btn title={tr('Не совпадает')} kind="danger" onPress={() => go(false)} busy={busy} />
     </View>
+  );
+}
+
+// передать клиента другому работнику (или вернуть в кассу): только тот, у кого клиент сейчас на руках
+function PassSheet({ lead, uid, onClose, onDone }) {
+  const [people, setPeople] = useState(null);
+  const [busy, setBusy] = useState(false);
+  useEffect(() => {
+    if (!lead) return;
+    setPeople(null);
+    supabase.rpc('place_people').then((r) => setPeople(Array.isArray(r.data) ? r.data.filter((x) => x.id !== uid) : []), () => setPeople([]));
+  }, [lead && lead.id, uid]);
+  const go = (to) => Alert.alert(to ? tr('Передать другому') + '?' : tr('Вернуть в кассу') + '?', (lead.client_name || '') + (to ? ' → ' + to.name : ''), [
+    { text: tr('Отмена'), style: 'cancel' },
+    { text: tr('Передать'), onPress: async () => {
+      setBusy(true);
+      try { await rpc('lead_assign', { p_id: lead.id, p_staff: to ? to.id : null }); onClose(); flash(tr('Передано')); await onDone(); }
+      catch (e) { Alert.alert(tr('Не получилось'), eText(e)); } finally { setBusy(false); }
+    } },
+  ]);
+  return (
+    <Modal visible={!!lead} transparent animationType="fade" onRequestClose={onClose}>
+      <Pressable style={{ flex: 1, backgroundColor: 'rgba(8,30,26,0.45)', justifyContent: 'flex-end' }} onPress={onClose}>
+        <Pressable onPress={() => {}} style={{ backgroundColor: '#f4f8f6', borderTopLeftRadius: 28, borderTopRightRadius: 28, padding: 16, gap: 8, maxHeight: '80%' }}>
+          <Text style={{ color: C.ink, fontWeight: '800', fontSize: 18 }}>{tr('Кому передать')}</Text>
+          {lead ? <Muted>{lead.client_name}</Muted> : null}
+          <ScrollView contentContainerStyle={{ gap: 8, paddingVertical: 4 }}>
+            {people === null ? <Muted>{tr('Загрузка…')}</Muted> : people.map((x) => (
+              <Tap key={x.id} disabled={busy} onPress={() => go(x)} accessibilityRole="button" style={{ minHeight: 52, borderRadius: 18, backgroundColor: '#fff', paddingHorizontal: 16, justifyContent: 'center' }}>
+                <Text style={{ color: C.ink, fontWeight: '700', fontSize: 16 }}>{x.name}</Text>
+              </Tap>
+            ))}
+            {lead && !lead.need_meas ? <Btn kind="ghost" title={tr('Вернуть в кассу')} disabled={busy} onPress={() => go(null)} /> : null}
+          </ScrollView>
+        </Pressable>
+      </Pressable>
+    </Modal>
   );
 }
 
@@ -100,10 +137,16 @@ export default function LeadsScreen({ ctx }) {
   const [geoBusy, setGeoBusy] = useState(false);
   const [map, setMap] = useState(null);       // null | 'gps' | 'manual'
   const [refreshing, setRefreshing] = useState(false);
+  const [pass, setPass] = useState(null);     // клиент, которого передаю другому
   const snd = useRef(null);
   const refresh = useCallback(async () => {
-    const r = await supabase.from('leads').select('*').eq('staff_id', uid).order('created_at', { ascending: false }).limit(60);
-    const list = r.error ? [] : r.data || [];
+    // свои замеры и клиенты, которых кассир или коллега передал мне
+    const [r, h] = await Promise.all([
+      supabase.from('leads').select('*').eq('staff_id', uid).order('created_at', { ascending: false }).limit(60),
+      supabase.from('leads').select('*').eq('holder_id', uid).order('created_at', { ascending: false }).limit(60),
+    ]);
+    const seen = {};
+    const list = [...(r.error ? [] : r.data || []), ...(h.error ? [] : h.data || [])].filter((x) => !seen[x.id] && (seen[x.id] = 1)).sort((x, y) => String(y.created_at).localeCompare(String(x.created_at)));
     setRows(list.slice().sort((a, b) => (b.stage === 'confirm') - (a.stage === 'confirm')));
   }, [uid]);
   useEffect(() => { refresh(); }, [refresh]);
@@ -289,10 +332,14 @@ export default function LeadsScreen({ ctx }) {
             {r.stage === 'confirm' ? <ConfirmBox r={r} onDone={refresh} /> : r.equipment ? <T>{r.equipment}</T> : null}
             {r.stage === 'closed' && r.closed_reason ? <Muted>{r.closed_reason}</Muted> : null}
             {r.stage === 'fix' && r.fix_note ? <Muted>{tr('Вы написали')}: {r.fix_note}</Muted> : null}
+            {r.holder_id === uid && (r.phone || r.address) ? <T>{[r.phone, r.address].filter(Boolean).join(' · ')}</T> : null}
+            {r.holder_id && r.holder_id !== uid && r.holder_name ? <Muted>{tr('Сейчас у')} {r.holder_name}</Muted> : null}
+            {r.holder_id === uid && r.stage !== 'object' && r.stage !== 'closed' ? <Btn icon="m:account-arrow-right" title={tr('Передать другому')} kind="ghost" onPress={() => setPass(r)} /> : null}
             {r.lat != null ? <Btn icon="location" title={tr('Место на карте')} kind="ghost" onPress={() => Linking.openURL('https://www.google.com/maps?q=' + r.lat + ',' + r.lng).catch(() => {})} /> : null}
           </Card>
         );
       })}
+      <PassSheet lead={pass} uid={uid} onClose={() => setPass(null)} onDone={refresh} />
       <CameraSheet visible={cam} title={tr('Фото замера')} onClose={() => setCam(false)} onShot={(uri) => { setCam(false); setPhotos((x) => x.concat([uri]).slice(0, MAX_ATT)); }} />
     </ScrollView>
   );
