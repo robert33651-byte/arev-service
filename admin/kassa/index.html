@@ -812,8 +812,10 @@ function ldNotes(x,live){var open=S.form.lno===x.id,L=x.log||[],id=h(x.id);
     '<div class="row" style="margin-top:6px;gap:6px;flex-wrap:wrap"><button class="sm" data-a="leadpick" data-id="'+id+'"'+(S.busy?' disabled':'')+'>📎 Прикрепить файл</button><button class="sm p" data-a="leadnote" data-id="'+id+'"'+(S.busy?' disabled':'')+'>Отправить заметку</button></div><p class="tiny muted" style="margin:4px 0 0">Файл до 25 МБ. Заметку и файлы видит работник, у которого клиент.</p>';
   return s+'</div>'}
 function ldAssign(x){if(x.stage!=='new'&&x.stage!=='fix'&&x.stage!=='bank')return '';var P=S.lpeople||[],k='la_'+x.id,id=h(x.id);
-  return '<div class="row" style="margin-top:8px;gap:6px;flex-wrap:wrap;align-items:center"><select data-f="'+k+'" aria-label="Кому передать" style="max-width:220px"><option value="">— передать кому —</option>'+P.map(function(p){return '<option value="'+h(p.id)+'"'+(S.form[k]===p.id?' selected':'')+' data-noi18n>'+h(p.name)+'</option>'}).join('')+'</select>'+
-    '<button class="sm in" data-a="leadassign" data-id="'+id+'"'+(S.busy?' disabled':'')+'>Передать</button>'+(x.holder_id&&!x.need_meas?'<button class="sm" data-a="leadback" data-id="'+id+'">↩ Вернуть в кассу</button>':'')+'</div>'}
+  // уже передано: показываем, у кого клиент; выбор «кому передать» открывается только по кнопке «Передать другому»
+  if(x.holder_id&&S.form.lax!==x.id)return '<div class="row" style="margin-top:8px;gap:8px;flex-wrap:wrap;align-items:center"><span class="chip c-ok">✓ '+(x.need_meas?'заявка на замер у работника: ':'передано работнику: ')+'<span data-noi18n>'+h(x.holder_name||'')+'</span></span><button class="sm" data-a="leadaopen" data-id="'+id+'">Передать другому</button>'+(x.need_meas?'':'<button class="sm" data-a="leadback" data-id="'+id+'">↩ Вернуть в кассу</button>')+'</div>';
+  return '<div class="row" style="margin-top:8px;gap:6px;flex-wrap:wrap;align-items:center"><select data-f="'+k+'" aria-label="Кому передать" style="max-width:220px"><option value="">— передать кому —</option>'+P.filter(function(p){return p.id!==x.holder_id}).map(function(p){return '<option value="'+h(p.id)+'"'+(S.form[k]===p.id?' selected':'')+' data-noi18n>'+h(p.name)+'</option>'}).join('')+'</select>'+
+    '<button class="sm in" data-a="leadassign" data-id="'+id+'"'+(S.busy?' disabled':'')+'>Передать</button>'+(x.holder_id?'<button class="sm" data-a="leadaopen" data-id="'+id+'">Отмена</button>':'')+'</div>'}
 function leadCard(x){var ed=S.leadEd===x.id,f=S.form,live=x.stage!=='object'&&x.stage!=='closed';
   var s='<div class="ldc"><div class="row between" style="flex-wrap:wrap;gap:6px;align-items:flex-start"><div style="min-width:0"><b data-noi18n>'+h(x.client_name||'—')+'</b>'+(x.firm&&FIRMS[x.firm]?' <span class="chip" data-noi18n>'+FIRMS[x.firm][1]+'</span>':'')+(x.phone?' <span class="muted" data-noi18n>'+h(x.phone)+'</span>':'')+
     '<div class="tiny muted">замер: <span data-noi18n>'+h(x.staff_name||'')+'</span> · '+fT(ms(x.created_at))+(x.address?' · <span data-noi18n>'+h(x.address)+'</span>':'')+(x.lat!=null?' · <a class="flink" href="https://www.google.com/maps?q='+(+x.lat).toFixed(6)+','+(+x.lng).toFixed(6)+'" target="_blank" rel="noopener">📍 На карте</a>':'')+(x.added_by?' · добавил(а): <span data-noi18n>'+h(x.added_by)+'</span>':'')+'</div></div>'+ldChip(x)+'</div>';
@@ -889,6 +891,7 @@ function leadNewForm(){var f=S.form,m=f.lc_m==='meas',P=S.lpeople||[];
     '<div class="row" style="flex-wrap:wrap;align-items:flex-end;margin-top:8px">'+
     '<div class="field" style="min-width:200px"><label for="lc-w">'+(m?'Кто сделает замер':'Кто делал замер')+'</label><select id="lc-w" data-f="lc_w"><option value="">— выберите —</option>'+P.map(function(p){return '<option value="'+h(p.id)+'"'+(f.lc_w===p.id?' selected':'')+' data-noi18n>'+h(p.name)+'</option>'}).join('')+'</select></div>'+
     '<div class="field" style="min-width:160px"><label for="lc-f">Фирма</label><select id="lc-f" data-f="lc_f"><option value="">— не выбрана —</option><option value="ae"'+(f.lc_f==='ae'?' selected':'')+' data-noi18n>Arev Energy</option><option value="eb"'+(f.lc_f==='eb'?' selected':'')+' data-noi18n>Energobuild</option></select></div></div>'+
+    '<div style="margin-top:4px"><div class="small muted" style="margin:8px 0 -4px">Место клиента (по желанию) — точка перейдёт в объект</div>'+locField(f,parseLL(f.ol),/goo\.gl|maps\.app/i.test(f.ol||''))+'</div>'+
     '<p class="tiny muted" style="margin:6px 0 0">'+(m?'Работник получит заявку на замер в приложении, а замер и фото добавит сам.':'Работник увидит клиента у себя и сможет подтвердить цену после банка.')+'</p>'+
     '<div class="row" style="margin-top:10px;justify-content:flex-end"><button data-a="lnewopen">Отмена</button><button class="p" data-a="leadnew"'+(S.busy?' disabled':'')+'>Создать клиента</button></div></section>'}
 function leadsBlock(){if(S.leads==null)return '<section class="card"><p class="muted">Раздел пока недоступен: администратору нужно обновить базу.</p></section>';
@@ -1272,16 +1275,19 @@ var A={
   taskdoneopen:function(d){S.doneId=d.id;S.form.tdn='';render()},
   tab:function(d){S.view=d.v;render();window.scrollTo(0,0)},
   ltab:function(d){S.form.ltab=d.v;render()},
-  lnewopen:function(){S.form.lnew=!S.form.lnew;render();if(S.form.lnew){var e=document.getElementById('lc-c');if(e)e.focus()}},
+  lnewopen:function(){S.form.lnew=!S.form.lnew;['ol','olopen','kmq','oid'].forEach(function(k){delete S.form[k]});S.kms=null;S.kmjump=true;render();if(S.form.lnew){var e=document.getElementById('lc-c');if(e)e.focus()}},
   lmode:function(d){S.form.lc_m=d.v==='meas'?'meas':'';render()},
   leadnew:function(){return run(async function(){var f=S.form,m=f.lc_m==='meas',pr=parseInt(String(f.lc_r||'').replace(/\D/g,''),10)||null;
     if(!String(f.lc_c||'').trim())return toast('Впишите клиента');if(!f.lc_w)return toast(m?'Выберите, кто сделает замер':'Выберите, кто делал замер');if(!m&&!pr)return toast('Впишите цену');
-    var r=await sb.rpc('lead_add_cashier',{p_client:f.lc_c,p_phone:f.lc_p||null,p_address:f.lc_a||null,p_equipment:f.lc_e||null,p_price:pr,p_note:f.lc_n||null,p_staff:f.lc_w,p_need_meas:m,p_firm:f.lc_f||null});var e=errOf(r);if(e)return toast(e);
-    ['lc_c','lc_p','lc_a','lc_e','lc_n','lc_r','lc_w','lc_f','lc_m'].forEach(function(k){delete S.form[k]});S.form.lnew=false;S.form.ltab='work';toast(m?'Клиент добавлен, работнику отправлена заявка на замер':'Клиент добавлен');await load()})},
+    var ll=parseLL(f.ol);if(String(f.ol||'').trim()&&!ll)return toast('Не удалось найти координаты в этом тексте.');
+    var r=await sb.rpc('lead_add_cashier',{p_client:f.lc_c,p_phone:f.lc_p||null,p_address:f.lc_a||null,p_equipment:f.lc_e||null,p_price:pr,p_note:f.lc_n||null,p_staff:f.lc_w,p_need_meas:m,p_firm:f.lc_f||null,p_lat:ll?ll.lat:null,p_lng:ll?ll.lng:null});
+    if(r.data&&r.data.error==='BAD_LOCATION')return toast('Координаты не похожи на Армению — проверьте, не перепутаны ли цифры');var e=errOf(r);if(e)return toast(e);
+    ['lc_c','lc_p','lc_a','lc_e','lc_n','lc_r','lc_w','lc_f','lc_m','ol','olopen','kmq'].forEach(function(k){delete S.form[k]});S.kms=null;S.form.lnew=false;S.form.ltab='work';toast(m?'Клиент добавлен, работнику отправлена заявка на замер':'Клиент добавлен');await load()})},
   leadmeas:function(d){return run(async function(){var x=(S.leads||[]).filter(function(y){return y.id===d.id})[0];if(!x)return;if(!x.price)return toast('Сначала впишите цену (кнопка «Изменить»)');
     var r=await sb.rpc('lead_meas_done',{p_id:d.id});var e=errOf(r);if(e)return toast(e);toast('Замер отмечен: клиент в обычной работе');await load()})},
   leadassign:function(d){return run(async function(){var v=S.form['la_'+d.id];if(!v)return toast('Выберите, кому передать');
-    var r=await sb.rpc('lead_assign',{p_id:d.id,p_staff:v});var e=errOf(r);if(e)return toast(e);delete S.form['la_'+d.id];toast('Передано');await load()})},
+    var r=await sb.rpc('lead_assign',{p_id:d.id,p_staff:v});var e=errOf(r);if(e)return toast(e);delete S.form['la_'+d.id];S.form.lax=null;var pn=(S.lpeople||[]).filter(function(p){return p.id===v})[0];toast((window.tr||String)('Передано')+(pn?': '+pn.name:''));await load()})},
+  leadaopen:function(d){S.form.lax=S.form.lax===d.id?null:d.id;render()},
   leadback:function(d){return run(async function(){var r=await sb.rpc('lead_assign',{p_id:d.id,p_staff:null});var e=errOf(r);if(e)return toast(e);toast('Клиент снова в кассе');await load()})},
   leadnotes:function(d){S.form.lno=S.form.lno===d.id?null:d.id;render()},
   leadnote:function(d){return run(async function(){var t=String(S.form['ln_'+d.id]||'').trim();if(!t)return toast('Впишите заметку');
