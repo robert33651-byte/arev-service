@@ -805,8 +805,13 @@ function ldChip(x){
   if(x.stage==='new'&&x.need_meas)return '<span class="chip c-warn">ждёт замера: <span data-noi18n>'+h(x.holder_name||x.staff_name||'')+'</span></span>';
   if(x.stage==='new'&&x.holder_id)return '<span class="chip c-info">у работника: <span data-noi18n>'+h(x.holder_name||'')+'</span></span>';
   var st=LD_ST[x.stage]||LD_ST.new;return '<span class="chip '+st[1]+'">'+st[0]+'</span>'}
-function ldFiles(x){var P=x.photos||[];if(!P.length)return '';
-  return '<div class="small" style="margin-top:6px;display:flex;flex-wrap:wrap;gap:4px 10px">'+P.map(function(p,i){return '<a href="#" class="flink" data-a="fopen" data-v="'+h(p.path)+'">'+(p.name?'📎 <span data-noi18n>'+h(p.name)+'</span>':'📷 <span data-noi18n>'+(i+1)+'</span>')+'</a>'}).join('')+'</div>'}
+function ldFiles(x){var P=(x.photos||[]).filter(function(p){return p&&p.path});if(!P.length)return '';S.lurls=S.lurls||{};S.lreq=S.lreq||{};
+  var IMG=/\.(jpe?g|png|webp|gif)$/i,VID=/\.(mp4|mov|webm|3gp|mkv)$/i;
+  var need=P.filter(function(p){return IMG.test(p.path)&&!S.lurls[p.path]&&!S.lreq[p.path]}).map(function(p){return p.path});
+  if(need.length){need.forEach(function(k){S.lreq[k]=1});sb.storage.from('photos').createSignedUrls(need,3600).then(function(u){var n=0;(u.data||[]).forEach(function(q){if(q&&q.signedUrl&&!q.error){S.lurls[q.path]=q.signedUrl;n++}});if(n)render()},function(){})}
+  return '<div class="small" style="margin-top:8px"><div class="tiny muted"><span>Файлы</span> <span data-noi18n>· '+P.length+'</span></div><div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:4px;align-items:center">'+P.map(function(p,i){var img=IMG.test(p.path),u=S.lurls[p.path];
+    if(img&&u)return '<a href="#" data-a="fopen" data-v="'+h(p.path)+'" title="'+h(p.name||'')+'" style="display:block;width:84px;height:84px;border-radius:10px;overflow:hidden;border:1px solid var(--line)"><img src="'+h(u)+'" alt="" loading="lazy" style="width:100%;height:100%;object-fit:cover;display:block"></a>';
+    return '<a href="#" class="flink" data-a="fopen" data-v="'+h(p.path)+'" style="border:1px solid var(--line);border-radius:999px;padding:4px 10px;text-decoration:none">'+(VID.test(p.path)?'🎬 ':img?'📷 ':'📎 ')+'<span data-noi18n>'+h(p.name||String(i+1))+'</span></a>'}).join('')+'</div></div>'}
 function ldNotes(x,live){var open=S.form.lno===x.id,L=x.log||[],id=h(x.id);
   var s='<div class="row" style="margin-top:8px;gap:6px;flex-wrap:wrap"><button class="sm" data-a="leadnotes" data-id="'+id+'" aria-expanded="'+open+'">💬 <span>Заметки и файлы</span> <span data-noi18n>· '+L.length+'</span></button></div>';
   if(!open)return s;
