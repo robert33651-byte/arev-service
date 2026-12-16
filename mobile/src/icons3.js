@@ -1,0 +1,33 @@
+// Объёмные иконки версии 3.0.1 (сгенерированы для приложения, лежат в assets/i3)
+import React from 'react';
+import { Image } from 'react-native';
+
+export const I3 = {
+  wallet: require('../assets/i3/wallet.png'),
+  cart: require('../assets/i3/cart.png'),
+  tape: require('../assets/i3/tape.png'),
+  wrench: require('../assets/i3/wrench.png'),
+  box: require('../assets/i3/box.png'),
+  calendar: require('../assets/i3/calendar.png'),
+  chat: require('../assets/i3/chat.png'),
+  fuel: require('../assets/i3/fuel.png'),
+  house: require('../assets/i3/house.png'),
+  tasks: require('../assets/i3/tasks.png'),
+  camera: require('../assets/i3/camera.png'),
+  pin: require('../assets/i3/pin.png'),
+  bell: require('../assets/i3/bell.png'),
+  helmet: require('../assets/i3/helmet.png'),
+  coins: require('../assets/i3/coins.png'),
+  doc: require('../assets/i3/doc.png'),
+  mic: require('../assets/i3/mic.png'),
+  ok: require('../assets/i3/ok.png'),
+  warn: require('../assets/i3/warn.png'),
+  speedo: require('../assets/i3/speedo.png'),
+  car: require('../assets/i3/car.png'),
+};
+
+export function Icon3({ name, size = 44, style }) {
+  const src = I3[name];
+  if (!src) return null;
+  return <Image source={src} style={[{ width: size, height: size }, style]} resizeMode="contain" />;
+}

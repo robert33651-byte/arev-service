@@ -178,7 +178,7 @@ export default function AppealsScreen({ ctx }) {
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={async () => { setRefreshing(true); await refresh(); setRefreshing(false); }} />}>
       <Card>
         <H2>{tr('Новое обращение')}</H2>
-        <View style={{ flexDirection: 'row', gap: 8 }}>{seg('problem', '⚠️ ' + tr('Проблема'))}{seg('approve', '📐 ' + tr('На согласование'))}</View>
+        <View style={{ flexDirection: 'row', gap: 8 }}>{seg('problem', tr('Проблема'))}{seg('approve', tr('На согласование'))}</View>
         <Muted>{kind === 'approve' ? tr('Чертёж или решение, которое директор должен одобрить. Приложите фото или файл.') : tr('Расскажите, что случилось. Директор увидит и ответит.')}</Muted>
         <Field label={tr('Текст')} value={body} onChangeText={setBody} maxLength={2000} multiline />
         <Btn title={rec ? '⏹ ' + tr('Остановить запись') : voiceUri ? '🎤 ' + tr('Записать заново') : '🎤 ' + tr('Записать голосовое')} kind={rec ? 'danger' : 'ghost'} onPress={toggleRec} disabled={busy} />

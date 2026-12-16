@@ -8,6 +8,8 @@ import { Audio } from 'expo-av';
 import { decode } from 'base64-arraybuffer';
 import { supabase, rpc, errText } from './supabase';
 import { C, Btn, Card, H2, Label, Muted, T, Field, Chip, Tap, Icon, s as US } from './ui';
+import { Icon3 } from './icons3';
+const I3MAP = { camera: 'camera', 'camera-outline': 'camera', attach: 'doc', 'document-attach': 'doc', 'document-text': 'doc', mic: 'mic', 'mic-outline': 'mic' };
 import { tr, loc } from './i18n';
 import { CameraSheet, uploadPhoto } from './photo';
 import { getFix } from './device';
@@ -179,7 +181,7 @@ export default function LeadsScreen({ ctx }) {
   const clr = (k) => { if (bad[k]) setBad({ ...bad, [k]: 0 }); };
   const tile = (icon, title, onPress) => (
     <Tap onPress={onPress} accessibilityRole="button" accessibilityLabel={title} style={{ flex: 1, minHeight: 78, borderRadius: 18, borderWidth: 1.5, borderStyle: 'dashed', borderColor: 'rgba(18,58,51,0.28)', backgroundColor: '#fff', alignItems: 'center', justifyContent: 'center', gap: 6, paddingHorizontal: 4 }}>
-      <Icon name={icon} size={26} color={C.pine} />
+      {I3MAP[icon] ? <Icon3 name={I3MAP[icon]} size={34} /> : <Icon name={icon} size={26} color={C.pine} />}
       <Text style={{ color: C.ink, fontWeight: '700', fontSize: 13, textAlign: 'center' }}>{title}</Text>
     </Tap>);
   const xBtn = (onPress, label, light) => (
@@ -244,7 +246,7 @@ export default function LeadsScreen({ ctx }) {
               <View style={{ flexDirection: 'row', gap: 8 }}>
                 {tile('camera', tr('Сфотографировать'), () => { if (!full()) setCam(true); })}
                 {tile('attach', tr('Файл'), pickFile)}
-                {tile('mic', tr('Голосовое'), startRec)}
+                {tile('mic', tr('Голос'), startRec)}
               </View>
             )}
             {photos.length ? (

@@ -209,7 +209,7 @@ export default function OrdersScreen({ ctx }) {
         <Btn title={tr('Отправить заказ')} onPress={send} busy={busy} big />
         <Muted>{tr('Заказ сразу увидят кассир и директор. Когда клиент заплатит, кассир отметит оплату, и здесь изменится статус.')}</Muted>
       </Card>
-      <H2>{tr('Мои заказы')}</H2>
+      <H2>{tr('Мои обслуживания')}</H2>
       {rows === null ? <Muted>{tr('Загрузка…')}</Muted> : rows.length === 0 ? <Muted>{tr('Заказов пока нет.')}</Muted> : rows.map((r) => {
         const s = ST[r.status] || [r.status, 'note'];
         const got = r.status === 'received' ? r.amount_total : r.amount_total - r.amount;

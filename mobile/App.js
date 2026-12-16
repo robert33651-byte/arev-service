@@ -10,6 +10,8 @@ import { startTrack, stopTrack, flushTrack, flushAllTrack, reviveTrack } from '.
 import { CameraSheet, uploadPhoto, preparePhoto, uploadPrepared } from './src/photo';
 import { cap, C, Btn, Card, H1, H2, Label, Muted, T, Field, Flag, Chip, Icon, Tile, Action, Row, Check, TabBar, Bg, Fade, Ring, FlashHost, flash, Skeleton, RoundBtn, GridTile, Tap } from './src/ui';
 import { BottomBar, PlusSheet } from './src/ui3';
+import { Icon3 } from './src/icons3';
+import { ReqSheet } from './src/ObjMoney';
 import { ObjectsList, ObjectPage, MyObjects, loadObjData, placeTitle, deriveObjects } from './src/ObjectsScreen';
 import { setupNotify, planReminders, notifyGranted } from './src/notify';
 import { addToBox, flushBox, boxCount, isNetErr } from './src/outbox';
@@ -138,7 +140,7 @@ function Auth() {
 
 /* ---------------- основное приложение ---------------- */
 const TAB_TITLE = { home: 'Arev Service', objects: 'Объекты', tasks: 'Задачи', day: 'Мой день', history: 'История', profile: 'Профиль' };
-const SUB_TITLE = { day: 'Мой день', history: 'История', service: 'Обслуживание', appeal: 'Директору', order: 'Новый заказ', shift: 'Рабочий день', fuel: 'Заправка', ticket: 'Заказ', purchase: 'Купил за свои', take: 'Со склада', deliver: 'Сдать материал', work: 'Фото работ', talk: 'Разговор с клиентом', cash: 'Касса', req: 'Запрос денег', task: 'Задача', help: 'Как пользоваться', perms: 'Разрешения' };
+const SUB_TITLE = { day: 'Мой день', history: 'История', service: 'Обслуживание', appeal: 'Директору', order: 'Обслуживание старого объекта', objexp: 'Расход на объект', shift: 'Рабочий день', fuel: 'Заправка', ticket: 'Заказ', purchase: 'Купил за свой счёт', take: 'Со склада', deliver: 'Сдать материал', work: 'Фото работ', talk: 'Разговор с клиентом', cash: 'Касса', req: 'Запрос денег', task: 'Задача', help: 'Как пользоваться', perms: 'Разрешения' };
 
 function Main({ session }) {
   const uid = session.user.id;
@@ -309,6 +311,7 @@ function Main({ session }) {
     else if (view.name === 'cash') body = <CashScreen ctx={ctx} />;
     else if (view.name === 'req') body = <RequestsScreen ctx={ctx} />;
     else if (view.name === 'order') body = <OrdersScreen ctx={ctx} />;
+    else if (view.name === 'objexp') body = <ObjExpScreen ctx={ctx} />;
     else if (view.name === 'appeal') body = <AppealsScreen ctx={ctx} />;
     else if (view.name === 'leave') body = <LeaveScreen ctx={ctx} />;
     else if (view.name === 'lead') body = <LeadsScreen ctx={ctx} />;
@@ -341,27 +344,21 @@ function Main({ session }) {
       ) : null} />
       <Fade k={tab}>{body}</Fade>
       <BottomBar tab={tab} onTab={goTab} onPlus={() => setPlus(true)} badges={{ objects: deriveObjects(st, uid).mine.length || null, tasks: st.nTasks || null }} />
-      <PlusSheet open={plus} onClose={() => setPlus(false)} items={plusItems(st, nav, goTab)} />
+      <PlusSheet open={plus} onClose={() => setPlus(false)} items={plusItems(st, nav)} />
     </>
   );
 }
 
-// Меню «+»: всё, что раньше было плитками на главной
-const plusItems = (st, nav, goTab) => {
-  const off = st.staff.kind === 'office';
-  return [
-    { icon: 'wallet', title: 'Запрос денег', sub: 'попросить у кассира', onPress: () => nav('req') },
-    { icon: 'clipboard-outline', title: 'Новый замер', sub: 'заявка на замер', onPress: () => nav('lead') },
-    off ? null : { icon: 'camera-outline', title: 'Фото работ', onPress: () => nav('work') },
-    { icon: 'mic-outline', title: 'Разговор с клиентом', onPress: () => nav('talk') },
-    { icon: 'water-outline', title: 'Заправка', onPress: () => nav('fuel') },
-    { icon: 'receipt-outline', title: 'Купил за свои', onPress: () => nav('purchase') },
-    { icon: 'cash-outline', title: 'Деньги', onPress: () => nav('cash') },
-    { icon: 'briefcase-outline', title: 'Заказы', onPress: () => nav('order') },
-    { icon: 'chatbubble-ellipses-outline', title: 'Директору', onPress: () => nav('appeal') },
-    { icon: 'time-outline', title: 'Отпроситься', onPress: () => nav('leave') },
-  ].filter(Boolean);
-};
+// Меню «+»: семь действий, как в утверждённом прототипе
+const plusItems = (st, nav) => [
+  { i3: 'wallet', title: 'Запрос денег', onPress: () => nav('req') },
+  { i3: 'cart', title: 'Купил за свой счёт', onPress: () => nav('purchase') },
+  { i3: 'tape', title: 'Новый замер', onPress: () => nav('lead') },
+  { i3: 'wrench', title: 'Обслуживание старого объекта', onPress: () => nav('order') },
+  { i3: 'box', title: 'Расход на объект', onPress: () => nav('objexp') },
+  { i3: 'calendar', title: 'Отпроситься', onPress: () => nav('leave') },
+  { i3: 'chat', title: 'Обращение к директору', onPress: () => nav('appeal') },
+];
 
 const callOffice = (cfg) => { if (cfg && cfg.office_phone) Linking.openURL('tel:' + String(cfg.office_phone).replace(/[^\d+]/g, '')); };
 
@@ -542,9 +539,13 @@ function Home({ ctx }) {
         <NotifyCard />
         <View style={{ backgroundColor: C.pine, borderRadius: 28, padding: 20, gap: 12 }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-            <View style={{ width: 46, height: 46, borderRadius: 23, backgroundColor: C.sun, alignItems: 'center', justifyContent: 'center' }}>
-              <Text style={{ color: C.pine, fontWeight: '800', fontSize: 17 }}>{initials(st.staff.name)}</Text>
-            </View>
+            {isOff ? (
+              <View style={{ width: 46, height: 46, borderRadius: 23, backgroundColor: C.sun, alignItems: 'center', justifyContent: 'center' }}>
+                <Text style={{ color: C.pine, fontWeight: '800', fontSize: 17 }}>{initials(st.staff.name)}</Text>
+              </View>
+            ) : (
+              <View style={{ width: 64, height: 64, borderRadius: 22, backgroundColor: '#fff', alignItems: 'center', justifyContent: 'center' }}><Icon3 name="car" size={56} /></View>
+            )}
             <View style={{ flex: 1 }}>
               <Text style={{ color: C.pineInk, fontSize: 21, fontWeight: '700' }}>{greet}, {first}</Text>
               <Text style={{ color: C.pineInk, opacity: 0.75 }}>{new Date().toLocaleDateString(loc(), { weekday: 'long', day: 'numeric', month: 'long' })}</Text>
@@ -601,10 +602,11 @@ function Home({ ctx }) {
       <Btn kind="dark" title={tr('Конец рабочего дня')} onPress={() => nav('shift')} />
       {isOff ? null : <FuelCard ctx={ctx} />}
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
-        <QuickTile icon="water-outline" title={tr('Заправка')} onPress={() => nav('fuel')} />
-        <QuickTile icon="receipt-outline" title={tr('Купил за свои')} onPress={() => nav('purchase')} />
-        <QuickTile icon="clipboard-outline" title={tr('Новый замер')} onPress={() => nav('lead')} />
-        <QuickTile icon="construct-outline" title={tr('Обслуживание')} badge={mine.length + st.pool.length || null} onPress={() => nav('service')} />
+        <QuickTile i3="fuel" title={tr('Топливо')} onPress={() => nav('fuel')} />
+        <QuickTile i3="coins" title={tr('Деньги')} badge={(st.cashPend || 0) + (st.ackN || 0) || null} onPress={() => nav('cash')} />
+        <QuickTile i3="cart" title={tr('Купил за свой счёт')} onPress={() => nav('purchase')} />
+        <QuickTile i3="tape" title={tr('Новый замер')} onPress={() => nav('lead')} />
+        <QuickTile i3="wrench" title={tr('Обслуживание')} badge={mine.length + st.pool.length || null} onPress={() => nav('service')} />
       </View>
       <MyObjects ctx={ctx} limit={3} />
       {tasks.length ? <TaskList ctx={ctx} tasks={tasks} /> : null}
@@ -614,21 +616,33 @@ function Home({ ctx }) {
   );
 }
 
-function QuickTile({ icon, title, onPress, badge }) {
-  const narrow = useWindowDimensions().width < 380;
-  const ic = (
-    <View style={{ width: 40, height: 40, borderRadius: 20, backgroundColor: C.sunSoft, alignItems: 'center', justifyContent: 'center' }}>
-      <Icon name={icon} size={21} color={C.warn} />
-    </View>
-  );
-  const bd = badge ? <View style={{ minWidth: 22, height: 22, borderRadius: 11, paddingHorizontal: 6, backgroundColor: C.sun, alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: C.sunInk, fontSize: 12, fontWeight: '800' }}>{badge}</Text></View> : null;
+function QuickTile({ i3, title, onPress, badge }) {
   return (
-    <Tap onPress={onPress} accessibilityRole="button" accessibilityLabel={title} style={{ flexGrow: 1, flexShrink: 1, flexBasis: '45%', minHeight: narrow ? 92 : 64, borderRadius: 24, backgroundColor: '#fff', borderWidth: 1, borderColor: C.glassLine, flexDirection: narrow ? 'column' : 'row', alignItems: narrow ? 'flex-start' : 'center', gap: narrow ? 6 : 10, paddingHorizontal: 12, paddingVertical: 10 }}>
-      {narrow ? <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', alignSelf: 'stretch' }}>{ic}{bd}</View> : ic}
-      <Text style={{ flexShrink: 1, color: C.ink, fontWeight: '700', fontSize: 15 }}>{title}</Text>
-      {narrow ? null : <View style={{ flexGrow: 1 }} />}
-      {narrow ? null : bd}
+    <Tap onPress={onPress} accessibilityRole="button" accessibilityLabel={title} style={{ flexGrow: 1, flexShrink: 1, flexBasis: '30%', minHeight: 104, borderRadius: 24, backgroundColor: '#fff', borderWidth: 1, borderColor: C.glassLine, alignItems: 'center', justifyContent: 'center', gap: 6, paddingHorizontal: 6, paddingVertical: 10 }}>
+      <Icon3 name={i3} size={44} />
+      <Text numberOfLines={2} style={{ color: C.ink, fontWeight: '700', fontSize: 13.5, textAlign: 'center', lineHeight: 17 }}>{title}</Text>
+      {badge ? <View style={{ position: 'absolute', top: 8, right: 8, minWidth: 22, height: 22, borderRadius: 11, paddingHorizontal: 6, backgroundColor: C.sun, alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: C.sunInk, fontSize: 12, fontWeight: '800' }}>{badge}</Text></View> : null}
     </Tap>
+  );
+}
+
+// «Расход на объект»: сначала выбрать объект, затем обычное окно запроса денег по объекту
+function ObjExpScreen({ ctx }) {
+  const { st, uid, nav } = ctx;
+  const d = deriveObjects(st, uid);
+  const seen = {};
+  const list = [...(d.mine || []), ...(d.part || []), ...(d.other || [])].filter((p) => p && !seen[p.id] && (seen[p.id] = 1));
+  const [p, setP] = useState(null);
+  return (
+    <Page>
+      <Card>
+        <H2>{tr('Выберите объект')}</H2>
+        {list.length ? list.map((o, i) => (
+          <Row key={o.id} icon="home" title={placeTitle(o)} sub={o.firm === 'eb' ? 'EnergoBuild' : o.firm === 'ae' ? 'Arev Energy' : undefined} onPress={() => setP(o)} last={i === list.length - 1} />
+        )) : <Muted>{tr('Вы пока не участвуете ни в одном объекте.')}</Muted>}
+      </Card>
+      <ReqSheet open={!!p} p={p || {}} onClose={() => setP(null)} onDone={() => nav('req')} />
+    </Page>
   );
 }
 
@@ -912,7 +926,7 @@ function ShiftScreen({ ctx }) {
         </Card>
       ) : null}
       <Card>
-        <T style={{ fontWeight: '700' }}>{tr('1. Фото одометра')}</T>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}><Icon3 name="speedo" size={38} /><T style={{ fontWeight: '700', flex: 1 }}>{tr('1. Фото одометра')}</T></View>
         <Muted>{ending ? tr('Сфотографируйте одометр в офисе. Если в офис не возвращаетесь, закончите рабочий день там, где вы сейчас: место будет видно руководителю на карте.') : tr('Сфотографируйте одометр у офиса.')}{' '}{tr('Место и время запишутся вместе с фото.')}</Muted>
         {shot ? <Image source={{ uri: shot.uri }} style={{ width: '100%', aspectRatio: 4 / 3, borderRadius: 10 }} /> : null}
         {shot ? (shot.dist == null ? <Flag kind="note">{tr('Координаты сохранены')}</Flag> : far ? <Flag kind="bad">{fDist(shot.dist)}{' '}{tr('от офиса. Отметка будет записана с отклонением.')}</Flag> : <Flag kind="ok">{tr('В офисе ·')}{' '}{fDist(shot.dist)}</Flag>) : null}
@@ -1917,9 +1931,7 @@ function Profile({ ctx }) {
   return (
     <Page onRefresh={ctx.refresh} refreshing={ctx.refreshing}>
       <View style={{ alignItems: 'center', gap: 6, paddingVertical: 8 }}>
-        <View style={{ width: 76, height: 76, borderRadius: 38, backgroundColor: C.pine, alignItems: 'center', justifyContent: 'center' }}>
-          <Text style={{ color: C.sun, fontSize: 28, fontWeight: '800' }}>{initials(s.name)}</Text>
-        </View>
+        <View style={{ width: 88, height: 88, borderRadius: 30, backgroundColor: '#fff', alignItems: 'center', justifyContent: 'center' }}><Icon3 name="helmet" size={64} /></View>
         <Text style={{ fontSize: 20, fontWeight: '700', color: C.ink }}>{s.name}</Text>
         <Muted>+{String(s.phone).replace(/\D/g, '')}</Muted>
       </View>

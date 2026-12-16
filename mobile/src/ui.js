@@ -108,7 +108,15 @@ export function RoundBtn({ icon, onPress, label, dark }) {
   );
 }
 
-export function Btn({ title, onPress, kind = 'primary', disabled, busy, big, style, icon }) {
+// Эмодзи в начале подписи кнопки заменяется настоящим значком: старые экраны писали «📷 Добавить фото»
+const EMO = { '📷': 'camera', '📍': 'location', '🗺': 'navigate', '🎤': 'mic', '⏹': 'stop', '📎': 'attach', '📄': 'document-text', '🛒': 'cart', '✅': 'checkmark', '✓': 'checkmark', '⚠️': 'm:alert', '📐': 'm:ruler', '💬': 'm:message-text', '⏳': 'hourglass', '🔥': 'm:fire' };
+export function emoIcon(title) {
+  const t = String(title == null ? '' : title);
+  for (const k of Object.keys(EMO)) if (t.startsWith(k)) return { icon: EMO[k], title: t.slice(k.length).replace(/^\uFE0F?\s*/, '') };
+  return { icon: null, title: t };
+}
+export function Btn({ title: title0, onPress, kind = 'primary', disabled, busy, big, style, icon: icon0 }) {
+  const e = icon0 ? { icon: icon0, title: title0 } : emoIcon(title0), icon = e.icon, title = e.title;
   const bg = kind === 'primary' ? C.sun : kind === 'dark' ? C.pine : kind === 'danger' ? C.badSoft : C.surface;
   const fg = kind === 'primary' ? C.sunInk : kind === 'dark' ? C.pineInk : kind === 'danger' ? C.bad : C.pine;
   const line = kind === 'ghost' || kind === 'plain' || kind === 'line';
@@ -118,7 +126,7 @@ export function Btn({ title, onPress, kind = 'primary', disabled, busy, big, sty
       {busy ? <ActivityIndicator color={fg} /> : (
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 }}>
           {icon ? <Icon name={icon} size={20} color={fg} /> : null}
-          <Text style={[s.btnT, { color: fg, fontSize: big ? 16.5 : 15, textAlign: 'center' }]}>{title}</Text>
+          <Text style={[s.btnT, { color: fg, fontSize: big ? 16.5 : 15, textAlign: 'center', flexShrink: 1 }]}>{title}</Text>
         </View>
       )}
     </Tap>

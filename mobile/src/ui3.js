@@ -3,6 +3,7 @@ import React from 'react';
 import { View, Text, Modal, Pressable, ScrollView, StyleSheet, useWindowDimensions } from 'react-native';
 import { C, Tap, Icon } from './ui';
 import { tr } from './i18n';
+import { Icon3 } from './icons3';
 
 export const FIRM = {
   ae: { name: 'Arev Energy', bg: '#e2ecf7', fg: '#1d4f8a' },
@@ -72,28 +73,23 @@ export function BottomBar({ tab, onTab, onPlus, badges }) {
   );
 }
 
-// Меню «+»: нижний лист со списком действий
+// Меню «+»: нижний лист, плитки по две в ряд с объёмной иконкой (как в прототипе)
 export function PlusSheet({ open, onClose, items }) {
   const useH = useWindowDimensions().height;
   return (
     <Modal visible={!!open} transparent animationType="fade" onRequestClose={onClose}>
       <Pressable style={{ flex: 1, backgroundColor: 'rgba(8,30,26,0.45)', justifyContent: 'flex-end' }} onPress={onClose}>
-        <Pressable onPress={() => {}} style={{ backgroundColor: '#f4f8f6', borderTopLeftRadius: 28, borderTopRightRadius: 28, paddingHorizontal: 16, paddingTop: 10, paddingBottom: 24, gap: 6 }}>
-          <View style={{ alignSelf: 'center', width: 44, height: 5, borderRadius: 3, backgroundColor: 'rgba(18,58,51,0.2)', marginBottom: 6 }} />
-          <Text style={{ color: C.ink, fontWeight: '800', fontSize: 18, paddingHorizontal: 4, paddingBottom: 4 }}>{tr('Что нужно сделать?')}</Text>
-          <ScrollView style={{ maxHeight: Math.round(useH * 0.62) }} contentContainerStyle={{ gap: 6 }} showsVerticalScrollIndicator={false}>
-          {items.map((it) => (
-            <Tap key={it.title} onPress={() => { onClose(); it.onPress(); }} accessibilityRole="button" style={{ flexDirection: 'row', alignItems: 'center', gap: 14, minHeight: 56, paddingHorizontal: 10, borderRadius: 18, backgroundColor: '#fff' }}>
-              <View style={{ width: 40, height: 40, borderRadius: 20, backgroundColor: it.soft || C.sunSoft, alignItems: 'center', justifyContent: 'center' }}>
-                <Icon name={it.icon} size={21} color={it.color || C.warn} />
-              </View>
-              <View style={{ flex: 1 }}>
-                <Text style={{ color: C.ink, fontWeight: '700', fontSize: 15.5 }}>{tr(it.title)}</Text>
-                {it.sub ? <Text style={{ color: C.muted, fontSize: 12.5 }}>{tr(it.sub)}</Text> : null}
-              </View>
-              <Icon name="chevron-forward" size={18} color={C.muted} />
-            </Tap>
-          ))}
+        <Pressable onPress={() => {}} style={{ backgroundColor: '#f4f8f6', borderTopLeftRadius: 28, borderTopRightRadius: 28, paddingHorizontal: 14, paddingTop: 10, paddingBottom: 22 }}>
+          <View style={{ alignSelf: 'center', width: 44, height: 5, borderRadius: 3, backgroundColor: 'rgba(18,58,51,0.2)', marginBottom: 8 }} />
+          <Text style={{ color: C.ink, fontWeight: '800', fontSize: 18, paddingHorizontal: 4, paddingBottom: 10 }}>{tr('Что нужно сделать?')}</Text>
+          <ScrollView style={{ maxHeight: Math.round(useH * 0.72) }} contentContainerStyle={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }} showsVerticalScrollIndicator={false}>
+            {items.map((it) => (
+              <Tap key={it.title} onPress={() => { onClose(); it.onPress(); }} accessibilityRole="button" accessibilityLabel={tr(it.title)}
+                style={{ flexGrow: 1, flexShrink: 1, flexBasis: '45%', minHeight: 112, borderRadius: 24, backgroundColor: '#fff', alignItems: 'center', justifyContent: 'center', gap: 8, paddingHorizontal: 8, paddingVertical: 12 }}>
+                <Icon3 name={it.i3} size={52} />
+                <Text numberOfLines={2} style={{ color: C.ink, fontWeight: '700', fontSize: 14.5, textAlign: 'center', lineHeight: 19 }}>{tr(it.title)}</Text>
+              </Tap>
+            ))}
           </ScrollView>
         </Pressable>
       </Pressable>

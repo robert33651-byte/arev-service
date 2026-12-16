@@ -9,7 +9,7 @@ import {
 import { supabase, errText } from './supabase';
 import { CameraSheet } from './photo';
 import { getFix, distM } from './device';
-import { C, Bg, Tap, buzz } from './ui';
+import { C, Bg, Tap, buzz, Icon, emoIcon } from './ui';
 import { tr, getLang } from './i18n';
 import {
   myTasks, taskLog, signedUrls, taskSeen, taskReport, taskReportGeo, taskSetPlace, taskPost, taskSelfAdd, uploadTaskPhoto,
@@ -70,7 +70,9 @@ function Btn({ label, onPress, kind, disabled, small }) {
   const kt = kind === 'ghost' ? st.btnGhostT : kind === 'danger' ? st.btnDangerT : kind === 'dark' ? st.btnDarkT : st.btnPrimaryT;
   return (
     <Tap onPress={onPress} disabled={disabled} accessibilityRole="button" style={[st.btn, small && st.btnSm, k]}>
-      <Text style={[st.btnT, kt]}>{label}</Text>
+      {(() => { const e = emoIcon(label); return e.icon ? (
+        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6 }}><Icon name={e.icon} size={small ? 17 : 19} color={StyleSheet.flatten(kt).color} /><Text style={[st.btnT, kt, { flexShrink: 1 }]}>{e.title}</Text></View>
+      ) : <Text style={[st.btnT, kt]}>{label}</Text>; })()}
     </Tap>
   );
 }
