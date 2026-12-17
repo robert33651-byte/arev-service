@@ -461,7 +461,7 @@ export function DocsBlock({ docs, setDoc, onCam, only }) {
 const DS = { sm: { minHeight: 40, borderRadius: 20, paddingHorizontal: 14, justifyContent: 'center', backgroundColor: 'rgba(18,58,51,0.08)' }, smT: { color: C.ink, fontWeight: '700', fontSize: 13.5 } };
 
 // чего не хватает по заявке (та же логика, что в базе)
-export const docsMissing = (r) => (r && r.firm === 'ae' && !r.need_meas ? DOCS.filter(([k]) => { const d = (r.docs || {})[k] || {}; return !(d.path || d.v || d.na); }) : []);
+export const docsMissing = (r) => (r && r.firm === 'ae' && !r.need_meas && r.touched_at ? DOCS.filter(([k]) => { const d = (r.docs || {})[k] || {}; return !(d.path || d.v || d.na); }) : []);
 
 // догрузить недостающее
 function DocFillSheet({ lead, uid, onClose, onDone }) {

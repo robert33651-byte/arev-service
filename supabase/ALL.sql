@@ -7688,7 +7688,7 @@ create or replace function public.place_docs(p_place uuid) returns jsonb
 language sql stable security definer set search_path = public as $$
   select case when public._place_member(p_place) then coalesce((
     select jsonb_agg(jsonb_build_object('lead_id', l.id, 'firm', l.firm, 'docs', l.docs, 'missing', public._lead_docs_missing(l.firm, l.docs)) order by l.created_at)
-      from public.leads l where l.place_id = p_place and l.firm = 'ae'), '[]'::jsonb) else '[]'::jsonb end $$;
+      from public.leads l where l.place_id = p_place and l.firm = 'ae' and l.touched_at is not null), '[]'::jsonb) else '[]'::jsonb end $$;
 revoke all on function public.place_docs(uuid) from public, anon;
 grant execute on function public.place_docs(uuid) to authenticated;
 
@@ -7703,7 +7703,7 @@ begin
     update public.leads set stale_at = now() where id = r.id; n := n + 1;
   end loop;
   for r in select l.*, p.holder_id place_holder from public.leads l left join public.places p on p.id = l.place_id
-            where l.firm = 'ae' and l.stage <> 'closed' and not l.need_meas and coalesce(l.stale_at, '-infinity') < now() - interval '3 days'
+            where l.firm = 'ae' and l.stage <> 'closed' and not l.need_meas and l.touched_at is not null and coalesce(l.stale_at, '-infinity') < now() - interval '3 days'
               and coalesce(l.touched_at, l.created_at) < now() - interval '1 day' loop
     ms := public._lead_docs_missing(r.firm, r.docs);
     if jsonb_array_length(ms) = 0 then continue; end if;
