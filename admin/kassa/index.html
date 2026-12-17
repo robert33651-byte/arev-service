@@ -826,9 +826,10 @@ function lbShow(){var f=LBX.list[LBX.i],o=LBX.els,b=o.querySelector('#lbx-b'),on
  b.innerHTML='<span style="color:#fff;opacity:.7">Բացվում է…</span>';
  var put=function(u){if(LBX.list[LBX.i]!==f)return;var img=/\.(jpe?g|png|webp|gif)$/i.test(f.path),vid=/\.(mp4|mov|webm|3gp|mkv|m4v)$/i.test(f.path),e;
   if(img){e=document.createElement('img');e.alt=f.name||'';e.style.cssText='max-width:100%;max-height:100%;object-fit:contain;border-radius:10px'}
+  else if(f.kind==='voice'){e=document.createElement('audio');e.controls=true;e.autoplay=true;e.style.cssText='width:min(420px,100%)'}
   else if(vid){e=document.createElement('video');e.controls=true;e.autoplay=true;e.playsInline=true;e.style.cssText='max-width:100%;max-height:100%;border-radius:10px;background:#000'}
   else{e=document.createElement('a');e.target='_blank';e.rel='noopener';e.href=u;e.textContent='Բացել ֆայլը՝ '+(f.name||'');e.style.cssText='color:#fff;font-weight:700;background:rgba(255,255,255,.16);padding:14px 20px;border-radius:999px;text-decoration:none;overflow-wrap:anywhere;text-align:center'}
-  if(img||vid)e.src=u;b.innerHTML='';b.appendChild(e)};
+  if(img||vid||f.kind==='voice')e.src=u;b.innerHTML='';b.appendChild(e)};
  if(LBX.urls[f.path])return put(LBX.urls[f.path]);
  sb.storage.from('photos').createSignedUrl(f.path,3600).then(function(r){if(r.error||!r.data){if(LBX.list[LBX.i]===f)b.innerHTML='<span style="color:#fff">Չհաջողվեց բացել ֆայլը</span>';return}LBX.urls[f.path]=r.data.signedUrl;put(r.data.signedUrl)})}
 function ldFiles(x){var P=(x.photos||[]).filter(function(p){return p&&p.path});if(!P.length)return '';S.lurls=S.lurls||{};S.lreq=S.lreq||{};
@@ -1137,7 +1138,7 @@ function objList(){if(S.places==null)return '<section class="card"><p class="mut
      (x.client_name&&x.client_name!==x.name?'<div class="small"><span class="muted">Клиент: </span><b data-noi18n>'+h(x.client_name)+'</b></div>':'')+
      (x.note?'<div class="small" style="white-space:pre-wrap;overflow-wrap:anywhere"><span class="muted">Описание: </span><span data-noi18n>'+h(x.note)+'</span></div>':'')+
      '<div class="small muted">'+(x.address?'<span data-noi18n>'+h(x.address)+'</span> · ':'')+(x.phone?'<span data-noi18n>'+h(x.phone)+'</span> · ':'')+'добавил(а): '+(x.created_by_name?'<span data-noi18n>'+h(x.created_by_name)+'</span>':(ORG[x.origin]||'директор'))+' · '+fT(ms(x.created_at))+'</div>'+
-     stageSel(x)+holderSel(x)+fcRow(x)+objFiles(x)+objToClient(x)+objOrders(x)+'</div>'+
+     stageSel(x)+holderSel(x)+fcRow(x)+objFiles(x)+objChat(x)+objToClient(x)+objOrders(x)+'</div>'+
      '<div class="row" style="flex-direction:column;align-items:flex-end;gap:6px">'+(x.lat==null?'<button class="sm" style="white-space:nowrap;border-color:var(--warn);color:var(--warn)" data-a="objfix" data-id="'+h(x.id)+'">📍 Указать место</button>':'<a class="sm" style="white-space:nowrap" href="https://www.google.com/maps?q='+(+x.lat).toFixed(6)+','+(+x.lng).toFixed(6)+'" target="_blank" rel="noopener">📍 На карте</a><button class="sm" style="white-space:nowrap" data-a="objfix" data-id="'+h(x.id)+'">📍 Изменить место</button>')+'<button class="sm" style="white-space:nowrap" data-a="objedit" data-id="'+h(x.id)+'">✏️ Изменить данные</button><button class="sm" style="white-space:nowrap" data-a="tqfor" data-v="p" data-id="'+h(x.id)+'">📌 Задание</button>'+(S.oord===x.id?'':'<button class="sm in" style="white-space:nowrap" data-a="ordopen" data-id="'+h(x.id)+'">💰 + Заказ</button>')+'</div></div>'+(S.oord===x.id?'<div class="ordinl">'+'<div style="margin-top:8px">'+ordFields('z')+'<div class="row" style="margin-top:10px"><button class="p" data-a="ordsave" data-id="'+h(x.id)+'"'+(S.busy?' disabled':'')+'>Добавить заказ</button><button data-a="ordopen" data-id="'+h(x.id)+'">Отмена</button></div></div>'+'</div>':'')+(S.oed===x.id?objEditForm(x):'')}).join(''):'<p class="muted">Ничего не найдено.</p>')+'</div>'+
    '<p class="tiny muted" style="margin:10px 0 0">Удалить объект может директор в админке.</p></section>'+objNoPlace()}
 // ожидаемые приходы, у которых нет объекта: те же строки, что директор видит внизу раздела «Օբյեկտներ»
@@ -1146,6 +1147,41 @@ function objList(){if(S.places==null)return '<section class="card"><p class="mut
 function objPaid(x){if(S.expP==null)return false;var E=S.expP.filter(function(e){return e.place_id===x.id});if(!E.length)return false;
   var st=(S.pstage||{})[x.id]||{};if(st.stage_done)return false;
   return !E.some(function(e){return e.status==='open'})&&E.some(function(e){return e.status==='received'||(+e.amount_total||0)>(+e.amount||0)})}
+// ---------- заметки объекта: тот же чат, что у работника в приложении и у директора в админке ----------
+function pcLoad(id){if(S.pcBusy)return;S.pcBusy=1;var P={id:id,msgs:[],reads:[],mem:[],err:0};
+  Promise.all([sb.from('place_msgs').select('*').eq('place_id',id).order('at',{ascending:true}).limit(600),sb.from('place_reads').select('staff_name,seen_at').eq('place_id',id),sb.rpc('place_members',{p_place:id})]).then(function(q){
+    P.err=q[0].error?1:0;P.msgs=q[0].error?[]:(q[0].data||[]);P.reads=q[1].error?[]:(q[1].data||[]);P.mem=Array.isArray(q[2].data)?q[2].data:[];S.lurls=S.lurls||{};
+    var IMG=/\.(jpe?g|png|webp|gif)$/i,need=[];P.msgs.forEach(function(m){if(m.path&&(m.kind==='voice'||IMG.test(m.path))&&!S.lurls[m.path]&&need.indexOf(m.path)<0)need.push(m.path)});need=need.slice(-240);
+    return need.length?sb.storage.from('photos').createSignedUrls(need,3600).then(function(u){(u.data||[]).forEach(function(x){if(x&&x.signedUrl&&!x.error)S.lurls[x.path]=x.signedUrl})},function(){}):null
+  },function(){P.err=1}).then(function(){S.pc=P;S.pcAt=Date.now();S.pcBusy=0;if(S.form.pco===id)render()})}
+function pcAll(x){var P=S.pc&&S.pc.id===x.id?S.pc:{msgs:[]},out=[];P.msgs.forEach(function(m){if(m.path)out.push({path:m.path,name:m.fname||(m.by_name||'')+' · '+fT(ms(m.at)),kind:m.kind})});
+  (S.pfiles||[]).forEach(function(f){if(f.place_id===x.id)out.push({path:f.path,name:f.name||'',kind:'file'})});return out}
+function pcTile(f){var IMG=/\.(jpe?g|png|webp|gif)$/i,VID=/\.(mp4|mov|webm|3gp|mkv|m4v)$/i,u=(S.lurls||{})[f.path],a='data-a="pcopen" data-v="'+h(f.path)+'" title="'+h(f.name||'')+'"';
+  if(IMG.test(f.path)&&u)return '<a href="#" '+a+' style="display:block;width:84px;height:84px;border-radius:10px;overflow:hidden;border:1px solid var(--line)"><img src="'+h(u)+'" alt="" loading="lazy" style="width:100%;height:100%;object-fit:cover;display:block"></a>';
+  if(VID.test(f.path))return '<a href="#" '+a+' style="text-decoration:none;width:84px;height:84px;border-radius:14px;background:#14342d;color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;font-size:11px;font-weight:700"><span style="font-size:22px;line-height:1" data-noi18n>▶</span><span>Видео</span></a>';
+  return '<a href="#" class="flink" '+a+' style="border:1px solid var(--line);border-radius:999px;padding:4px 10px;text-decoration:none;max-width:100%;overflow-wrap:anywhere">'+(IMG.test(f.path)?'📷 ':'📎 ')+'<span data-noi18n>'+h(f.name||'file')+'</span></a>'}
+function objChat(x){var id=h(x.id),open=S.form.pco===x.id,btn='<div class="row" style="margin-top:8px"><button class="sm'+(open?' p':'')+'" data-a="pctoggle" data-id="'+id+'">💬 <span>Заметки объекта</span></button></div>';
+  if(!open)return btn;var rdy=S.pc&&S.pc.id===x.id;if((!rdy||Date.now()-S.pcAt>60000)&&!S.pcBusy)setTimeout(function(){pcLoad(x.id)},0);
+  var P=rdy?S.pc:{msgs:[],reads:[],mem:[]},D=(S.sdef&&S.sdef[x.firm])||[],sn=function(i){var d=D.filter(function(y){return y.idx===i})[0];return i==null?'—':d?(i+1)+'. '+d.name:String(i+1)};
+  var ph=P.msgs.filter(function(m){return m.kind==='photo'&&m.path}),stg=[],G='';
+  ph.forEach(function(m){if(m.tag!=='qc'&&stg.indexOf(m.stage)<0)stg.push(m.stage)});stg.sort(function(a,b){return (a==null?-1:a)-(b==null?-1:b)});
+  var grp=function(k,L,raw){return L.length?'<div style="margin-top:8px"><div class="tiny muted">'+(raw?'<span data-noi18n>'+h(k)+'</span>':'<span>'+k+'</span>')+' <span data-noi18n>· '+L.length+'</span></div><div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:4px;align-items:center">'+L.map(pcTile).join('')+'</div></div>':''};
+  var docs=P.msgs.filter(function(m){return m.kind==='file'&&m.path}).map(function(m){return {path:m.path,name:m.fname||'file'}}).concat((S.pfiles||[]).filter(function(f){return f.place_id===x.id}).map(function(f){return {path:f.path,name:f.name||'file'}}));
+  G+=grp('Документы',docs);(S.leads||[]).forEach(function(l){if(l.place_id===x.id)G+=ldFiles(l)});
+  stg.forEach(function(st){G+=grp(sn(st),ph.filter(function(m){return m.tag!=='qc'&&m.stage===st}).map(function(m){return {path:m.path,name:(m.by_name||'')+' · '+fT(ms(m.at))}}),true)});
+  G+=grp('Проверка качества и объёма',ph.filter(function(m){return m.tag==='qc'}).map(function(m){return {path:m.path,name:(m.by_name||'')+' · '+fT(ms(m.at))}}));
+  var th=P.msgs.map(function(m){var u=m.path&&(S.lurls||{})[m.path];
+    if(m.kind==='sys'||m.role==='system')return '<div class="tiny muted" style="text-align:center;margin:6px 0" data-noi18n>'+h(m.body||'')+' · '+fT(ms(m.at))+'</div>';
+    var mine=m.role==='cashier'&&S.sess&&m.staff_id===S.sess.user.id,media=!m.path?'':m.kind==='voice'?(u?'<audio controls preload="none" src="'+h(u)+'" style="display:block;width:260px;max-width:100%;margin-top:4px"></audio>':''):'<div style="margin-top:4px">'+pcTile({path:m.path,name:m.fname||''})+'</div>';
+    return '<div style="max-width:min(86%,520px);margin:6px 0;margin-'+(mine?'left':'right')+':auto;background:'+(mine?'var(--surface-2)':'#fff')+';border:1px solid var(--line);border-radius:14px;padding:8px 12px"><div class="tiny muted" data-noi18n>'+h(m.by_name||'')+(m.kind==='photo'&&m.stage!=null?' · '+h(sn(m.stage)):'')+'</div>'+media+(m.body?'<div style="white-space:pre-wrap;overflow-wrap:anywhere" data-noi18n>'+h(m.body)+'</div>':'')+'<div class="tiny muted" style="text-align:right" data-noi18n>'+fT(ms(m.at))+'</div></div>'}).join('');
+  return btn+'<div style="margin-top:8px;padding:12px;background:var(--surface-2);border-radius:10px">'+
+    '<div class="tiny muted"><span>Эти заметки видят только участники объекта, директор и касса.</span>'+(rdy?'':'<span> Загрузка…</span>')+'</div>'+
+    (P.mem.length?'<div class="small" style="margin-top:4px"><span class="muted">Участники: </span><span data-noi18n>'+P.mem.map(function(y){return h(y.name)+(y.holder?' ★':'')}).join(', ')+'</span></div>':'')+
+    '<details'+(G?' open':'')+' style="margin-top:8px;background:#fff;border:1px solid var(--line);border-radius:10px;padding:8px 12px"><summary style="cursor:pointer;font-weight:700">📌 Документы и обязательные фото</summary>'+(G||'<p class="small muted" style="margin:6px 0 0">По этому объекту пока нет фото и документов.</p>')+'</details>'+
+    (P.err?'<p class="small" style="color:var(--bad)">Не удалось загрузить заметки.</p>':'')+
+    '<div style="max-height:480px;overflow-y:auto;margin-top:8px">'+(th||(rdy?'<p class="small muted" style="text-align:center">Заметок пока нет.</p>':''))+'</div>'+
+    (P.reads.length?'<div class="tiny muted" style="text-align:right;margin-top:4px"><span>Прочитали</span><span data-noi18n>: '+P.reads.map(function(r){return h(r.staff_name||'')+' '+fT(ms(r.seen_at))}).join(' · ')+'</span></div>':'')+
+    '<div class="row" style="margin-top:8px;gap:8px;align-items:flex-end"><textarea id="pc-text" data-f="pctx" rows="2" maxlength="2000" placeholder="Написать заметку…" style="flex:1;min-width:0">'+h(S.form.pctx||'')+'</textarea><button class="sm" data-a="pcpick" data-id="'+id+'"'+(S.busy?' disabled':'')+'>📎 <span>Файл</span></button><button class="sm p" data-a="pcsend" data-id="'+id+'"'+(S.busy?' disabled':'')+'>Отправить</button></div></div>'}
 function objFiles(x){
   if(S.pfiles==null)return '';
   var L=S.pfiles.filter(function(f){return f.place_id===x.id}),open=S.form.pfo===x.id,id=h(x.id);
@@ -1459,6 +1495,18 @@ var A={
   fview:function(d){S.firmView=d.v||'';render()},
   objall:function(){S.firmView='';S.form.oq='';S.form.opaid=false;render()},
   objpaid:function(){S.form.opaid=!S.form.opaid;render()},
+  pctoggle:function(d){S.form.pco=S.form.pco===d.id?null:d.id;S.form.pctx='';render()},
+  pcopen:function(d){var x=(S.places||[]).filter(function(y){return y.id===S.form.pco})[0],L=x?pcAll(x):[],k=-1;L.forEach(function(f,j){if(k<0&&f.path===d.v)k=j});lbOpen(k<0?[{path:d.v,name:''}]:L,Math.max(0,k))},
+  pcsend:function(d){var t=document.getElementById('pc-text'),v=t?t.value.trim():'';if(!v)return toast('Напишите заметку');return run(async function(){
+    var r=await sb.rpc('place_msg_send',{p_place:d.id,p_client:crypto.randomUUID(),p_kind:'text',p_body:v,p_device:'web'});var e=errOf(r);if(e)return toast(e);S.form.pctx='';S.pcAt=0;S.pc=null;toast('Отправлено');render()})},
+  pcpick:function(d){var i=document.createElement('input');i.type='file';i.onchange=function(){var fl=i.files&&i.files[0];if(fl)A.pcup({id:d.id,file:fl})};i.click()},
+  pcup:function(d){return run(async function(){var fl=d.file;if(fl.size>40*1024*1024)return toast('Файл больше 40 МБ');toast('Загружаю файл…');
+    var isImg=/^image\//.test(fl.type)&&fl.type!=='image/gif',blob=fl,nm=fl.name||'file';if(isImg){try{blob=await shrink(fl);nm=nm.replace(/\.[^.]*$/,'')+'.jpg'}catch(x){blob=fl}}
+    var ext=(nm.match(/\.([A-Za-z0-9]{1,8})$/)||[])[1]||'bin',path=S.sess.user.id+'/pm_'+Date.now()+'.'+ext.toLowerCase();
+    var up=await sb.storage.from('photos').upload(path,blob,{contentType:blob.type||'application/octet-stream',upsert:false});if(up.error)return toast('Ошибка: '+up.error.message);
+    var t=document.getElementById('pc-text'),cap=t?t.value.trim():'';
+    var r=await sb.rpc('place_msg_send',{p_place:d.id,p_client:crypto.randomUUID(),p_kind:isImg||/^image\//.test(fl.type)?'photo':'file',p_body:cap||null,p_path:path,p_name:nm,p_size:blob.size,p_device:'web'});var e=errOf(r);if(e)return toast(e);
+    S.form.pctx='';S.pcAt=0;S.pc=null;toast('Отправлено');render()})},
   pfopen:function(d){S.form.pfo=S.form.pfo===d.id?null:d.id;render()},
   pfpick:function(d){var i=document.createElement('input');i.type='file';i.multiple=true;i.onchange=function(){var fl=[].slice.call(i.files||[]);if(fl.length)A.pfup({id:d.id,files:fl})};i.click()},
   pfup:function(d){return run(async function(){var ok=0,i;
