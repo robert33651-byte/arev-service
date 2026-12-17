@@ -591,6 +591,7 @@ function Home({ ctx }) {
           <Text style={{ color: C.muted, fontSize: 12.5 }}>{greet}, {first}</Text>
           <Text style={{ color: C.ink, fontSize: narrowW ? 14.5 : 16, fontWeight: '700' }}>{tr('Рабочий день идёт · с')}{' '}{hm(sh.start_at)}</Text>
           {!isOff && sh.start_odo != null ? <Text style={{ color: C.muted, fontSize: 12.5 }}>{tr('Одометр ')}{sh.start_odo}{tr(' км')}</Text> : null}
+          {!isOff && sh.no_car ? <Text style={{ color: C.muted, fontSize: 12.5 }}>{tr('Сегодня без машины')}</Text> : null}
           {st.nTasks ? (
             <Tap onPress={() => ctx.goTab('tasks')} style={{ alignSelf: 'flex-start', backgroundColor: C.sun, borderRadius: 12, paddingHorizontal: 10, paddingVertical: 4 }}>
               <Text style={{ color: C.sunInk, fontSize: 12, fontWeight: '700' }}>{tr('Задачи')}: {st.nTasks}</Text>
@@ -809,6 +810,10 @@ function ShiftScreen({ ctx }) {
   const [busy, setBusy] = useState(false);
   const [ofix, setOfix] = useState(null); // офисный сотрудник: {fix, dist}
   const [locBusy, setLocBusy] = useState(false);
+  // без машины: начало — по выбору работника, конец — если день так начат (сам или директором)
+  const openSh = sh;
+  const [noCar, setNoCar] = useState(!!(ending && openSh && openSh.no_car));
+  const loc = isOff || noCar;   // день отмечается только временем и местом, без одометра
   const office = st.cfg.office_lat != null ? { lat: st.cfg.office_lat, lng: st.cfg.office_lng } : null;
   const radius = st.cfg.office_radius || 150;
   const prev0 = (st.shifts.find((x) => x.end_at && x.end_odo != null) || {}).end_odo;
@@ -839,7 +844,7 @@ function ShiftScreen({ ctx }) {
       setOfix({ fix, dist: distM(fix, office) });
     } catch (e) { setOfix(null); Alert.alert(tr('Не получилось'), errText(e)); } finally { setLocBusy(false); }
   };
-  useEffect(() => { if (isOff) locate(); }, []);
+  useEffect(() => { if (loc) locate(); }, [noCar]);
 
   const onShot = async (uri) => {
     try {
@@ -855,7 +860,7 @@ function ShiftScreen({ ctx }) {
   };
   const submit = async (force) => {
     const v = parseInt(String(odo).replace(/\D/g, ''), 10);
-    if (isOff) { if (!ofix) return Alert.alert(tr('Место'), tr('Сначала определите местоположение')); }
+    if (loc) { if (!ofix) return Alert.alert(tr('Место'), tr('Сначала определите местоположение')); }
     else {
       if (!shot) return Alert.alert(tr('Фото'), tr('Сфотографируйте одометр'));
       if (!v) return Alert.alert(tr('Одометр'), tr('Введите показания одометра'));
@@ -863,10 +868,13 @@ function ShiftScreen({ ctx }) {
     setBusy(true);
     try {
       const wifi = await officeWifiOk(st.cfg.office_wifi);
-      const src = isOff ? ofix : shot;
-      const args = { p_odo: isOff ? null : v, p_photo: isOff ? null : shot.path, p_lat: src.fix.lat, p_lng: src.fix.lng, p_acc: src.fix.acc, p_mocked: src.fix.mocked, p_wifi_ok: wifi, p_device: deviceId() };
-      if (!isOff && !ending && car) args.p_vehicle = car;
+      const src = loc ? ofix : shot;
+      const args = { p_odo: loc ? null : v, p_photo: loc ? null : shot.path, p_lat: src.fix.lat, p_lng: src.fix.lng, p_acc: src.fix.acc, p_mocked: src.fix.mocked, p_wifi_ok: wifi, p_device: deviceId() };
+      if (!loc && !ending && car) args.p_vehicle = car;
+      const nc = { p_lat: args.p_lat, p_lng: args.p_lng, p_acc: args.p_acc, p_mocked: args.p_mocked, p_wifi_ok: wifi, p_device: args.p_device };
       if (isOff) { await rpc(ending ? 'end_shift' : 'start_shift', args); }
+      else if (noCar && ending) { await flushAllTrack(); await rpc('end_shift_nocar', nc); await stopTrack(); }
+      else if (noCar) { await rpc('start_shift_nocar', nc); await startTrack(); }
       else if (ending) { await flushAllTrack(); await rpc('end_shift', args); await stopTrack(); }
       else {
         await rpc('start_shift', args);
@@ -878,12 +886,24 @@ function ShiftScreen({ ctx }) {
       nav('home');
     } catch (e) { Alert.alert(tr('Не получилось'), errText(e)); } finally { setBusy(false); }
   };
-  if (isOff) {
+  if (loc) {
     const d = ofix && ofix.dist;
     const farO = d != null && d > radius;
     return (
       <Page>
         <H1>{ending ? tr('Конец рабочего дня') : tr('Начало рабочего дня')}</H1>
+        {noCar ? (
+          <Card>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+              <Icon3 name="walk" size={44} />
+              <View style={{ flex: 1, gap: 2 }}>
+                <T style={{ fontWeight: '700' }}>{tr('Сегодня без машины')}</T>
+                <Muted>{tr('Одометр не нужен, топливо за этот день не считается. Директор увидит, что день без машины.')}</Muted>
+              </View>
+            </View>
+            {ending ? null : <Btn kind="ghost" title={tr('Я на машине')} onPress={() => setNoCar(false)} />}
+          </Card>
+        ) : null}
         <Card>
           <T style={{ fontWeight: '700' }}>{tr('Ваше местоположение')}</T>
           <Muted>{tr('Время и место запишутся в момент нажатия кнопки.')}</Muted>
@@ -898,6 +918,13 @@ function ShiftScreen({ ctx }) {
   return (
     <Page>
       <H1>{ending ? tr('Конец рабочего дня') : tr('Начало рабочего дня')}</H1>
+      {ending ? null : (
+        <Tap onPress={() => setNoCar(true)} accessibilityRole="button" accessibilityLabel={tr('Сегодня без машины')} style={{ minHeight: 64, borderRadius: 22, backgroundColor: '#fff', borderWidth: 1, borderColor: C.glassLine, flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 14 }}>
+          <Icon3 name="walk" size={40} />
+          <View style={{ flex: 1 }}><Text style={{ color: C.ink, fontWeight: '700', fontSize: 15.5 }}>{tr('Сегодня без машины')}</Text><Text style={{ color: C.muted, fontSize: 12.5 }}>{tr('нажмите, если приехали не на своей машине')}</Text></View>
+          <Icon name="chevron-forward" size={20} color={C.muted} />
+        </Tap>
+      )}
       {!ending && cars ? (
         <Card>
           <T style={{ fontWeight: '700' }}>{tr('На какой машине сегодня')}</T>

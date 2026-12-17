@@ -1148,7 +1148,7 @@ function aiOdoF(x,w){const ph=x[w+'_photo'],odo=x[w+'_odo'],ch=ph&&R.ctl&&R.ctl.
 function shFlags(x){const c=R.d.cfg||{},f=[],g=+c.grace_min||0,rad=+c.office_radius||150,m=stf(x.staff_id),off=!!(m&&m.kind==='office');
  const sc=schedOf(x.s),late=sc?Math.round((x.s-hmTs(x.s,sc.s))/60000):0;if(sc&&late>g)f.push({lv:'warn',k:'late',t:'Ուշացում՝ '+durT(late*60000)});
  if(x.e){const s2=schedOf(x.e),early=s2?Math.round((hmTs(x.e,s2.e)-x.e)/60000):0;if(s2&&early>g)f.push({lv:'warn',t:'Շուտ է գնացել՝ '+durT(early*60000)+' շուտ'})}
- if(x.no_car)return [{lv:'warn',t:'Առանց մեքենայի․ օրը նշել է տնօրենը'}].concat(f);
+ if(x.no_car)return [{lv:'warn',t:x.manual_by?'Առանց մեքենայի․ օրը նշել է տնօրենը':'Առանց մեքենայի․ նշել է ինքը՝ աշխատողը'}].concat(f);
  if(x.start_dist!=null&&x.start_dist>rad)f.push({lv:'bad',t:'Գալը նշվել է գրասենյակից '+fDist(x.start_dist)+' հեռու',loc:[x.start_lat,x.start_lng]});else if(x.start_lat==null)f.push({lv:'warn',t:'Գալը նշվել է առանց կոորդինատների'});
  if(c.office_wifi&&x.start_wifi_ok===false)f.push({lv:'warn',t:'Գալու պահին հեռախոսը չի տեսել գրասենյակի Wi-Fi-ը'});
  if(!off){const pv=R.d.shifts.filter(y=>y.staff_id===x.staff_id&&y.e&&y.e<=x.s).sort((a,b)=>b.e-a.e)[0];if(pv&&x.start_odo!=null&&pv.end_odo!=null&&x.start_odo<pv.end_odo)f.push({lv:'bad',t:`Առավոտյան օդոմետրը փոքր է, քան ${dm(pv.e)}-ի երեկոյան (${x.start_odo-pv.end_odo} կմ)`})}

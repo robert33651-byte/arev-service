@@ -95,18 +95,20 @@ export function ExtraSheet({ open, onClose, p, onDone }) {
   const [what, setWhat] = useState('');
   const [amount, setAmount] = useState('');
   const [how, setHow] = useState('cash');
+  const [cost, setCost] = useState('');
   const [busy, setBusy] = useState(false);
-  useEffect(() => { if (open) { setWhat(''); setAmount(''); setHow('cash'); } }, [open]);
+  useEffect(() => { if (open) { setWhat(''); setAmount(''); setHow('cash'); setCost(''); } }, [open]);
   const sum = parseInt(String(amount).replace(/\D/g, ''), 10) || 0;
+  const exp = parseInt(String(cost).replace(/\D/g, ''), 10) || 0;
   const go = () => {
     if (busy) return;
     if (!what.trim()) return Alert.alert(tr('Дополнительная работа'), tr('Напишите, какая работа'));
     if (!sum) return Alert.alert(tr('Сумма'), tr('Укажите сумму'));
-    Alert.alert(tr('Добавить к объекту') + ' +' + money(sum) + '?', p.name + ' · ' + what.trim(), [
+    Alert.alert(tr('Добавить к объекту') + ' +' + money(sum) + '?', p.name + ' · ' + what.trim() + (exp ? '\n' + tr('Затраты') + ': ' + money(exp) : ''), [
       { text: tr('Отмена'), style: 'cancel' },
       { text: tr('Добавить'), onPress: async () => {
         setBusy(true);
-        try { await rpc('exp_worker_add_obj', { p_place: p.id, p_amount: sum, p_what: what.trim(), p_kind: how }); onClose(); flash(tr('Добавлено') + ': +' + money(sum)); onDone(); }
+        try { await rpc('exp_worker_add_obj', exp ? { p_place: p.id, p_amount: sum, p_what: what.trim(), p_kind: how, p_cost: exp } : { p_place: p.id, p_amount: sum, p_what: what.trim(), p_kind: how }); onClose(); flash(tr('Добавлено') + ': +' + money(sum)); onDone(); }
         catch (e) { Alert.alert(tr('Не получилось'), xText(e)); } finally { setBusy(false); }
       } },
     ]);
@@ -127,6 +129,13 @@ export function ExtraSheet({ open, onClose, p, onDone }) {
               <TextInput value={amount} onChangeText={setAmount} keyboardType="numeric" placeholder={tr('Сумма, ֏')} placeholderTextColor={C.muted} accessibilityLabel={tr('Сумма, ֏')} style={{ flex: 1, color: C.ink, fontSize: 20, fontWeight: '800', paddingVertical: 10 }} />
               <Text style={{ color: C.muted, fontWeight: '800', fontSize: 18 }}>֏</Text>
             </View>
+            <Muted>{tr('Сколько это прибавит к затратам (материалы и прочее)')}</Muted>
+            <View style={{ minHeight: 52, borderRadius: 18, backgroundColor: '#fff', paddingHorizontal: 16, flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+              <Text style={{ color: C.bad || '#b3261e', fontWeight: '800', fontSize: 20 }}>−</Text>
+              <TextInput value={cost} onChangeText={setCost} keyboardType="numeric" placeholder={tr('Затраты, ֏ (если есть)')} placeholderTextColor={C.muted} accessibilityLabel={tr('Затраты, ֏ (если есть)')} style={{ flex: 1, color: C.ink, fontSize: 17, fontWeight: '700', paddingVertical: 10 }} />
+              <Text style={{ color: C.muted, fontWeight: '800', fontSize: 16 }}>֏</Text>
+            </View>
+            {sum && exp ? <Muted>{tr('Останется')}{': '}<Text style={{ fontWeight: '800', color: C.ink }}>{money(sum - exp)}</Text></Muted> : null}
             <Muted>{tr('Как клиент заплатит')}</Muted>
             <View style={{ flexDirection: 'row', gap: 8 }}>
               {[['cash', 'Из рук в руки'], ['bank', 'Переводом на карту']].map(([k, l]) => (
@@ -175,6 +184,7 @@ export function ObjMoney({ p, isMine, tick }) {
                 <Text style={{ color: C.muted, fontSize: 12.5 }}>{dt(r.at)}</Text>
               </View>
               <Text style={{ color: C.ink, fontSize: 14 }}>{String(r.what || '').split('՝ ').slice(1).join('՝ ') || r.what}</Text>
+              {r.cost ? <Text style={{ color: C.muted, fontSize: 12.5 }}>{tr('Затраты')}{': '}{money(r.cost)}{' · '}{tr('Останется')}{': '}{money(r.total - r.cost)}</Text> : null}
               <Text style={{ color: C.muted, fontSize: 12.5 }}>{r.by_name}{' · '}{r.status === 'received' ? tr('Оплачено полностью') : r.left < r.total ? tr('Получено') + ' ' + money(r.total - r.left) : tr('Ожидается оплата')}</Text>
             </View>
           ))}

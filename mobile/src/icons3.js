@@ -24,6 +24,12 @@ export const I3 = {
   warn: require('../assets/i3/warn.png'),
   speedo: require('../assets/i3/speedo.png'),
   car: require('../assets/i3/car.png'),
+  handshake: require('../assets/i3/handshake.png'),
+  client: require('../assets/i3/client.png'),
+  inspect: require('../assets/i3/inspect.png'),
+  walk: require('../assets/i3/walk.png'),
+  handover: require('../assets/i3/handover.png'),
+  docwarn: require('../assets/i3/docwarn.png'),
 };
 
 export function Icon3({ name, size = 44, style }) {

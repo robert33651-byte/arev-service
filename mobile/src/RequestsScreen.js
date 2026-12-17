@@ -105,12 +105,11 @@ export default function RequestsScreen({ ctx }) {
   const sum = parseInt(String(amount).replace(/\D/g, ''), 10) || 0;
   const send = async () => {
     if (!sum) return Alert.alert(tr('Сумма'), tr('Укажите сумму'));
-    if (!purpose.trim()) return Alert.alert(tr('На что'), tr('Впишите, на что нужны деньги'));
     if (rec) return Alert.alert(tr('Идёт запись…'), tr('Сначала остановите запись'));
     setBusy(true);
     try {
       const vp = voiceUri ? await uploadVoice(voiceUri, uid) : null;
-      await rpc('req_create', { p_amount: sum, p_purpose: purpose.trim(), p_note: note.trim() || null, p_device: deviceId(), p_voice: vp });
+      await rpc('req_create', { p_amount: sum, p_purpose: 'Վառելիք', p_note: note.trim() || null, p_device: deviceId(), p_voice: vp });
       setAmount(''); setPurpose(''); setNote(''); setVoiceUri(null); setMo(0); setShowForm(false); await refresh(); reloadMain && reloadMain();
       flash(tr('Запрос отправлен кассиру'));
     } catch (e) { Alert.alert(tr('Не получилось'), eText(e)); } finally { setBusy(false); }
@@ -131,20 +130,9 @@ export default function RequestsScreen({ ctx }) {
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={async () => { setRefreshing(true); await refresh(); setRefreshing(false); }} />}>
       {showForm ? (
       <Card>
-        <H2>{tr('Новый запрос')}</H2>
+        <H2>{tr('Деньги на топливо')}</H2>
         <Field label={tr('Сумма, ֏')} value={amount} onChangeText={setAmount} keyboardType="numeric" placeholder="25000" />
-        <Label>{tr('На что нужны деньги')}</Label>
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-          {['Заправка', 'Закупка материалов', 'Командировка', 'Инструмент'].map((q) => {
-            const on = purpose === tr(q);
-            return (
-              <Pressable key={q} onPress={() => setPurpose(on ? '' : tr(q))} style={{ paddingVertical: 9, paddingHorizontal: 14, borderRadius: 20, borderWidth: 1, borderColor: on ? C.pine : C.line, backgroundColor: on ? C.pine : C.surface }}>
-                <Text style={{ color: on ? C.pineInk : C.ink, fontWeight: '600' }}>{tr(q)}</Text>
-              </Pressable>
-            );
-          })}
-        </View>
-        <Field label={tr('или впишите своё')} value={purpose} onChangeText={setPurpose} maxLength={200} />
+        <Field label={tr('Заметка (необязательно)')} value={note} onChangeText={setNote} maxLength={200} />
         <Btn title={rec ? '⏹ ' + tr('Остановить запись') : voiceUri ? '🎤 ' + tr('Записать заново') : '🎤 ' + tr('Записать голосовое')} kind={rec ? 'danger' : 'ghost'} onPress={toggleRec} disabled={busy} />
         {voiceUri && !rec ? (
           <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 6 }}>
@@ -156,8 +144,14 @@ export default function RequestsScreen({ ctx }) {
         <Btn title={tr('Закрыть')} kind="ghost" onPress={() => setShowForm(false)} />
         <Muted>{tr('Запрос идёт кассиру, затем директору. Вы увидите каждый этап и получите уведомление. Деньги выдаёт кассир наличными.')}</Muted>
       </Card>
-      ) : <Btn title={tr('Открыть запрос')} onPress={() => setShowForm(true)} big />}
-      <H2>{tr('Мои запросы')}</H2>
+      ) : (
+        <View style={{ gap: 10 }}>
+          <Btn title={tr('Деньги на объект')} onPress={() => ctx.nav && ctx.nav('objexp')} big />
+          <Btn title={tr('Деньги на топливо')} kind="ghost" onPress={() => setShowForm(true)} />
+          <Muted>{tr('Все запросы, кроме топлива, оформляются на конкретный объект.')}</Muted>
+        </View>
+      )}
+      <H2>{tr('Мои запросы денег')}</H2>
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
         <Pressable onPress={() => setMo(mo - 1)} hitSlop={10}><Text style={{ color: C.pine, fontSize: 15, fontWeight: '700' }}>‹ {tr('Раньше')}</Text></Pressable>
         <Label>{monthName}{mo < 0 ? ' · ' + tr('архив') : ''}</Label>
@@ -174,7 +168,7 @@ export default function RequestsScreen({ ctx }) {
             <Muted>{fmt(r.created_at)}{r.origin === 'boss' ? ' · ' + tr('назначил директор') : ''}</Muted>
             <Chip kind={s[1]}>{tr(s[0])}</Chip>
             {r.status === 'approved' || r.status === 'rejected' || r.status === 'waiting' ? <Text style={{ color: s[1] === 'ok' ? C.ok : s[1] === 'bad' ? C.bad : C.warn, fontWeight: '700' }}>{r.status === 'approved' ? tr('Директор одобрил') : r.status === 'rejected' ? tr('Директор отклонил') : tr('Директор просит подождать')}</Text> : null}
-            <View style={{ flexDirection: 'row', gap: 10, marginTop: 4 }}>
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginTop: 4 }}>
               <Btn title={open === r.id ? tr('Скрыть переписку') : tr('Переписка')} kind="ghost" onPress={() => setOpen(open === r.id ? null : r.id)} />
               {live && r.origin === 'worker' ? <Btn title={tr('Отменить запрос')} kind="ghost" onPress={() => cancel(r)} /> : null}
             </View>
