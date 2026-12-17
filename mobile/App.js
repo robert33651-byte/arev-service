@@ -21,7 +21,7 @@ import RequestsScreen from './src/RequestsScreen';
 import OrdersScreen from './src/OrdersScreen';
 import AppealsScreen from './src/AppealsScreen';
 import LeaveScreen from './src/LeaveScreen';
-import LeadsScreen from './src/LeadsScreen';
+import LeadsScreen, { ClientsScreen } from './src/LeadsScreen';
 import { FuelCard } from './src/FuelCard';
 import { tr, loc, getLang, setLang, loadLang, onLang } from './src/i18n';
 import { startTalk, stopTalk, uploadTalk, requestTalkAi, talkRecording, TALK_MAX_MS, saveTalkPending, loadTalkPending, clearTalkPending } from './src/talk';
@@ -140,7 +140,7 @@ function Auth() {
 
 /* ---------------- основное приложение ---------------- */
 const TAB_TITLE = { home: 'Arev Service', objects: 'Объекты', tasks: 'Задачи', day: 'Мой день', history: 'История', profile: 'Профиль' };
-const SUB_TITLE = { day: 'Мой день', history: 'История', service: 'Обслуживание', appeal: 'Директору', order: 'Обслуживание старого объекта', objexp: 'Расход на объект', shift: 'Рабочий день', fuel: 'Заправка', ticket: 'Заказ', purchase: 'Купил за свой счёт', take: 'Со склада', deliver: 'Сдать материал', work: 'Фото работ', talk: 'Разговор с клиентом', cash: 'Касса', req: 'Запрос денег', task: 'Задача', help: 'Как пользоваться', perms: 'Разрешения' };
+const SUB_TITLE = { leadnew: 'Новая заявка', leaddone: 'Замер сделан', clients: 'Клиенты', day: 'Мой день', history: 'История', service: 'Обслуживание', appeal: 'Директору', order: 'Обслуживание старого объекта', objexp: 'Расход на объект', shift: 'Рабочий день', fuel: 'Заправка', ticket: 'Заказ', purchase: 'Купил за свой счёт', take: 'Со склада', deliver: 'Сдать материал', work: 'Фото работ', talk: 'Разговор с клиентом', cash: 'Касса', req: 'Запрос денег', task: 'Задача', help: 'Как пользоваться', perms: 'Разрешения' };
 
 function Main({ session }) {
   const uid = session.user.id;
@@ -260,7 +260,7 @@ function Main({ session }) {
     if (!approved) return undefined;
     registerPush();
     // нажатие на уведомление открывает экран по его теме
-    const SCREEN = { req: 'req', cash: 'cash', order: 'order', place: 'order', appeal: 'appeal', leave: 'leave', lead: 'lead', shift: 'shift' };
+    const SCREEN = { req: 'req', cash: 'cash', order: 'order', place: 'order', appeal: 'appeal', leave: 'leave', lead: 'clients', shift: 'shift' };
     const go = (d) => {
       if (!d) return;
       if (d.taskId) { setView({ name: 'home' }); setTab('tasks'); setOpenTask(d.taskId); }
@@ -315,6 +315,9 @@ function Main({ session }) {
     else if (view.name === 'appeal') body = <AppealsScreen ctx={ctx} />;
     else if (view.name === 'leave') body = <LeaveScreen ctx={ctx} />;
     else if (view.name === 'lead') body = <LeadsScreen ctx={ctx} />;
+    else if (view.name === 'leadnew') body = <LeadsScreen ctx={ctx} mode="new" />;
+    else if (view.name === 'leaddone') body = <LeadsScreen ctx={ctx} mode="done" lead={view.lead} />;
+    else if (view.name === 'clients') body = <ClientsScreen ctx={ctx} />;
     else if (view.name === 'day') body = <MyDay ctx={ctx} />;
     else if (view.name === 'history') body = <History ctx={ctx} />;
     else if (view.name === 'service') body = <ServiceScreen ctx={ctx} />;
@@ -353,6 +356,7 @@ function Main({ session }) {
 const plusItems = (st, nav) => [
   { i3: 'wallet', title: 'Запрос денег', onPress: () => nav('req') },
   { i3: 'cart', title: 'Купил за свой счёт', onPress: () => nav('purchase') },
+  { i3: 'client', title: 'Новая заявка', onPress: () => nav('leadnew') },
   { i3: 'tape', title: 'Новый замер', onPress: () => nav('lead') },
   { i3: 'wrench', title: 'Обслуживание старого объекта', onPress: () => nav('order') },
   { i3: 'box', title: 'Расход на объект', onPress: () => nav('objexp') },
@@ -606,7 +610,7 @@ function Home({ ctx }) {
         <QuickTile i3="fuel" title={tr('Топливо')} onPress={() => nav('fuel')} />
         <QuickTile i3="coins" title={tr('Деньги')} badge={(st.cashPend || 0) + (st.ackN || 0) || null} onPress={() => nav('cash')} />
         <QuickTile i3="cart" title={tr('Купил за свой счёт')} onPress={() => nav('purchase')} />
-        <QuickTile i3="tape" title={tr('Новый замер')} onPress={() => nav('lead')} />
+        <QuickTile i3="handshake" title={tr('Клиенты')} badge={st.myLeads || null} onPress={() => nav('clients')} />
         <QuickTile i3="wrench" title={tr('Обслуживание')} badge={mine.length + st.pool.length || null} onPress={() => nav('service')} />
       </View>
       <MyObjects ctx={ctx} limit={3} />
