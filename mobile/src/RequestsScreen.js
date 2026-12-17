@@ -74,7 +74,7 @@ function Thread({ id, uid }) {
   );
 }
 
-export default function RequestsScreen({ ctx }) {
+export default function RequestsScreen({ ctx, fuel }) {
   const { uid, load: reloadMain } = ctx;
   const [rows, setRows] = useState([]);
   const [mo, setMo] = useState(0);
@@ -84,7 +84,7 @@ export default function RequestsScreen({ ctx }) {
   const [rec, setRec] = useState(false);       // идёт запись голосового
   const [voiceUri, setVoiceUri] = useState(null); // записанное голосовое к запросу
   const [busy, setBusy] = useState(false);
-  const [showForm, setShowForm] = useState(false);
+  const [showForm, setShowForm] = useState(!!fuel);
   const [open, setOpen] = useState(null);
   useEffect(() => {
     const h = BackHandler.addEventListener('hardwareBackPress', () => {

@@ -140,7 +140,7 @@ function Auth() {
 
 /* ---------------- основное приложение ---------------- */
 const TAB_TITLE = { home: 'Arev Service', objects: 'Объекты', tasks: 'Задачи', day: 'Мой день', history: 'История', profile: 'Профиль' };
-const SUB_TITLE = { leadnew: 'Новая заявка', leaddone: 'Замер сделан', clients: 'Клиенты', day: 'Мой день', history: 'История', service: 'Обслуживание', appeal: 'Директору', order: 'Обслуживание старого объекта', objexp: 'Расход на объект', shift: 'Рабочий день', fuel: 'Заправка', ticket: 'Заказ', purchase: 'Купил за свой счёт', take: 'Со склада', deliver: 'Сдать материал', work: 'Фото работ', talk: 'Разговор с клиентом', cash: 'Касса', req: 'Запрос денег', task: 'Задача', help: 'Как пользоваться', perms: 'Разрешения' };
+const SUB_TITLE = { leadnew: 'Новая заявка', leaddone: 'Замер сделан', clients: 'Клиенты', day: 'Мой день', history: 'История', service: 'Обслуживание', appeal: 'Директору', order: 'Обслуживание старого объекта', objexp: 'Расход на объект', shift: 'Рабочий день', fuel: 'Топливо', ticket: 'Заказ', purchase: 'Купил за свой счёт', take: 'Со склада', deliver: 'Сдать материал', work: 'Фото работ', talk: 'Разговор с клиентом', cash: 'Касса', req: 'Запрос денег', task: 'Задача', help: 'Как пользоваться', perms: 'Разрешения' };
 
 function Main({ session }) {
   const uid = session.user.id;
@@ -309,7 +309,7 @@ function Main({ session }) {
     else if (view.name === 'work') body = <WorkScreen ctx={ctx} ticket={view.ticket} />;
     else if (view.name === 'task') body = <TaskScreen ctx={ctx} id={view.id} />;
     else if (view.name === 'cash') body = <CashScreen ctx={ctx} />;
-    else if (view.name === 'req') body = <RequestsScreen ctx={ctx} />;
+    else if (view.name === 'req') body = <RequestsScreen fuel={!!view.fuel} ctx={ctx} />;
     else if (view.name === 'order') body = <OrdersScreen ctx={ctx} />;
     else if (view.name === 'objexp') body = <ObjExpScreen ctx={ctx} />;
     else if (view.name === 'appeal') body = <AppealsScreen ctx={ctx} />;
@@ -981,6 +981,7 @@ function FuelScreen({ ctx }) {
   const [liters, setLiters] = useState('');
   const [sum, setSum] = useState('');
   const [busy, setBusy] = useState(false);
+  const [rcpt, setRcpt] = useState(false);   // чек показываем только по кнопке
   const unit = st.staff.fuel_type === 'gas' ? tr('кг') : tr('л');
   const onShot = async (uri) => {
     try {
@@ -1007,6 +1008,18 @@ function FuelScreen({ ctx }) {
     }
     save();
   };
+  if (!rcpt) return (
+    <Page>
+      <Card>
+        <View style={{ alignItems: 'center', gap: 10, paddingVertical: 6 }}>
+          <Icon3 name="fuel" size={72} />
+          <Text style={{ color: C.ink, fontWeight: '800', fontSize: 19, textAlign: 'center' }}>{tr('Нужны деньги на топливо?')}</Text>
+        </View>
+        <Btn big title={tr('Запросить деньги на топливо')} onPress={() => nav('req', { fuel: 1 })} />
+      </Card>
+      <Btn kind="ghost" icon="receipt-outline" title={tr('Добавить чек заправки')} onPress={() => setRcpt(true)} />
+    </Page>
+  );
   return (
     <Page>
       <H1>{tr('Заправка')}</H1>

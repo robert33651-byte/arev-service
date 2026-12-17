@@ -116,8 +116,8 @@ export default function LeaveScreen({ ctx }) {
         <H2>{tr('Мои просьбы')}</H2>
         {list == null ? <Muted>{tr('Загрузка…')}</Muted> : !list.length ? <Muted>{tr('Просьб пока нет.')}</Muted> : list.map((x) => { const s = ST[x.status] || ST.pending; return (
           <View key={x.id} style={{ paddingVertical: 10, borderTopWidth: 1, borderTopColor: C.line, gap: 4 }}>
-            <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
-              <T style={{ fontWeight: '700' }}>{dmy(x.day)}, {String(x.t_from).slice(0, 5)}–{String(x.t_to).slice(0, 5)}</T>
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+              <T style={{ fontWeight: '700', flexShrink: 1 }}>{dmy(x.day)}, {String(x.t_from).slice(0, 5)}–{String(x.t_to).slice(0, 5)}</T>
               <Chip kind={s[1]}>{tr(s[0])}</Chip>
             </View>
             {x.reason ? <Muted>{x.reason}</Muted> : null}
