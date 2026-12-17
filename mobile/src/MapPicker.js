@@ -1,9 +1,10 @@
 // Выбор места объекта: полноэкранная карта OpenStreetMap. Булавка ставится касанием карты или перетаскивается;
 // сверху два шага, над булавкой подпись, внизу одна кнопка подтверждения. MiniMap — маленькая карта с уже выбранной точкой.
 import React, { useMemo, useRef, useState } from 'react';
-import { Modal, View, Text, ActivityIndicator } from 'react-native';
+import { Modal, View, Text, TextInput, ActivityIndicator, Alert, Keyboard } from 'react-native';
 import { WebView } from 'react-native-webview';
 import { C, Btn, Tap, Icon, Muted } from './ui';
+import { getFix } from './device';
 import { tr } from './i18n';
 
 const YEREVAN = { lat: 40.1811, lng: 44.5136 };
@@ -28,6 +29,7 @@ else{
   ${label ? `k.bindTooltip('${esc(label)}',{permanent:true,direction:'top',offset:[0,-34],className:'lb'});` : ''}
   function out(){var p=k.getLatLng();send({lat:+p.lat.toFixed(6),lng:+p.lng.toFixed(6)})}
   if(!fixed){k.on('dragend',out);m.on('click',function(e){k.setLatLng(e.latlng);out()})}
+  window.goTo=function(a,b){k.setLatLng([a,b]);m.setView([a,b],17);out()};
   out();
 }
 </script></body></html>`;
@@ -51,6 +53,23 @@ export function MapPicker({ open, start, gps, onClose, onPick }) {
   const [fail, setFail] = useState(false);
   const [ready, setReady] = useState(false);
   const got = useRef(false);
+  const web = useRef(null);
+  const [q, setQ] = useState('');
+  const [hits, setHits] = useState(null);   // null — не искали, [] — ничего не нашли
+  const [sBusy, setSBusy] = useState(false);
+  // поиск по адресу: вместо того чтобы двигать карту пальцами
+  const find = async () => {
+    const t = q.trim(); if (t.length < 3 || sBusy) return;
+    Keyboard.dismiss(); setSBusy(true);
+    try {
+      const r = await fetch('https://nominatim.openstreetmap.org/search?format=json&limit=5&countrycodes=am&accept-language=hy&q=' + encodeURIComponent(t), { headers: { 'User-Agent': 'ArevService/3.1 (worker app)' } });
+      const j = await r.json();
+      const L = (Array.isArray(j) ? j : []).map((x) => ({ lat: +x.lat, lng: +x.lon, name: String(x.display_name || '').replace(/, Հայաստան$|, Armenia$/, '') })).filter((x) => isFinite(x.lat) && isFinite(x.lng));
+      setHits(L);
+      if (L.length === 1) go(L[0]);
+    } catch (e) { setHits([]); } finally { setSBusy(false); }
+  };
+  const go = (h) => { if (web.current) web.current.injectJavaScript('window.goTo&&window.goTo(' + h.lat + ',' + h.lng + ');true;'); setHits(null); };
   const onMsg = (e) => {
     try {
       const d = JSON.parse(e.nativeEvent.data);
@@ -58,7 +77,7 @@ export function MapPicker({ open, start, gps, onClose, onPick }) {
       if (typeof d.lat === 'number') { setPt({ lat: d.lat, lng: d.lng }); if (!got.current) { got.current = true; setReady(true); } }
     } catch (x) {}
   };
-  const close = () => { got.current = false; setPt(null); setFail(false); setReady(false); onClose(); };
+  const close = () => { got.current = false; setPt(null); setFail(false); setReady(false); setQ(''); setHits(null); onClose(); };
   const step = (n, t) => (
     <View style={{ flexDirection: 'row', gap: 10, alignItems: 'flex-start' }}>
       <View style={{ width: 24, height: 24, borderRadius: 12, backgroundColor: C.pine, alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: '#fff', fontWeight: '800', fontSize: 13 }}>{n}</Text></View>
@@ -71,12 +90,21 @@ export function MapPicker({ open, start, gps, onClose, onPick }) {
           <Tap onPress={close} accessibilityRole="button" accessibilityLabel={tr('Закрыть')} style={{ width: 46, height: 46, borderRadius: 23, backgroundColor: '#fff', alignItems: 'center', justifyContent: 'center' }}><Icon name="close" size={24} color={C.pine} /></Tap>
           <Text style={{ flex: 1, color: C.ink, fontWeight: '800', fontSize: 19 }}>{tr('Где находится объект?')}</Text>
         </View>
-        <View style={{ marginHorizontal: 12, marginBottom: 8, backgroundColor: '#fff', borderRadius: 18, padding: 12, gap: 8 }}>
-          {step(1, gps ? tr('Карта открыта на вашем текущем месте. Проверьте: булавка стоит на нужном доме? Если нет — коснитесь правильного места.') : tr('Двигайте карту и коснитесь нужного места — красная булавка встанет туда. Булавку можно перетащить.'))}
-          {step(2, tr('Нажмите «Подтвердить это место».'))}
+        <View style={{ marginHorizontal: 12, marginBottom: 8, backgroundColor: '#fff', borderRadius: 18, padding: 10, gap: 8 }}>
+          <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}>
+            <TextInput value={q} onChangeText={(v) => { setQ(v); if (hits) setHits(null); }} onSubmitEditing={find} returnKeyType="search" placeholder={tr('Впишите адрес: город, улица, дом')} placeholderTextColor="#7b8d87"
+              accessibilityLabel={tr('Адрес для поиска')} style={{ flex: 1, minHeight: 48, borderRadius: 16, backgroundColor: '#f1f5f3', paddingHorizontal: 14, color: C.ink, fontSize: 16 }} />
+            <Btn title={tr('Найти')} icon="search" busy={sBusy} disabled={q.trim().length < 3} onPress={find} />
+          </View>
+          {hits && !hits.length ? <Muted>{tr('Адрес не найден. Напишите иначе или отметьте место на карте пальцем.')}</Muted> : null}
+          {hits && hits.length > 1 ? hits.slice(0, 4).map((h, i) => (
+            <Tap key={i} onPress={() => go(h)} accessibilityRole="button" style={{ minHeight: 46, borderRadius: 14, backgroundColor: '#f1f5f3', paddingHorizontal: 12, paddingVertical: 8, flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+              <Icon name="location" size={18} color={C.pine} /><Text numberOfLines={2} style={{ flex: 1, color: C.ink, fontSize: 14 }}>{h.name}</Text>
+            </Tap>)) : null}
+          {hits ? null : <Muted>{gps ? tr('Карта открыта на вашем месте. Если булавка стоит не там — впишите адрес или коснитесь нужного места.') : tr('Впишите адрес или коснитесь нужного места на карте, затем подтвердите.')}</Muted>}
         </View>
         <View style={{ flex: 1 }}>
-          {open ? <WebView source={{ html }} onMessage={onMsg} originWhitelist={['*']} javaScriptEnabled domStorageEnabled style={{ flex: 1 }} /> : null}
+          {open ? <WebView ref={web} source={{ html }} onMessage={onMsg} originWhitelist={['*']} javaScriptEnabled domStorageEnabled style={{ flex: 1 }} /> : null}
           {!ready && !fail ? <View pointerEvents="none" style={{ position: 'absolute', top: 12, alignSelf: 'center' }}><ActivityIndicator color={C.pine} /></View> : null}
         </View>
         <View style={{ padding: 14, gap: 8, backgroundColor: '#fff' }}>
@@ -85,5 +113,39 @@ export function MapPicker({ open, start, gps, onClose, onPick }) {
         </View>
       </View>
     </Modal>
+  );
+}
+
+// Блок выбора места для любой формы: «Я сейчас на месте» или «Выбрать на карте» (с поиском по адресу); после выбора — мини-карта
+export function PlacePick({ value, onChange }) {
+  const [map, setMap] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const here = async () => {
+    setBusy(true);
+    try { const f = await getFix(); setMap({ gps: true, start: { lat: f.lat, lng: f.lng } }); }
+    catch (e) { Alert.alert(tr('Место'), tr('Не удалось определить место. Выберите его на карте.')); setMap({ gps: false, start: null }); }
+    finally { setBusy(false); }
+  };
+  return (
+    <View style={{ gap: 10 }}>
+      {value ? (
+        <>
+          <View>
+            <MiniMap point={value} />
+            <View style={{ position: 'absolute', left: 10, top: 10, flexDirection: 'row', alignItems: 'center', gap: 5, backgroundColor: C.ok, borderRadius: 14, paddingHorizontal: 11, paddingVertical: 5 }}><Icon name="checkmark" size={15} color="#fff" /><Text style={{ color: '#fff', fontWeight: '700', fontSize: 13 }}>{tr('Место отмечено')}</Text></View>
+          </View>
+          <View style={{ flexDirection: 'row', gap: 8 }}>
+            <Btn style={{ flex: 1 }} kind="ghost" icon="location" title={tr('Изменить место')} onPress={() => setMap({ gps: false, start: value })} />
+            <Btn kind="ghost" icon="trash-outline" title={tr('Убрать')} onPress={() => onChange(null)} />
+          </View>
+        </>
+      ) : (
+        <>
+          <Btn kind="dark" icon="location" title={tr('Я сейчас на месте')} busy={busy} onPress={here} />
+          <Btn kind="ghost" icon="map-outline" title={tr('Выбрать место на карте')} onPress={() => setMap({ gps: false, start: null })} />
+        </>
+      )}
+      <MapPicker open={!!map} gps={map && map.gps} start={map ? map.start : null} onClose={() => setMap(null)} onPick={(p) => { onChange({ lat: p.lat, lng: p.lng }); }} />
+    </View>
   );
 }

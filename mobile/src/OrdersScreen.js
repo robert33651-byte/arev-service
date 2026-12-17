@@ -9,6 +9,7 @@ import { tr, loc } from './i18n';
 import { CameraSheet, uploadPhoto } from './photo';
 import { getFix } from './device';
 import { Icon3 } from './icons3';
+import { PlacePick } from './MapPicker';
 import { signedUrls, startVoice, stopVoice, uploadVoice } from './tasks';
 import { Image, Linking } from 'react-native';
 
@@ -168,7 +169,6 @@ export default function OrdersScreen({ ctx }) {
       } },
     ]);
   };
-  useEffect(() => { let on = true; getFix().then((f) => { if (on && f && !f.mocked) setFix((x) => x || f); }).catch(() => {}); return () => { on = false; }; }, []);
   // место: сейчас, где стоит работник
   const takeGeo = async (target) => {
     setGeoBusy(target);
@@ -201,13 +201,8 @@ export default function OrdersScreen({ ctx }) {
         {cur === 'USD' && sum > 0 ? <Muted>{sum} $ × {rate} = {money(amd)}</Muted> : null}
         <Label>{tr('Как клиент заплатит')}</Label>
         <Seg value={kind} onChange={setKind} items={[['cash', tr('Наличными')], ['bank', tr('Переводом')]]} />
-        <Tap onPress={() => takeGeo('new')} accessibilityRole="button" accessibilityLabel={tr('Место работы')} style={{ minHeight: 64, borderRadius: 20, backgroundColor: '#fff', borderWidth: 1.5, borderColor: fix ? '#9fd8b6' : C.glassLine, flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 12 }}>
-          <Icon3 name="pin" size={40} />
-          <View style={{ flex: 1 }}>
-            <Text style={{ color: C.ink, fontWeight: '700', fontSize: 15.5 }}>{tr('Место работы')}</Text>
-            <Text style={{ color: fix ? C.ok : C.muted, fontSize: 13 }}>{geoBusy === 'new' ? tr('Определяю…') : fix ? tr('отмечено — вы сейчас здесь') : tr('нажмите, чтобы отметить, где вы сейчас')}</Text>
-          </View>
-        </Tap>
+        <Label>{tr('Место работы')}</Label>
+        <PlacePick value={fix} onChange={setFix} />
         <Btn title={(photoUri ? '✓ ' : '') + (photoUri ? tr('Фото добавлено') : tr('Добавить фото'))} icon="camera" kind="ghost" onPress={() => setCam('new')} />
         {photoUri ? <Image source={{ uri: photoUri }} style={{ width: '100%', height: 180, borderRadius: 12 }} resizeMode="cover" /> : null}
         <Btn title={tr('Отправить заказ')} onPress={send} busy={busy} big />
