@@ -121,12 +121,15 @@ export const DOCS = [['pass', 'p', 'Паспорт или ID-карта заём
 const docDone = (d) => !!(d && (d.uri || d.path || (d.v && String(d.v).trim()) || d.na || (d.no && String(d.no).trim())));
 
 // mode: 'meas' — замер сразу; 'new' — «Նոր հայտ» (замера ещё не было); 'done' — замер по заявке lead
+export const NEEDS = [['offer', 'Дать ценовое предложение'], ['meas', 'ЧПГ'], ['project', 'НХГЦ']];
+export const needName = (k) => { const n = NEEDS.find((x) => x[0] === k); return n ? tr(n[1]) : ''; };
 export default function LeadsScreen({ ctx, mode = 'meas', lead = null }) {
   const { uid } = ctx;
   const isNew = mode === 'new', isDone = mode === 'done';
   const [rows, setRows] = useState(null);
   const [firm, setFirm] = useState(isDone && lead ? lead.firm || '' : '');
   const [kind, setKind] = useState(isDone && lead ? lead.kind || 'std' : 'std');
+  const [need, setNeed] = useState(null);   // что нужно по заявке: գնառաջարկ / ՉՓԳ / ՆԽԳԾ
   const [docs, setDocs] = useState({});
   const [docCam, setDocCam] = useState(null);
   const setDoc = (k, v) => setDocs((d) => ({ ...d, [k]: v }));
@@ -229,8 +232,14 @@ export default function LeadsScreen({ ctx, mode = 'meas', lead = null }) {
       { text: tr('Сохранить'), onPress: async () => {
         setBusy(true);
         try {
-          await rpc('lead_new_worker', { p_client: cname, p_phone: phone.trim() || null, p_address: address.trim() || null, p_lat: fix ? fix.lat : null, p_lng: fix ? fix.lng : null,
-            p_note: other.trim() || null, p_firm: firm, p_kind: kind });
+          const up = [];
+          for (const u of photos) up.push({ path: (await uploadPhoto(u, uid, 'lead')).path });
+          let n = 0;
+          for (const f of files) up.push({ path: await upFile(f.uri, uid, 'f' + (n++), extOf(f.name, 'bin'), f.mime), name: f.name });
+          for (const v of voices) up.push({ path: await upFile(v.uri, uid, 'v' + (n++), 'm4a', 'audio/mp4'), name: tr('Голосовое') + ' ' + dur(v.ms) + '.m4a' });
+          const r = await rpc('lead_new_worker', { p_client: cname, p_phone: phone.trim() || null, p_address: address.trim() || null, p_lat: fix ? fix.lat : null, p_lng: fix ? fix.lng : null,
+            p_note: other.trim() || null, p_firm: firm, p_kind: kind, p_need: need });
+          if (up.length && r && r.id) await rpc('lead_note', { p_id: r.id, p_text: null, p_photos: up });
           flash(tr('Заявка сохранена'));
           ctx.nav('clients');
         } catch (e) { Alert.alert(tr('Не получилось'), eText(e)); } finally { setBusy(false); }
@@ -267,7 +276,7 @@ export default function LeadsScreen({ ctx, mode = 'meas', lead = null }) {
           }
           await rpc('lead_add', { p_client: client.trim(), p_phone: phone.trim() || null, p_address: address.trim() || null, p_lat: fix ? fix.lat : null, p_lng: fix ? fix.lng : null,
             p_note: note, p_equipment: equip.trim() || null, p_price: pr || null, p_photos: up.length ? up : null, p_firm: firm, p_kind: kind, p_docs: dj });
-          setClient(''); setPhone(''); setAddress(''); setType(''); setEquip(''); setOther(''); setPrice(''); setPhotos([]); setFiles([]); setVoices([]); setFix(null); setBad({}); setDocs({}); setFirm(''); setKind('std');
+          setClient(''); setPhone(''); setAddress(''); setType(''); setEquip(''); setOther(''); setPrice(''); setPhotos([]); setFiles([]); setVoices([]); setFix(null); setBad({}); setDocs({}); setFirm(''); setKind('std'); setNeed(null);
           await refresh();
           Alert.alert(tr('Замер отправлен'), tr('Кассир и директор уже видят его. Когда всё будет готово, вам придёт просьба подтвердить цену и оборудование.'));
         } catch (e) { Alert.alert(tr('Не получилось'), eText(e)); } finally { setBusy(false); }
@@ -319,6 +328,15 @@ export default function LeadsScreen({ ctx, mode = 'meas', lead = null }) {
         <F label={tr('Номер телефона')} req bad={bad.phone}><TextInput placeholderTextColor="#7b8d87" style={inp(bad.phone)} value={phone} onChangeText={(v) => { setPhone(v); clr('phone'); }} keyboardType="phone-pad" maxLength={40} placeholder="0xx xx xx xx" /></F>
         <F label={tr('Адрес')} req bad={bad.address}><TextInput placeholderTextColor="#7b8d87" style={inp(bad.address)} value={address} onChangeText={(v) => { setAddress(v); clr('address'); }} maxLength={300} placeholder={tr('город / село, улица, дом')} /></F>
         </>)}
+        {isNew ? (
+          <F label={tr('Что нужно сделать')} hint={tr('по желанию')}>
+            <View style={{ flexDirection: 'row', gap: 8 }}>
+              {NEEDS.map(([k, l]) => { const on = need === k; return (
+                <Tap key={k} onPress={() => setNeed(on ? null : k)} accessibilityRole="radio" accessibilityState={{ selected: on }} style={{ flex: 1, minHeight: 48, borderRadius: 17, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 4, backgroundColor: on ? C.pine : '#fff', borderWidth: 1, borderColor: on ? C.pine : C.line }}>
+                  <Text numberOfLines={2} style={{ color: on ? '#fff' : C.ink, fontWeight: '700', fontSize: 13.5, textAlign: 'center' }}>{tr(l)}</Text>
+                </Tap>); })}
+            </View>
+          </F>) : null}
         {isNew ? <F label={tr('Что хочет клиент')} hint={tr('по желанию')}><TextInput placeholderTextColor="#7b8d87" style={inp(false, true)} value={other} onChangeText={setOther} maxLength={1500} multiline /></F> : null}
         {isNew ? null : (<>
         <F label={tr('Вид')} req bad={bad.type}>
@@ -357,8 +375,8 @@ export default function LeadsScreen({ ctx, mode = 'meas', lead = null }) {
         </F>
         )}
         {needDocs ? <DocsBlock docs={docs} setDoc={setDoc} onCam={setDocCam} /> : null}
-        {isNew ? null : (
-        <F label={tr('Фото, файл, голосовое')} hint={tr('по желанию')}>
+        {(
+        <F label={isNew ? tr('Файлы: PDF, фото, голосовое') : tr('Фото, файл, голосовое')} hint={tr('по желанию')}>
           <View style={{ gap: 8 }}>
             {rec ? (
               <View style={{ gap: 6 }}>
@@ -534,7 +552,7 @@ export function ClientsScreen({ ctx }) {
           <Text style={{ fontSize: 17, fontWeight: '700', color: C.ink, flex: 1 }}>{r.client_name}</Text>
           <Chip kind={mineNow && r.need_meas ? 'warn' : s[1]}>{mineNow && r.need_meas ? tr('нужен замер') : tr(s[0])}</Chip>
         </View>
-        <Muted>{r.firm === 'eb' ? 'EnergoBuild' : r.firm === 'ae' ? 'Arev Energy' : tr('фирму укажет офис')}{r.kind === 'hh' ? ' · ' + tr('Авторский надзор') : ''}{' · '}{fmt(r.created_at)}{r.price ? ' · ' + money(r.price) : ''}</Muted>
+        <Muted>{r.firm === 'eb' ? 'EnergoBuild' : r.firm === 'ae' ? 'Arev Energy' : tr('фирму укажет офис')}{r.kind === 'hh' ? ' · ' + tr('Авторский надзор') : ''}{r.need ? ' · ' + needName(r.need) : ''}{' · '}{fmt(r.created_at)}{r.price ? ' · ' + money(r.price) : ''}</Muted>
         {r.phone || r.address ? <T>{[r.phone, r.address].filter(Boolean).join(' · ')}</T> : null}
         {r.stage === 'confirm' ? <ConfirmBox r={r} onDone={refresh} /> : r.equipment ? <T>{r.equipment}</T> : r.note ? <T>{r.note}</T> : null}
         {r.added_by && mineNow ? <Muted>{tr('Передал(а)')}: {r.added_by}</Muted> : null}

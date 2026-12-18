@@ -164,7 +164,7 @@ function Main({ session }) {
         supabase.rpc('get_pool'),
         supabase.from('purchases').select('*').eq('staff_id', uid).in('status', ['bought', 'partial']).order('created_at'),
         supabase.from('work_photos').select('id,at,kind,object,note,path').eq('staff_id', uid).gte('at', d0.toISOString()).order('at', { ascending: false }),
-        supabase.from('places').select('id,name,kind,lat,lng,radius,client_name,phone,address,power_kw,installed_at,note,firm,stage,stage_at,stage_done,holder_id,holder_name,client_at,qc_at,qc_stage').eq('active', true).order('name'),
+        supabase.from('places').select('id,name,kind,lat,lng,radius,client_name,phone,address,power_kw,installed_at,note,firm,hh,stage,stage_at,stage_done,holder_id,holder_name,client_at,qc_at,qc_stage').eq('active', true).order('name'),
         supabase.from('equipment').select('id,place_id,kind,model,serial,qty,warranty_until,note').order('created_at'),
         supabase.from('fuel').select('liters,amount,at').eq('staff_id', uid).gte('at', d0.toISOString()),
         supabase.rpc('my_tasks'),

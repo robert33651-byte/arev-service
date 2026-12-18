@@ -89,7 +89,7 @@ export function ReqSheet({ open, onClose, p, onDone }) {
 }
 
 /* ---------- дополнительная работа за деньги: «+ столько-то» к деньгам объекта ---------- */
-const XERR = { NOT_FOUND: 'Объект не найден', BAD_AMOUNT: 'Проверьте сумму', NEED_NOTE: 'Напишите, какая работа', DUPLICATE: 'Такую запись вы только что уже отправили' };
+const XERR = { NOT_FOUND: 'Объект не найден', BAD_AMOUNT: 'Проверьте сумму', NEED_NOTE: 'Напишите, какая работа', FORBIDDEN: 'Отметить деньги может тот, кто работает с этим объектом', DUPLICATE: 'Такую запись вы только что уже отправили' };
 const xText = (e) => { const m = (e && (e.error || e.message)) || ''; for (const k of Object.keys(XERR)) if (m.includes(k)) return tr(XERR[k]); return errText(e); };
 export function ExtraSheet({ open, onClose, p, onDone }) {
   const [what, setWhat] = useState('');
@@ -154,12 +154,68 @@ export function ExtraSheet({ open, onClose, p, onDone }) {
 }
 
 /* ---------- деньги по объекту ---------- */
+// «Ստացա գումար»: работник отмечает деньги, полученные от клиента по объекту. Касса принимает их отдельно.
+function HandSheet({ open, onClose, p, onDone }) {
+  const [amount, setAmount] = useState('');
+  const [how, setHow] = useState('cash');
+  const [note, setNote] = useState('');
+  const [busy, setBusy] = useState(false);
+  useEffect(() => { if (open) { setAmount(''); setHow('cash'); setNote(''); } }, [open]);
+  const sum = parseInt(String(amount).replace(/\D/g, ''), 10) || 0;
+  const go = () => {
+    if (busy || !sum) return;
+    Alert.alert(tr('Получил деньги') + ': ' + money(sum) + '?', p.name + ' · ' + tr(how === 'bank' ? 'Переводом на карту' : 'Из рук в руки'), [
+      { text: tr('Отмена'), style: 'cancel' },
+      { text: tr('Отметить'), onPress: async () => {
+        setBusy(true);
+        try { await rpc('cash_hand_add', { p_place: p.id, p_amount: sum, p_how: how, p_note: note.trim() || null, p_device: deviceId() }); onClose(); flash(tr('Отмечено') + ': ' + money(sum)); onDone(); }
+        catch (e) { Alert.alert(tr('Не получилось'), xText(e)); } finally { setBusy(false); }
+      } },
+    ]);
+  };
+  return (
+    <Modal visible={!!open} transparent animationType="fade" onRequestClose={onClose}>
+      <Pressable style={{ flex: 1, backgroundColor: 'rgba(8,30,26,0.45)', justifyContent: 'flex-end' }} onPress={onClose}>
+        <Pressable onPress={() => {}} style={{ backgroundColor: '#f4f8f6', borderTopLeftRadius: 28, borderTopRightRadius: 28, padding: 16, gap: 10, maxHeight: '92%' }}>
+          <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ gap: 10 }}>
+            <Text style={{ color: C.ink, fontWeight: '800', fontSize: 19 }}>{tr('Получил деньги')}</Text>
+            <Muted>{p.name}</Muted>
+            <View style={{ minHeight: 56, borderRadius: 20, backgroundColor: '#fff', paddingHorizontal: 16, flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+              <TextInput value={amount} onChangeText={setAmount} keyboardType="numeric" placeholder={tr('Сумма, ֏')} placeholderTextColor={C.muted} accessibilityLabel={tr('Сумма, ֏')} style={{ flex: 1, color: C.ink, fontSize: 20, fontWeight: '800', paddingVertical: 10 }} />
+              <Text style={{ color: C.muted, fontWeight: '800', fontSize: 18 }}>֏</Text>
+            </View>
+            <Muted>{tr('Как клиент заплатил')}</Muted>
+            <View style={{ flexDirection: 'row', gap: 8 }}>
+              {[['cash', 'Из рук в руки'], ['bank', 'Переводом на карту']].map(([k, l]) => (
+                <Tap key={k} onPress={() => setHow(k)} accessibilityRole="button" accessibilityState={{ selected: how === k }} style={{ flex: 1, minHeight: 48, borderRadius: 20, alignItems: 'center', justifyContent: 'center', backgroundColor: how === k ? C.pine : '#fff', paddingHorizontal: 8 }}>
+                  <Text numberOfLines={1} adjustsFontSizeToFit style={{ color: how === k ? '#fff' : C.ink, fontWeight: '700', fontSize: 15 }}>{tr(l)}</Text>
+                </Tap>
+              ))}
+            </View>
+            <View style={{ minHeight: 48, borderRadius: 18, backgroundColor: '#fff', paddingHorizontal: 14, justifyContent: 'center' }}>
+              <TextInput value={note} onChangeText={setNote} placeholder={tr('Комментарий')} placeholderTextColor={C.muted} maxLength={200} style={{ color: C.ink, fontSize: 15, paddingVertical: 8 }} />
+            </View>
+            <Btn big title={tr('Отметить')} onPress={go} busy={busy} disabled={!sum} />
+            <Muted style={{ textAlign: 'center' }}>{how === 'bank' ? tr('Кассир проверит перевод и отметит оплату.') : tr('Деньги числятся за вами, пока кассир не примет их в кассу.')}</Muted>
+          </ScrollView>
+        </Pressable>
+      </Pressable>
+    </Modal>
+  );
+}
+
+const dmH = (ts) => { const d = new Date(ts); return p2(d.getDate()) + '.' + p2(d.getMonth() + 1); };
 export function ObjMoney({ p, isMine, tick }) {
+  const [uid, setUid] = useState(null);
+  useEffect(() => { supabase.auth.getUser().then((r) => setUid(r && r.data && r.data.user ? r.data.user.id : null), () => {}); }, []);
   const [open, setOpen] = useState(false);
   const [rows, setRows] = useState(null);
   const [xo, setXo] = useState(false);
   const [extras, setExtras] = useState([]);
+  const [hand, setHand] = useState(false);
+  const [hands, setHands] = useState([]);
   const load = useCallback(async () => {
+    supabase.from('place_cash_hand').select('id,staff_id,staff_name,amount,how,note,at,status').eq('place_id', p.id).neq('status', 'cancelled').order('at', { ascending: false }).limit(20).then((x) => setHands(x.data || []), () => {});
     supabase.rpc('place_extras', { p_place: p.id }).then((x) => setExtras(Array.isArray(x.data) ? x.data : []), () => {});
     const r = await supabase.rpc('place_reqs', { p_place: p.id });
     setRows(Array.isArray(r.data) ? r.data : []);
@@ -175,6 +231,23 @@ export function ObjMoney({ p, isMine, tick }) {
       </View>
       {isMine ? <Btn kind="dark" icon="wallet" title={tr('Попросить деньги')} onPress={() => setOpen(true)} /> : null}
       <Btn kind="ghost" icon="add-circle" title={tr('Дополнительная работа за деньги')} onPress={() => setXo(true)} />
+      <Btn kind="ghost" icon="cash" title={tr('Получил деньги')} onPress={() => setHand(true)} />
+      {hands.length ? (
+        <Card style={{ paddingVertical: 4 }}>
+          {hands.slice(0, 6).map((r, i) => { const held = r.status === 'held'; return (
+            <View key={r.id} style={{ paddingVertical: 10, gap: 3, borderTopWidth: i ? 1 : 0, borderTopColor: 'rgba(18,58,51,0.1)' }}>
+              <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 8 }}>
+                <Text style={{ flex: 1, color: C.ink, fontWeight: '700', fontSize: 14.5 }} numberOfLines={2}>{r.how === 'bank' ? tr('Клиент перевёл') : tr('Получено от клиента')}{r.staff_name ? ' · ' + r.staff_name : ''}</Text>
+                <Text style={{ color: C.ink, fontWeight: '800', fontSize: 15 }}>{money(r.amount)}</Text>
+              </View>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                <Chip kind={held ? 'warn' : 'ok'}>{held ? (r.how === 'bank' ? tr('ждёт проверки кассира') : tr('ещё не сдано в кассу')) : tr('принято кассой')}</Chip>
+                <Text style={{ color: C.muted, fontSize: 12.5 }}>{dmH(r.at)}{r.note ? ' · ' + r.note : ''}</Text>
+                {held && r.staff_id === uid ? <Tap onPress={() => Alert.alert(tr('Убрать отметку?'), money(r.amount), [{ text: tr('Нет'), style: 'cancel' }, { text: tr('Убрать'), style: 'destructive', onPress: async () => { try { await rpc('cash_hand_cancel', { p_id: r.id }); load(); } catch (e) { Alert.alert(tr('Не получилось'), xText(e)); } } }])} hitSlop={8} accessibilityRole="button"><Text style={{ color: '#b3261e', fontWeight: '700', fontSize: 13 }}>{tr('Убрать')}</Text></Tap> : null}
+              </View>
+            </View>); })}
+        </Card>) : null}
+      <HandSheet open={hand} onClose={() => setHand(false)} p={p} onDone={load} />
       {extras.length ? (
         <Card style={{ paddingVertical: 4 }}>
           {extras.slice(0, 6).map((r, i) => (

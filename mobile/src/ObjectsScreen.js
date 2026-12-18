@@ -5,6 +5,9 @@ import { supabase, rpc, errText } from './supabase';
 import { deviceId } from './device';
 import { NotesFeed } from './NotesFeed';
 import { ObjMoney, QcCard } from './ObjMoney';
+import * as DocumentPicker from 'expo-document-picker';
+import { CameraSheet, preparePhoto, uploadPhoto } from './photo';
+import { pqAdd, pqFlush } from './placeq';
 import { C, Card, Tap, Icon, Ring, Muted, T, Row, Skeleton, Btn, flash } from './ui';
 import { FirmChip, StageDots, GREEN, FIRM } from './ui3';
 import { tr, loc } from './i18n';
@@ -17,12 +20,12 @@ const hmOf = (ts) => { const d = new Date(ts); return p2(d.getHours()) + ':' + p
 // Загрузка того, что нужно для объектов: справочник стадий, непрочитанное, объекты, где я участвовал
 export async function loadObjData(uid) {
   const [defsR, unR, msgR, phR] = await Promise.all([
-    supabase.from('stage_defs').select('firm,idx,name,grp,lim_days').order('idx'),
+    supabase.from('stage_defs').select('firm,idx,name,grp,lim_days,role,kind').order('idx'),
     supabase.rpc('place_unread'),
     supabase.from('place_msgs').select('place_id').eq('staff_id', uid).limit(500),
     supabase.from('work_photos').select('place_id').eq('staff_id', uid).not('place_id', 'is', null).limit(500),
   ]);
-  const defs = { ae: [], eb: [] };
+  const defs = { ae: [], eb: [], hh: [] };   // hh — дорожка «Հեղինակային հսկողություն» (EnergoBuild)
   (defsR.data || []).forEach((d) => { if (defs[d.firm]) defs[d.firm].push(d); });
   const unread = {};
   (Array.isArray(unR.data) ? unR.data : []).forEach((x) => { unread[x.place_id] = x.n; });
@@ -34,7 +37,7 @@ export async function loadObjData(uid) {
 
 // Где объект по стадиям: текущая, номер внутри группы, сколько дней и не просрочено ли
 export function stageScope(defsAll, p) {
-  const defs = ((defsAll && defsAll[p.firm]) || []).slice().sort((a, b) => a.idx - b.idx);
+  const defs = ((defsAll && defsAll[p.hh || p.stage >= 100 ? 'hh' : p.firm]) || []).slice().sort((a, b) => a.idx - b.idx);
   if (!defs.length) return null;
   const cur = defs.find((d) => d.idx === p.stage) || defs[0];
   const grp = cur.grp || null;
@@ -288,11 +291,72 @@ function PassSheet({ open, onClose, p, sc, ctx, onDone }) {
   );
 }
 
+// Три обхода «Հեղինակային հսկողություն»: дату назначает офис, работник отмечает по порядку; после третьего объект уходит дальше сам
+const dmOf = (d) => { const x = String(d).slice(0, 10).split('-'); return x.length === 3 ? x[2] + '.' + x[1] : ''; };
+function VisitsCard({ ctx, p, isMine, reload, onMoved }) {
+  const [rows, setRows] = useState(null);
+  const [busy, setBusy] = useState(0);
+  const [cam, setCam] = useState(0);
+  const load = useCallback(async () => { const r = await supabase.from('place_visits').select('n,plan_on,done_at,done_name,note').eq('place_id', p.id); setRows(r.data || []); }, [p.id]);
+  useEffect(() => { load(); }, [load]);
+  const today = new Date().toISOString().slice(0, 10);
+  const mark = async (n, uri) => {
+    setBusy(n);
+    try {
+      let path = null;
+      if (uri) { const img = await preparePhoto(uri); path = (await uploadPhoto(img.uri, ctx.uid, 'visit')).path; }
+      const r = await rpc('place_visit_done', { p_place: p.id, p_n: n, p_path: path, p_note: null, p_device: deviceId() });
+      flash(tr('Обход отмечен'));
+      if (r && r.next) { ctx.load(); onMoved && onMoved(); return; }
+      await load(); reload && reload();
+    } catch (e) { Alert.alert(tr('Не получилось'), errText(e)); } finally { setBusy(0); }
+  };
+  const ask = (n) => Alert.alert(tr('Обход') + ' ' + n, tr('Отметить, что обход сделан?'), [
+    { text: tr('Отмена'), style: 'cancel' },
+    { text: tr('С фото'), onPress: () => setCam(n) },
+    { text: tr('Сделан'), onPress: () => mark(n, null) },
+  ]);
+  const by = (n) => (rows || []).find((x) => x.n === n) || {};
+  const nextN = [1, 2, 3].find((n) => !by(n).done_at);
+  return (
+    <Card style={{ gap: 2 }}>
+      <Text style={{ color: C.ink, fontWeight: '800', fontSize: 17, marginBottom: 4 }}>{tr('Обходы')}</Text>
+      {rows == null ? <Skeleton rows={2} /> : [1, 2, 3].map((n) => { const v = by(n), done = !!v.done_at, late = !done && v.plan_on && v.plan_on < today; return (
+        <View key={n} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 10, borderTopWidth: n > 1 ? 1 : 0, borderTopColor: 'rgba(18,58,51,0.1)' }}>
+          <View style={{ width: 40, height: 40, borderRadius: 20, backgroundColor: done ? C.okSoft : late ? '#fde7e4' : C.sunSoft, alignItems: 'center', justifyContent: 'center' }}>
+            {done ? <Icon name="checkmark" size={22} color={C.ok} /> : <Text style={{ color: late ? '#b3261e' : C.warn, fontWeight: '800', fontSize: 17 }}>{n}</Text>}
+          </View>
+          <View style={{ flex: 1, minWidth: 0 }}>
+            <Text style={{ color: C.ink, fontWeight: '800', fontSize: 15.5 }}>{tr('Обход')}{' '}{n}</Text>
+            <Text style={{ color: late ? '#b3261e' : C.muted, fontSize: 13 }}>{done ? tr('сделан') + ' ' + dmOf(v.done_at) + (v.done_name ? ' · ' + v.done_name : '') : v.plan_on ? (late ? tr('опаздывает, был назначен на') : tr('назначен на')) + ' ' + dmOf(v.plan_on) : tr('дата ещё не назначена')}</Text>
+          </View>
+          {isMine && !done && n === nextN ? <Btn title={tr('Сделан')} busy={busy === n} onPress={() => ask(n)} /> : null}
+        </View>); })}
+      {isMine ? null : <Muted>{tr('Обходы отмечает ответственный по объекту.')}</Muted>}
+      <CameraSheet visible={!!cam} title={tr('Фото обхода')} onClose={() => setCam(0)} onShot={(uri) => { const n = cam; setCam(0); mark(n, uri); }} />
+    </Card>
+  );
+}
+
 function TodoTab({ ctx, p, sc, msgs, isMine, reload, onNotes }) {
   const [pass, setPass] = useState(false);
   const [busy, setBusy] = useState(false);
   if (!sc) return <Muted>{tr('Для этого объекта ещё не выбрана фирма.')}</Muted>;
-  const hasPhoto = (msgs || []).some((m) => m.kind === 'photo' && m.tag === 'stage' && m.stage === p.stage);
+  const isDesign = sc.cur.role === 'design';      // проектная стадия: подтверждением может быть файл проекта
+  const isVisits = sc.cur.kind === 'visit';       // «Շրջայց 1, 2, 3»: три галочки вместо фото и передачи
+  const hasPhoto = (msgs || []).some((m) => m.tag === 'stage' && m.stage === p.stage && (m.kind === 'photo' || (isDesign && m.kind === 'file')));
+  const addProject = async () => {
+    try {
+      const r = await DocumentPicker.getDocumentAsync({ type: ['*/*'], multiple: true, copyToCacheDirectory: true });
+      if (r.canceled || !r.assets) return;
+      for (const a of r.assets.slice(0, 5)) {
+        if (a.size && a.size > 25 * 1024 * 1024) { Alert.alert(tr('Файл слишком большой'), tr('Можно до 25 МБ')); continue; }
+        await pqAdd({ place: p.id, tag: 'stage', kind: 'file', uri: a.uri, fname: a.name, mime: a.mimeType, size: a.size });
+      }
+      try { await pqFlush(ctx.uid); } catch (e) {}
+      await reload(); flash(tr('Файл проекта добавлен'));
+    } catch (e) { Alert.alert(tr('Не получилось'), errText(e)); }
+  };
   const last = !!sc.defs.length && sc.defs[sc.defs.length - 1].idx === sc.cur.idx;
   const done = () => { ctx.load(); ctx.goTab('objects'); };
   const finish = () => {
@@ -308,22 +372,24 @@ function TodoTab({ ctx, p, sc, msgs, isMine, reload, onNotes }) {
   return (
     <>
       <StageCard sc={sc} />
-      {isMine && !sc.done ? (
+      {isVisits && !sc.done ? <VisitsCard ctx={ctx} p={p} isMine={isMine} reload={reload} onMoved={done} /> : null}
+      {isMine && !sc.done && !isVisits ? (
         <>
           <Text style={{ color: C.ink, fontWeight: '800', fontSize: 18 }}>{tr('Что делать на этом этапе')}</Text>
+          {isDesign ? <Btn kind={hasPhoto ? 'ghost' : 'dark'} icon="attach" title={tr('Прикрепить файл проекта')} onPress={addProject} /> : null}
           <Tap onPress={onNotes} accessibilityRole="button" style={{ borderRadius: 24, backgroundColor: '#fff', borderWidth: 1, borderColor: C.glassLine, padding: 14, flexDirection: 'row', alignItems: 'center', gap: 12 }}>
             <View style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: hasPhoto ? C.okSoft : C.sunSoft, alignItems: 'center', justifyContent: 'center' }}>
               <Icon name={hasPhoto ? 'checkmark' : 'camera'} size={22} color={hasPhoto ? C.ok : C.warn} />
             </View>
             <View style={{ flex: 1 }}>
               <Text style={{ color: C.ink, fontWeight: '800', fontSize: 16 }}>{tr('Сфотографировать работу')}</Text>
-              <Text style={{ color: C.muted, fontSize: 13 }}>{hasPhoto ? tr('фото этапа есть') : tr('обязательно перед передачей дальше')}</Text>
+              <Text style={{ color: C.muted, fontSize: 13 }}>{hasPhoto ? (isDesign ? tr('файл или фото этапа есть') : tr('фото этапа есть')) : isDesign ? tr('нужен файл проекта или фото') : tr('обязательно перед передачей дальше')}</Text>
             </View>
             <Icon name="chevron-forward" size={18} color={C.muted} />
           </Tap>
           <QcCard ctx={ctx} p={p} msgs={msgs} reload={reload} />
           <Btn big title={last ? tr('Завершить работу') : tr('Передать дальше') + ' →'} disabled={!hasPhoto} busy={busy} onPress={last ? finish : () => setPass(true)} />
-          {!hasPhoto ? <Muted style={{ textAlign: 'center' }}>{tr('Кнопка включится после фото работы на этом этапе.')}</Muted> : null}
+          {!hasPhoto ? <Muted style={{ textAlign: 'center' }}>{isDesign ? tr('Кнопка включится, когда прикрепите файл проекта.') : tr('Кнопка включится после фото работы на этом этапе.')}</Muted> : null}
           <PassSheet open={pass} onClose={() => setPass(false)} p={p} sc={sc} ctx={ctx} onDone={done} />
         </>
       ) : null}
