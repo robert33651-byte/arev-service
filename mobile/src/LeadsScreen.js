@@ -530,6 +530,28 @@ export function ClientsScreen({ ctx }) {
   const [fill, setFill] = useState(null);
   const [refreshing, setRefreshing] = useState(false);
   const [arch, setArch] = useState(false);
+  const [addCam, setAddCam] = useState(null);     // заявка, к которой сейчас добавляют фото
+  const [addBusy, setAddBusy] = useState(null);
+  // добавить фото или файлы к уже сохранённой заявке (автор или тот, у кого она сейчас)
+  const addFiles = async (r, items) => {
+    if (!items.length) return;
+    setAddBusy(r.id);
+    try {
+      const up = []; let n = 0;
+      for (const it of items) up.push(it.photo ? { path: (await uploadPhoto(it.uri, uid, 'lead')).path } : { path: await upFile(it.uri, uid, 'f' + (n++), extOf(it.name, 'bin'), it.mime), name: it.name });
+      await rpc('lead_note', { p_id: r.id, p_text: null, p_photos: up });
+      flash(tr('Добавлено к заявке') + ': ' + up.length); await refresh();
+    } catch (e) { Alert.alert(tr('Не получилось'), eText(e)); } finally { setAddBusy(null); }
+  };
+  const addPick = async (r) => {
+    try {
+      const d = await DocumentPicker.getDocumentAsync({ type: ['*/*'], multiple: true, copyToCacheDirectory: true });
+      if (d.canceled || !d.assets) return;
+      const ok = d.assets.slice(0, 8).filter((a) => !(a.size && a.size > 25 * 1024 * 1024));
+      if (ok.length < d.assets.length) Alert.alert(tr('Файл слишком большой'), tr('Можно до 25 МБ'));
+      await addFiles(r, ok.map((a) => (/^image\//.test(a.mimeType || '') ? { photo: true, uri: a.uri } : { uri: a.uri, name: a.name, mime: a.mimeType })));
+    } catch (e) { Alert.alert(tr('Не получилось'), eText(e)); }
+  };
   const refresh = useCallback(async () => {
     const q = (col) => supabase.from('leads').select('*').eq(col, uid).order('created_at', { ascending: false }).limit(80);
     const rs = await Promise.all([q('staff_id'), q('holder_id'), q('found_by')]);
@@ -566,6 +588,14 @@ export function ClientsScreen({ ctx }) {
             <Text style={{ color: C.pine, fontWeight: '700', fontSize: 13.5 }}>{tr('Нажмите, чтобы добавить')}</Text>
           </Tap>
         ) : null}
+        {(mineNow || r.staff_id === uid) && r.stage !== 'closed' && r.stage !== 'object' ? (
+          <View style={{ gap: 6 }}>
+            {(r.photos || []).length ? <Muted>{tr('Прикреплено файлов')}{': '}{(r.photos || []).length}</Muted> : null}
+            <View style={{ flexDirection: 'row', gap: 8 }}>
+              <Btn style={{ flex: 1 }} kind="ghost" icon="camera" title={tr('Добавить фото')} busy={addBusy === r.id} onPress={() => setAddCam(r)} />
+              <Btn style={{ flex: 1 }} kind="ghost" icon="attach" title={tr('Добавить файл')} busy={addBusy === r.id} onPress={() => addPick(r)} />
+            </View>
+          </View>) : null}
         {mineNow && r.need_meas ? <Btn kind="dark" icon="checkmark-circle" title={tr('Замер сделан')} onPress={() => nav('leaddone', { lead: r })} /> : null}
         {mineNow ? <Btn icon="m:account-arrow-right" title={tr('Передать другому')} kind="ghost" onPress={() => setPass(r)} /> : null}
         {r.lat != null ? <Btn icon="location" title={tr('Место на карте')} kind="ghost" onPress={() => Linking.openURL('https://www.google.com/maps?q=' + r.lat + ',' + r.lng).catch(() => {})} /> : null}
@@ -601,6 +631,7 @@ export function ClientsScreen({ ctx }) {
       </>)}
       <PassSheet lead={pass} uid={uid} onClose={() => setPass(null)} onDone={refresh} />
       <DocFillSheet lead={fill} uid={uid} onClose={() => setFill(null)} onDone={refresh} />
+      <CameraSheet visible={!!addCam} title={tr('Фото к заявке')} onClose={() => setAddCam(null)} onShot={(uri) => { const r = addCam; setAddCam(null); addFiles(r, [{ photo: true, uri }]); }} />
     </ScrollView>
   );
 }
