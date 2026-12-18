@@ -1,0 +1,6 @@
+{
+  "redirects": [
+    { "source": "/k", "destination": "/kassa/", "permanent": false },
+    { "source": "/a", "destination": "/v2/", "permanent": false }
+  ]
+}

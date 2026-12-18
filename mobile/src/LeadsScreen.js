@@ -570,6 +570,47 @@ function EndSheet({ end, onClose, onDone }) {
   );
 }
 
+// Чат заявки: сообщения директора, кассира и работника вперемежку с событиями (кто передал, отложил, отказал)
+const ROLE_RU = { admin: 'директор', cashier: 'кассир', worker: 'работник' };
+function LeadChat({ r, uid, open, onToggle, msg, setMsg, busy, onSend }) {
+  const L = (Array.isArray(r.log) ? r.log : []).slice().sort((a, b) => new Date(a.at) - new Date(b.at));
+  const n = L.filter((e) => e.msg).length, live = r.stage !== 'closed' && r.stage !== 'object';
+  const tm = (v) => { const d = new Date(v); return String(d.getDate()).padStart(2, '0') + '.' + String(d.getMonth() + 1).padStart(2, '0') + ' ' + String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); };
+  return (
+    <View style={{ gap: 8 }}>
+      <Tap onPress={onToggle} accessibilityRole="button" accessibilityState={{ expanded: open }} style={{ minHeight: 46, borderRadius: 18, backgroundColor: 'rgba(18,58,51,0.06)', paddingHorizontal: 14, flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+        <Icon name="chatbubbles-outline" size={20} color={C.pine} />
+        <Text style={{ flex: 1, color: C.ink, fontWeight: '700', fontSize: 14.5 }}>{tr('Заметки и история')}</Text>
+        {n ? <View style={{ minWidth: 24, height: 24, borderRadius: 12, backgroundColor: C.pine, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 7 }}><Text style={{ color: '#fff', fontWeight: '800', fontSize: 12.5 }}>{n}</Text></View> : null}
+        <Icon name={open ? 'chevron-up' : 'chevron-down'} size={18} color={C.muted} />
+      </Tap>
+      {open ? (
+        <View style={{ gap: 6 }}>
+          {L.length ? L.slice(-20).map((e, i) => {
+            if (!e.msg) return <Text key={i} style={{ alignSelf: 'center', textAlign: 'center', color: C.muted, fontSize: 12.5, maxWidth: '94%' }}>{e.text}{' · '}{e.by}{' · '}{tm(e.at)}</Text>;
+            const me = e.uid === uid, nf = Array.isArray(e.files) ? e.files.length : 0;
+            return (
+              <View key={i} style={{ alignSelf: me ? 'flex-end' : 'flex-start', maxWidth: '88%', backgroundColor: me ? '#dcf5e6' : '#fff', borderRadius: 18, borderBottomRightRadius: me ? 6 : 18, borderBottomLeftRadius: me ? 18 : 6, paddingHorizontal: 12, paddingVertical: 8, borderWidth: me ? 0 : 1, borderColor: C.line }}>
+                <Text style={{ color: C.muted, fontSize: 12 }}>{e.by}{ROLE_RU[e.role] ? ' · ' + tr(ROLE_RU[e.role]) : ''}</Text>
+                {e.body ? <Text style={{ color: C.ink, fontSize: 15 }}>{e.body}</Text> : null}
+                {nf ? <Text style={{ color: C.pine, fontWeight: '700', fontSize: 13.5 }}>{'📎 '}{tr('Файлов')}{': '}{nf}</Text> : null}
+                <Text style={{ color: C.muted, fontSize: 11.5, alignSelf: 'flex-end' }}>{tm(e.at)}</Text>
+              </View>);
+          }) : <Muted>{tr('Записей пока нет.')}</Muted>}
+          {live ? (
+            <View style={{ flexDirection: 'row', gap: 8, alignItems: 'flex-end' }}>
+              <View style={{ flex: 1, minHeight: 46, borderRadius: 23, backgroundColor: '#fff', borderWidth: 1, borderColor: C.line, paddingHorizontal: 14, justifyContent: 'center' }}>
+                <TextInput value={msg} onChangeText={setMsg} placeholder={tr('Написать заметку…')} placeholderTextColor={C.muted} maxLength={1000} multiline accessibilityLabel={tr('Заметка')} style={{ color: C.ink, fontSize: 15, paddingVertical: 8 }} />
+              </View>
+              <Tap onPress={onSend} disabled={busy || !msg.trim()} accessibilityRole="button" accessibilityLabel={tr('Отправить')} style={{ width: 46, height: 46, borderRadius: 23, backgroundColor: msg.trim() ? C.pine : 'rgba(18,58,51,0.15)', alignItems: 'center', justifyContent: 'center' }}>
+                <Icon name="arrow-up" size={22} color="#fff" />
+              </Tap>
+            </View>) : null}
+        </View>) : null}
+    </View>
+  );
+}
+
 export function ClientsScreen({ ctx }) {
   const { uid, nav } = ctx;
   const [rows, setRows] = useState(null);
@@ -578,6 +619,15 @@ export function ClientsScreen({ ctx }) {
   const [refreshing, setRefreshing] = useState(false);
   const [arch, setArch] = useState(false);
   const [end, setEnd] = useState(null);           // { lead, mode: 'hold' | 'reject' }
+  const [chat, setChat] = useState(null);         // заявка с открытым чатом
+  const [msg, setMsg] = useState('');
+  const [msgBusy, setMsgBusy] = useState(false);
+  const sendMsg = async (r) => {
+    const t = msg.trim(); if (!t || msgBusy) return;
+    setMsgBusy(true);
+    try { await rpc('lead_note', { p_id: r.id, p_text: t, p_photos: null }); setMsg(''); await refresh(); }
+    catch (e) { Alert.alert(tr('Не получилось'), eText(e)); } finally { setMsgBusy(false); }
+  };
   const [addCam, setAddCam] = useState(null);     // заявка, к которой сейчас добавляют фото
   const [addBusy, setAddBusy] = useState(null);
   // добавить фото или файлы к уже сохранённой заявке (автор или тот, у кого она сейчас)
@@ -649,6 +699,7 @@ export function ClientsScreen({ ctx }) {
               <Btn style={{ flex: 1 }} kind="ghost" icon="attach" title={tr('Добавить файл')} busy={addBusy === r.id} onPress={() => addPick(r)} />
             </View>
           </View>) : null}
+        <LeadChat r={r} uid={uid} open={chat === r.id} onToggle={() => { setChat(chat === r.id ? null : r.id); setMsg(''); }} msg={msg} setMsg={setMsg} busy={msgBusy} onSend={() => sendMsg(r)} />
         {mineNow && r.need_meas ? <Btn kind="dark" icon="checkmark-circle" title={tr('Замер сделан')} onPress={() => nav('leaddone', { lead: r })} /> : null}
         {mineNow ? <Btn icon="m:account-arrow-right" title={tr('Передать другому')} kind="ghost" onPress={() => setPass(r)} /> : null}
         {(mineNow || r.staff_id === uid) && r.stage !== 'closed' && r.stage !== 'object' ? (
