@@ -1,5 +1,6 @@
 {
   "redirects": [
+    { "source": "/", "has": [{ "type": "host", "value": "arv-k.vercel.app" }], "destination": "/kassa/", "permanent": false },
     { "source": "/k", "destination": "/kassa/", "permanent": false },
     { "source": "/a", "destination": "/v2/", "permanent": false }
   ]
