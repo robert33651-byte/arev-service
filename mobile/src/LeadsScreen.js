@@ -523,6 +523,53 @@ function DocFillSheet({ lead, uid, onClose, onDone }) {
 }
 
 /* ---------- «Հաճախորդներ»: клиенты, которых передали мне, мои заявки и то, что ждёт офис ---------- */
+// Клиент не становится объектом: «Մերժում» (причина) или «Երկարաձգել» (срок и причина)
+const HOLD_FOR = [[7, '1 неделя'], [14, '2 недели'], [30, '1 месяц'], [90, '3 месяца']];
+function EndSheet({ end, onClose, onDone }) {
+  const [days, setDays] = useState(14);
+  const [why, setWhy] = useState('');
+  const [busy, setBusy] = useState(false);
+  const lead = end && end.lead, hold = end && end.mode === 'hold';
+  useEffect(() => { if (end) { setDays(14); setWhy(hold && lead.hold_reason ? lead.hold_reason : ''); } }, [end]);
+  if (!end) return null;
+  const until = new Date(Date.now() + days * 864e5), iso = until.getFullYear() + '-' + String(until.getMonth() + 1).padStart(2, '0') + '-' + String(until.getDate()).padStart(2, '0');
+  const go = async (clear) => {
+    if (busy) return;
+    if (!clear && !why.trim()) return Alert.alert(tr('Причина'), tr('Напишите причину'));
+    setBusy(true);
+    try {
+      if (hold) await rpc('lead_hold', { p_id: lead.id, p_until: clear ? null : iso, p_reason: clear ? null : why.trim() });
+      else await rpc('lead_reject', { p_id: lead.id, p_reason: why.trim() });
+      onClose(); flash(tr(clear ? 'Отсрочка снята' : hold ? 'Заявка отложена' : 'Заявка отклонена')); onDone();
+    } catch (e) { Alert.alert(tr('Не получилось'), eText(e)); } finally { setBusy(false); }
+  };
+  return (
+    <Modal visible transparent animationType="fade" onRequestClose={onClose}>
+      <Pressable style={{ flex: 1, backgroundColor: 'rgba(8,30,26,0.45)', justifyContent: 'flex-end' }} onPress={onClose}>
+        <Pressable onPress={() => {}} style={{ backgroundColor: '#f4f8f6', borderTopLeftRadius: 28, borderTopRightRadius: 28, padding: 16, gap: 10 }}>
+          <Text style={{ color: C.ink, fontWeight: '800', fontSize: 19 }}>{hold ? tr('Отложить заявку') : tr('Отказ по заявке')}</Text>
+          <Muted>{lead.client_name}</Muted>
+          {hold ? (<>
+            <Muted>{tr('На сколько')}</Muted>
+            <View style={{ flexDirection: 'row', gap: 6, flexWrap: 'wrap' }}>
+              {HOLD_FOR.map(([d, l]) => (
+                <Tap key={d} onPress={() => setDays(d)} accessibilityRole="button" accessibilityState={{ selected: days === d }} style={{ flexGrow: 1, minHeight: 46, borderRadius: 18, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 12, backgroundColor: days === d ? C.pine : '#fff' }}>
+                  <Text style={{ color: days === d ? '#fff' : C.ink, fontWeight: '700', fontSize: 14 }}>{tr(l)}</Text>
+                </Tap>))}
+            </View>
+            <Muted>{tr('Отложена до')}{' '}{String(until.getDate()).padStart(2, '0') + '.' + String(until.getMonth() + 1).padStart(2, '0') + '.' + until.getFullYear()}{'. '}{tr('До этого дня напоминаний не будет.')}</Muted>
+          </>) : <Muted>{tr('Заявка закроется. Причину увидят директор и кассир.')}</Muted>}
+          <View style={{ minHeight: 52, borderRadius: 18, backgroundColor: '#fff', paddingHorizontal: 14, justifyContent: 'center' }}>
+            <TextInput value={why} onChangeText={setWhy} placeholder={tr('Причина')} placeholderTextColor={C.muted} maxLength={280} multiline accessibilityLabel={tr('Причина')} style={{ color: C.ink, fontSize: 16, paddingVertical: 10 }} />
+          </View>
+          <Btn big kind={hold ? 'primary' : 'danger'} title={hold ? tr('Отложить') : tr('Отказ')} onPress={() => go(false)} busy={busy} disabled={!why.trim()} />
+          {hold && lead.hold_until ? <Btn kind="ghost" title={tr('Снять отсрочку')} onPress={() => go(true)} /> : null}
+        </Pressable>
+      </Pressable>
+    </Modal>
+  );
+}
+
 export function ClientsScreen({ ctx }) {
   const { uid, nav } = ctx;
   const [rows, setRows] = useState(null);
@@ -530,6 +577,7 @@ export function ClientsScreen({ ctx }) {
   const [fill, setFill] = useState(null);
   const [refreshing, setRefreshing] = useState(false);
   const [arch, setArch] = useState(false);
+  const [end, setEnd] = useState(null);           // { lead, mode: 'hold' | 'reject' }
   const [addCam, setAddCam] = useState(null);     // заявка, к которой сейчас добавляют фото
   const [addBusy, setAddBusy] = useState(null);
   // добавить фото или файлы к уже сохранённой заявке (автор или тот, у кого она сейчас)
@@ -581,6 +629,11 @@ export function ClientsScreen({ ctx }) {
         {r.stage === 'closed' && r.closed_reason ? <Muted>{r.closed_reason}</Muted> : null}
         {r.stage === 'fix' && r.fix_note ? <Muted>{tr('Вы написали')}: {r.fix_note}</Muted> : null}
         {!mineNow && r.holder_id && r.holder_name ? <Muted>{tr('Сейчас у')} {r.holder_name}</Muted> : null}
+        {r.hold_until && r.stage !== 'closed' && r.stage !== 'object' ? (
+          <View style={{ backgroundColor: C.sunSoft, borderRadius: 16, padding: 12, gap: 2 }}>
+            <Text style={{ color: C.ink, fontWeight: '800', fontSize: 14 }}>{tr('Отложена до')}{' '}{String(r.hold_until).slice(8, 10) + '.' + String(r.hold_until).slice(5, 7) + '.' + String(r.hold_until).slice(0, 4)}</Text>
+            {r.hold_reason ? <Text style={{ color: C.ink, fontSize: 13.5 }}>{r.hold_reason}</Text> : null}
+          </View>) : null}
         {miss.length && r.stage !== 'closed' ? (
           <Tap onPress={() => setFill(r)} accessibilityRole="button" style={{ backgroundColor: '#fdeceb', borderRadius: 16, padding: 12, gap: 4, borderWidth: 1.5, borderColor: '#f2b8b5' }}>
             <Text style={{ color: C.bad, fontWeight: '800', fontSize: 14 }}>{tr('Не хватает')}{': '}{miss.length}</Text>
@@ -598,6 +651,11 @@ export function ClientsScreen({ ctx }) {
           </View>) : null}
         {mineNow && r.need_meas ? <Btn kind="dark" icon="checkmark-circle" title={tr('Замер сделан')} onPress={() => nav('leaddone', { lead: r })} /> : null}
         {mineNow ? <Btn icon="m:account-arrow-right" title={tr('Передать другому')} kind="ghost" onPress={() => setPass(r)} /> : null}
+        {(mineNow || r.staff_id === uid) && r.stage !== 'closed' && r.stage !== 'object' ? (
+          <View style={{ flexDirection: 'row', gap: 8 }}>
+            <Btn style={{ flex: 1 }} kind="ghost" icon="time-outline" title={tr('Отложить')} onPress={() => setEnd({ lead: r, mode: 'hold' })} />
+            <Btn style={{ flex: 1 }} kind="danger" icon="close-circle-outline" title={tr('Отказ')} onPress={() => setEnd({ lead: r, mode: 'reject' })} />
+          </View>) : null}
         {r.lat != null ? <Btn icon="location" title={tr('Место на карте')} kind="ghost" onPress={() => Linking.openURL('https://www.google.com/maps?q=' + r.lat + ',' + r.lng).catch(() => {})} /> : null}
       </Card>
     );
@@ -631,6 +689,7 @@ export function ClientsScreen({ ctx }) {
       </>)}
       <PassSheet lead={pass} uid={uid} onClose={() => setPass(null)} onDone={refresh} />
       <DocFillSheet lead={fill} uid={uid} onClose={() => setFill(null)} onDone={refresh} />
+      <EndSheet end={end} onClose={() => setEnd(null)} onDone={refresh} />
       <CameraSheet visible={!!addCam} title={tr('Фото к заявке')} onClose={() => setAddCam(null)} onShot={(uri) => { const r = addCam; setAddCam(null); addFiles(r, [{ photo: true, uri }]); }} />
     </ScrollView>
   );
