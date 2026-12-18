@@ -9,6 +9,7 @@ import { tr } from './i18n';
 
 const FUEL_RE = /топлив|бензин|заправ|газ|дизел|пропан|метан|վառել|բենզ|լիցք|գազ|դիզել|պրոպան|մեթան|benzin|gaz|fuel/i;
 const money = (n) => String(Math.round(Math.abs(n) || 0)).replace(/\B(?=(\d{3})+(?!\d))/g, ' ') + ' ֏';
+const dmS = (v) => { const x = new Date(v); return String(x.getDate()).padStart(2, '0') + '.' + String(x.getMonth() + 1).padStart(2, '0'); };
 const ms = (v) => (v ? new Date(v).getTime() : 0);
 
 export function fuelCalc(staff, cfg, shifts, vehicles, issues) {
@@ -36,6 +37,11 @@ export function FuelCard({ ctx }) {
   const [d, setD] = useState(null);
   const load = useCallback(async () => {
     try {
+      // запас «на сейчас» считает сервер: с последней выдачи на топливо, сегодняшний пробег включён; то же число видит директор
+      try {
+        const r = await supabase.rpc('fuel_bal_my');
+        if (!r.error && r.data && r.data.from) { const b = r.data, rate = +b.rate || 0; setD({ km: +b.km || 0, due: rate || +b.due ? +b.due || 0 : null, got: +b.got || 0, diff: rate || +b.due ? +b.left || 0 : null, since: b.from }); return; }
+      } catch (e) {}
       const m0 = new Date(); m0.setDate(1); m0.setHours(0, 0, 0, 0);
       const [sh, vh, cs] = await Promise.all([
         supabase.from('shifts').select('start_at,end_at,start_odo,end_odo,gps_km,route_km,ride_with,no_car,vehicle_id').eq('staff_id', uid).gte('start_at', m0.toISOString()).limit(200),
@@ -46,7 +52,7 @@ export function FuelCard({ ctx }) {
       setD(fuelCalc(st.staff, st.cfg, sh.data || [], vh.error ? [] : vh.data || [], cs.data || []));
     } catch (e) {}
   }, [uid, st.staff, st.cfg]);
-  useEffect(() => { load(); }, [load, st.open && st.open.id]);
+  useEffect(() => { load(); const t = setInterval(load, 120000); return () => clearInterval(t); }, [load, st.open && st.open.id]);
   if (!d || (d.due == null && !d.got) || (!d.km && !d.got)) return null;
   const noRate = d.due == null, ok = noRate || d.diff >= 0, col = ok ? C.ok : C.bad;
   const tot = Math.max(d.got, d.due || 0, 1), a = Math.min(d.got, d.due || 0) / tot, b = Math.abs(d.got - (d.due || 0)) / tot;
@@ -60,7 +66,7 @@ export function FuelCard({ ctx }) {
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
         <View style={{ width: 40, height: 40, borderRadius: 20, backgroundColor: ok ? C.okSoft : C.badSoft, alignItems: 'center', justifyContent: 'center' }}><Icon name="m:gas-station" size={22} color={col} /></View>
         <View style={{ flex: 1, minWidth: 0 }}>
-          <Text style={{ color: C.ink, fontWeight: '700', fontSize: 15 }}>{tr('Топливо · этот месяц')}</Text>
+          <Text style={{ color: C.ink, fontWeight: '700', fontSize: 15 }}>{d.since ? tr('Топливо · запас на сейчас') : tr('Топливо · этот месяц')}</Text>
           <Text style={{ color: C.muted, fontSize: 12.5 }}>{noRate ? tr('ставка машины ещё не задана') : d.diff === 0 ? tr('получено и израсходовано поровну') : ok ? tr('у вас ещё есть запас') : tr('израсходовано больше, чем получено')}</Text>
         </View>
         {noRate ? null : (
@@ -74,7 +80,7 @@ export function FuelCard({ ctx }) {
           <View style={{ width: Math.round(a * 100) + '%', backgroundColor: C.pine }} /><View style={{ width: Math.round(b * 100) + '%', backgroundColor: col }} />
         </View>)}
       <View style={{ flexDirection: 'row', gap: 8 }}>
-        {cell(tr('Получил на топливо'), money(d.got))}
+        {cell(tr('Получил на топливо') + (d.since ? ' · ' + dmS(d.since) + tr('-го') : ''), money(d.got))}
         {cell(tr('Израсходовал по пробегу') + ' · ' + d.km + ' ' + tr('км'), noRate ? '—' : money(d.due))}
       </View>
       {noRate ? <Muted>{tr('Попросите директора указать ставку вашей машины — тогда здесь появится запас или перерасход.')}</Muted> : null}
