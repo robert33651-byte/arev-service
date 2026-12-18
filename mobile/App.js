@@ -1,3 +1,4 @@
+import * as ScreenCapture from 'expo-screen-capture';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { SafeAreaView, ScrollView, View, Text, Pressable, RefreshControl, Image, Alert, Linking, StatusBar as RNStatusBar, AppState, BackHandler, Modal, useWindowDimensions } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -40,6 +41,7 @@ const MONTHS = ['Январь', 'Февраль', 'Март', 'Апрель', '�
 const initials = (n) => String(n || '?').split(/\s+/).map((x) => x[0]).slice(0, 2).join('').toUpperCase();
 const mapsTo = (lat, lng, q) => Linking.openURL(lat != null ? 'https://www.google.com/maps/dir/?api=1&destination=' + lat + ',' + lng : 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(q || ''));
 
+const SECURE_VIEWS = ['cash', 'req', 'objexp', 'obj', 'clients', 'lead', 'leadnew', 'leaddone', 'purchase', 'order', 'service'];
 export default function App() {
   const [session, setSession] = useState(undefined);
   const [lang, setLangState] = useState(null);
@@ -209,7 +211,10 @@ function Main({ session }) {
       // объекты: справочник стадий, непрочитанное, где участвовал (если связи нет — остаётся прежнее)
       let od = null;
       try { od = await loadObjData(uid); } catch (e) {}
-      setSt((p) => ({ ...next, obj: od && od.ok ? od : p.obj }));
+      // клиенты, которые ждут моего действия (заявка у меня, замера ещё не было)
+      let ml = null;
+      try { const lr = await supabase.from('leads').select('id,stage').eq('holder_id', uid).eq('need_meas', true).limit(100); if (!lr.error) ml = (lr.data || []).filter((x) => x.stage !== 'closed' && x.stage !== 'object').length; } catch (e) {}
+      setSt((p) => ({ ...next, obj: od && od.ok ? od : p.obj, myLeads: ml == null ? p.myLeads : ml }));
       if (next.staff) AsyncStorage.setItem('arev.snap.' + uid, JSON.stringify({ staff: next.staff, cfg: next.cfg, shifts: next.shifts.slice(0, 5), open: next.open, places: next.places, equip: next.equip, buys: next.buys })).catch(() => {});
       // смена закрыта (в том числе если ответ сервера о закрытии потерялся) — запись маршрута выключаем
       if (!next.open) stopTrack().catch(() => {});
@@ -291,6 +296,9 @@ function Main({ session }) {
 
   const refresh = async () => { setRefreshing(true); await load(); await syncBox(); setRefreshing(false); };
   const nav = (name, p) => setView({ name, ...(p || {}) });
+  // как в банковских приложениях: на экранах с деньгами, клиентами и документами снимок и запись экрана закрыты
+  const secure = SECURE_VIEWS.includes(view.name) || (view.name === 'home' && tab === 'objects');
+  useEffect(() => { try { if (secure) ScreenCapture.preventScreenCaptureAsync('arev').catch(() => {}); else ScreenCapture.allowScreenCaptureAsync('arev').catch(() => {}); } catch (e) {} }, [secure]);
   const goTab = (t) => { setTab(t); setView({ name: 'home' }); };
   const ctx = { uid, setOpenTask, phone: String(session.user.email || '').split('@')[0], st, load, nav, goTab, refreshing, refresh, boxN, setBoxN, syncBox };
 
@@ -357,7 +365,7 @@ const plusItems = (st, nav) => [
   { i3: 'wallet', title: 'Запрос денег', onPress: () => nav('req') },
   { i3: 'cart', title: 'Купил за свой счёт', onPress: () => nav('purchase') },
   { i3: 'client', title: 'Новая заявка', onPress: () => nav('leadnew') },
-  { i3: 'tape', title: 'Новый замер', onPress: () => nav('lead') },
+  { i3: 'tape', title: 'Новый ЧПГ', onPress: () => nav('lead') },
   { i3: 'wrench', title: 'Обслуживание старого объекта', onPress: () => nav('order') },
   { i3: 'box', title: 'Расход на объект', onPress: () => nav('objexp') },
   { i3: 'calendar', title: 'Отпроситься', onPress: () => nav('leave') },
@@ -532,6 +540,7 @@ function Home({ ctx }) {
   const fuelL = st.fuelToday.reduce((a, r) => a + (+r.liters || 0), 0);
   const unit = st.staff.fuel_type === 'gas' ? tr('кг') : tr('л');
   const isOff = st.staff.kind === 'office';
+  const myObj = (st.places || []).filter((x) => x.holder_id === ctx.uid && !x.stage_done).length;
   const narrowW = useWindowDimensions().width < 360;
 
   if (!sh) {
@@ -607,7 +616,7 @@ function Home({ ctx }) {
       <Btn kind="dark" title={tr('Конец рабочего дня')} onPress={() => nav('shift')} />
       {isOff ? null : <FuelCard ctx={ctx} />}
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
-        <QuickTile i3="fuel" title={tr('Топливо')} onPress={() => nav('fuel')} />
+        {isOff ? <QuickTile i3="house" title={tr('Объекты')} badge={myObj || null} onPress={() => ctx.goTab('objects')} /> : <QuickTile i3="fuel" title={tr('Топливо')} onPress={() => nav('fuel')} />}
         <QuickTile i3="coins" title={tr('Деньги')} badge={(st.cashPend || 0) + (st.ackN || 0) || null} onPress={() => nav('cash')} />
         <QuickTile i3="cart" title={tr('Купил за свой счёт')} onPress={() => nav('purchase')} />
         <QuickTile i3="handshake" title={tr('Клиенты')} badge={st.myLeads || null} onPress={() => nav('clients')} />

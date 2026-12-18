@@ -8,7 +8,7 @@ import { ObjMoney, QcCard } from './ObjMoney';
 import * as DocumentPicker from 'expo-document-picker';
 import { CameraSheet, preparePhoto, uploadPhoto } from './photo';
 import { pqAdd, pqFlush } from './placeq';
-import { C, Card, Tap, Icon, Ring, Muted, T, Row, Skeleton, Btn, flash } from './ui';
+import { C, Card, Tap, Icon, Ring, Muted, T, Row, Skeleton, Btn, Flag, flash } from './ui';
 import { FirmChip, StageDots, GREEN, FIRM } from './ui3';
 import { tr, loc } from './i18n';
 
@@ -341,6 +341,8 @@ function VisitsCard({ ctx, p, isMine, reload, onMoved }) {
 function TodoTab({ ctx, p, sc, msgs, isMine, reload, onNotes }) {
   const [pass, setPass] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [miss, setMiss] = useState(0);   // сколько обязательных данных клиента ещё не хватает
+  useEffect(() => { let on = true; supabase.rpc('place_docs', { p_place: p.id }).then((r) => { if (on && Array.isArray(r.data)) setMiss(r.data.reduce((a, x) => a + (Array.isArray(x.missing) ? x.missing.length : 0), 0)); }, () => {}); return () => { on = false; }; }, [p.id]);
   if (!sc) return <Muted>{tr('Для этого объекта ещё не выбрана фирма.')}</Muted>;
   const isDesign = sc.cur.role === 'design';      // проектная стадия: подтверждением может быть файл проекта
   const isVisits = sc.cur.kind === 'visit';       // «Շրջայց 1, 2, 3»: три галочки вместо фото и передачи
@@ -372,6 +374,7 @@ function TodoTab({ ctx, p, sc, msgs, isMine, reload, onNotes }) {
   return (
     <>
       <StageCard sc={sc} />
+      {miss ? <Tap onPress={() => ctx.nav('clients')} accessibilityRole="button"><Flag kind="bad">{tr('Не хватает данных клиента')}{': '}{miss}{'. '}{tr('Нажмите, чтобы добавить.')}</Flag></Tap> : null}
       {isVisits && !sc.done ? <VisitsCard ctx={ctx} p={p} isMine={isMine} reload={reload} onMoved={done} /> : null}
       {isMine && !sc.done && !isVisits ? (
         <>
