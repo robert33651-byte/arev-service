@@ -61,14 +61,21 @@ revoke all on function public.lead_need_set(uuid, text) from public, anon;
 grant execute on function public.lead_need_set(uuid, text) to authenticated;
 
 -- ---------- 2. Հեղինակային հսկողություն ----------
+-- стадии ՀՀ лежат под своим ключом 'hh': старые версии приложения и страниц их не видят, у обычных объектов EnergoBuild ничего не меняется
+do $$ declare c text; begin
+  select conname into c from pg_constraint where conrelid = 'public.stage_defs'::regclass and contype = 'c' and pg_get_constraintdef(oid) like '%firm%';
+  if c is not null then execute 'alter table public.stage_defs drop constraint ' || quote_ident(c); end if;
+  alter table public.stage_defs add constraint stage_defs_firm_chk check (firm in ('ae','eb','hh'));
+end $$;
+delete from public.stage_defs where firm = 'eb' and idx >= 100;
 insert into public.stage_defs(firm, idx, name, kind, role, grp, lim_days, per10) values
-('eb',100,'Գնառաջարկ',null,'office','Հեղինակային հսկողություն',0,false),
-('eb',101,'Պայմանագիր',null,'office','Հեղինակային հսկողություն',0,false),
-('eb',102,'Ֆինանսական փուլ',null,'office','Հեղինակային հսկողություն',0,false),
-('eb',103,'Շրջայց 1, 2, 3','visit','meas','Հեղինակային հսկողություն',0,false),
-('eb',104,'Համապատասխանության ստացում կամ մերժում',null,'office','Հեղինակային հսկողություն',0,false),
-('eb',105,'Ակտերի և արձանագրությունների ներկայացում',null,'office','Հեղինակային հսկողություն',0,false),
-('eb',106,'Գործի փակում',null,'office','Հեղինակային հսկողություն',0,false)
+('hh',100,'Գնառաջարկ',null,'office',null,0,false),
+('hh',101,'Պայմանագիր',null,'office',null,0,false),
+('hh',102,'Ֆինանսական փուլ',null,'office',null,0,false),
+('hh',103,'Շրջայց 1, 2, 3','visit','meas',null,0,false),
+('hh',104,'Համապատասխանության ստացում կամ մերժում',null,'office',null,0,false),
+('hh',105,'Ակտերի և արձանագրությունների ներկայացում',null,'office',null,0,false),
+('hh',106,'Գործի փակում',null,'office',null,0,false)
 on conflict (firm, idx) do nothing;
 
 alter table public.places add column if not exists hh boolean not null default false;
@@ -104,7 +111,7 @@ begin
        and (m.kind = 'photo' or (m.kind = 'file' and exists(select 1 from public.stage_defs d where d.firm = x.firm and d.idx = x.stage and d.role = 'design')))) then
     return jsonb_build_object('error', 'NEED_PHOTO');
   end if;
-  select min(idx) into nxt from public.stage_defs where firm = x.firm and idx > x.stage and (idx >= 100) = (x.stage >= 100);
+  select min(idx) into nxt from public.stage_defs where firm = case when x.stage >= 100 then 'hh' else x.firm end and idx > x.stage;
   last := nxt is null;
   if last then
     update public.places set stage_done = true where id = x.id;
@@ -156,6 +163,55 @@ begin
     perform public._notify_cashiers_l('Որակի ստուգում՝ նոր նյութ', x.name || ' · ' || a.who, 'place:' || x.id);
   end if;
   return to_jsonb(m);
+end $$;
+
+create or replace function public.place_stage_set(p_place uuid, p_stage int, p_done boolean default false, p_note text default null, p_device text default null)
+returns jsonb language plpgsql security definer set search_path = public as $$
+declare a record; x public.places; d boolean := coalesce(p_done, false);
+begin
+  select * into a from public._bank_actor(p_device);
+  if a.err is not null then return jsonb_build_object('error', a.err); end if;
+  select * into x from public.places where id = p_place for update;
+  if x.id is null then return jsonb_build_object('error', 'NOT_FOUND'); end if;
+  if p_stage is not null then
+    if x.firm is null or x.firm not in ('ae','eb') then return jsonb_build_object('error', 'NEED_FIRM'); end if;
+    if not exists(select 1 from public.stage_defs where firm = case when p_stage >= 100 and x.firm = 'eb' then 'hh' else x.firm end and idx = p_stage) then return jsonb_build_object('error', 'BAD_STAGE'); end if;
+  else d := false;
+  end if;
+  if x.stage is not distinct from p_stage and x.stage_done = d then return jsonb_build_object('ok', true, 'same', true); end if;
+  insert into public.place_stage_log(place_id, from_stage, to_stage, done, by_name, note)
+    values (x.id, x.stage, p_stage, d, a.who, nullif(left(trim(coalesce(p_note, '')), 300), ''));
+  update public.places set stage = p_stage, stage_done = d,
+         stage_at = case when x.stage is distinct from p_stage then now() else coalesce(stage_at, now()) end
+   where id = x.id;
+  return jsonb_build_object('ok', true);
+end $$;
+
+create or replace function public.pre_stage_set(p_kind text, p_id uuid, p_stage int, p_device text default null)
+returns jsonb language plpgsql security definer set search_path = public as $$
+declare a record; fm text; cur int;
+begin
+  select * into a from public._bank_actor(p_device);
+  if a.err is not null then return jsonb_build_object('error', a.err); end if;
+  if p_kind = 'lead' then
+    select firm, work_stage into fm, cur from public.leads where id = p_id and stage not in ('object', 'closed') for update;
+    if not found then return jsonb_build_object('error', 'NOT_FOUND'); end if;
+  elsif p_kind = 'exp' then
+    select firm, work_stage into fm, cur from public.cash_expected where id = p_id and place_id is null and status = 'open' for update;
+    if not found then return jsonb_build_object('error', 'NOT_FOUND'); end if;
+  else return jsonb_build_object('error', 'NOT_FOUND'); end if;
+  if p_stage is not null then
+    if fm is null or fm not in ('ae', 'eb') then return jsonb_build_object('error', 'NEED_FIRM'); end if;
+    if not exists(select 1 from public.stage_defs where firm = case when p_stage >= 100 and fm = 'eb' then 'hh' else fm end and idx = p_stage) then return jsonb_build_object('error', 'BAD_STAGE'); end if;
+  end if;
+  if cur is not distinct from p_stage then return jsonb_build_object('ok', true, 'same', true); end if;
+  if p_kind = 'lead' then
+    update public.leads set work_stage = p_stage, work_stage_at = case when p_stage is null then null else now() end where id = p_id;
+    perform public._lead_log(p_id, a.who, 'cashier', 'Փուլ՝ ' || coalesce((select name from public.stage_defs where firm = fm and idx = p_stage), '—'));
+  else
+    update public.cash_expected set work_stage = p_stage, work_stage_at = case when p_stage is null then null else now() end where id = p_id;
+  end if;
+  return jsonb_build_object('ok', true);
 end $$;
 
 create table if not exists public.place_visits(
