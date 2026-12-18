@@ -570,6 +570,57 @@ function EndSheet({ end, onClose, onDone }) {
   );
 }
 
+// Файлы заявки (от работника, кассира, директора): фото открываются на весь экран, остальные — во внешней программе
+const IMG_RE = /\.(jpe?g|png|webp|gif|heic)$/i;
+function LeadFiles({ r }) {
+  const F = (Array.isArray(r.photos) ? r.photos : []).filter((f) => f && f.path);
+  const [open, setOpen] = useState(false);
+  const [urls, setUrls] = useState(null);
+  const [view, setView] = useState(null);
+  const key = F.map((f) => f.path).join('|');
+  useEffect(() => {
+    if (!open || !F.length) return undefined;
+    let on = true;
+    (async () => {
+      try {
+        const u = await supabase.storage.from('photos').createSignedUrls(F.map((f) => f.path), 3600);
+        const m = {}; (u.data || []).forEach((x) => { if (x && x.signedUrl && !x.error) m[x.path] = x.signedUrl; });
+        if (on) setUrls(m);
+      } catch (e) { if (on) setUrls({}); }
+    })();
+    return () => { on = false; };
+  }, [open, key]);
+  if (!F.length) return null;
+  const openFile = (f) => { const u = urls && urls[f.path]; if (!u) return Alert.alert(tr('Не получилось'), tr('Файл не открылся. Потяните список вниз и попробуйте ещё раз.')); if (IMG_RE.test(f.path)) setView(u); else Linking.openURL(u).catch(() => Alert.alert(tr('Не получилось'), tr('На телефоне нет программы для этого файла.'))); };
+  return (
+    <View style={{ gap: 8 }}>
+      <Tap onPress={() => setOpen(!open)} accessibilityRole="button" accessibilityState={{ expanded: open }} style={{ minHeight: 46, borderRadius: 18, backgroundColor: 'rgba(18,58,51,0.06)', paddingHorizontal: 14, flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+        <Icon name="attach" size={20} color={C.pine} />
+        <Text style={{ flex: 1, color: C.ink, fontWeight: '700', fontSize: 14.5 }}>{tr('Прикреплено файлов')}</Text>
+        <View style={{ minWidth: 24, height: 24, borderRadius: 12, backgroundColor: C.pine, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 7 }}><Text style={{ color: '#fff', fontWeight: '800', fontSize: 12.5 }}>{F.length}</Text></View>
+        <Icon name={open ? 'chevron-up' : 'chevron-down'} size={18} color={C.muted} />
+      </Tap>
+      {open ? (urls == null ? <Muted>{tr('Загружаю…')}</Muted> : (
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+          {F.map((f, i) => { const img = IMG_RE.test(f.path), u = urls[f.path]; return img ? (
+            <Tap key={f.path} onPress={() => openFile(f)} accessibilityRole="imagebutton" accessibilityLabel={tr('Открыть фото') + ' ' + (i + 1)} style={{ width: 92, height: 92, borderRadius: 16, overflow: 'hidden', backgroundColor: 'rgba(18,58,51,0.08)', alignItems: 'center', justifyContent: 'center' }}>
+              {u ? <Image source={{ uri: u }} style={{ width: 92, height: 92 }} resizeMode="cover" /> : <Icon name="image-outline" size={28} color={C.muted} />}
+            </Tap>) : (
+            <Tap key={f.path} onPress={() => openFile(f)} accessibilityRole="button" style={{ flexBasis: '100%', minHeight: 48, borderRadius: 16, backgroundColor: '#fff', borderWidth: 1, borderColor: C.line, paddingHorizontal: 12, paddingVertical: 8, flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+              <Icon name="document-text" size={22} color={C.info} />
+              <View style={{ flex: 1, minWidth: 0 }}><Text numberOfLines={1} style={{ color: C.ink, fontWeight: '700', fontSize: 14 }}>{f.name || tr('Файл') + ' ' + (i + 1)}</Text>{f.by ? <Text numberOfLines={1} style={{ color: C.muted, fontSize: 12 }}>{f.by}</Text> : null}</View>
+              <Icon name="open-outline" size={18} color={C.muted} />
+            </Tap>); })}
+        </View>)) : null}
+      <Modal visible={!!view} transparent animationType="fade" onRequestClose={() => setView(null)}>
+        <Pressable style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.92)', alignItems: 'center', justifyContent: 'center' }} onPress={() => setView(null)} accessibilityRole="button" accessibilityLabel={tr('Закрыть')}>
+          {view ? <Image source={{ uri: view }} style={{ width: '100%', height: '82%' }} resizeMode="contain" /> : null}
+        </Pressable>
+      </Modal>
+    </View>
+  );
+}
+
 // Чат заявки: сообщения директора, кассира и работника вперемежку с событиями (кто передал, отложил, отказал)
 const ROLE_RU = { admin: 'директор', cashier: 'кассир', worker: 'работник' };
 function LeadChat({ r, uid, open, onToggle, msg, setMsg, busy, onSend }) {
@@ -693,12 +744,12 @@ export function ClientsScreen({ ctx }) {
         ) : null}
         {(mineNow || r.staff_id === uid) && r.stage !== 'closed' && r.stage !== 'object' ? (
           <View style={{ gap: 6 }}>
-            {(r.photos || []).length ? <Muted>{tr('Прикреплено файлов')}{': '}{(r.photos || []).length}</Muted> : null}
             <View style={{ flexDirection: 'row', gap: 8 }}>
               <Btn style={{ flex: 1 }} kind="ghost" icon="camera" title={tr('Добавить фото')} busy={addBusy === r.id} onPress={() => setAddCam(r)} />
               <Btn style={{ flex: 1 }} kind="ghost" icon="attach" title={tr('Добавить файл')} busy={addBusy === r.id} onPress={() => addPick(r)} />
             </View>
           </View>) : null}
+        <LeadFiles r={r} />
         <LeadChat r={r} uid={uid} open={chat === r.id} onToggle={() => { setChat(chat === r.id ? null : r.id); setMsg(''); }} msg={msg} setMsg={setMsg} busy={msgBusy} onSend={() => sendMsg(r)} />
         {mineNow && r.need_meas ? <Btn kind="dark" icon="checkmark-circle" title={tr('Замер сделан')} onPress={() => nav('leaddone', { lead: r })} /> : null}
         {mineNow ? <Btn icon="m:account-arrow-right" title={tr('Передать другому')} kind="ghost" onPress={() => setPass(r)} /> : null}
