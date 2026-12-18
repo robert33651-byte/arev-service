@@ -3,6 +3,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { View, Text, Pressable, TextInput, ActivityIndicator, StyleSheet, Animated, Easing, Vibration } from 'react-native';
 
 import { tr } from './i18n';
+import { Icon3 } from './icons3';
 // Стиль «стекло»: светлый серо-зелёный фон, полупрозрачные белые карточки, тёмно-зелёные кнопки, жёлтый — только главное действие.
 // bg прозрачный: под всеми экранами лежит общий фон <Bg/>.
 export const C = {
@@ -115,7 +116,7 @@ export function emoIcon(title) {
   for (const k of Object.keys(EMO)) if (t.startsWith(k)) return { icon: EMO[k], title: t.slice(k.length).replace(/^\uFE0F?\s*/, '') };
   return { icon: null, title: t };
 }
-export function Btn({ title: title0, onPress, kind = 'primary', disabled, busy, big, style, icon: icon0 }) {
+export function Btn({ title: title0, onPress, kind = 'primary', disabled, busy, big, style, icon: icon0, i3 }) {
   const e = icon0 ? { icon: icon0, title: title0 } : emoIcon(title0), icon = e.icon, title = e.title;
   const bg = kind === 'primary' ? C.sun : kind === 'dark' ? C.pine : kind === 'danger' ? C.badSoft : C.surface;
   const fg = kind === 'primary' ? C.sunInk : kind === 'dark' ? C.pineInk : kind === 'danger' ? C.bad : C.pine;
@@ -125,7 +126,7 @@ export function Btn({ title: title0, onPress, kind = 'primary', disabled, busy, 
       style={[s.btn, { backgroundColor: bg, minHeight: big ? 56 : 48, borderRadius: big ? 28 : 24 }, line && { borderWidth: 1.5, borderColor: C.pine }, style]}>
       {busy ? <ActivityIndicator color={fg} /> : (
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 }}>
-          {icon ? <Icon name={icon} size={20} color={fg} /> : null}
+          {i3 ? <Icon3 name={i3} size={28} /> : icon ? <Icon name={icon} size={20} color={fg} /> : null}
           <Text style={[s.btnT, { color: fg, fontSize: big ? 16.5 : 15, textAlign: 'center', flexShrink: 1 }]}>{title}</Text>
         </View>
       )}

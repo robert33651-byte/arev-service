@@ -11,6 +11,7 @@ import { pqAdd, pqFlush } from './placeq';
 import { C, Card, Tap, Icon, Ring, Muted, T, Row, Skeleton, Btn, Flag, flash } from './ui';
 import { FirmChip, StageDots, GREEN, FIRM } from './ui3';
 import { tr, loc } from './i18n';
+import { Icon3 } from './icons3';
 
 const p2 = (n) => String(n).padStart(2, '0');
 const hmOf = (ts) => { const d = new Date(ts); return p2(d.getHours()) + ':' + p2(d.getMinutes()); };
@@ -320,7 +321,7 @@ function VisitsCard({ ctx, p, isMine, reload, onMoved }) {
   const nextN = [1, 2, 3].find((n) => !by(n).done_at);
   return (
     <Card style={{ gap: 2 }}>
-      <Text style={{ color: C.ink, fontWeight: '800', fontSize: 17, marginBottom: 4 }}>{tr('Обходы')}</Text>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 4 }}><Icon3 name="inspect" size={32} /><Text style={{ color: C.ink, fontWeight: '800', fontSize: 17 }}>{tr('Обходы')}</Text></View>
       {rows == null ? <Skeleton rows={2} /> : [1, 2, 3].map((n) => { const v = by(n), done = !!v.done_at, late = !done && v.plan_on && v.plan_on < today; return (
         <View key={n} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 10, borderTopWidth: n > 1 ? 1 : 0, borderTopColor: 'rgba(18,58,51,0.1)' }}>
           <View style={{ width: 40, height: 40, borderRadius: 20, backgroundColor: done ? C.okSoft : late ? '#fde7e4' : C.sunSoft, alignItems: 'center', justifyContent: 'center' }}>
@@ -379,7 +380,7 @@ function TodoTab({ ctx, p, sc, msgs, isMine, reload, onNotes }) {
       {isMine && !sc.done && !isVisits ? (
         <>
           <Text style={{ color: C.ink, fontWeight: '800', fontSize: 18 }}>{tr('Что делать на этом этапе')}</Text>
-          {isDesign ? <Btn kind={hasPhoto ? 'ghost' : 'dark'} icon="attach" title={tr('Прикрепить файл проекта')} onPress={addProject} /> : null}
+          {isDesign ? <Btn kind={hasPhoto ? 'ghost' : 'dark'} i3="blueprint" title={tr('Прикрепить файл проекта')} onPress={addProject} /> : null}
           <Tap onPress={onNotes} accessibilityRole="button" style={{ borderRadius: 24, backgroundColor: '#fff', borderWidth: 1, borderColor: C.glassLine, padding: 14, flexDirection: 'row', alignItems: 'center', gap: 12 }}>
             <View style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: hasPhoto ? C.okSoft : C.sunSoft, alignItems: 'center', justifyContent: 'center' }}>
               <Icon name={hasPhoto ? 'checkmark' : 'camera'} size={22} color={hasPhoto ? C.ok : C.warn} />

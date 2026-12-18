@@ -231,7 +231,7 @@ export function ObjMoney({ p, isMine, tick }) {
       </View>
       {isMine ? <Btn kind="dark" icon="wallet" title={tr('Попросить деньги')} onPress={() => setOpen(true)} /> : null}
       <Btn kind="ghost" icon="add-circle" title={tr('Дополнительная работа за деньги')} onPress={() => setXo(true)} />
-      <Btn kind="ghost" icon="cash" title={tr('Получил деньги')} onPress={() => setHand(true)} />
+      <Btn kind="ghost" i3="walletin" title={tr('Получил деньги')} onPress={() => setHand(true)} />
       {hands.length ? (
         <Card style={{ paddingVertical: 4 }}>
           {hands.slice(0, 6).map((r, i) => { const held = r.status === 'held'; return (

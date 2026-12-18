@@ -32,7 +32,7 @@
     "react-native-webview": "13.12.5",
     "expo-local-authentication": "~15.0.2",
     "expo-document-picker": "~13.0.1",
-    "expo-screen-capture": "~7.0.1"
+    "expo-screen-capture": "~7.0.0"
   },
   "devDependencies": {
     "@babel/core": "7.25.2"
