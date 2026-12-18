@@ -212,6 +212,11 @@ function Main({ session }) {
       let od = null;
       try { od = await loadObjData(uid); } catch (e) {}
       // клиенты, которые ждут моего действия (заявка у меня, замера ещё не было)
+      // объекты без точки на карте (неактивные) тоже показываем тому, кто за них отвечает
+      try {
+        const hr = await supabase.from('places').select('id,name,kind,lat,lng,radius,client_name,phone,address,power_kw,installed_at,note,firm,hh,stage,stage_at,stage_done,holder_id,holder_name,client_at,qc_at,qc_stage').eq('active', false).eq('holder_id', uid);
+        if (!hr.error && hr.data && hr.data.length) { const have = new Set((next.places || []).map((x) => x.id)); next.places = (next.places || []).concat(hr.data.filter((x) => !have.has(x.id))); }
+      } catch (e) {}
       let ml = null;
       try { const lr = await supabase.from('leads').select('id,stage').eq('holder_id', uid).eq('need_meas', true).limit(100); if (!lr.error) ml = (lr.data || []).filter((x) => x.stage !== 'closed' && x.stage !== 'object').length; } catch (e) {}
       setSt((p) => ({ ...next, obj: od && od.ok ? od : p.obj, myLeads: ml == null ? p.myLeads : ml }));
