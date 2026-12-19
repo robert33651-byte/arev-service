@@ -1086,7 +1086,8 @@ function locField(f,ll,short){var bad=f.ol&&!ll;
    '<details style="margin-top:8px"'+(bad||f.olopen?' open':'')+'><summary class="small muted" style="cursor:pointer">Или вставить ссылку из Google Maps / координаты</summary><div class="row" style="align-items:flex-end;margin-top:6px"><div class="field" style="flex:3;min-width:240px"><input id="o-ol" data-f="ol" aria-label="Ссылка из Google Maps или координаты" placeholder="https://www.google.com/maps/…  или  40.1772, 44.5035" value="'+h(f.ol||'')+'"></div><button data-a="objshow">Показать на карте</button></div>'+
    (bad?'<p class="small" style="margin:8px 0 0;color:var(--bad)">'+(short?'Короткая ссылка (maps.app.goo.gl) не подходит: откройте её, в Google Maps нажмите правой кнопкой на точку и скопируйте цифры координат.':'Не удалось найти координаты в этом тексте.')+'</p>':'')+'</details>'}
 // точка объекта совпадает с офисом (раньше так подставляла кнопка «Я сейчас здесь») — такое место почти наверняка ошибочное
-function atOffice(x){var c=S.cfg||{};if(x.lat==null||c.office_lat==null)return false;var dy=(x.lat-c.office_lat)*111000,dx=(x.lng-c.office_lng)*111000*Math.cos(c.office_lat*Math.PI/180);return Math.sqrt(dx*dx+dy*dy)<=60}
+function isOfficeObj(x){return /գրասենյակ|офис|office/i.test(String((x&&x.name)||''))}   // сам объект «Офис» стоит в офисе — это не ошибка места
+function atOffice(x){var c=S.cfg||{};if(x.lat==null||c.office_lat==null||isOfficeObj(x))return false;var dy=(x.lat-c.office_lat)*111000,dx=(x.lng-c.office_lng)*111000*Math.cos(c.office_lat*Math.PI/180);return Math.sqrt(dx*dx+dy*dy)<=60}
 // карта выбора места: точка ставится только нажатием на карту (само ничего не подставляется)
 var KMAP=null;
 // адрес по точке: если поле адреса в открытой форме пустое — подставляем найденный адрес (вписанное руками не трогаем)
