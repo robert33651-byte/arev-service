@@ -383,7 +383,7 @@ function Main({ session }) {
     const objP = view.name === 'obj' ? (st.places || []).find((x) => x.id === view.id) : null;
     return (
       <>
-        {objP || view.name === 'leadchat' ? null : <Header title={tr(SUB_TITLE[view.name] || 'Arev Service')} sub={st.staff.name} onBack={() => nav('home')} />}
+        {objP || view.name === 'leadchat' || (view.name === 'ticket' && (st.mine || []).some((q) => q.id === view.id)) ? null : <Header title={tr(SUB_TITLE[view.name] || 'Arev Service')} sub={st.staff.name} onBack={() => nav('home')} />}
         <Fade k={view.name}>{body}</Fade>
       </>
     );
@@ -1261,6 +1261,10 @@ function TicketScreen({ ctx, id, pooled }) {
   const t = st.mine.find((x) => x.id === id);
   const [photos, setPhotos] = useState([]);
   const [cam, setCam] = useState(null); // 'before' | 'after'
+  const [fin, setFin] = useState(false);      // лист «Завершить заказ»
+  const [zoom, setZoom] = useState(null);
+  const [purl, setPurl] = useState({});
+  const feedRef = useRef(null);
   const [price, setPrice] = useState(t && t.est_min ? String(Math.round((t.est_min + t.est_max) / 2000) * 1000) : '');
   const [work, setWork] = useState('');
   const [busy, setBusy] = useState(false);
@@ -1268,6 +1272,8 @@ function TicketScreen({ ctx, id, pooled }) {
     if (!t) return;
     const { data } = await supabase.from('ticket_photos').select('kind,path,at').eq('ticket_id', t.id).order('at');
     setPhotos(data || []);
+    const need = (data || []).map((q) => q.path).filter(Boolean);
+    if (need.length) { try { const u = await supabase.storage.from('photos').createSignedUrls(need, 3600); const o = {}; (u.data || []).forEach((q) => { if (q.signedUrl) o[q.path] = q.signedUrl; }); setPurl(o); } catch (e) {} }
   }, [t && t.id]);
   useEffect(() => { loadPhotos(); }, [loadPhotos]);
 
@@ -1317,43 +1323,88 @@ function TicketScreen({ ctx, id, pooled }) {
   };
   const nb = photos.filter((p) => p.kind === 'before').length, na = photos.filter((p) => p.kind === 'after').length;
   const mapUrl = t.lat != null ? 'https://www.google.com/maps/dir/?api=1&destination=' + t.lat + ',' + t.lng : 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(t.address);
+  // 3.2: заказ на обслуживание как чат — шапка с клиентом, полоска статуса с главной кнопкой, лента событий и фото
+  const ib = { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' };
+  const main = t.status === 'assigned' ? [tr('Выехал к клиенту'), () => step('enroute')] : t.status === 'enroute' ? [tr('Я на месте'), () => step('onsite')] : t.status === 'onsite' ? [tr('Завершить'), () => setFin(true)] : null;
+  const ev = (key, text) => <View key={key} style={{ alignSelf: 'center', maxWidth: '94%', backgroundColor: 'rgba(18,58,51,0.09)', borderRadius: 14, paddingHorizontal: 12, paddingVertical: 4 }}><Text style={{ textAlign: 'center', color: C.ink, fontSize: 12.5, fontWeight: '600' }}>{text}</Text></View>;
+  const shots = (kind, title) => { const L = photos.filter((x) => x.kind === kind); if (!L.length) return null; return (
+    <View key={kind} style={{ alignSelf: 'flex-end', maxWidth: '86%', backgroundColor: '#dcefd0', borderRadius: 18, padding: 10, gap: 6 }}>
+      <Text style={{ color: C.ink, fontWeight: '800', fontSize: 13 }}>{title}{' · '}{L.length}</Text>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>{L.map((x, i) => (purl[x.path] ? <Pressable key={i} onPress={() => setZoom(purl[x.path])} accessibilityRole="imagebutton" accessibilityLabel={title}><Image source={{ uri: purl[x.path] }} style={{ width: 92, height: 92, borderRadius: 12, backgroundColor: '#cfe0d9' }} /></Pressable> : <View key={i} style={{ width: 92, height: 92, borderRadius: 12, backgroundColor: '#cfe0d9' }} />))}</View>
+      <Text style={{ color: C.muted, fontSize: 11, alignSelf: 'flex-end' }}>{hm(L[L.length - 1].at)}</Text>
+    </View>); };
   return (
-    <Page>
-      <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}><Label>{t.num}{t.urgent ? tr(' · срочно') : ''}</Label><Chip kind={ST[t.status][1]}>{tr(ST[t.status][0])}</Chip></View>
-      <H1>{tr(CATS[t.category] || t.category)}</H1>
-      <Card>
-        <T style={{ fontWeight: '700' }}>{t.client_name}</T>
-        <Pressable onPress={() => Linking.openURL('tel:' + String(t.client_phone).replace(/[^\d+]/g, ''))}><Text style={{ color: C.info, fontSize: 16 }}>{t.client_phone}</Text></Pressable>
-        <T>{t.address}</T>
-        <Btn kind="ghost" title={tr('Маршрут в Google Maps')} onPress={() => Linking.openURL(mapUrl)} />
-        {t.descr ? <Muted>{t.descr}</Muted> : null}
-        {t.err_code ? <T>{tr('Код ошибки:')}{' '}{t.err_code}</T> : null}
-      </Card>
-      {['assigned', 'enroute', 'onsite'].includes(t.status) ? <TicketBuys ctx={ctx} t={t} /> : null}
-      {t.status === 'assigned' ? <>
-        <Btn kind="dark" title={tr('Выехал к клиенту')} big busy={busy} onPress={() => step('enroute')} />
-        <Btn kind="ghost" title={tr('Отказаться от заказа')} onPress={() => Alert.alert(tr('Отказаться?'), tr('Заказ вернётся в общий список, отказ увидит руководитель.'), [{ text: tr('Нет') }, { text: tr('Отказаться'), onPress: () => act(async () => { await rpc('refuse_ticket', { p_id: t.id, p_device: deviceId() }); nav('home'); }) }])} />
-      </> : null}
-      {t.status === 'enroute' ? <>
-        <Muted>{tr('В пути с')}{' '}{hm(t.enroute_at)}{tr('. Отметка сработает рядом с объектом.')}</Muted>
-        <Btn title={tr('Я на месте')} big busy={busy} onPress={() => step('onsite')} />
-      </> : null}
-      {t.status === 'onsite' ? <>
-        <Card>
-          <T style={{ fontWeight: '700' }}>{tr('Фото до работы:')}{' '}{nb}</T>
-          <Btn kind="ghost" title={tr('Снять фото до')} onPress={() => setCam('before')} />
-          <T style={{ fontWeight: '700' }}>{tr('Фото после работы:')}{' '}{na}</T>
-          <Btn kind="ghost" title={tr('Снять фото после')} onPress={() => setCam('after')} />
-        </Card>
-        <Card>
-          <Field label={tr('Сумма, ֏')} value={price} onChangeText={setPrice} keyboardType="number-pad" />
-          <Field label={tr('Что сделано (коротко)')} value={work} onChangeText={setWork} multiline placeholder={tr('Заменил 2 коннектора MC4')} />
-        </Card>
-        <Btn title={tr('Завершить')} big busy={busy} onPress={() => step('done', { p_price: parseInt(String(price).replace(/\D/g, ''), 10) || 0, p_work: work })} />
-      </> : null}
-      {t.status === 'done' || t.status === 'closed' ? <Card><T>{tr('Сумма:')}{' '}{money(t.price)}</T>{t.work ? <Muted>{t.work}</Muted> : null}<Chip kind={t.status === 'closed' ? 'ok' : 'note'}>{t.status === 'closed' ? tr('Клиент подтвердил') : tr('Ждём подтверждения')}</Chip></Card> : null}
+    <View style={{ flex: 1 }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 2, backgroundColor: '#fff', paddingHorizontal: 4, paddingTop: 10, paddingBottom: 6 }}>
+        <Tap onPress={() => nav('home')} accessibilityRole="button" accessibilityLabel={tr('Назад')} style={ib}><Icon name="chevron-back" size={26} color={C.ink} /></Tap>
+        <View accessible={false} style={{ width: 42, height: 42, borderRadius: 21, overflow: 'hidden', backgroundColor: '#eef3f0', marginRight: 8 }}><Icon3 name="o_service" size={42} /></View>
+        <View style={{ flex: 1 }}>
+          <Text numberOfLines={1} style={{ color: C.ink, fontWeight: '800', fontSize: 16.5 }}>{t.client_name || t.num}</Text>
+          <Text numberOfLines={1} style={{ color: C.muted, fontSize: 12.5 }}>{t.address}</Text>
+        </View>
+        {t.client_phone ? <Tap onPress={() => Linking.openURL('tel:' + String(t.client_phone).replace(/[^\d+]/g, ''))} accessibilityRole="button" accessibilityLabel={tr('Позвонить')} style={ib}><Icon name="call" size={22} color={C.pine} /></Tap> : null}
+        <Tap onPress={() => Linking.openURL(mapUrl)} accessibilityRole="button" accessibilityLabel={tr('Маршрут в Google Maps')} style={ib}><Icon name="location" size={22} color={C.pine} /></Tap>
+      </View>
+      <View style={{ backgroundColor: '#fff', paddingHorizontal: 14, paddingTop: 6, paddingBottom: 10, flexDirection: 'row', alignItems: 'center', gap: 10, borderBottomWidth: 1, borderBottomColor: C.line }}>
+        <View style={{ flex: 1, gap: 2 }}>
+          <Text numberOfLines={1} style={{ color: C.ink, fontWeight: '800', fontSize: 14.5 }}>{tr(CATS[t.category] || t.category)}</Text>
+          <Text numberOfLines={1} style={{ color: t.urgent ? C.bad : C.muted, fontSize: 12.5, fontWeight: '600' }}>{t.num}{' · '}{tr(ST[t.status][0])}{t.urgent ? tr(' · срочно') : ''}{t.client_phone ? ' · ' + t.client_phone : ''}</Text>
+        </View>
+        {main ? <Tap onPress={busy ? undefined : main[1]} accessibilityRole="button" style={{ minHeight: 44, paddingHorizontal: 14, borderRadius: 16, backgroundColor: C.sun, alignItems: 'center', justifyContent: 'center', opacity: busy ? 0.6 : 1 }}><Text style={{ color: C.sunInk, fontWeight: '800', fontSize: 14 }}>{main[0]}</Text></Tap> : null}
+      </View>
+      <ScrollView ref={feedRef} style={{ flex: 1 }} contentContainerStyle={{ padding: 14, gap: 10, paddingBottom: 12, flexGrow: 1, justifyContent: 'flex-end' }} onContentSizeChange={() => feedRef.current && feedRef.current.scrollToEnd({ animated: false })}>
+        {t.descr || t.err_code || t.est_min ? (
+          <View style={{ alignSelf: 'flex-start', maxWidth: '86%', backgroundColor: '#fff', borderRadius: 18, padding: 10, gap: 3 }}>
+            <Text style={{ color: C.info, fontWeight: '800', fontSize: 12.5 }}>{tr('Заявка клиента')}</Text>
+            {t.descr ? <Text style={{ color: C.ink, fontSize: 15 }}>{t.descr}</Text> : null}
+            {t.err_code ? <Text style={{ color: C.ink, fontSize: 14 }}>{tr('Код ошибки:')}{' '}{t.err_code}</Text> : null}
+            {t.est_min ? <Text style={{ color: C.muted, fontSize: 13 }}>{tr('Оценка клиенту:')}{' '}{money(t.est_min)} – {money(t.est_max)}</Text> : null}
+          </View>) : null}
+        {t.assigned_at ? ev('a', tr('Заказ взят') + ' · ' + hm(t.assigned_at)) : null}
+        {t.enroute_at ? ev('e', tr('Выехал к клиенту') + ' · ' + hm(t.enroute_at)) : null}
+        {t.onsite_at ? ev('o', tr('На месте') + ' · ' + hm(t.onsite_at) + (t.onsite_dist != null && t.onsite_dist > 200 ? ' · ' + fDist(t.onsite_dist) + ' ' + tr('от точки клиента') : '')) : null}
+        {shots('before', tr('Фото до работы'))}
+        {['assigned', 'enroute', 'onsite'].includes(t.status) ? <TicketBuys ctx={ctx} t={t} /> : null}
+        {shots('after', tr('Фото после работы'))}
+        {t.status === 'done' || t.status === 'closed' ? (
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+            <View style={{ flex: 1, height: 1, backgroundColor: 'rgba(18,58,51,0.2)' }} />
+            <View style={{ maxWidth: '82%', backgroundColor: C.pine, borderRadius: 16, paddingHorizontal: 12, paddingVertical: 8, gap: 3 }}>
+              <Text style={{ color: '#fff', fontWeight: '800', fontSize: 13.5 }}>{tr('Работа сделана')}{' · '}{money(t.price)}</Text>
+              {t.work ? <Text style={{ color: '#cfe0d9', fontSize: 12.5 }}>{t.work}</Text> : null}
+              <Text style={{ color: '#cfe0d9', fontSize: 11.5 }}>{t.status === 'closed' ? tr('Клиент подтвердил') : tr('Ждём подтверждения')}{t.done_at ? ' · ' + hm(t.done_at) : ''}</Text>
+            </View>
+            <View style={{ flex: 1, height: 1, backgroundColor: 'rgba(18,58,51,0.2)' }} />
+          </View>) : null}
+      </ScrollView>
+      {t.status === 'onsite' ? (
+        <View style={{ paddingHorizontal: 12, paddingTop: 8, paddingBottom: 10, backgroundColor: 'rgba(255,255,255,0.7)', flexDirection: 'row', gap: 8 }}>
+          <Btn style={{ flex: 1 }} kind="ghost" icon="camera" title={tr('Фото до') + (nb ? ' · ' + nb : '')} onPress={() => setCam('before')} />
+          <Btn style={{ flex: 1 }} kind="ghost" icon="camera" title={tr('Фото после') + (na ? ' · ' + na : '')} onPress={() => setCam('after')} />
+        </View>) : null}
+      {t.status === 'assigned' ? (
+        <View style={{ paddingHorizontal: 12, paddingTop: 8, paddingBottom: 10, backgroundColor: 'rgba(255,255,255,0.7)' }}>
+          <Btn kind="ghost" title={tr('Отказаться от заказа')} onPress={() => Alert.alert(tr('Отказаться?'), tr('Заказ вернётся в общий список, отказ увидит руководитель.'), [{ text: tr('Нет') }, { text: tr('Отказаться'), onPress: () => act(async () => { await rpc('refuse_ticket', { p_id: t.id }); nav('home'); }) }])} />
+        </View>) : null}
+      {t.status === 'enroute' ? <View style={{ padding: 10, backgroundColor: 'rgba(255,255,255,0.7)' }}><Muted style={{ textAlign: 'center' }}>{tr('В пути с')}{' '}{hm(t.enroute_at)}{tr('. Отметка сработает рядом с объектом.')}</Muted></View> : null}
+      <Modal visible={fin} transparent animationType="slide" onRequestClose={() => setFin(false)}>
+        <Pressable style={{ flex: 1, backgroundColor: 'rgba(16,48,42,0.45)', justifyContent: 'flex-end' }} onPress={() => setFin(false)}>
+          <Pressable onPress={() => {}} style={{ backgroundColor: '#fff', borderTopLeftRadius: 26, borderTopRightRadius: 26, padding: 16, paddingBottom: 22, gap: 10 }}>
+            <Text style={{ color: C.ink, fontWeight: '800', fontSize: 18 }}>{tr('Завершить заказ')}</Text>
+            <Muted>{tr('Фото до работы:')}{' '}{nb}{' · '}{tr('Фото после работы:')}{' '}{na}</Muted>
+            <Field label={tr('Сумма, ֏')} value={price} onChangeText={setPrice} keyboardType="number-pad" />
+            <Field label={tr('Что сделано (коротко)')} value={work} onChangeText={setWork} multiline placeholder={tr('Заменил 2 коннектора MC4')} />
+            <Btn title={tr('Завершить')} big busy={busy} onPress={() => { setFin(false); step('done', { p_price: parseInt(String(price).replace(/\D/g, ''), 10) || 0, p_work: work }); }} />
+          </Pressable>
+        </Pressable>
+      </Modal>
+      <Modal visible={!!zoom} transparent animationType="fade" onRequestClose={() => setZoom(null)}>
+        <Pressable style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.92)', justifyContent: 'center' }} onPress={() => setZoom(null)}>
+          {zoom ? <Image source={{ uri: zoom }} style={{ width: '100%', height: '80%' }} resizeMode="contain" /> : null}
+        </Pressable>
+      </Modal>
       <CameraSheet visible={!!cam} title={cam === 'before' ? tr('Фото до') : tr('Фото после')} onClose={() => setCam(null)} onShot={onShot} />
-    </Page>
+    </View>
   );
 }
 
