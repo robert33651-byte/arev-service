@@ -1028,11 +1028,13 @@ function whereChip(p){const w=whereIs(p);if(!w)return '';
  return w.on?`<span class="chip gr">📍 Օբյեկտում՝ ${w.id?olk(w.id):esc(w.t)}</span>`:`<span class="chip am">Օբյեկտներից դուրս</span>${w.t?` <small class="mu">մոտակա՝ ${esc(w.t)}, ${kmT(w.d)}</small>`:''}`}
 const durT=ms=>{const m=Math.round(ms/60000);return m>=60?Math.floor(m/60)+' ժ '+(m%60?m%60+' ր':''):m+' ր'};
 R.trk={};R.mapv={};R.plog=null;R.plogL=[];
+// выбросы GPS: точка, до которой нужно «долететь» быстрее 45 м/с (~160 км/ч), отбрасывается; если так уходят 3 точки подряд — считаем, что человек и правда там
+function despike(P){if(P.length<3)return P;const out=[P[0]];let skip=0;for(let i=1;i<P.length;i++){const a=out[out.length-1],b=P[i],dt=Math.max((b.t-a.t)/1000,1);if(distM(a,b)/dt>45&&skip<3){skip++;continue}skip=0;out.push(b)}return out}
 async function loadTrk(id,day){const k=id+'|'+day;if(R.trk[k]&&(R.trk[k].loading||day!==ymd(Date.now())&&R.trk[k].pts))return;const old=R.trk[k];R.trk[k]={loading:true,pts:old&&old.pts};
  const a=new Date(day+'T00:00:00').getTime(),b=a+864e5;let pts=[],err='';
  try{const r=await pages(()=>sb.from('track_points').select('id,at,device_at,lat,lng,acc,mocked').eq('staff_id',id).gte('at',new Date(a-36e5).toISOString()).lt('at',new Date(b+36e5).toISOString()).order('id'),30000);
   if(r.error)err=r.error.message||'սխալ';pts=(r.data||[]).map(p=>({lat:+p.lat,lng:+p.lng,acc:p.acc,mocked:p.mocked,t:ms(p.device_at||p.at)})).filter(p=>p.t>=a&&p.t<b&&isFinite(p.lat)&&isFinite(p.lng)).sort((x,y)=>x.t-y.t);
-  const good=pts.filter(p=>p.acc==null||p.acc<=150);if(good.length>=pts.length*0.5)pts=good}catch(e){err=e.message||String(e)}
+  const good=pts.filter(p=>p.acc==null||p.acc<=150);if(good.length>=pts.length*0.5)pts=good;pts=despike(pts)}catch(e){err=e.message||String(e)}
  R.trk[k]={pts,err,at:Date.now()};if(R.view.n==='person'&&R.view.id===id)render()}
 function trkSum(pts,day,id){let km=0;for(let i=1;i<pts.length;i++){const d=distM(pts[i-1],pts[i]);if(d>=15)km+=d}let b=new Date(day+'T00:00:00').getTime()+864e5;const sh=R.d.shifts.filter(x=>x.staff_id===id&&ymd(x.s)===day);if(sh.length&&sh.every(x=>x.e))b=Math.min(b,Math.max(...sh.map(x=>x.e)));   // օրն ավարտված է՝ վերջին կանգառը չի շարունակվում մինչև հիմա
  return{km:Math.round(km/100)/10,st:stopsOf(pts,b)}}
@@ -1046,8 +1048,11 @@ function trkArrows(P,color,on,MAP){if(P.length<2)return;const cum=[0];for(let j=
   const dx=(b.lng-a.lng)*Math.cos(a.lat*Math.PI/180),dy=b.lat-a.lat;if(!dx&&!dy)continue;const deg=Math.atan2(dx,dy)*180/Math.PI;
   L.marker([lat,lng],{interactive:false,keyboard:false,icon:L.divIcon({className:'',iconSize:[18,18],iconAnchor:[9,9],html:`<svg width="18" height="18" viewBox="0 0 18 18" style="transform:rotate(${deg.toFixed(0)}deg);opacity:${on?1:.5}"><path d="M9 1.5 15 15 9 11.8 3 15z" fill="${on?color:'#6b7772'}" stroke="#fff" stroke-width="1.6" stroke-linejoin="round"/></svg>`})}).addTo(MAP)}}
 function tripsOf(pts,st){const cuts=[],out=[];let a=pts.length?pts[0].t:0,prev=null;st.forEach(x=>{cuts.push([a,x.t,x]);a=x.end});cuts.push([a,Infinity,null]);
- cuts.forEach(([t0,t1,sp])=>{const P=pts.filter(p=>p.t>=t0&&p.t<=t1);let m=0;for(let j=1;j<P.length;j++){const d=distM(P[j-1],P[j]);if(d>=15)m+=d}
-  if(P.length>1&&m>=300)out.push({P,km:Math.round(m/100)/10,from:prev?prev.place.t:'Օրվա սկիզբ',to:sp?sp.place.t:'Վերջին կետ',t0:P[0].t,t1:P[P.length-1].t});prev=sp||prev});
+ // внутри отрезка между стоянками режем по разворотам: отъехал далеко от старта (≥1,5 км), затем вернулся ближе на ≥1,5 км
+ const TURN=1500,push=(P,from,to)=>{let m=0;for(let j=1;j<P.length;j++){const d=distM(P[j-1],P[j]);if(d>=15)m+=d}if(P.length>1&&m>=300)out.push({P,km:Math.round(m/100)/10,from,to,t0:P[0].t,t1:P[P.length-1].t})};
+ cuts.forEach(([t0,t1,sp])=>{const P=pts.filter(p=>p.t>=t0&&p.t<=t1),f0=prev?prev.place.t:'Օրվա սկիզբ',tt=sp?sp.place.t:'Վերջին կետ';let s0=0,mi=0,md=0,fr=f0;
+  for(let i=1;i<P.length;i++){const d=distM(P[s0],P[i]);if(d>md){md=d;mi=i}else if(md>=TURN&&md-d>=TURN){push(P.slice(s0,mi+1),fr,'Շրջադարձ');fr='Շրջադարձ';s0=mi;md=distM(P[s0],P[i]);mi=i}}
+  push(P.slice(s0),fr,tt);prev=sp||prev});
  return out}
 let MAP=null;
 function mapInit(){const el=document.getElementById('map');
