@@ -276,7 +276,7 @@ function StageBar({ p, sc, isMine, msgs, onMain, onOpen }) {
     <View style={{ backgroundColor: '#fff', paddingHorizontal: 14, paddingTop: 10, paddingBottom: 10, gap: 8, borderBottomWidth: 1, borderBottomColor: C.line }}>
       <StageDots total={sc.total} at={sc.at} late={sc.late} done={sc.done} />
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-        <Tap onPress={onOpen} accessibilityRole="button" accessibilityLabel={tr('Дела')} style={{ flex: 1, gap: 2, minHeight: 44, justifyContent: 'center' }}>
+        <Tap onPress={onOpen} accessibilityRole="button" accessibilityLabel={tr('Дела по этапу')} style={{ flex: 1, gap: 2, minHeight: 44, justifyContent: 'center' }}>
           <Text numberOfLines={1} style={{ color: C.ink, fontWeight: '800', fontSize: 14.5 }}>{sc.done ? tr('Работа завершена') : (sc.at + 1) + '/' + sc.total + ' · ' + sc.cur.name}</Text>
           {sc.done ? null : isMine ? (
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
@@ -362,7 +362,7 @@ export function ObjectPage({ ctx, id, onBack }) {
       </View>
       <StageBar p={p} sc={sc} isMine={isMine} msgs={msgs} onMain={onMain} onOpen={() => setTodo(true)} />
       <NotesFeed ctx={ctx} place={p} canWrite={isMine} msgs={msgs} reads={reads} reload={reload} onSeen={onSeen} extra={extra} camSig={camSig} />
-      <Over open={todo} plain title={tr('Дела')} onClose={() => { setTodo(false); reload(); }}>
+      <Over open={todo} plain title={tr('Дела по этапу')} onClose={() => { setTodo(false); reload(); }}>
         <TodoTab ctx={ctx} p={p} sc={sc} msgs={msgs} isMine={isMine} reload={reload} onNotes={() => { setTodo(false); if (isMine) setCamSig((n) => n + 1); }} />
       </Over>
       <Over open={info} title={tr('Данные')} onClose={() => setInfo(false)}>
