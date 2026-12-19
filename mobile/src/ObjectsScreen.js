@@ -361,6 +361,16 @@ export function ObjectPage({ ctx, id, onBack }) {
         <Tap onPress={map} accessibilityRole="button" accessibilityLabel={tr('Построить маршрут')} style={ib}><Icon name="location" size={22} color={C.pine} /></Tap>
       </View>
       <StageBar p={p} sc={sc} isMine={isMine} msgs={msgs} onMain={onMain} onOpen={() => setTodo(true)} />
+      {(st.tasks || []).filter((t) => t.place_id === p.id && t.status === 'new').slice(0, 3).map((t) => (
+        <Tap key={t.id} onPress={() => { ctx.setOpenTask(t.id); ctx.goTab('tasks'); }} accessibilityRole="button" accessibilityLabel={tr('Задание') + ': ' + t.title} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: C.sunSoft, paddingHorizontal: 14, paddingVertical: 8, borderBottomWidth: 1, borderBottomColor: C.line, minHeight: 48 }}>
+          <Icon name="clipboard" size={20} color={C.warn} />
+          <View style={{ flex: 1 }}>
+            <Text numberOfLines={1} style={{ color: C.ink, fontWeight: '800', fontSize: 14 }}>{tr('Задание')}{': '}{t.title}</Text>
+            <Text numberOfLines={1} style={{ color: C.muted, fontSize: 12 }}>{t.created_by_name || t.author_name || tr('Директор')}{t.due ? ' · ' + tr('до') + ' ' + String(t.due).slice(8, 10) + '.' + String(t.due).slice(5, 7) : ''}</Text>
+          </View>
+          <Icon name="chevron-forward" size={18} color={C.muted} />
+        </Tap>
+      ))}
       <NotesFeed ctx={ctx} place={p} canWrite={isMine} msgs={msgs} reads={reads} reload={reload} onSeen={onSeen} extra={extra} camSig={camSig} />
       <Over open={todo} plain title={tr('Дела по этапу')} onClose={() => { setTodo(false); reload(); }}>
         <TodoTab ctx={ctx} p={p} sc={sc} msgs={msgs} isMine={isMine} reload={reload} onNotes={() => { setTodo(false); if (isMine) setCamSig((n) => n + 1); }} />

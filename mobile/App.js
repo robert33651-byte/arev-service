@@ -248,6 +248,7 @@ function Main({ session }) {
         ackN: expR.error || !Array.isArray(expR.data) ? 0 : expR.data.reduce((a, e) => a + (e.ack_status === 'wait' ? 1 : 0) + (e.pays || []).filter((l) => l.ack_status === 'wait').length, 0),
         reqs: reqR.error ? [] : (reqR.data || []),
         nTasks: (ntR.data || []).filter((t) => t.status === 'new').length,
+        tasks: Array.isArray(ntR.data) ? ntR.data : [],
         err: staffR.error ? errText(staffR.error) : null,
       };
       // объекты: справочник стадий, непрочитанное, где участвовал (если связи нет — остаётся прежнее)
