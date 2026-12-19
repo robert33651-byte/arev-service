@@ -351,7 +351,7 @@ function Main({ session }) {
   if (!st.staff && st.offline) return <Offline ctx={ctx} />;
   if (!st.staff) return <Register ctx={ctx} />;
   if (st.staff.status !== 'approved') return <Waiting ctx={ctx} />;
-  if (st.staff.kind === 'office' && !unlocked) return <PinGate session={session} name={st.staff.name} onOk={() => setUnlocked(true)} />;
+  // PIN при каждом входе просили для входа через браузер (касса), в приложении экран PinGate выключен
 
   if (view.name !== 'home') {
     let body = null;

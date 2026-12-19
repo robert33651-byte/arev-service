@@ -275,7 +275,7 @@ button.dkpi{cursor:pointer}button.dkpi:hover{box-shadow:0 4px 14px rgba(20,30,45
 (function(){
 'use strict';
 var C=window.AREV_CONFIG||{};
-var sb=window.supabase.createClient(C.SUPABASE_URL,C.SUPABASE_ANON_KEY,{auth:{persistSession:true,autoRefreshToken:true,storageKey:'arev-kassa-login',storage:(function(){try{var L=window.localStorage;L.setItem('_t','1');L.removeItem('_t');try{var o=window.sessionStorage.getItem('arev-kassa-auth');if(o&&!L.getItem('arev-kassa-login'))L.setItem('arev-kassa-login',o);L.removeItem('arev-kassa-auth')}catch(_){}return L}catch(_){return undefined}})()}});   // вход хранится в браузере: закрытие вкладки или браузера больше не разлогинивает
+var sb=window.supabase.createClient(C.SUPABASE_URL,C.SUPABASE_ANON_KEY,{auth:{persistSession:true,autoRefreshToken:true,storageKey:'arev-kassa-login',storage:(function(){try{try{window.localStorage.removeItem('arev-kassa-login')}catch(_){}var L=window.sessionStorage;L.setItem('_t','1');L.removeItem('_t');return L}catch(_){return undefined}})()}});   // вход живёт только пока открыта вкладка: при каждом новом входе на страницу нужен телефон и PIN
 var DOMAIN='staff.arevservice.app';
 var S={sess:null,me:null,cash:[],people:[],bal:null,purposes:[],hours:24,form:{},busy:false,flt:{who:'',per:'today',st:'',from:'',to:''},view:null,lper:'week',panel:null,step:null,dispute:null,voidId:null,loaded:false,err:'',shifts:null,pin:null,tasks:null,last:Date.now()};
 var $=function(s){return document.querySelector(s)};
