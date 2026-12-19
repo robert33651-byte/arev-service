@@ -140,6 +140,36 @@ function Auth() {
   );
 }
 
+// Вход по PIN для офисных сотрудников: сессия сохранена, но без PIN приложение не открывается
+function PinGate({ session, name, onOk }) {
+  const [pin, setPin] = useState('');
+  const [busy, setBusy] = useState(false);
+  const go = async () => {
+    if (!/^\d{6,}$/.test(pin)) return Alert.alert(tr('PIN-код'), tr('PIN-код — минимум 6 цифр'));
+    setBusy(true);
+    try {
+      const r = await supabase.auth.signInWithPassword({ email: session.user.email, password: pin });
+      if (r.error) throw r.error;
+      setPin(''); onOk();
+    } catch (e) {
+      const m = String((e && e.message) || '');
+      Alert.alert(tr('Не получилось'), /invalid login|credentials/i.test(m) ? tr('Неверный PIN-код') : errText(e));
+    } finally { setBusy(false); }
+  };
+  return (
+    <>
+      <Header title="Arev Service" sub={name || ''} />
+      <Page>
+        <H1>{tr('Введите PIN-код')}</H1>
+        <Muted>{tr('Для офисных сотрудников PIN-код нужен при каждом входе в приложение.')}</Muted>
+        <Field label={tr('PIN-код')} value={pin} onChangeText={setPin} keyboardType="number-pad" secureTextEntry maxLength={12} placeholder="••••••" autoFocus onSubmitEditing={go} />
+        <Btn title={tr('Войти')} onPress={go} busy={busy} big />
+        <Btn kind="ghost" title={tr('Выйти из аккаунта')} onPress={() => supabase.auth.signOut()} />
+      </Page>
+    </>
+  );
+}
+
 /* ---------------- основное приложение ---------------- */
 const TAB_TITLE = { home: 'Arev Service', objects: 'Объекты', tasks: 'Задачи', day: 'Мой день', history: 'История', profile: 'Профиль' };
 const SUB_TITLE = { leadnew: 'Новая заявка', leaddone: 'Замер сделан', clients: 'Клиенты', day: 'Мой день', history: 'История', service: 'Обслуживание', appeal: 'Директору', order: 'Обслуживание старого объекта', objexp: 'Расход на объект', shift: 'Рабочий день', fuel: 'Топливо', ticket: 'Заказ', purchase: 'Купил за свой счёт', take: 'Со склада', deliver: 'Сдать материал', work: 'Фото работ', talk: 'Разговор с клиентом', cash: 'Касса', req: 'Запрос денег', task: 'Задача', help: 'Как пользоваться', perms: 'Разрешения' };
@@ -147,6 +177,16 @@ const SUB_TITLE = { leadnew: 'Новая заявка', leaddone: 'Замер с
 function Main({ session }) {
   const uid = session.user.id;
   const [st, setSt] = useState({ loading: true });
+  // офисные сотрудники вводят PIN при каждом входе: при запуске и после 5 минут в фоне
+  const [unlocked, setUnlocked] = useState(false);
+  const bgAt = useRef(0);
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', (a) => {
+      if (a === 'active') { if (bgAt.current && Date.now() - bgAt.current > 5 * 60000) setUnlocked(false); bgAt.current = 0; }
+      else if (!bgAt.current) bgAt.current = Date.now();
+    });
+    return () => sub.remove();
+  }, []);
   const [tab, setTab] = useState('home');
   const [view, setView] = useState({ name: 'home' });
   const [refreshing, setRefreshing] = useState(false);
@@ -311,6 +351,7 @@ function Main({ session }) {
   if (!st.staff && st.offline) return <Offline ctx={ctx} />;
   if (!st.staff) return <Register ctx={ctx} />;
   if (st.staff.status !== 'approved') return <Waiting ctx={ctx} />;
+  if (st.staff.kind === 'office' && !unlocked) return <PinGate session={session} name={st.staff.name} onOk={() => setUnlocked(true)} />;
 
   if (view.name !== 'home') {
     let body = null;

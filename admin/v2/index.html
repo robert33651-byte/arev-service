@@ -919,6 +919,11 @@ async function loadPChat(id){if(R.pcBusy)return;R.pcBusy=1;const P={id,msgs:[],r
  if(need.length){try{const u=await sb.storage.from('photos').createSignedUrls(need,3600);(u.data||[]).forEach(x=>{if(x&&x.signedUrl&&!x.error)R.urls[x.path]=x.signedUrl})}catch(e){}}
  R.pc=P;R.pcAt=Date.now();R.pcBusy=0;if(R.view.n==='obj'&&R.view.id===id)render()}
 // все файлы объекта одним списком — для просмотра поверх страницы
+// откуда загружен файл в ленте объекта: камера приложения / файлы телефона / компьютер, и как далеко от объекта был телефон
+function srcL(m,p){if(!m.path||m.kind==='voice')return '';const s=m.src||(m.role==='admin'||m.role==='cashier'?'web':m.kind==='photo'?'camera':'phone');
+ let d=null;if(m.lat!=null&&p&&p.lat!=null){const R0=6371000,r=x=>x*Math.PI/180,a=Math.sin(r(m.lat-p.lat)/2)**2+Math.cos(r(p.lat))*Math.cos(r(m.lat))*Math.sin(r(m.lng-p.lng)/2)**2;d=Math.round(2*R0*Math.asin(Math.sqrt(a)))}
+ const where=m.lat!=null?`<a href="https://www.google.com/maps?q=${(+m.lat).toFixed(6)},${(+m.lng).toFixed(6)}" target="_blank" rel="noopener">${d==null?'տեղը քարտեզում':d<150?'օբյեկտում':d<1000?d+' մ օբյեկտից':(d/1000).toFixed(1)+' կմ օբյեկտից'}</a>`:s==='web'?'':'տեղը չի ֆիքսվել';
+ return `<small class="src" style="display:block;font-size:11.5px;color:${d!=null&&d>=1000?'var(--rd)':'var(--mu,#6b7a75)'}">${s==='camera'?'Նկարվել է հավելվածի տեսախցիկով':s==='web'?'Բեռնվել է համակարգչից':'Բեռնվել է հեռախոսի ֆայլերից'}${where?' · '+where:''}</small>`}
 function pcFiles(p){const P=R.pc&&R.pc.id===p.id?R.pc:{msgs:[]},out=[];P.msgs.forEach(m=>{if(m.path)out.push({path:m.path,name:m.fname||(m.kind==='voice'?'Ձայնային · '+(m.by_name||''):(m.by_name||'')+' · '+dm(ms(m.at))),kind:m.kind})});
  (R.d.pfiles||[]).filter(f=>f.place_id===p.id).forEach(f=>out.push({path:f.path,name:f.name||'',kind:'file'}));return out}
 function pcTile(f,lbl){const u=(R.urls||{})[f.path],nm=esc(f.name||lbl||'');
@@ -945,7 +950,7 @@ function objChat(p){const D=R.d,rdy=R.pc&&R.pc.id===p.id;if((!rdy||Date.now()-R.
  let pd='';const U=R.urls||{},th=feed.map(f=>{const m=f.m,tt=f.t,d=ymd(tt),h=d!==pd?`<span class="d">${dmy(d)}</span>`:'';pd=d;
    if(f.x)return h+`<span class="ev hx">${ico(f.x.ic,f.x.c?'var(--'+f.x.c+')':'var(--p)',1)}<span>${f.x.tx}${f.x.by&&f.x.by!=='—'?' · '+esc(f.x.by):''} · ${hm(tt)}</span></span>`;
    if(isSys(m))return h+(HO.test(m.body||'')?`<span class="ev ho">${ic('users')}<span>${esc(m.body||'')} · ${hm(tt)}</span></span>`:`<span class="ev">${esc(m.body||'')} · ${hm(tt)}</span>`);
-   const mine=m.role==='admin',u=m.path&&U[m.path],media=!m.path?'':m.kind==='voice'?(u?`<audio controls preload="none" src="${esc(u)}"></audio>`:'<span class="mu">ձայնային հաղորդագրություն</span>'):`<div class="ldf" style="padding-top:2px">${pcTile({path:m.path,name:m.fname||''})}</div>`;
+   const mine=m.role==='admin',u=m.path&&U[m.path],media=!m.path?'':m.kind==='voice'?(u?`<audio controls preload="none" src="${esc(u)}"></audio>`:'<span class="mu">ձայնային հաղորդագրություն</span>'):`<div class="ldf" style="padding-top:2px">${pcTile({path:m.path,name:m.fname||''})}</div>`+srcL(m,p);
    return h+`<div class="m ${mine?'me':''}"><small class="w">${esc(m.by_name||'')}${m.role==='admin'?' · ադմին':m.role==='cashier'?' · դրամարկղ':''}${m.stage!=null&&m.kind==='photo'?' · '+esc(sn(m.stage)):''}</small>${media}${m.body?`<span class="tx">${esc(m.body)}</span>`:''}<span class="tm">${hm(tt)}</span></div>`}).join('');
  const mem=P.mem.length?`<p class="note" style="margin:0 0 6px">Մասնակիցներ՝ ${P.mem.map(x=>esc(x.name)+(x.holder?' (պատասխանատու)':'')).join(', ')}</p>`:'',rd=P.reads.length?`<p class="note" style="margin:6px 0 0;text-align:right">Կարդացել են՝ ${P.reads.map(r=>esc(r.staff_name||'')+' '+dm(ms(r.seen_at))+' '+hm(ms(r.seen_at))).join(' · ')}</p>`:'';
  return `<h2 class="h" id="pchat">Նշումներ և պատմություն <span class="chip">${P.msgs.filter(m=>m.kind!=='sys').length}</span><small>${all?'գործողությունները տեսնում եք միայն դուք':'տեսնում են միայն օբյեկտի մասնակիցները, տնօրենը և դրամարկղը'}${rdy&&(!all||hrdy)?'':' · բեռնվում է…'}</small></h2>

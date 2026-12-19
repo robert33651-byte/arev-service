@@ -4,7 +4,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as FileSystem from 'expo-file-system';
 import { decode } from 'base64-arraybuffer';
 import { supabase, rpc } from './supabase';
-import { deviceId } from './device';
+import { deviceId, getFix } from './device';
 import { isNetErr } from './outbox';
 
 const K = 'arev.pmq';
@@ -30,6 +30,10 @@ const mimeOf = (it) => it.mime || (it.kind === 'photo' ? 'image/jpeg' : it.kind 
 // item: {kind:'text'|'photo'|'file'|'voice', place, body?, uri?, fname?, mime?, size?, dur?, tag?, fix?, takenAt?}
 export async function pqAdd(item) {
   const it = { ...item, id: uuid(), ts: Date.now(), n: 0 };
+  // файл из телефона: запоминаем, где был телефон в момент загрузки (не дольше 4 секунд, без точки тоже отправим)
+  if (it.kind === 'file' && it.uri && !it.fix) {
+    try { const f = await Promise.race([getFix(), new Promise((r) => setTimeout(() => r(null), 4000))]); if (f && f.lat != null && !f.mocked) it.fix = { lat: f.lat, lng: f.lng, acc: f.acc }; } catch (e) {}
+  }
   if (it.uri) {
     const dir = FileSystem.documentDirectory + 'pmq/';
     try { await FileSystem.makeDirectoryAsync(dir, { intermediates: true }); } catch (e) {}
@@ -84,6 +88,7 @@ export async function pqFlush(uid) {
             p_place: it.place, p_client: it.id, p_kind: it.kind, p_body: it.body || null, p_path: path, p_name: it.fname || null,
             p_size: it.size || null, p_dur: it.dur ? Math.round(it.dur) : null, p_tag: it.tag || null, p_device: deviceId(),
           });
+          if (it.kind === 'file' && it.fix) { try { await supabase.rpc('place_msg_loc', { p_place: it.place, p_client: it.id, p_lat: it.fix.lat, p_lng: it.fix.lng }); } catch (e) {} }
         }
         sent++;
         q = (await read()).filter((x) => x.id !== it.id);
