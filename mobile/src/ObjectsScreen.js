@@ -373,6 +373,7 @@ export function ObjectPage({ ctx, id, onBack }) {
           <View style={{ alignSelf: 'center' }}><FirmChip firm={p.firm} /></View>
         </View>
         <DataTab p={p} equip={(st.equip || []).filter((e) => e.place_id === p.id)} />
+        <InfoExtra p={p} office={st.staff && st.staff.kind === 'office'} />
         <FlowTab sc={sc} p={p} />
       </Over>
     </View>
@@ -570,6 +571,42 @@ function TodoTab({ ctx, p, sc, msgs, isMine, reload, onNotes }) {
         </View>
       ) : null}
     </View>
+  );
+}
+
+// «Данные»: участники объекта (всем участникам) и деньги по объекту (только офисным)
+const fmtM = (n) => String(Math.round(n || 0)).replace(/\B(?=(\d{3})+(?!\d))/g, ' ') + ' ֏';
+function InfoExtra({ p, office }) {
+  const [mem, setMem] = useState([]);
+  const [mon, setMon] = useState(null);
+  useEffect(() => {
+    let on = true;
+    supabase.rpc('place_members', { p_place: p.id }).then((r) => { if (on && Array.isArray(r.data)) setMem(r.data); }, () => {});
+    if (office) supabase.rpc('place_money', { p_place: p.id }).then((r) => { if (on && r.data && r.data.n) setMon(r.data); }, () => {});
+    return () => { on = false; };
+  }, [p.id, office]);
+  const row = (k, v, bad) => <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 10, minHeight: 30 }}><Text style={{ width: 110, color: C.muted, fontSize: 13.5 }}>{k}</Text><Text style={{ flex: 1, color: bad ? C.bad : C.ink, fontWeight: '700', fontSize: 15 }}>{v}</Text></View>;
+  return (
+    <>
+      {office && mon ? (
+        <Card>
+          <Text style={{ color: C.ink, fontWeight: '800', fontSize: 16 }}>{tr('Деньги по объекту')}</Text>
+          {row(tr('Цена'), fmtM(mon.total))}
+          {row(tr('Получено'), fmtM(mon.total - mon.left))}
+          {row(tr('Осталось'), fmtM(mon.left), mon.left > 0)}
+        </Card>) : null}
+      {mem.length ? (
+        <Card>
+          <Text style={{ color: C.ink, fontWeight: '800', fontSize: 16 }}>{tr('Участники')}{' · '}{mem.length}</Text>
+          {mem.map((m) => (
+            <View key={m.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 40 }}>
+              <View style={{ width: 34, height: 34, borderRadius: 17, backgroundColor: C.pine, alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: '#fff', fontWeight: '800', fontSize: 12.5 }}>{String(m.name || '?').split(' ').map((x) => x[0]).slice(0, 2).join('')}</Text></View>
+              <Text numberOfLines={1} style={{ flex: 1, color: C.ink, fontWeight: '700', fontSize: 15 }}>{m.name}</Text>
+              {m.holder ? <View style={{ backgroundColor: C.sun, borderRadius: 7, paddingHorizontal: 7, paddingVertical: 2 }}><Text style={{ color: C.sunInk, fontWeight: '800', fontSize: 11.5 }}>{tr('сейчас у него')}</Text></View> : null}
+            </View>
+          ))}
+        </Card>) : null}
+    </>
   );
 }
 
