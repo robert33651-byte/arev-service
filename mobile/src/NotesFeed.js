@@ -4,6 +4,7 @@ import { View, Text, ScrollView, TextInput, Image, Modal, Alert, Linking, Pressa
 import * as DocumentPicker from 'expo-document-picker';
 import { Audio } from 'expo-av';
 import { supabase, errText } from './supabase';
+import { openFile } from './FileView';
 import { getFix } from './device';
 import { CameraSheet, preparePhoto } from './photo';
 import { startTalk, stopTalk } from './talk';
@@ -90,7 +91,7 @@ function PhotoThumb({ m, local, onOpen }) {
 
 function FileRow({ m, local }) {
   const url = useSigned(m.path, true);
-  const open = async () => { try { const u = local || url || (await signed(m.path)); if (u) Linking.openURL(u); } catch (e) { Alert.alert(tr('Не получилось'), errText(e)); } };
+  const open = async () => { try { const u = local || url || (await signed(m.path)); if (u) openFile({ url: u, name: m.fname || m.path, title: m.fname }); } catch (e) { Alert.alert(tr('Не получилось'), errText(e)); } };
   return (
     <Tap onPress={open} accessibilityRole="button" style={{ flexDirection: 'row', alignItems: 'center', gap: 10, minWidth: 180 }}>
       <View style={{ width: 40, height: 40, borderRadius: 12, backgroundColor: 'rgba(18,58,51,0.1)', alignItems: 'center', justifyContent: 'center' }}><Icon name="document-text" size={22} color={C.pine} /></View>

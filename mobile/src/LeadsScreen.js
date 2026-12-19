@@ -9,6 +9,7 @@ import { decode } from 'base64-arraybuffer';
 import { supabase, rpc, errText } from './supabase';
 import { C, Btn, Card, H2, Label, Muted, T, Field, Chip, Tap, Icon, flash, s as US } from './ui';
 import { Icon3 } from './icons3';
+import { openFile as openDoc } from './FileView';
 const I3MAP = { camera: 'camera', 'camera-outline': 'camera', attach: 'doc', 'document-attach': 'doc', 'document-text': 'doc', mic: 'mic', 'mic-outline': 'mic' };
 import { tr, loc } from './i18n';
 import { CameraSheet, uploadPhoto } from './photo';
@@ -591,7 +592,7 @@ function LeadFiles({ r }) {
     return () => { on = false; };
   }, [open, key]);
   if (!F.length) return null;
-  const openFile = (f) => { const u = urls && urls[f.path]; if (!u) return Alert.alert(tr('Не получилось'), tr('Файл не открылся. Потяните список вниз и попробуйте ещё раз.')); if (IMG_RE.test(f.path)) setView(u); else Linking.openURL(u).catch(() => Alert.alert(tr('Не получилось'), tr('На телефоне нет программы для этого файла.'))); };
+  const openFile = (f) => { const u = urls && urls[f.path]; if (!u) return Alert.alert(tr('Не получилось'), tr('Файл не открылся. Потяните список вниз и попробуйте ещё раз.')); if (IMG_RE.test(f.path)) setView(u); else openDoc({ url: u, name: f.name || f.path, title: f.name }); };
   return (
     <View style={{ gap: 8 }}>
       <Tap onPress={() => setOpen(!open)} accessibilityRole="button" accessibilityState={{ expanded: open }} style={{ minHeight: 46, borderRadius: 18, backgroundColor: 'rgba(18,58,51,0.06)', paddingHorizontal: 14, flexDirection: 'row', alignItems: 'center', gap: 10 }}>

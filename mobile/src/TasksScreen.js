@@ -11,6 +11,7 @@ import { CameraSheet } from './photo';
 import { getFix, distM } from './device';
 import { C, Bg, Tap, buzz, Icon, emoIcon } from './ui';
 import { tr, getLang } from './i18n';
+import { openFile } from './FileView';
 import * as DocumentPicker from 'expo-document-picker';
 import * as FileSystem from 'expo-file-system';
 import { decode } from 'base64-arraybuffer';
@@ -468,7 +469,7 @@ function LogRow({ l, mine, urls, playing, onPlay, onZoom }) {
         ? <Pressable onPress={() => onZoom(url)} accessibilityRole="imagebutton" accessibilityLabel={L.photo}><Image source={{ uri: url }} style={st.photo} /></Pressable>
         : <ActivityIndicator color={P.pine} />)}
       {l.kind === 'file' && (
-        <Pressable onPress={() => url && Linking.openURL(url)} disabled={!url} accessibilityRole="button" style={st.play}>
+        <Pressable onPress={() => url && openFile({ url, name: l.code || l.path, title: l.code })} disabled={!url} accessibilityRole="button" style={st.play}>
           <Text style={st.playT} numberOfLines={2}>{'📎 ' + (l.code || tr('Файл'))}</Text>
         </Pressable>
       )}
