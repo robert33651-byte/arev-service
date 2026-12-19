@@ -1347,8 +1347,8 @@ function TicketScreen({ ctx, id, pooled }) {
       </View>
       <View style={{ backgroundColor: '#fff', paddingHorizontal: 14, paddingTop: 6, paddingBottom: 10, flexDirection: 'row', alignItems: 'center', gap: 10, borderBottomWidth: 1, borderBottomColor: C.line }}>
         <View style={{ flex: 1, gap: 2 }}>
-          <Text numberOfLines={1} style={{ color: C.ink, fontWeight: '800', fontSize: 14.5 }}>{tr(CATS[t.category] || t.category)}</Text>
-          <Text numberOfLines={1} style={{ color: t.urgent ? C.bad : C.muted, fontSize: 12.5, fontWeight: '600' }}>{t.num}{' · '}{tr(ST[t.status][0])}{t.urgent ? tr(' · срочно') : ''}{t.client_phone ? ' · ' + t.client_phone : ''}</Text>
+          <Text numberOfLines={2} style={{ color: C.ink, fontWeight: '800', fontSize: 14.5 }}>{tr(CATS[t.category] || t.category)}</Text>
+          <Text numberOfLines={1} style={{ color: t.urgent ? C.bad : C.muted, fontSize: 12.5, fontWeight: '600' }}>{t.num}{' · '}{tr(ST[t.status][0])}{t.urgent ? tr(' · срочно') : ''}</Text>
         </View>
         {main ? <Tap onPress={busy ? undefined : main[1]} accessibilityRole="button" style={{ minHeight: 44, paddingHorizontal: 14, borderRadius: 16, backgroundColor: C.sun, alignItems: 'center', justifyContent: 'center', opacity: busy ? 0.6 : 1 }}><Text style={{ color: C.sunInk, fontWeight: '800', fontSize: 14 }}>{main[0]}</Text></Tap> : null}
       </View>
