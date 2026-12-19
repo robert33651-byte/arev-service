@@ -175,16 +175,77 @@ export function MyObjects({ ctx, limit }) {
   );
 }
 
-export function ObjectsList({ ctx }) {
-  const d = deriveObjects(ctx.st, ctx.uid);
+// карточка «не объекта» в общем списке: новый клиент, замер или заказ на обслуживание
+function MiniCard({ icon, who, sub, line, chip, chipKind, when, mine, onOpen }) {
+  const ck = chipKind === 'bad' ? [C.badSoft, C.bad] : chipKind === 'info' ? [C.infoSoft, C.info] : [C.sunSoft, C.warn];
   return (
-    <ScrollView style={{ flex: 1 }} contentContainerStyle={{ padding: 16, gap: 14, paddingBottom: 40 }}
-      refreshControl={<RefreshControl refreshing={!!ctx.refreshing} onRefresh={ctx.refresh} colors={[C.pine]} />}>
-      <MyObjects ctx={ctx} />
-      {!d.mine.length ? (
-        <Card><T style={{ fontWeight: '700' }}>{tr('Сейчас объектов в ваших руках нет')}</T><Muted>{tr('Когда кассир или коллега передаст вам объект, он появится здесь, и придёт уведомление.')}</Muted></Card>
-      ) : null}
-      {d.other.length ? (
+    <Tap onPress={onOpen} accessibilityRole="button" accessibilityLabel={who} style={{ borderRadius: 24, backgroundColor: '#fff', borderWidth: 1.5, borderColor: mine ? C.sun : C.glassLine, padding: 14, gap: 8 }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+        <View accessible={false} style={{ width: 48, height: 48, borderRadius: 24, overflow: 'hidden', backgroundColor: '#eef3f0' }}><Icon3 name={icon} size={48} /></View>
+        <View style={{ flex: 1, gap: 2 }}>
+          <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 8 }}>
+            <Text numberOfLines={1} style={{ flex: 1, color: C.ink, fontWeight: '800', fontSize: 17 }}>{who}</Text>
+            {when ? <Text style={{ color: C.muted, fontSize: 12 }}>{when}</Text> : null}
+          </View>
+          {sub ? <Text numberOfLines={1} style={{ color: C.muted, fontSize: 13 }}>{sub}</Text> : null}
+        </View>
+      </View>
+      {line ? <Text numberOfLines={1} style={{ color: C.ink, fontSize: 13.5 }}>{line}</Text> : null}
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+        <View style={{ backgroundColor: ck[0], borderRadius: 8, paddingHorizontal: 8, paddingVertical: 2 }}><Text style={{ color: ck[1], fontWeight: '800', fontSize: 12 }}>{chip}</Text></View>
+        <View style={{ flex: 1 }} />
+        {mine ? <View style={{ backgroundColor: C.sun, borderRadius: 7, paddingHorizontal: 7, paddingVertical: 2 }}><Text style={{ color: C.sunInk, fontWeight: '800', fontSize: 11.5 }}>{tr('у вас')}</Text></View> : null}
+      </View>
+    </Tap>
+  );
+}
+const dm2 = (ts) => { const d = new Date(ts); return p2(d.getDate()) + '.' + p2(d.getMonth() + 1); };
+const daysAgo = (ts) => Math.max(0, Math.floor((Date.now() - new Date(ts).getTime()) / 864e5));
+const FILTERS = [['all', 'Все'], ['obj', 'Объекты'], ['lead', 'Новые клиенты'], ['meas', 'Замеры'], ['srv', 'Обслуживание']];
+
+// Общий список-чат: объекты, новые клиенты, замеры и обслуживание — всё, что сейчас у работника
+export function ObjectsList({ ctx }) {
+  const { uid, st } = ctx;
+  const d = deriveObjects(st, uid);
+  const [flt, setFlt] = useState('all');
+  const [leads, setLeads] = useState([]);
+  const loadLeads = useCallback(async () => {
+    const q = (col) => supabase.from('leads').select('id,client_name,address,firm,stage,need_meas,need,holder_id,staff_id,found_by,created_at,touched_at,hold_until,log').eq(col, uid).order('created_at', { ascending: false }).limit(60);
+    try {
+      const rs = await Promise.all([q('staff_id'), q('holder_id'), q('found_by')]); const seen = {};
+      setLeads(rs.reduce((a, r) => a.concat(r.error ? [] : r.data || []), []).filter((x) => !seen[x.id] && (seen[x.id] = 1) && x.stage !== 'object' && x.stage !== 'closed'));
+    } catch (e) {}
+  }, [uid]);
+  useEffect(() => { loadLeads(); const t = setInterval(loadLeads, 30000); return () => clearInterval(t); }, [loadLeads]);
+  const tickets = (st.mine || []).filter((t) => ['assigned', 'enroute', 'onsite'].includes(t.status));
+  const meas = leads.filter((l) => l.need_meas), fresh = leads.filter((l) => !l.need_meas);
+  const cnt = { all: d.mine.length + d.other.length + leads.length + tickets.length, obj: d.mine.length + d.other.length, lead: fresh.length, meas: meas.length, srv: tickets.length };
+  const show = (k) => flt === 'all' || flt === k;
+  const leadCard = (l) => {
+    const lg = Array.isArray(l.log) && l.log.length ? l.log[l.log.length - 1] : null;
+    const wait = daysAgo(l.touched_at || l.created_at);
+    return <MiniCard key={'l' + l.id} icon={l.need_meas ? 'o_meas' : l.need === 'project' ? 'o_project' : 'o_newclient'} who={l.client_name || '—'} sub={l.address || (l.firm === 'eb' ? 'EnergoBuild' : l.firm === 'ae' ? 'Arev Energy' : '')}
+      line={lg ? String(lg.by || '').split(' ')[0] + '՝ ' + String(lg.body || lg.text || '') : ''} when={dm2(l.created_at)} mine={l.holder_id === uid}
+      chip={l.hold_until ? tr('Отложена до') + ' ' + String(l.hold_until).slice(8, 10) + '.' + String(l.hold_until).slice(5, 7) : (l.need_meas ? tr('Замер') : tr('Новый клиент')) + (wait ? ' · ' + wait + tr(' дн.') : '')}
+      chipKind={l.hold_until ? 'info' : wait >= 3 ? 'bad' : 'warn'} onOpen={() => ctx.nav('clients')} />;
+  };
+  const TS = { assigned: 'Назначен', enroute: 'В пути', onsite: 'На месте' };
+  const empty = !cnt[flt];
+  return (
+    <ScrollView style={{ flex: 1 }} contentContainerStyle={{ padding: 16, gap: 12, paddingBottom: 40 }}
+      refreshControl={<RefreshControl refreshing={!!ctx.refreshing} onRefresh={() => { ctx.refresh(); loadLeads(); }} colors={[C.pine]} />}>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+        {FILTERS.filter(([k]) => k === 'all' || k === 'obj' || cnt[k]).map(([k, l]) => (
+          <Tap key={k} onPress={() => setFlt(k)} accessibilityRole="button" accessibilityState={{ selected: flt === k }} style={{ minHeight: 40, paddingHorizontal: 14, borderRadius: 20, justifyContent: 'center', backgroundColor: flt === k ? C.pine : '#fff', borderWidth: 1, borderColor: C.line }}>
+            <Text style={{ color: flt === k ? '#fff' : C.pine, fontWeight: '700', fontSize: 13.5 }}>{tr(l)}{k !== 'all' && cnt[k] ? ' · ' + cnt[k] : ''}</Text>
+          </Tap>
+        ))}
+      </View>
+      {show('srv') ? tickets.map((t) => <MiniCard key={'t' + t.id} icon="o_service" who={t.client_name || t.num} sub={t.address} line={t.descr || ''} mine chip={tr('Обслуживание') + ' · ' + tr(TS[t.status] || t.status)} chipKind={t.urgent ? 'bad' : 'warn'} when={t.num} onOpen={() => ctx.nav('ticket', { id: t.id })} />) : null}
+      {show('meas') ? meas.map(leadCard) : null}
+      {show('lead') ? fresh.map(leadCard) : null}
+      {show('obj') ? <MyObjects ctx={ctx} /> : null}
+      {show('obj') && d.other.length ? (
         <>
           <View style={{ gap: 2 }}>
             <Title n={d.other.length}>{tr('Где участвовал(а)')}</Title>
@@ -193,6 +254,7 @@ export function ObjectsList({ ctx }) {
           {d.other.map((p) => <ObjectCard key={p.id} p={p} defs={d.defs} unread={d.unread[p.id]} last={d.last[p.id]} uid={ctx.uid} onOpen={() => ctx.nav('obj', { id: p.id })} />)}
         </>
       ) : null}
+      {empty ? <Card><T style={{ fontWeight: '700' }}>{flt === 'all' || flt === 'obj' ? tr('Сейчас объектов в ваших руках нет') : tr('Здесь пока пусто')}</T></Card> : null}
     </ScrollView>
   );
 }
@@ -234,7 +296,7 @@ function StageBar({ p, sc, isMine, msgs, onMain, onOpen }) {
 }
 
 // лист поверх чата: «Дела» или «Данные»
-function Over({ open, title, onClose, children, onRefresh, refreshing }) {
+function Over({ open, title, onClose, children, plain }) {
   return (
     <Modal visible={!!open} animationType="slide" onRequestClose={onClose}>
       <View style={{ flex: 1, backgroundColor: '#eef4f1' }}>
@@ -242,10 +304,11 @@ function Over({ open, title, onClose, children, onRefresh, refreshing }) {
           <Tap onPress={onClose} accessibilityRole="button" accessibilityLabel={tr('Назад')} style={{ width: 46, height: 46, alignItems: 'center', justifyContent: 'center' }}><Icon name="chevron-back" size={26} color={C.ink} /></Tap>
           <Text style={{ flex: 1, color: C.ink, fontWeight: '800', fontSize: 18 }}>{title}</Text>
         </View>
-        <ScrollView style={{ flex: 1 }} contentContainerStyle={{ padding: 16, gap: 14, paddingBottom: 40 }}
-          refreshControl={onRefresh ? <RefreshControl refreshing={!!refreshing} onRefresh={onRefresh} colors={[C.pine]} /> : undefined}>
-          {open ? children : null}
-        </ScrollView>
+        {plain ? (open ? children : null) : (
+          <ScrollView style={{ flex: 1 }} contentContainerStyle={{ padding: 16, gap: 14, paddingBottom: 40 }}>
+            {open ? children : null}
+          </ScrollView>
+        )}
       </View>
     </Modal>
   );
@@ -299,7 +362,7 @@ export function ObjectPage({ ctx, id, onBack }) {
       </View>
       <StageBar p={p} sc={sc} isMine={isMine} msgs={msgs} onMain={onMain} onOpen={() => setTodo(true)} />
       <NotesFeed ctx={ctx} place={p} canWrite={isMine} msgs={msgs} reads={reads} reload={reload} onSeen={onSeen} extra={extra} camSig={camSig} />
-      <Over open={todo} title={tr('Дела')} onClose={() => { setTodo(false); reload(); }} onRefresh={() => { ctx.refresh(); reload(); }} refreshing={ctx.refreshing}>
+      <Over open={todo} plain title={tr('Дела')} onClose={() => { setTodo(false); reload(); }}>
         <TodoTab ctx={ctx} p={p} sc={sc} msgs={msgs} isMine={isMine} reload={reload} onNotes={() => { setTodo(false); if (isMine) setCamSig((n) => n + 1); }} />
       </Over>
       <Over open={info} title={tr('Данные')} onClose={() => setInfo(false)}>
@@ -458,14 +521,28 @@ function TodoTab({ ctx, p, sc, msgs, isMine, reload, onNotes }) {
       } },
     ]);
   };
+  const step = (n, t, need) => (
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+      <View style={{ width: 24, height: 24, borderRadius: 12, backgroundColor: C.pine, alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: '#fff', fontWeight: '800', fontSize: 13 }}>{n}</Text></View>
+      <Text style={{ flex: 1, color: C.ink, fontWeight: '800', fontSize: 16 }}>{t}</Text>
+      {need ? <View style={{ backgroundColor: C.sunSoft, borderRadius: 8, paddingHorizontal: 8, paddingVertical: 2 }}><Text style={{ color: C.warn, fontWeight: '800', fontSize: 11.5 }}>{tr('обязательно')}</Text></View> : null}
+    </View>
+  );
+  const canPass = isMine && !sc.done && !isVisits;
   return (
-    <>
-      <StageCard sc={sc} />
+    <View style={{ flex: 1 }}>
+    <ScrollView style={{ flex: 1 }} contentContainerStyle={{ padding: 16, gap: 14, paddingBottom: 24 }}
+      refreshControl={<RefreshControl refreshing={!!ctx.refreshing} onRefresh={() => { ctx.refresh(); reload(); }} colors={[C.pine]} />}>
+      <View style={{ gap: 2 }}>
+        <Text style={{ color: C.muted, fontSize: 13 }}>{sc.done ? tr('Готово') : tr('Этап') + ' ' + (sc.at + 1) + '/' + sc.total + (p.stage_at ? ' · ' + sc.daysIn + tr(' дн.') + (sc.lim ? ' / ' + sc.lim : '') : '')}</Text>
+        <Text style={{ color: C.ink, fontWeight: '800', fontSize: 21 }}>{sc.done ? tr('Работа завершена') : sc.cur.name}</Text>
+        {!isMine && !sc.done ? <Muted>{tr('Ответственный')}{': '}{p.holder_name || '—'}</Muted> : null}
+      </View>
       {miss ? <Tap onPress={() => ctx.nav('clients')} accessibilityRole="button"><Flag kind="bad">{tr('Не хватает данных клиента')}{': '}{miss}{'. '}{tr('Нажмите, чтобы добавить.')}</Flag></Tap> : null}
       {isVisits && !sc.done ? <VisitsCard ctx={ctx} p={p} isMine={isMine} reload={reload} onMoved={done} /> : null}
       {isMine && !sc.done && !isVisits ? (
         <>
-          <Text style={{ color: C.ink, fontWeight: '800', fontSize: 18 }}>{tr('Что делать на этом этапе')}</Text>
+          {step(1, isDesign ? tr('Документ или фото этапа') : tr('Фото этапа'), true)}
           {isDesign ? <Btn kind={hasPhoto ? 'ghost' : 'dark'} i3="blueprint" title={isProj ? tr('Прикрепить файл проекта') : tr('Прикрепить фото или документ')} onPress={addProject} /> : null}
           <Tap onPress={onNotes} accessibilityRole="button" style={{ borderRadius: 24, backgroundColor: '#fff', borderWidth: 1, borderColor: C.glassLine, padding: 14, flexDirection: 'row', alignItems: 'center', gap: 12 }}>
             <View style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: hasPhoto ? C.okSoft : C.sunSoft, alignItems: 'center', justifyContent: 'center' }}>
@@ -477,14 +554,22 @@ function TodoTab({ ctx, p, sc, msgs, isMine, reload, onNotes }) {
             </View>
             <Icon name="chevron-forward" size={18} color={C.muted} />
           </Tap>
+          {step(2, tr('Проверка'), false)}
           <QcCard ctx={ctx} p={p} msgs={msgs} reload={reload} />
-          <Btn big title={last ? tr('Завершить работу') : tr('Передать дальше') + ' →'} disabled={!hasPhoto} busy={busy} onPress={last ? finish : () => setPass(true)} />
-          {!hasPhoto ? <Muted style={{ textAlign: 'center' }}>{isDesign ? tr('Кнопка включится, когда прикрепите файл проекта.') : tr('Кнопка включится после фото работы на этом этапе.')}</Muted> : null}
           <PassSheet open={pass} onClose={() => setPass(false)} p={p} sc={sc} ctx={ctx} onDone={done} />
         </>
       ) : null}
+      <View style={{ height: 1, backgroundColor: C.line }} />
       <ObjMoney p={p} isMine={isMine} />
-    </>
+    </ScrollView>
+      {canPass ? (
+        <View style={{ paddingHorizontal: 16, paddingTop: 10, paddingBottom: 14, gap: 6, backgroundColor: '#fff', borderTopWidth: 1, borderTopColor: C.line }}>
+          {step(3, last ? tr('Завершение') : tr('Передача'), false)}
+          <Btn big title={last ? tr('Завершить работу') : tr('Передать дальше') + ' →'} disabled={!hasPhoto} busy={busy} onPress={last ? finish : () => setPass(true)} />
+          {!hasPhoto ? <Muted style={{ textAlign: 'center' }}>{isDesign ? tr('Кнопка включится, когда прикрепите файл проекта.') : tr('Кнопка включится после фото работы на этом этапе.')}</Muted> : null}
+        </View>
+      ) : null}
+    </View>
   );
 }
 
