@@ -41,7 +41,7 @@ const MONTHS = ['Январь', 'Февраль', 'Март', 'Апрель', '�
 const initials = (n) => String(n || '?').split(/\s+/).map((x) => x[0]).slice(0, 2).join('').toUpperCase();
 const mapsTo = (lat, lng, q) => Linking.openURL(lat != null ? 'https://www.google.com/maps/dir/?api=1&destination=' + lat + ',' + lng : 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(q || ''));
 
-const SECURE_VIEWS = ['cash', 'req', 'objexp', 'obj', 'clients', 'lead', 'leadnew', 'leaddone', 'purchase', 'order', 'service'];
+const SECURE_VIEWS = ['cash', 'req', 'objexp', 'obj', 'clients', 'leadchat', 'lead', 'leadnew', 'leaddone', 'purchase', 'order', 'service'];
 export default function App() {
   const [session, setSession] = useState(undefined);
   const [lang, setLangState] = useState(null);
@@ -372,6 +372,7 @@ function Main({ session }) {
     else if (view.name === 'leadnew') body = <LeadsScreen ctx={ctx} mode="new" />;
     else if (view.name === 'leaddone') body = <LeadsScreen ctx={ctx} mode="done" lead={view.lead} />;
     else if (view.name === 'clients') body = <ClientsScreen ctx={ctx} />;
+    else if (view.name === 'leadchat') body = <ClientsScreen ctx={ctx} only={view.id} />;
     else if (view.name === 'day') body = <MyDay ctx={ctx} />;
     else if (view.name === 'history') body = <History ctx={ctx} />;
     else if (view.name === 'service') body = <ServiceScreen ctx={ctx} />;
@@ -382,7 +383,7 @@ function Main({ session }) {
     const objP = view.name === 'obj' ? (st.places || []).find((x) => x.id === view.id) : null;
     return (
       <>
-        {objP ? null : <Header title={tr(SUB_TITLE[view.name] || 'Arev Service')} sub={st.staff.name} onBack={() => nav('home')} />}
+        {objP || view.name === 'leadchat' ? null : <Header title={tr(SUB_TITLE[view.name] || 'Arev Service')} sub={st.staff.name} onBack={() => nav('home')} />}
         <Fade k={view.name}>{body}</Fade>
       </>
     );

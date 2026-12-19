@@ -623,10 +623,27 @@ function LeadFiles({ r }) {
 
 // Чат заявки: сообщения директора, кассира и работника вперемежку с событиями (кто передал, отложил, отказал)
 const ROLE_RU = { admin: 'директор', cashier: 'кассир', worker: 'работник' };
-function LeadChat({ r, uid, open, onToggle, msg, setMsg, busy, onSend }) {
+function LeadChat({ r, uid, open, onToggle, msg, setMsg, busy, onSend, page }) {
   const L = (Array.isArray(r.log) ? r.log : []).slice().sort((a, b) => new Date(a.at) - new Date(b.at));
   const n = L.filter((e) => e.msg).length, live = r.stage !== 'closed' && r.stage !== 'object';
   const tm = (v) => { const d = new Date(v); return String(d.getDate()).padStart(2, '0') + '.' + String(d.getMonth() + 1).padStart(2, '0') + ' ' + String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); };
+  if (page) {
+    return (
+      <View style={{ gap: 6 }}>
+        {L.length ? L.slice(-80).map((e, i) => {
+          if (!e.msg) return <View key={i} style={{ alignSelf: 'center', maxWidth: '94%', backgroundColor: 'rgba(18,58,51,0.09)', borderRadius: 14, paddingHorizontal: 12, paddingVertical: 4 }}><Text style={{ textAlign: 'center', color: C.ink, fontSize: 12.5, fontWeight: '600' }}>{e.text}{' · '}{e.by}{' · '}{tm(e.at)}</Text></View>;
+          const me = e.uid === uid, nf = Array.isArray(e.files) ? e.files.length : 0;
+          return (
+            <View key={i} style={{ alignSelf: me ? 'flex-end' : 'flex-start', maxWidth: '86%', backgroundColor: me ? '#dcefd0' : '#fff', borderRadius: 18, padding: 10, gap: 3 }}>
+              {me ? null : <Text style={{ color: C.info, fontWeight: '800', fontSize: 12.5 }}>{e.by}{ROLE_RU[e.role] ? ' · ' + tr(ROLE_RU[e.role]) : ''}</Text>}
+              {e.body ? <Text style={{ color: C.ink, fontSize: 15 }}>{e.body}</Text> : null}
+              {nf ? <Text style={{ color: C.pine, fontWeight: '700', fontSize: 13.5 }}>{tr('Файлов')}{': '}{nf}</Text> : null}
+              <Text style={{ color: C.muted, fontSize: 11, alignSelf: 'flex-end' }}>{tm(e.at)}</Text>
+            </View>);
+        }) : <Muted style={{ textAlign: 'center' }}>{tr('Записей пока нет.')}</Muted>}
+      </View>
+    );
+  }
   return (
     <View style={{ gap: 8 }}>
       <Tap onPress={onToggle} accessibilityRole="button" accessibilityState={{ expanded: open }} style={{ minHeight: 46, borderRadius: 18, backgroundColor: 'rgba(18,58,51,0.06)', paddingHorizontal: 14, flexDirection: 'row', alignItems: 'center', gap: 10 }}>
@@ -662,8 +679,10 @@ function LeadChat({ r, uid, open, onToggle, msg, setMsg, busy, onSend }) {
   );
 }
 
-export function ClientsScreen({ ctx }) {
+export function ClientsScreen({ ctx, only }) {
   const { uid, nav } = ctx;
+  const [plus, setPlus] = useState(false);
+  const feed = useRef(null);
   const [rows, setRows] = useState(null);
   const [pass, setPass] = useState(null);
   const [fill, setFill] = useState(null);
@@ -762,6 +781,97 @@ export function ClientsScreen({ ctx }) {
       </Card>
     );
   };
+  // ---- 3.2: одна заявка (новый клиент или замер) как чат ----
+  if (only) {
+    const r = (rows || []).find((x) => x.id === only);
+    const sheets = (
+      <>
+        <PassSheet lead={pass} uid={uid} onClose={() => setPass(null)} onDone={refresh} />
+        <DocFillSheet lead={fill} uid={uid} onClose={() => setFill(null)} onDone={refresh} />
+        <EndSheet end={end} onClose={() => setEnd(null)} onDone={refresh} />
+        <CameraSheet visible={!!addCam} title={tr('Фото к заявке')} onClose={() => setAddCam(null)} onShot={(uri) => { const x = addCam; setAddCam(null); addFiles(x, [{ photo: true, uri }]); }} />
+      </>
+    );
+    const ib = { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' };
+    const back = <Tap onPress={() => nav('home')} accessibilityRole="button" accessibilityLabel={tr('Назад')} style={ib}><Icon name="chevron-back" size={26} color={C.ink} /></Tap>;
+    if (!r) return <View style={{ flex: 1 }}><View style={{ flexDirection: 'row', alignItems: 'center', backgroundColor: '#fff', paddingTop: 10, paddingBottom: 6, paddingHorizontal: 4 }}>{back}<Text style={{ color: C.ink, fontWeight: '800', fontSize: 16.5 }}>{tr('Клиенты')}</Text></View><View style={{ padding: 16 }}><Muted>{rows === null ? tr('Загрузка…') : tr('Заявка не найдена.')}</Muted></View></View>;
+    const mineNow = r.holder_id === uid, canEdit = (mineNow || r.staff_id === uid) && r.stage !== 'closed' && r.stage !== 'object';
+    const miss = docsMissing(r), s0 = ST[r.stage] || ST.new;
+    const wait = Math.max(0, Math.floor((Date.now() - new Date(r.touched_at || r.created_at).getTime()) / 864e5));
+    const kindT = r.need_meas ? tr('Замер') : r.stage === 'new' ? tr('Новый клиент') : tr(s0[0]);
+    const acts = !canEdit ? [] : [
+      { icon: 'camera', color: C.info, title: tr('Добавить фото'), sub: '', onPress: () => setAddCam(r) },
+      { icon: 'document-attach', color: '#7a4fb3', title: tr('Добавить файл'), sub: tr('договор, проект, акт — до 25 МБ'), onPress: () => addPick(r) },
+    ].concat(mineNow ? [{ icon: 'person-add', color: C.pine, title: tr('Передать другому'), sub: '', onPress: () => setPass(r) }] : [])
+      .concat([{ icon: 'time', color: C.warn, title: tr('Отложить'), sub: tr('срок и причина'), onPress: () => setEnd({ lead: r, mode: 'hold' }) },
+        { icon: 'close-circle', color: C.bad, title: tr('Отказ'), sub: tr('клиент не стал объектом'), onPress: () => setEnd({ lead: r, mode: 'reject' }) }]);
+    return (
+      <View style={{ flex: 1 }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 2, backgroundColor: '#fff', paddingHorizontal: 4, paddingTop: 10, paddingBottom: 6 }}>
+          {back}
+          <View accessible={false} style={{ width: 42, height: 42, borderRadius: 21, overflow: 'hidden', backgroundColor: '#eef3f0', marginRight: 8 }}><Icon3 name={r.need_meas ? 'o_meas' : r.need === 'project' ? 'o_project' : 'o_newclient'} size={42} /></View>
+          <View style={{ flex: 1 }}>
+            <Text numberOfLines={1} style={{ color: C.ink, fontWeight: '800', fontSize: 16.5 }}>{r.client_name}</Text>
+            <Text numberOfLines={1} style={{ color: C.muted, fontSize: 12.5 }}>{r.address || (r.firm === 'eb' ? 'EnergoBuild' : r.firm === 'ae' ? 'Arev Energy' : tr('фирму укажет офис'))}</Text>
+          </View>
+          {r.phone ? <Tap onPress={() => Linking.openURL('tel:' + String(r.phone).replace(/[^\d+]/g, '')).catch(() => {})} accessibilityRole="button" accessibilityLabel={tr('Позвонить')} style={ib}><Icon name="call" size={22} color={C.pine} /></Tap> : null}
+          {r.lat != null ? <Tap onPress={() => Linking.openURL('https://www.google.com/maps?q=' + r.lat + ',' + r.lng).catch(() => {})} accessibilityRole="button" accessibilityLabel={tr('Место на карте')} style={ib}><Icon name="location" size={22} color={C.pine} /></Tap> : null}
+        </View>
+        <View style={{ backgroundColor: '#fff', paddingHorizontal: 14, paddingTop: 6, paddingBottom: 10, flexDirection: 'row', alignItems: 'center', gap: 10, borderBottomWidth: 1, borderBottomColor: C.line }}>
+          <View style={{ flex: 1, gap: 2 }}>
+            <Text numberOfLines={1} style={{ color: C.ink, fontWeight: '800', fontSize: 14.5 }}>{kindT}{r.need ? ' · ' + needName(r.need) : ''}{r.price ? ' · ' + money(r.price) : ''}</Text>
+            <Text numberOfLines={1} style={{ color: r.hold_until ? C.info : wait >= 3 && canEdit ? C.bad : C.muted, fontSize: 12.5, fontWeight: '600' }}>
+              {r.hold_until && canEdit ? tr('Отложена до') + ' ' + String(r.hold_until).slice(8, 10) + '.' + String(r.hold_until).slice(5, 7) : !mineNow && r.holder_name ? tr('Сейчас у') + ' ' + r.holder_name : canEdit ? tr('ждёт') + ' ' + wait + tr(' дн.') : tr(s0[0])}
+            </Text>
+          </View>
+          {mineNow && r.need_meas ? (
+            <Tap onPress={() => nav('leaddone', { lead: r })} accessibilityRole="button" style={{ minHeight: 44, paddingHorizontal: 14, borderRadius: 16, backgroundColor: C.sun, alignItems: 'center', justifyContent: 'center' }}>
+              <Text style={{ color: C.sunInk, fontWeight: '800', fontSize: 14 }}>{tr('Замер сделан')}</Text>
+            </Tap>) : null}
+        </View>
+        <ScrollView ref={feed} style={{ flex: 1 }} contentContainerStyle={{ padding: 14, gap: 10, paddingBottom: 12, flexGrow: 1, justifyContent: 'flex-end' }}
+          onContentSizeChange={() => feed.current && feed.current.scrollToEnd({ animated: false })}
+          refreshControl={<RefreshControl refreshing={refreshing} onRefresh={async () => { setRefreshing(true); await refresh(); setRefreshing(false); }} />}>
+          {r.stage === 'confirm' ? <ConfirmBox r={r} onDone={refresh} /> : null}
+          {r.equipment || r.note ? <View style={{ backgroundColor: '#fff', borderRadius: 18, padding: 12 }}><Text style={{ color: C.ink, fontSize: 14.5 }}>{r.equipment || r.note}</Text></View> : null}
+          {r.hold_until && canEdit && r.hold_reason ? <View style={{ backgroundColor: C.sunSoft, borderRadius: 16, padding: 12 }}><Text style={{ color: C.ink, fontSize: 13.5 }}>{r.hold_reason}</Text></View> : null}
+          {miss.length && r.stage !== 'closed' ? (
+            <Tap onPress={() => setFill(r)} accessibilityRole="button" style={{ backgroundColor: '#fdeceb', borderRadius: 16, padding: 12, gap: 4, borderWidth: 1.5, borderColor: '#f2b8b5' }}>
+              <Text style={{ color: C.bad, fontWeight: '800', fontSize: 14 }}>{tr('Не хватает')}{': '}{miss.length}</Text>
+              <Text style={{ color: C.ink, fontSize: 13.5 }}>{miss.map((m) => tr(m[2])).join(', ')}</Text>
+              <Text style={{ color: C.pine, fontWeight: '700', fontSize: 13.5 }}>{tr('Нажмите, чтобы добавить')}</Text>
+            </Tap>) : null}
+          <LeadFiles r={r} />
+          <LeadChat page r={r} uid={uid} />
+        </ScrollView>
+        {r.stage !== 'closed' && r.stage !== 'object' ? (
+          <View style={{ paddingHorizontal: 12, paddingTop: 8, paddingBottom: 10, backgroundColor: 'rgba(255,255,255,0.7)', flexDirection: 'row', alignItems: 'flex-end', gap: 8 }}>
+            {acts.length ? <Tap onPress={() => setPlus(true)} accessibilityRole="button" accessibilityLabel={tr('Добавить')} style={{ width: 46, height: 46, borderRadius: 23, backgroundColor: 'rgba(18,58,51,0.09)', alignItems: 'center', justifyContent: 'center' }}><Icon name="add" size={27} color={C.pine} /></Tap> : null}
+            <View style={{ flex: 1, minHeight: 46, borderRadius: 23, backgroundColor: '#fff', justifyContent: 'center', paddingHorizontal: 14 }}>
+              <TextInput value={msg} onChangeText={setMsg} placeholder={tr('Написать заметку…')} placeholderTextColor={C.muted} maxLength={1000} multiline accessibilityLabel={tr('Заметка')} style={{ color: C.ink, fontSize: 15.5, maxHeight: 110, paddingVertical: 8 }} />
+            </View>
+            <Tap onPress={() => sendMsg(r)} disabled={msgBusy || !msg.trim()} accessibilityRole="button" accessibilityLabel={tr('Отправить')} style={{ width: 46, height: 46, borderRadius: 23, backgroundColor: msg.trim() ? C.pine : 'rgba(18,58,51,0.15)', alignItems: 'center', justifyContent: 'center' }}><Icon name="send" size={20} color="#fff" /></Tap>
+          </View>) : null}
+        <Modal visible={plus} transparent animationType="slide" onRequestClose={() => setPlus(false)}>
+          <Pressable style={{ flex: 1, backgroundColor: 'rgba(16,48,42,0.45)', justifyContent: 'flex-end' }} onPress={() => setPlus(false)}>
+            <Pressable onPress={() => {}} style={{ backgroundColor: '#fff', borderTopLeftRadius: 26, borderTopRightRadius: 26, paddingHorizontal: 16, paddingTop: 10, paddingBottom: 22, gap: 4 }}>
+              <View style={{ alignSelf: 'center', width: 40, height: 4, borderRadius: 2, backgroundColor: 'rgba(18,58,51,0.2)', marginBottom: 6 }} />
+              {acts.map((a, i) => (
+                <Tap key={i} onPress={() => { setPlus(false); setTimeout(a.onPress, 250); }} accessibilityRole="button" style={{ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 58 }}>
+                  <View style={{ width: 44, height: 44, borderRadius: 14, backgroundColor: a.color, alignItems: 'center', justifyContent: 'center' }}><Icon name={a.icon} size={22} color="#fff" /></View>
+                  <View style={{ flex: 1 }}>
+                    <Text style={{ color: C.ink, fontWeight: '700', fontSize: 15.5 }}>{a.title}</Text>
+                    {a.sub ? <Text style={{ color: C.muted, fontSize: 12.5 }}>{a.sub}</Text> : null}
+                  </View>
+                </Tap>
+              ))}
+            </Pressable>
+          </Pressable>
+        </Modal>
+        {sheets}
+      </View>
+    );
+  }
   const group = (title, list, empty) => (
     <View style={{ gap: 10 }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>

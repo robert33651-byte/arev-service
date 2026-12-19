@@ -227,7 +227,7 @@ export function ObjectsList({ ctx }) {
     return <MiniCard key={'l' + l.id} icon={l.need_meas ? 'o_meas' : l.need === 'project' ? 'o_project' : 'o_newclient'} who={l.client_name || '—'} sub={l.address || (l.firm === 'eb' ? 'EnergoBuild' : l.firm === 'ae' ? 'Arev Energy' : '')}
       line={lg ? String(lg.by || '').split(' ')[0] + '՝ ' + String(lg.body || lg.text || '') : ''} when={dm2(l.created_at)} mine={l.holder_id === uid}
       chip={l.hold_until ? tr('Отложена до') + ' ' + String(l.hold_until).slice(8, 10) + '.' + String(l.hold_until).slice(5, 7) : (l.need_meas ? tr('Замер') : tr('Новый клиент')) + (wait ? ' · ' + wait + tr(' дн.') : '')}
-      chipKind={l.hold_until ? 'info' : wait >= 3 ? 'bad' : 'warn'} onOpen={() => ctx.nav('clients')} />;
+      chipKind={l.hold_until ? 'info' : wait >= 3 ? 'bad' : 'warn'} onOpen={() => ctx.nav('leadchat', { id: l.id })} />;
   };
   const TS = { assigned: 'Назначен', enroute: 'В пути', onsite: 'На месте' };
   const empty = !cnt[flt];
