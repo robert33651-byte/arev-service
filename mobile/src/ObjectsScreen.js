@@ -345,7 +345,8 @@ function TodoTab({ ctx, p, sc, msgs, isMine, reload, onNotes }) {
   const [miss, setMiss] = useState(0);   // сколько обязательных данных клиента ещё не хватает
   useEffect(() => { let on = true; supabase.rpc('place_docs', { p_place: p.id }).then((r) => { if (on && Array.isArray(r.data)) setMiss(r.data.reduce((a, x) => a + (Array.isArray(x.missing) ? x.missing.length : 0), 0)); }, () => {}); return () => { on = false; }; }, [p.id]);
   if (!sc) return <Muted>{tr('Для этого объекта ещё не выбрана фирма.')}</Muted>;
-  const isDesign = sc.cur.role === 'design';      // проектная стадия: подтверждением может быть файл проекта
+  const isProj = sc.cur.role === 'design';        // проектная стадия
+  const isDesign = isProj || sc.cur.role === 'office';   // проектная или офисная стадия: подтверждением может быть загруженный файл / фото из телефона, не только камера
   const isVisits = sc.cur.kind === 'visit';       // «Շրջայց 1, 2, 3»: три галочки вместо фото и передачи
   const hasPhoto = (msgs || []).some((m) => m.tag === 'stage' && m.stage === p.stage && (m.kind === 'photo' || (isDesign && m.kind === 'file')));
   const addProject = async () => {
@@ -357,7 +358,7 @@ function TodoTab({ ctx, p, sc, msgs, isMine, reload, onNotes }) {
         await pqAdd({ place: p.id, tag: 'stage', kind: 'file', uri: a.uri, fname: a.name, mime: a.mimeType, size: a.size });
       }
       try { await pqFlush(ctx.uid); } catch (e) {}
-      await reload(); flash(tr('Файл проекта добавлен'));
+      await reload(); flash(isProj ? tr('Файл проекта добавлен') : tr('Файл добавлен'));
     } catch (e) { Alert.alert(tr('Не получилось'), errText(e)); }
   };
   const last = !!sc.defs.length && sc.defs[sc.defs.length - 1].idx === sc.cur.idx;
@@ -380,14 +381,14 @@ function TodoTab({ ctx, p, sc, msgs, isMine, reload, onNotes }) {
       {isMine && !sc.done && !isVisits ? (
         <>
           <Text style={{ color: C.ink, fontWeight: '800', fontSize: 18 }}>{tr('Что делать на этом этапе')}</Text>
-          {isDesign ? <Btn kind={hasPhoto ? 'ghost' : 'dark'} i3="blueprint" title={tr('Прикрепить файл проекта')} onPress={addProject} /> : null}
+          {isDesign ? <Btn kind={hasPhoto ? 'ghost' : 'dark'} i3="blueprint" title={isProj ? tr('Прикрепить файл проекта') : tr('Прикрепить фото или документ')} onPress={addProject} /> : null}
           <Tap onPress={onNotes} accessibilityRole="button" style={{ borderRadius: 24, backgroundColor: '#fff', borderWidth: 1, borderColor: C.glassLine, padding: 14, flexDirection: 'row', alignItems: 'center', gap: 12 }}>
             <View style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: hasPhoto ? C.okSoft : C.sunSoft, alignItems: 'center', justifyContent: 'center' }}>
               <Icon name={hasPhoto ? 'checkmark' : 'camera'} size={22} color={hasPhoto ? C.ok : C.warn} />
             </View>
             <View style={{ flex: 1 }}>
               <Text style={{ color: C.ink, fontWeight: '800', fontSize: 16 }}>{tr('Сфотографировать работу')}</Text>
-              <Text style={{ color: C.muted, fontSize: 13 }}>{hasPhoto ? (isDesign ? tr('файл или фото этапа есть') : tr('фото этапа есть')) : isDesign ? tr('нужен файл проекта или фото') : tr('обязательно перед передачей дальше')}</Text>
+              <Text style={{ color: C.muted, fontSize: 13 }}>{hasPhoto ? (isDesign ? tr('файл или фото этапа есть') : tr('фото этапа есть')) : isProj ? tr('нужен файл проекта или фото') : isDesign ? tr('нужен документ или фото') : tr('обязательно перед передачей дальше')}</Text>
             </View>
             <Icon name="chevron-forward" size={18} color={C.muted} />
           </Tap>

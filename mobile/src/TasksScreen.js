@@ -11,6 +11,9 @@ import { CameraSheet } from './photo';
 import { getFix, distM } from './device';
 import { C, Bg, Tap, buzz, Icon, emoIcon } from './ui';
 import { tr, getLang } from './i18n';
+import * as DocumentPicker from 'expo-document-picker';
+import * as FileSystem from 'expo-file-system';
+import { decode } from 'base64-arraybuffer';
 import {
   myTasks, taskLog, signedUrls, taskSeen, taskReport, taskReportGeo, taskSetPlace, taskPost, taskSelfAdd, uploadTaskPhoto,
   startVoice, stopVoice, uploadVoice, playVoice,
@@ -203,6 +206,25 @@ export default function TasksScreen({ userId, embedded, openTaskId, onOpenedTask
       else { await taskPost(openId, 'photo', text.trim() || null, path); setText(''); await loadLog(openId); load(true); }
     } catch (e) { fail(e); } finally { setBusy(false); }
   }
+  // 📎 файл к заданию (любой формат до 25 МБ): картинка уходит как фото, остальное — как файл с именем
+  async function pickFile() {
+    if (busy) return;
+    try {
+      const d = await DocumentPicker.getDocumentAsync({ type: ['*/*'], multiple: false, copyToCacheDirectory: true });
+      if (d.canceled || !d.assets || !d.assets[0]) return;
+      const a = d.assets[0];
+      if (a.size && a.size > 25 * 1024 * 1024) { Alert.alert(tr('Файл слишком большой'), tr('Можно до 25 МБ')); return; }
+      setBusy(true);
+      const m = /\.([a-z0-9]{1,5})$/i.exec(a.name || ''); const ext = m ? m[1].toLowerCase() : 'bin';
+      const b64 = await FileSystem.readAsStringAsync(a.uri, { encoding: FileSystem.EncodingType.Base64 });
+      const path = uid + '/task-' + Date.now() + '.' + ext;
+      const up = await supabase.storage.from('photos').upload(path, decode(b64), { contentType: a.mimeType || 'application/octet-stream', upsert: false });
+      if (up.error) throw up.error;
+      const r = await supabase.rpc('task_post_file', { p_id: openId, p_path: path, p_name: a.name || ('file.' + ext), p_body: text.trim() || null });
+      if (r.error) throw r.error; if (r.data && r.data.error) throw new Error(r.data.error);
+      setText(''); await loadLog(openId); load(true);
+    } catch (e) { fail(e); } finally { setBusy(false); }
+  }
   async function toggleVoice() {
     if (busy && !recording) return;
     if (!recording) {
@@ -346,6 +368,7 @@ export default function TasksScreen({ userId, embedded, openTaskId, onOpenedTask
               <View style={st.row}>
                 <Btn label={L.send} small onPress={sendText} disabled={!text.trim() || busy} />
                 <Btn label={'📷 ' + L.photo} small kind="ghost" onPress={() => setCam('post')} disabled={busy} />
+                <Btn label={'📎 ' + tr('Файл')} small kind="ghost" onPress={pickFile} disabled={busy} />
                 <Btn label={recording ? L.stop + ' · ' + Math.floor(recSec / 60) + ':' + p2(recSec % 60) : '🎤 ' + L.voice} small kind={recording ? 'danger' : 'ghost'} onPress={toggleVoice} disabled={busy && !recording} />
               </View>
               {busy && <ActivityIndicator color={P.pine} />}
@@ -444,6 +467,11 @@ function LogRow({ l, mine, urls, playing, onPlay, onZoom }) {
       {l.kind === 'photo' && (url
         ? <Pressable onPress={() => onZoom(url)} accessibilityRole="imagebutton" accessibilityLabel={L.photo}><Image source={{ uri: url }} style={st.photo} /></Pressable>
         : <ActivityIndicator color={P.pine} />)}
+      {l.kind === 'file' && (
+        <Pressable onPress={() => url && Linking.openURL(url)} disabled={!url} accessibilityRole="button" style={st.play}>
+          <Text style={st.playT} numberOfLines={2}>{'📎 ' + (l.code || tr('Файл'))}</Text>
+        </Pressable>
+      )}
       {!!l.body && <Text style={st.ink}>{l.body}</Text>}
     </View>
   );
