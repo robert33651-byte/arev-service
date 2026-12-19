@@ -375,14 +375,14 @@ function Main({ session }) {
     else if (view.name === 'day') body = <MyDay ctx={ctx} />;
     else if (view.name === 'history') body = <History ctx={ctx} />;
     else if (view.name === 'service') body = <ServiceScreen ctx={ctx} />;
-    else if (view.name === 'obj') body = <ObjectPage ctx={ctx} id={view.id} />;
+    else if (view.name === 'obj') body = <ObjectPage ctx={ctx} id={view.id} onBack={() => nav('home')} />;
     else if (view.name === 'help') body = <Help ctx={ctx} />;
     else if (view.name === 'talk') body = <TalkScreen ctx={ctx} />;
     else if (view.name === 'perms') body = <Page><PermCard always office={st.staff.kind === 'office'} /><NotifyCard /></Page>;
     const objP = view.name === 'obj' ? (st.places || []).find((x) => x.id === view.id) : null;
     return (
       <>
-        <Header title={objP ? placeTitle(objP) : tr(SUB_TITLE[view.name] || 'Arev Service')} sub={objP ? (objP.firm === 'eb' ? 'EnergoBuild' : 'Arev Energy') : st.staff.name} onBack={() => nav('home')} />
+        {objP ? null : <Header title={tr(SUB_TITLE[view.name] || 'Arev Service')} sub={st.staff.name} onBack={() => nav('home')} />}
         <Fade k={view.name}>{body}</Fade>
       </>
     );

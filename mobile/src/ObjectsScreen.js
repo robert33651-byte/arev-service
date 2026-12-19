@@ -1,4 +1,5 @@
-// Объекты работника: данные, карточка, список и страница объекта (вкладки «Дела», «Данные», «Заметки», «Ход»).
+// Объекты работника: данные, карточка, список и страница объекта. С версии 3.2 объект открывается как чат:
+// сверху клиент и закреплённая полоска стадии, ниже лента; «Дела» и «Данные» открываются поверх.
 import React, { useCallback, useEffect, useState } from 'react';
 import { View, Text, ScrollView, RefreshControl, Linking, Modal, Pressable, Alert, TextInput, useWindowDimensions } from 'react-native';
 import { supabase, rpc, errText } from './supabase';
@@ -20,11 +21,12 @@ const hmOf = (ts) => { const d = new Date(ts); return p2(d.getHours()) + ':' + p
 
 // Загрузка того, что нужно для объектов: справочник стадий, непрочитанное, объекты, где я участвовал
 export async function loadObjData(uid) {
-  const [defsR, unR, msgR, phR] = await Promise.all([
+  const [defsR, unR, msgR, phR, lastR] = await Promise.all([
     supabase.from('stage_defs').select('firm,idx,name,grp,lim_days,role,kind').order('idx'),
     supabase.rpc('place_unread'),
     supabase.from('place_msgs').select('place_id').eq('staff_id', uid).limit(500),
     supabase.from('work_photos').select('place_id').eq('staff_id', uid).not('place_id', 'is', null).limit(500),
+    supabase.from('place_msgs').select('place_id,by_name,staff_id,kind,body,fname,at').order('at', { ascending: false }).limit(300),
   ]);
   const defs = { ae: [], eb: [], hh: [] };   // hh — дорожка «Հեղինակային հսկողություն» (EnergoBuild)
   (defsR.data || []).forEach((d) => { if (defs[d.firm]) defs[d.firm].push(d); });
@@ -33,7 +35,9 @@ export async function loadObjData(uid) {
   const involved = {};
   (msgR.data || []).forEach((x) => { involved[x.place_id] = 1; });
   (phR.data || []).forEach((x) => { involved[x.place_id] = 1; });
-  return { defs, unread, involved, ok: !defsR.error };
+  const last = {};   // последнее сообщение по каждому объекту — для списка-чата
+  (lastR.data || []).forEach((x) => { if (!last[x.place_id]) last[x.place_id] = x; });
+  return { defs, unread, involved, last, ok: !defsR.error };
 }
 
 // Где объект по стадиям: текущая, номер внутри группы, сколько дней и не просрочено ли
@@ -60,7 +64,7 @@ export function deriveObjects(st, uid) {
   const byName = (a, b) => String(a.name).localeCompare(String(b.name));
   mine.sort((a, b) => (od.unread[b.id] ? 1 : 0) - (od.unread[a.id] ? 1 : 0) || byName(a, b));
   other.sort(byName);
-  return { mine, other, defs: od.defs, unread: od.unread };
+  return { mine, other, defs: od.defs, unread: od.unread, last: od.last || {} };
 }
 
 const kw = (p) => (p.power_kw ? ' · ' + String(p.power_kw).replace('.', ',') + tr('кВт') : '');
@@ -68,36 +72,61 @@ export const placeTitle = (p) => String(p.name || '') + kw(p);
 
 /* ---------- карточка объекта ---------- */
 
-export function ObjectCard({ p, defs, mine, unread, onOpen }) {
+// значок объекта: солнце — Arev Energy, электричество — EnergoBuild
+export function ObjAvatar({ p, size = 48 }) {
+  return (
+    <View accessible={false} style={{ width: size, height: size, borderRadius: size / 2, overflow: 'hidden', backgroundColor: '#eef3f0' }}>
+      <Icon3 name={p.firm === 'eb' ? 'o_electro' : 'o_solar'} size={size} />
+    </View>
+  );
+}
+// клиент — на первом месте; если клиента нет, название объекта
+export const objWho = (p) => String(p.client_name || '').trim() || placeTitle(p);
+export const objSub = (p) => (String(p.client_name || '').trim() ? placeTitle(p) : (p.address || ''));
+const lastLine = (m, uid) => {
+  if (!m) return '';
+  const what = m.kind === 'photo' ? tr('Фото') : m.kind === 'voice' ? tr('Голосовое') : m.kind === 'file' ? (m.fname || tr('Файл')) : String(m.body || '');
+  if (m.kind === 'sys') return what;
+  return (m.staff_id === uid ? tr('Вы') : String(m.by_name || '').split(' ')[0]) + '՝ ' + what;
+};
+const lastWhen = (m) => {
+  if (!m) return '';
+  const d = new Date(m.at), n = new Date();
+  return d.toDateString() === n.toDateString() ? hmOf(m.at) : p2(d.getDate()) + '.' + p2(d.getMonth() + 1);
+};
+
+export function ObjectCard({ p, defs, mine, unread, last, uid, onOpen }) {
   const sc = stageScope(defs, p);
   if (!sc) return null;
-  const col = sc.late ? C.sun : GREEN;
   const num = sc.done ? sc.total + '/' + sc.total : (sc.at + 1) + '/' + sc.total;
+  const sub = objSub(p);
   return (
-    <Tap onPress={onOpen} accessibilityRole="button" accessibilityLabel={placeTitle(p)} style={{ borderRadius: 28, backgroundColor: '#fff', borderWidth: 1, borderColor: C.glassLine, padding: 14, gap: 12 }}>
+    <Tap onPress={onOpen} accessibilityRole="button" accessibilityLabel={objWho(p)} style={{ borderRadius: 24, backgroundColor: '#fff', borderWidth: 1.5, borderColor: mine ? C.sun : C.glassLine, padding: 14, gap: 8 }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-        <Ring size={64} part={sc.done ? 1 : (sc.at + 1) / sc.total} color={col}>
-          <Text style={{ color: C.ink, fontWeight: '800', fontSize: 15 }}>{num}</Text>
-        </Ring>
-        <View style={{ flex: 1, gap: 5 }}>
-          <Text numberOfLines={2} style={{ color: C.ink, fontWeight: '800', fontSize: 18 }}>{placeTitle(p)}</Text>
-          <FirmChip firm={p.firm} />
-        </View>
-        <View style={{ alignItems: 'center', gap: 6 }}>
-          <View accessible={false} style={{ width: 40, height: 40, borderRadius: 20, backgroundColor: '#eef3f0', alignItems: 'center', justifyContent: 'center' }}>
-            <Icon name={mine ? 'arrow-forward' : 'eye-outline'} size={20} color={C.ink} />
+        <ObjAvatar p={p} />
+        <View style={{ flex: 1, gap: 2 }}>
+          <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 8 }}>
+            <Text numberOfLines={1} style={{ flex: 1, color: C.ink, fontWeight: '800', fontSize: 17 }}>{objWho(p)}</Text>
+            {last ? <Text style={{ color: C.muted, fontSize: 12 }}>{lastWhen(last)}</Text> : null}
           </View>
-          {unread ? <View style={{ minWidth: 22, height: 22, borderRadius: 11, paddingHorizontal: 6, backgroundColor: C.bad, alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: '#fff', fontSize: 12, fontWeight: '800' }}>{unread}</Text></View> : null}
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+            <View style={{ backgroundColor: FIRM[p.firm] ? FIRM[p.firm].bg : '#eee', borderRadius: 7, paddingHorizontal: 6, paddingVertical: 1 }}><Text style={{ color: FIRM[p.firm] ? FIRM[p.firm].fg : C.ink, fontWeight: '700', fontSize: 11.5 }}>{p.firm === 'eb' ? 'Energo' : 'Arev'}</Text></View>
+            {sub ? <Text numberOfLines={1} style={{ flex: 1, color: C.muted, fontSize: 13 }}>{sub}</Text> : null}
+          </View>
         </View>
       </View>
-      {sc.groups ? <GroupChips sc={sc} /> : null}
-      {mine ? null : <Muted>{tr('Ответственный')}{': '}<Text style={{ fontWeight: '700', color: C.ink }}>{p.holder_name || '—'}</Text></Muted>}
-      <StageDots total={sc.total} at={sc.at} late={sc.late} done={sc.done} />
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
-        <View style={{ backgroundColor: sc.done ? C.pine : col, borderRadius: 16, paddingHorizontal: 12, paddingVertical: 5, flexShrink: 1 }}>
-          <Text numberOfLines={2} style={{ color: '#fff', fontWeight: '800', fontSize: 14 }}>{sc.done ? tr('Работа завершена') : sc.cur.name}</Text>
+      {last || unread ? (
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+          <Text numberOfLines={1} style={{ flex: 1, color: C.ink, fontSize: 13.5 }}>{lastLine(last, uid)}</Text>
+          {unread ? <View style={{ minWidth: 22, height: 22, borderRadius: 11, paddingHorizontal: 6, backgroundColor: C.sun, alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: C.sunInk, fontSize: 12, fontWeight: '800' }}>{unread}</Text></View> : null}
         </View>
-        {!sc.done && p.stage_at ? <Muted>{sc.daysIn}{tr(' дн.')}{sc.lim ? ' / ' + sc.lim : ''}</Muted> : null}
+      ) : null}
+      {sc.groups ? <GroupChips sc={sc} /> : null}
+      <StageDots total={sc.total} at={sc.at} late={sc.late} done={sc.done} />
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+        <Text numberOfLines={1} style={{ flex: 1, color: C.ink, fontWeight: '700', fontSize: 13 }}>{num}{' · '}{sc.done ? tr('Работа завершена') : sc.cur.name}{!sc.done && p.stage_at ? ' · ' + sc.daysIn + tr(' дн.') + (sc.lim ? ' / ' + sc.lim : '') : ''}</Text>
+        {mine ? <View style={{ backgroundColor: C.sun, borderRadius: 7, paddingHorizontal: 7, paddingVertical: 2 }}><Text style={{ color: C.sunInk, fontWeight: '800', fontSize: 11.5 }}>{tr('у вас')}</Text></View>
+          : <Text numberOfLines={1} style={{ color: C.muted, fontSize: 12, maxWidth: '40%' }}>{String(p.holder_name || '—').split(' ')[0]}</Text>}
       </View>
     </Tap>
   );
@@ -136,7 +165,7 @@ export function MyObjects({ ctx, limit }) {
   return (
     <>
       <Title n={d.mine.length}>{tr('В моих руках')}</Title>
-      {list.map((p) => <ObjectCard key={p.id} p={p} defs={d.defs} mine unread={d.unread[p.id]} onOpen={() => ctx.nav('obj', { id: p.id })} />)}
+      {list.map((p) => <ObjectCard key={p.id} p={p} defs={d.defs} mine unread={d.unread[p.id]} last={d.last[p.id]} uid={ctx.uid} onOpen={() => ctx.nav('obj', { id: p.id })} />)}
       {limit && d.mine.length > limit ? (
         <Tap onPress={() => ctx.goTab('objects')} style={{ borderRadius: 22, backgroundColor: '#fff', borderWidth: 1, borderColor: C.glassLine, minHeight: 48, justifyContent: 'center', paddingHorizontal: 16 }}>
           <Text style={{ color: C.ink, fontWeight: '800' }}>{tr('Все')} · {d.mine.length}</Text>
@@ -161,7 +190,7 @@ export function ObjectsList({ ctx }) {
             <Title n={d.other.length}>{tr('Где участвовал(а)')}</Title>
             <Muted>{tr('Видно состояние, даже когда работа уже не у вас.')}</Muted>
           </View>
-          {d.other.map((p) => <ObjectCard key={p.id} p={p} defs={d.defs} unread={d.unread[p.id]} onOpen={() => ctx.nav('obj', { id: p.id })} />)}
+          {d.other.map((p) => <ObjectCard key={p.id} p={p} defs={d.defs} unread={d.unread[p.id]} last={d.last[p.id]} uid={ctx.uid} onOpen={() => ctx.nav('obj', { id: p.id })} />)}
         </>
       ) : null}
     </ScrollView>
@@ -170,15 +199,66 @@ export function ObjectsList({ ctx }) {
 
 /* ---------- страница объекта ---------- */
 
-const TABS = [['todo', 'Дела'], ['data', 'Данные'], ['notes', 'Заметки'], ['flow', 'Ход']];
+// закреплённая полоска стадии над чатом: где объект, чего не хватает, и кнопка «Завершить»
+const proofOk = (sc, p, msgs) => {
+  const fileOk = sc.cur.role === 'design' || sc.cur.role === 'office';
+  return (msgs || []).some((m) => m.tag === 'stage' && m.stage === p.stage && (m.kind === 'photo' || (fileOk && m.kind === 'file')));
+};
+function StageBar({ p, sc, isMine, msgs, onMain, onOpen }) {
+  if (!sc) return null;
+  const visits = sc.cur.kind === 'visit', fileOk = sc.cur.role === 'design' || sc.cur.role === 'office';
+  const ok = visits || proofOk(sc, p, msgs);
+  const need = fileOk ? tr('нужен документ или фото') : tr('нужно фото этапа');
+  const have = fileOk ? tr('файл или фото этапа есть') : tr('фото этапа есть');
+  return (
+    <View style={{ backgroundColor: '#fff', paddingHorizontal: 14, paddingTop: 10, paddingBottom: 10, gap: 8, borderBottomWidth: 1, borderBottomColor: C.line }}>
+      <StageDots total={sc.total} at={sc.at} late={sc.late} done={sc.done} />
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+        <Tap onPress={onOpen} accessibilityRole="button" accessibilityLabel={tr('Дела')} style={{ flex: 1, gap: 2, minHeight: 44, justifyContent: 'center' }}>
+          <Text numberOfLines={1} style={{ color: C.ink, fontWeight: '800', fontSize: 14.5 }}>{sc.done ? tr('Работа завершена') : (sc.at + 1) + '/' + sc.total + ' · ' + sc.cur.name}</Text>
+          {sc.done ? null : isMine ? (
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
+              {visits ? null : <Icon name={ok ? 'checkmark-circle' : 'ellipse-outline'} size={15} color={ok ? C.ok : C.warn} />}
+              <Text numberOfLines={1} style={{ flex: 1, color: ok ? C.muted : C.warn, fontSize: 12.5, fontWeight: ok ? '500' : '700' }}>{visits ? tr('Обходы') : ok ? have : need}{p.stage_at ? ' · ' + sc.daysIn + tr(' дн.') + (sc.lim ? ' / ' + sc.lim : '') : ''}</Text>
+            </View>
+          ) : <Text numberOfLines={1} style={{ color: C.muted, fontSize: 12.5 }}>{tr('Ответственный')}{': '}{p.holder_name || '—'}</Text>}
+        </Tap>
+        {isMine && !sc.done ? (
+          <Tap onPress={onMain} accessibilityRole="button" style={{ minHeight: 44, paddingHorizontal: 16, borderRadius: 16, backgroundColor: ok ? C.sun : C.sunSoft, alignItems: 'center', justifyContent: 'center' }}>
+            <Text style={{ color: C.sunInk, fontWeight: '800', fontSize: 14 }}>{tr('Завершить')}</Text>
+          </Tap>
+        ) : null}
+      </View>
+    </View>
+  );
+}
 
-export function ObjectPage({ ctx, id }) {
+// лист поверх чата: «Дела» или «Данные»
+function Over({ open, title, onClose, children, onRefresh, refreshing }) {
+  return (
+    <Modal visible={!!open} animationType="slide" onRequestClose={onClose}>
+      <View style={{ flex: 1, backgroundColor: '#eef4f1' }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 6, paddingTop: 10, paddingBottom: 6 }}>
+          <Tap onPress={onClose} accessibilityRole="button" accessibilityLabel={tr('Назад')} style={{ width: 46, height: 46, alignItems: 'center', justifyContent: 'center' }}><Icon name="chevron-back" size={26} color={C.ink} /></Tap>
+          <Text style={{ flex: 1, color: C.ink, fontWeight: '800', fontSize: 18 }}>{title}</Text>
+        </View>
+        <ScrollView style={{ flex: 1 }} contentContainerStyle={{ padding: 16, gap: 14, paddingBottom: 40 }}
+          refreshControl={onRefresh ? <RefreshControl refreshing={!!refreshing} onRefresh={onRefresh} colors={[C.pine]} /> : undefined}>
+          {open ? children : null}
+        </ScrollView>
+      </View>
+    </Modal>
+  );
+}
+
+export function ObjectPage({ ctx, id, onBack }) {
   const { st, uid } = ctx;
   const p = (st.places || []).find((x) => x.id === id);
-  const [tab, setTab] = useState('todo');
+  const [todo, setTodo] = useState(false);
+  const [info, setInfo] = useState(false);
+  const [camSig, setCamSig] = useState(0);
   const [msgs, setMsgs] = useState(null);
   const [reads, setReads] = useState([]);
-  const narrow = useWindowDimensions().width < 360;
   const reload = useCallback(async () => {
     const [m, r] = await Promise.all([
       supabase.from('place_msgs').select('*').eq('place_id', id).order('at', { ascending: true }).limit(300),
@@ -188,45 +268,50 @@ export function ObjectPage({ ctx, id }) {
     if (!r.error) setReads(r.data || []);
   }, [id]);
   useEffect(() => { reload(); const t = setInterval(reload, 12000); return () => clearInterval(t); }, [reload]);
-  const unread = (msgs || []).filter((m) => m.role !== 'system' && m.staff_id !== uid && new Date(m.at) > new Date(((reads.find((r) => r.staff_id === uid)) || {}).seen_at || 0)).length;
   const onSeen = useCallback(async () => {
     try { await rpc('place_seen', { p_place: id }); const r = await supabase.from('place_reads').select('staff_id,seen_at').eq('place_id', id); if (!r.error) setReads(r.data || []); ctx.load(); } catch (e) {}
   }, [id]);
   if (!p) return <View style={{ padding: 16 }}><Muted>{tr('Объект не найден.')}</Muted></View>;
   const sc = stageScope((st.obj || {}).defs, p);
   const isMine = p.holder_id === uid;
-  const banner = !isMine ? (
-    <View style={{ backgroundColor: C.infoSoft, borderRadius: 18, padding: 12, flexDirection: 'row', gap: 10, alignItems: 'center' }}>
-      <Icon name="eye-outline" size={20} color={C.info} />
-      <Text style={{ flex: 1, color: C.ink, fontSize: 14 }}>{tr('Вы только смотрите. Ответственный')}{': '}<Text style={{ fontWeight: '800' }}>{p.holder_name || '—'}</Text></Text>
-    </View>
-  ) : null;
+  const call = () => Linking.openURL('tel:' + String(p.phone).replace(/[^\d+]/g, ''));
+  const map = () => Linking.openURL(p.lat != null ? 'https://www.google.com/maps/dir/?api=1&destination=' + p.lat + ',' + p.lng : 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(p.address || p.name));
+  // «Завершить»: если на выездной стадии ещё нет фото — сразу камера; иначе лист «Дела» (там передача, проверка, обходы)
+  const onMain = () => {
+    if (sc && sc.cur.kind !== 'visit' && !proofOk(sc, p, msgs) && !(sc.cur.role === 'design' || sc.cur.role === 'office')) return setCamSig((n) => n + 1);
+    setTodo(true);
+  };
+  const ib = { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' };
+  const extra = isMine && sc && !sc.done ? [{ icon: 'checkmark-done', color: C.pine, title: tr('Дела по этапу и деньги'), sub: tr('передать дальше, запрос денег, «получил деньги»'), onPress: () => setTodo(true) }] : [{ icon: 'list', color: C.pine, title: tr('Дела по этапу и деньги'), sub: '', onPress: () => setTodo(true) }];
   return (
     <View style={{ flex: 1 }}>
-      <View style={{ flexDirection: 'row', backgroundColor: 'rgba(18,58,51,0.09)', borderRadius: 24, padding: 5, marginHorizontal: 16, gap: 2 }}>
-        {TABS.map(([k, l]) => (
-          <Tap key={k} onPress={() => setTab(k)} accessibilityRole="tab" accessibilityState={{ selected: tab === k }} style={{ flexGrow: 1, flexShrink: 1, flexBasis: 0, minHeight: 44, borderRadius: 20, alignItems: 'center', justifyContent: 'center', backgroundColor: tab === k ? '#fff' : 'transparent' }}>
-            <View>
-              <Text numberOfLines={1} style={{ fontSize: narrow ? 12.5 : 14, fontWeight: tab === k ? '800' : '600', color: tab === k ? C.ink : C.muted }}>{tr(l)}</Text>
-              {k === 'notes' && unread ? <View style={{ position: 'absolute', top: -8, right: -16, minWidth: 18, height: 18, borderRadius: 9, paddingHorizontal: 4, backgroundColor: C.bad, alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: '#fff', fontSize: 10, fontWeight: '800' }}>{unread}</Text></View> : null}
-            </View>
-          </Tap>
-        ))}
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 2, backgroundColor: '#fff', paddingHorizontal: 4, paddingTop: 10, paddingBottom: 6 }}>
+        <Tap onPress={onBack || (() => ctx.nav('home'))} accessibilityRole="button" accessibilityLabel={tr('Назад')} style={ib}><Icon name="chevron-back" size={26} color={C.ink} /></Tap>
+        <Tap onPress={() => setInfo(true)} accessibilityRole="button" accessibilityLabel={tr('Данные')} style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 48 }}>
+          <ObjAvatar p={p} size={42} />
+          <View style={{ flex: 1 }}>
+            <Text numberOfLines={1} style={{ color: C.ink, fontWeight: '800', fontSize: 16.5 }}>{objWho(p)}</Text>
+            <Text numberOfLines={1} style={{ color: C.muted, fontSize: 12.5 }}>{objSub(p) || (FIRM[p.firm] ? FIRM[p.firm].name : '')}</Text>
+          </View>
+        </Tap>
+        {p.phone ? <Tap onPress={call} accessibilityRole="button" accessibilityLabel={tr('Позвонить')} style={ib}><Icon name="call" size={22} color={C.pine} /></Tap> : null}
+        <Tap onPress={map} accessibilityRole="button" accessibilityLabel={tr('Построить маршрут')} style={ib}><Icon name="location" size={22} color={C.pine} /></Tap>
       </View>
-      {tab === 'notes' ? (
-        <View style={{ flex: 1 }}>
-          {banner ? <View style={{ padding: 16, paddingBottom: 0 }}>{banner}</View> : null}
-          <NotesFeed ctx={ctx} place={p} canWrite={isMine} msgs={msgs} reads={reads} reload={reload} onSeen={onSeen} />
+      <StageBar p={p} sc={sc} isMine={isMine} msgs={msgs} onMain={onMain} onOpen={() => setTodo(true)} />
+      <NotesFeed ctx={ctx} place={p} canWrite={isMine} msgs={msgs} reads={reads} reload={reload} onSeen={onSeen} extra={extra} camSig={camSig} />
+      <Over open={todo} title={tr('Дела')} onClose={() => { setTodo(false); reload(); }} onRefresh={() => { ctx.refresh(); reload(); }} refreshing={ctx.refreshing}>
+        <TodoTab ctx={ctx} p={p} sc={sc} msgs={msgs} isMine={isMine} reload={reload} onNotes={() => { setTodo(false); if (isMine) setCamSig((n) => n + 1); }} />
+      </Over>
+      <Over open={info} title={tr('Данные')} onClose={() => setInfo(false)}>
+        <View style={{ alignItems: 'center', gap: 6 }}>
+          <ObjAvatar p={p} size={76} />
+          <Text style={{ color: C.ink, fontWeight: '800', fontSize: 21, textAlign: 'center' }}>{objWho(p)}</Text>
+          {objSub(p) ? <Text style={{ color: C.muted, fontSize: 14, textAlign: 'center' }}>{objSub(p)}</Text> : null}
+          <View style={{ alignSelf: 'center' }}><FirmChip firm={p.firm} /></View>
         </View>
-      ) : (
-        <ScrollView style={{ flex: 1 }} contentContainerStyle={{ padding: 16, gap: 14, paddingBottom: 40 }}
-          refreshControl={<RefreshControl refreshing={!!ctx.refreshing} onRefresh={() => { ctx.refresh(); reload(); }} colors={[C.pine]} />}>
-          {banner}
-          {tab === 'todo' ? <TodoTab ctx={ctx} p={p} sc={sc} msgs={msgs} isMine={isMine} reload={reload} onNotes={() => setTab('notes')} /> : null}
-          {tab === 'data' ? <DataTab p={p} equip={(st.equip || []).filter((e) => e.place_id === p.id)} /> : null}
-          {tab === 'flow' ? <FlowTab sc={sc} p={p} /> : null}
-        </ScrollView>
-      )}
+        <DataTab p={p} equip={(st.equip || []).filter((e) => e.place_id === p.id)} />
+        <FlowTab sc={sc} p={p} />
+      </Over>
     </View>
   );
 }

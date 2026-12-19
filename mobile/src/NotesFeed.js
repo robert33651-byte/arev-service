@@ -110,10 +110,10 @@ function Ticks({ state }) {
 
 const ROLE = { cashier: 'Кассир', admin: 'Директор' };
 
-function Bubble({ m, me, state, local, onOpen, onRetry, onDelete }) {
+function Bubble({ m, me, state, local, onOpen, onRetry, onDelete, onLong }) {
   const dead = state === 'dead';
   return (
-    <View style={{ alignSelf: me ? 'flex-end' : 'flex-start', maxWidth: '86%', backgroundColor: dead ? C.badSoft : me ? '#dcefd0' : '#fff', borderRadius: 18, padding: 10, gap: 6 }}>
+    <Pressable onLongPress={onLong} delayLongPress={350} disabled={!onLong} accessibilityHint={onLong ? tr('Удерживайте, чтобы удалить у всех') : undefined} style={{ alignSelf: me ? 'flex-end' : 'flex-start', maxWidth: '86%', backgroundColor: dead ? C.badSoft : me ? '#dcefd0' : '#fff', borderRadius: 18, padding: 10, gap: 6 }}>
       {!me ? <Text style={{ color: C.info, fontWeight: '800', fontSize: 12.5 }}>{m.by_name}{ROLE[m.role] ? ' · ' + tr(ROLE[m.role]) : ''}</Text> : null}
       {m.kind === 'photo' ? <PhotoThumb m={m} local={local} onOpen={(u) => onOpen({ url: u, by: m.by_name, at: m.at })} /> : null}
       {m.kind === 'voice' ? <VoiceBubble m={m} local={local} me={me} /> : null}
@@ -133,17 +133,42 @@ function Bubble({ m, me, state, local, onOpen, onRetry, onDelete }) {
         <Text style={{ color: C.muted, fontSize: 11 }}>{hm(m.at)}</Text>
         {me && !dead ? <Ticks state={state} /> : null}
       </View>
-    </View>
+    </Pressable>
   );
 }
 
-export function NotesFeed({ ctx, place, canWrite, msgs, reads, reload, onSeen }) {
+// служебная строка ленты: передача стадии — тёмной карточкой, остальное — светлой плашкой
+function SysRow({ m }) {
+  const t = String(m.body || '');
+  const pass = /փոխանցվել է|Փուլն ավարտված|Աշխատանքն ավարտված/.test(t);
+  if (pass) {
+    const parts = t.split(' · ');
+    return (
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+        <View style={{ flex: 1, height: 1, backgroundColor: 'rgba(18,58,51,0.2)' }} />
+        <View style={{ maxWidth: '82%', backgroundColor: C.pine, borderRadius: 16, paddingHorizontal: 12, paddingVertical: 8, gap: 3 }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+            <View style={{ width: 18, height: 18, borderRadius: 9, backgroundColor: C.ok, alignItems: 'center', justifyContent: 'center' }}><Icon name="checkmark" size={12} color="#fff" /></View>
+            <Text style={{ flexShrink: 1, color: '#fff', fontWeight: '800', fontSize: 13.5 }}>{parts[0]}</Text>
+          </View>
+          {parts.slice(1).map((x, i) => <Text key={i} style={{ color: '#cfe0d9', fontSize: 12.5 }}>{x}</Text>)}
+          <Text style={{ color: '#cfe0d9', fontSize: 11 }}>{m.by_name && m.by_name !== 'Համակարգ' ? m.by_name + ' · ' : ''}{hm(m.at)}</Text>
+        </View>
+        <View style={{ flex: 1, height: 1, backgroundColor: 'rgba(18,58,51,0.2)' }} />
+      </View>
+    );
+  }
+  return <View style={{ alignSelf: 'center', maxWidth: '92%', backgroundColor: 'rgba(18,58,51,0.09)', borderRadius: 14, paddingHorizontal: 12, paddingVertical: 4 }}><Text style={{ textAlign: 'center', color: C.ink, fontSize: 12.5, fontWeight: '600' }}>{t}{' · '}{hm(m.at)}</Text></View>;
+}
+
+export function NotesFeed({ ctx, place, canWrite, msgs, reads, reload, onSeen, extra, camSig }) {
   const { uid, st } = ctx;
   const [pend, setPend] = useState([]);
   const [text, setText] = useState('');
   const [cam, setCam] = useState(false);
   const [rec, setRec] = useState(null);
   const [view, setView] = useState(null);
+  const [plus, setPlus] = useState(false);
   const sc = useRef(null);
   const loadPend = useCallback(async () => { setPend((await pqAll()).filter((x) => x.place === place.id)); }, [place.id]);
   useEffect(() => { loadPend(); return onPq(loadPend); }, [loadPend]);
@@ -186,6 +211,22 @@ export function NotesFeed({ ctx, place, canWrite, msgs, reads, reload, onSeen })
     } catch (e) { setCam(false); Alert.alert(tr('Не получилось'), errText(e)); }
   };
 
+  // сигнал снаружи (кнопка «Завершить» в полоске стадии): открыть камеру
+  useEffect(() => { if (camSig) openCam(); }, [camSig]);
+  // «удалить у всех»: своё сообщение, пока стадия не закрыта
+  const canDel = (m) => m.staff_id === uid && m.stage === place.stage && !place.stage_done;
+  const askDel = (m) => Alert.alert(tr('Удалить у всех?'), tr('Сообщение исчезнет у всех участников. Вернуть его будет нельзя.'), [
+    { text: tr('Отмена'), style: 'cancel' },
+    { text: tr('Удалить'), style: 'destructive', onPress: async () => {
+      try {
+        const r = await supabase.rpc('place_msg_delete', { p_id: m.id });
+        if (r.error) throw r.error; if (r.data && r.data.error) throw new Error(r.data.error);
+        if (m.path) { try { await supabase.storage.from('photos').remove([m.path]); } catch (e) {} }
+        await reload();
+      } catch (e) { Alert.alert(tr('Не получилось'), errText(e)); }
+    } },
+  ]);
+
   const startRec = async () => {
     try { setRec({ ms: 0 }); await startTalk((ms) => { setRec({ ms }); if (ms >= MAX_REC_MS) finishRec(true); }); }
     catch (e) { setRec(null); Alert.alert(tr('Не получилось'), errText(e)); }
@@ -211,10 +252,10 @@ export function NotesFeed({ ctx, place, canWrite, msgs, reads, reload, onSeen })
     const m = it.m;
     const day = new Date(m.at).toDateString();
     if (day !== lastDay) { lastDay = day; rows.push(<Text key={'d' + day} style={{ alignSelf: 'center', color: C.muted, fontSize: 12.5, fontWeight: '700', paddingVertical: 4 }}>{new Date(m.at).toLocaleDateString(loc(), { day: 'numeric', month: 'long' })}</Text>); }
-    if (m.kind === 'sys') { rows.push(<Text key={m.id} style={{ textAlign: 'center', color: C.muted, fontSize: 12.5, paddingHorizontal: 12 }}>{m.body}</Text>); return; }
+    if (m.kind === 'sys') { rows.push(<SysRow key={m.id} m={m} />); return; }
     const me = m.staff_id === uid;
     const state = it.kind === 'pend' ? (it.dead ? 'dead' : 'pending') : me && seenBy(m) ? 'seen' : 'sent';
-    rows.push(<Bubble key={m.id} m={m} me={me} state={state} local={it.local} onOpen={setView} onRetry={() => pqRetry(m.id).then(flush)} onDelete={() => pqRemove(m.id)} />);
+    rows.push(<Bubble key={m.id} m={m} me={me} state={state} local={it.local} onOpen={setView} onRetry={() => pqRetry(m.id).then(flush)} onDelete={() => pqRemove(m.id)} onLong={it.kind === 'srv' && canDel(m) ? () => askDel(m) : null} />);
   });
 
   return (
@@ -242,7 +283,7 @@ export function NotesFeed({ ctx, place, canWrite, msgs, reads, reload, onSeen })
             </>
           ) : (
             <>
-              <Tap onPress={pickFile} accessibilityRole="button" accessibilityLabel={tr('Файл с телефона')} style={{ width: 44, height: 46, alignItems: 'center', justifyContent: 'center' }}><Icon name="attach" size={25} color={C.pine} /></Tap>
+              <Tap onPress={() => setPlus(true)} accessibilityRole="button" accessibilityLabel={tr('Добавить')} style={{ width: 46, height: 46, borderRadius: 23, backgroundColor: 'rgba(18,58,51,0.09)', alignItems: 'center', justifyContent: 'center' }}><Icon name="add" size={27} color={C.pine} /></Tap>
               <View style={{ flex: 1, minHeight: 46, borderRadius: 23, backgroundColor: '#fff', justifyContent: 'center', paddingHorizontal: 14 }}>
                 <TextInput value={text} onChangeText={setText} multiline placeholder={tr('Написать заметку…')} placeholderTextColor={C.muted} style={{ color: C.ink, fontSize: 15.5, maxHeight: 110, paddingVertical: 8 }} />
               </View>
@@ -261,6 +302,24 @@ export function NotesFeed({ ctx, place, canWrite, msgs, reads, reload, onSeen })
         <View style={{ padding: 12, backgroundColor: 'rgba(255,255,255,0.7)' }}><Muted style={{ textAlign: 'center' }}>{tr('Писать может только ответственный за объект.')}</Muted></View>
       )}
       <CameraSheet visible={cam} title={tr('Фото работы')} onClose={() => setCam(false)} onShot={onShot} />
+      <Modal visible={plus} transparent animationType="slide" onRequestClose={() => setPlus(false)}>
+        <Pressable style={{ flex: 1, backgroundColor: 'rgba(16,48,42,0.45)', justifyContent: 'flex-end' }} onPress={() => setPlus(false)}>
+          <Pressable onPress={() => {}} style={{ backgroundColor: '#fff', borderTopLeftRadius: 26, borderTopRightRadius: 26, paddingHorizontal: 16, paddingTop: 10, paddingBottom: 22, gap: 4 }}>
+            <View style={{ alignSelf: 'center', width: 40, height: 4, borderRadius: 2, backgroundColor: 'rgba(18,58,51,0.2)', marginBottom: 6 }} />
+            <Text style={{ color: C.ink, fontWeight: '800', fontSize: 18, marginBottom: 2 }}>{tr('Добавить к объекту')}</Text>
+            {[{ icon: 'camera', color: C.info, title: tr('Снять на месте'), sub: tr('фото этапа — камерой приложения'), onPress: openCam },
+              { icon: 'document-attach', color: '#7a4fb3', title: tr('Файл или фото с телефона'), sub: tr('договор, проект, акт — до 25 МБ'), onPress: pickFile }].concat(extra || []).map((a, i) => (
+              <Tap key={i} onPress={() => { setPlus(false); setTimeout(a.onPress, 250); }} accessibilityRole="button" style={{ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 60 }}>
+                <View style={{ width: 44, height: 44, borderRadius: 14, backgroundColor: a.color, alignItems: 'center', justifyContent: 'center' }}><Icon name={a.icon} size={22} color="#fff" /></View>
+                <View style={{ flex: 1 }}>
+                  <Text style={{ color: C.ink, fontWeight: '700', fontSize: 15.5 }}>{a.title}</Text>
+                  {a.sub ? <Text style={{ color: C.muted, fontSize: 12.5 }}>{a.sub}</Text> : null}
+                </View>
+              </Tap>
+            ))}
+          </Pressable>
+        </Pressable>
+      </Modal>
       <Modal visible={!!view} transparent animationType="fade" onRequestClose={() => setView(null)}>
         <Pressable style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.92)', justifyContent: 'center' }} onPress={() => setView(null)}>
           {view ? <Image source={{ uri: view.url }} style={{ width: '100%', height: '80%' }} resizeMode="contain" /> : null}

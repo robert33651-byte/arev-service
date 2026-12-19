@@ -4,6 +4,12 @@ import { Image } from 'react-native';
 
 export const I3 = {
   wallet: require('../assets/i3/wallet.png'),
+  o_solar: require('../assets/i3/o_solar.png'),
+  o_electro: require('../assets/i3/o_electro.png'),
+  o_newclient: require('../assets/i3/o_newclient.png'),
+  o_meas: require('../assets/i3/o_meas.png'),
+  o_service: require('../assets/i3/o_service.png'),
+  o_project: require('../assets/i3/o_project.png'),
   cart: require('../assets/i3/cart.png'),
   tape: require('../assets/i3/tape.png'),
   wrench: require('../assets/i3/wrench.png'),
