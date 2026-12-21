@@ -562,7 +562,7 @@ function fixBlock(){
 function spentOn(id){return (S.reqs||[]).filter(function(r){return r.place_id===id&&r.status==='paid'}).reduce(function(a,r){return a+(+r.amount_approved||+r.amount_asked||0)},0)}
 function fcRow(x){if(S.fix==null)return '';var p=(S.pstage||{})[x.id]||{},sp=spentOn(x.id);
   var one=function(key,col,lab){var kk='fc'+key+'_'+x.id;return '<div class="field" style="min-width:0;flex:1 1 120px"><label class="tiny muted" for="'+kk+'">'+lab+'</label><input id="'+kk+'" data-f="'+kk+'" inputmode="numeric" placeholder="'+(p[col]!=null?h(String(p[col])):'0')+'" value="'+h(S.form[kk]==null?'':S.form[kk])+'"></div>'};
-  return '<div style="margin-top:8px"><div class="small muted" style="margin-bottom:4px"><span>Планируем потратить</span>'+(p.forecast!=null?': <b>'+money(+p.forecast)+'</b>':'')+' · <span>уже потрачено</span> <b>'+money(sp)+'</b></div><div class="row" style="align-items:flex-end;gap:8px;flex-wrap:wrap">'+one('m','forecast_mat','Материалы')+one('w','forecast_work','Работа')+one('h','forecast_mech','Техника')+'<button class="sm" data-a="fcsave" data-id="'+h(x.id)+'"'+(S.busy?' disabled':'')+'>Сохранить</button></div></div>'}
+  return '<div style="margin-top:8px"><div class="small muted" style="margin-bottom:4px"><span>Планируем потратить</span>'+(p.forecast!=null?': <b>'+money(+p.forecast)+'</b>':'')+' · <span>уже потрачено</span> <b>'+money(sp)+'</b>'+(function(){var n=(S.reqs||[]).filter(function(r){return r.place_id===x.id&&r.status==='noted'});if(!n.length)return '';var t=n.reduce(function(a,r){return a+(+r.amount_approved||+r.amount_asked||0)},0);return ' · <span>переводом (записано, без подтверждения)</span> <b>'+money(t)+'</b>'})()+'</div><div class="row" style="align-items:flex-end;gap:8px;flex-wrap:wrap">'+one('m','forecast_mat','Материалы')+one('w','forecast_work','Работа')+one('h','forecast_mech','Техника')+'<button class="sm" data-a="fcsave" data-id="'+h(x.id)+'"'+(S.busy?' disabled':'')+'>Сохранить</button></div></div>'}
 // незапланированные расходы: то, что ещё предстоит оплатить
 // «Финансы»: те же 8 окошек, что у директора в «Գումար»; нажатие ведёт туда, где это число заполняется
 function finCalc(){
@@ -644,7 +644,7 @@ function thread(x){
 
 
 /* ===== Запросы денег ===== */
-var RST={new:['У кассира','chip'],forwarded:['У директора','chip c-warn'],waiting:['Директор просит подождать','chip c-warn'],approved:['Одобрено','chip c-ok'],rejected:['Отклонено','chip c-bad'],paid:['Выдано','chip c-ok'],cancelled:['Отменено','chip']};
+var RST={noted:['Записано в план · перевод','chip c-warn'],new:['У кассира','chip'],forwarded:['У директора','chip c-warn'],waiting:['Директор просит подождать','chip c-warn'],approved:['Одобрено','chip c-ok'],rejected:['Отклонено','chip c-bad'],paid:['Выдано','chip c-ok'],cancelled:['Отменено','chip']};
 var VPB='<button type="button" class="vpb" data-vp aria-label="Слушать"><img class="vpi" src="../icons/play.png" alt="" width="30" height="30"><span>Слушать</span></button>';
 function rAmt(r){var a=r.amount_approved;return a&&a!==r.amount_asked?'<b>'+money(a)+'</b> <span class="small muted">(просили '+money(r.amount_asked)+')</span>':'<b>'+money(r.amount_approved||r.amount_asked)+'</b>'}
 function rChip(r){var t=RST[r.status]||[r.status,'chip'];return '<span class="'+t[1]+'">'+t[0]+'</span>'}
