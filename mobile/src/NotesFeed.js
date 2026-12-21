@@ -190,7 +190,7 @@ function SysRow({ m }) {
   return <View style={{ alignSelf: 'center', maxWidth: '92%', backgroundColor: 'rgba(18,58,51,0.09)', borderRadius: 14, paddingHorizontal: 12, paddingVertical: 4 }}><Text style={{ textAlign: 'center', color: C.ink, fontSize: 12.5, fontWeight: '600' }}>{t}{' · '}{hm(m.at)}</Text></View>;
 }
 
-export function NotesFeed({ ctx, place, canWrite, msgs, reads, reload, onSeen, extra, camSig, stk }) {
+export function NotesFeed({ ctx, place, canWrite, msgs, reads, reload, onSeen, extra, camSig, stk, onStickers }) {
   const { uid, st } = ctx;
   const [pend, setPend] = useState([]);
   const [text, setText] = useState('');
@@ -294,7 +294,7 @@ export function NotesFeed({ ctx, place, canWrite, msgs, reads, reload, onSeen, e
     const day = new Date(m.at).toDateString();
     if (day !== lastDay) { lastDay = day; rows.push(<Text key={'d' + day} style={{ alignSelf: 'center', color: C.muted, fontSize: 12.5, fontWeight: '700', paddingVertical: 4 }}>{new Date(m.at).toLocaleDateString(loc(), { day: 'numeric', month: 'long' })}</Text>); }
     if (m.kind === 'sys') { rows.push(<SysRow key={m.id} m={m} />); return; }
-    if (m.kind === 'sticker') { rows.push(<StickerCard key={m.id} m={m} st={stk && stk[m.id]} onOpen={() => setSticker(m)} />); return; }
+    if (m.kind === 'sticker') { rows.push(<StickerCard key={m.id} m={m} me={m.staff_id === uid} st={stk && stk[m.id] && stk[m.id].st} cat={stk && stk[m.id] && stk[m.id].cat} onOpen={() => setSticker(m)} />); return; }
     const me = m.staff_id === uid;
     const state = it.kind === 'pend' ? (it.dead ? 'dead' : 'pending') : me && seenBy(m) ? 'seen' : 'sent';
     rows.push(<Bubble key={m.id} m={m} me={me} state={state} local={it.local} onOpen={openPhoto} onRetry={() => pqRetry(m.id).then(flush)} onDelete={() => pqRemove(m.id)} onLong={it.kind === 'srv' && canDel(m) ? () => askDel(m) : null} />);
@@ -333,6 +333,7 @@ export function NotesFeed({ ctx, place, canWrite, msgs, reads, reload, onSeen, e
                 <Tap onPress={send} accessibilityRole="button" accessibilityLabel={tr('Отправить')} style={{ width: 46, height: 46, borderRadius: 23, backgroundColor: C.pine, alignItems: 'center', justifyContent: 'center' }}><Icon name="send" size={20} color="#fff" /></Tap>
               ) : (
                 <>
+                  {onStickers ? <Tap onPress={onStickers} accessibilityRole="button" accessibilityLabel={tr('Стикеры')} style={{ width: 44, height: 46, alignItems: 'center', justifyContent: 'center' }}><Icon name="m:sticker-emoji" size={26} color={C.pine} /></Tap> : null}
                   <Tap onPress={openCam} accessibilityRole="button" accessibilityLabel={tr('Сфотографировать')} style={{ width: 44, height: 46, alignItems: 'center', justifyContent: 'center' }}><Icon name="camera" size={24} color={C.pine} /></Tap>
                   <Tap onPress={startRec} accessibilityRole="button" accessibilityLabel={tr('Голосовое')} style={{ width: 46, height: 46, borderRadius: 23, backgroundColor: C.pine, alignItems: 'center', justifyContent: 'center' }}><Icon name="mic" size={22} color="#fff" /></Tap>
                 </>
@@ -343,7 +344,7 @@ export function NotesFeed({ ctx, place, canWrite, msgs, reads, reload, onSeen, e
       ) : (
         <View style={{ padding: 12, backgroundColor: 'rgba(255,255,255,0.7)' }}><Muted style={{ textAlign: 'center' }}>{tr('Писать может только ответственный за объект.')}</Muted></View>
       )}
-      <StickerSheet m={sticker} onClose={() => setSticker(null)} onChanged={reload} />
+      <StickerSheet m={sticker} cat={sticker && stk && stk[sticker.id] && stk[sticker.id].cat} onClose={() => setSticker(null)} onChanged={reload} />
       <CameraSheet visible={cam} title={tr('Фото работы')} onClose={() => setCam(false)} onShot={onShot} />
       <Modal visible={plus} transparent animationType="slide" onRequestClose={() => setPlus(false)}>
         <Pressable style={{ flex: 1, backgroundColor: 'rgba(16,48,42,0.45)', justifyContent: 'flex-end' }} onPress={() => setPlus(false)}>

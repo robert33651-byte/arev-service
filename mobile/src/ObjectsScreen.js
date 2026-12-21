@@ -5,7 +5,8 @@ import { View, Text, ScrollView, RefreshControl, Linking, Modal, Pressable, Aler
 import { supabase, rpc, errText } from './supabase';
 import { deviceId } from './device';
 import { NotesFeed } from './NotesFeed';
-import { ObjMoney, QcCard, ReqSheet, ExtraSheet, HandSheet } from './ObjMoney';
+import { ObjMoney, QcCard, ExtraSheet, HandSheet } from './ObjMoney';
+import { StickerPanel, StickerForm } from './Stickers';
 import * as DocumentPicker from 'expo-document-picker';
 import { CameraSheet, preparePhoto, uploadPhoto } from './photo';
 import { pqAdd, pqFlush } from './placeq';
@@ -318,14 +319,16 @@ export function ObjectPage({ ctx, id, onBack }) {
   const { st, uid } = ctx;
   const p = (st.places || []).find((x) => x.id === id);
   const [todo, setTodo] = useState(false);
-  const [sheet, setSheet] = useState(null);   // 'req' | 'hand' | 'extra': окна денег открываются прямо из «+»
+  const [sheet, setSheet] = useState(null);   // 'hand' | 'extra': окна стикеров «Получил деньги» и «Доп. работа»
+  const [panel, setPanel] = useState(false);  // панель стикеров
+  const [form, setForm] = useState(null);     // 'crew' | 'mech' | 'mat': окно нового стикера
   const [info, setInfo] = useState(false);
   const [camSig, setCamSig] = useState(0);
   const [msgs, setMsgs] = useState(null);
   const [reads, setReads] = useState([]);
   const [stk, setStk] = useState({});
   const reload = useCallback(async () => {
-    supabase.rpc('place_stickers', { p_place: id }).then((x) => { if (Array.isArray(x.data)) { const o = {}; x.data.forEach((z) => { o[z.msg] = z.st; }); setStk(o); } }, () => {});
+    supabase.rpc('place_stickers', { p_place: id }).then((x) => { if (Array.isArray(x.data)) { const o = {}; x.data.forEach((z) => { o[z.msg] = { st: z.st, cat: z.cat }; }); setStk(o); } }, () => {});
     const [m, r] = await Promise.all([
       supabase.from('place_msgs').select('*').eq('place_id', id).order('at', { ascending: true }).limit(300),
       supabase.from('place_reads').select('staff_id,seen_at').eq('place_id', id),
@@ -348,11 +351,8 @@ export function ObjectPage({ ctx, id, onBack }) {
     setTodo('stage');
   };
   const ib = { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' };
-  // два пункта под «+»: деньги и доп. работа — отдельно от дел по этапу (фото, проверка, передача)
+  // под «+»: деньги по объекту и дела по этапу; запросы денег, получение денег и доп. работа — стикеры у поля ввода
   const extra = [
-    { icon: 'm:cash-fast', color: '#2f8f4e', title: tr('Попросить деньги'), sub: tr('запрос кассиру на этот объект'), onPress: () => setSheet('req') },
-    { icon: 'm:cash-plus', color: '#2c8a57', title: tr('Получил деньги'), sub: tr('деньги, полученные от клиента'), onPress: () => setSheet('hand') },
-    { icon: 'm:hammer-wrench', color: '#b86d06', title: tr('Дополнительная работа за деньги'), sub: tr('новая работа от клиента, ожидаемые затраты'), onPress: () => setSheet('extra') },
     { icon: 'm:cash-multiple', color: '#3d5550', title: tr('Деньги по объекту'), sub: tr('запросы, полученные деньги, доп. работы'), onPress: () => setTodo('money') },
     { icon: 'checkmark-done', color: C.pine, title: tr('Дела по этапу'), sub: isMine && sc && !sc.done ? tr('фото этапа, проверка, передать дальше') : '', onPress: () => setTodo('stage') },
   ];
@@ -381,8 +381,9 @@ export function ObjectPage({ ctx, id, onBack }) {
           <Icon name="chevron-forward" size={18} color={C.muted} />
         </Tap>
       ))}
-      <NotesFeed ctx={ctx} place={p} canWrite={isMine} msgs={msgs} reads={reads} reload={reload} onSeen={onSeen} extra={extra} camSig={camSig} stk={stk} />
-      <ReqSheet open={sheet === 'req'} onClose={() => setSheet(null)} p={p} onDone={reload} />
+      <NotesFeed ctx={ctx} place={p} canWrite={isMine} msgs={msgs} reads={reads} reload={reload} onSeen={onSeen} extra={extra} camSig={camSig} stk={stk} onStickers={() => setPanel(true)} />
+      <StickerPanel open={panel} onClose={() => setPanel(false)} onPick={(k) => { setPanel(false); if (k === 'cash') setSheet('hand'); else if (k === 'extra') setSheet('extra'); else setTimeout(() => setForm(k), 250); }} />
+      <StickerForm kind={form} p={p} onClose={() => setForm(null)} onDone={reload} />
       <HandSheet open={sheet === 'hand'} onClose={() => setSheet(null)} p={p} onDone={reload} />
       <ExtraSheet open={sheet === 'extra'} onClose={() => setSheet(null)} p={p} onDone={reload} />
       <Over open={!!todo} plain title={todo === 'money' ? tr('Деньги и новая работа') : tr('Дела по этапу')} onClose={() => { setTodo(false); reload(); }}>
