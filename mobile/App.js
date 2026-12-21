@@ -1474,6 +1474,11 @@ function PurchaseScreen({ ctx, task }) {
   const [cam, setCam] = useState(false);
   const [shot, setShot] = useState(null);
   const [busy, setBusy] = useState(false);
+  const [place, setPlace] = useState(null);   // объект, на который куплено (обязательно)
+  const [allObj, setAllObj] = useState(false);
+  const objs = (ctx.st.places || []).filter((x) => x.active !== false && !x.stage_done).sort((a, b) => (b.holder_id === uid) - (a.holder_id === uid));
+  const mineObj = objs.filter((x) => x.holder_id === uid);
+  const shownObj = allObj || !mineObj.length ? objs : mineObj;
   const onShot = async (uri) => {
     try {
       const fix = await getFix();
@@ -1486,10 +1491,11 @@ function PurchaseScreen({ ctx, task }) {
     const a = parseInt(String(sum).replace(/\D/g, ''), 10);
     if (!what.trim()) return Alert.alert(tr('Что купили'), tr('Впишите, что купили'));
     if (!a) return Alert.alert(tr('Сумма'), tr('Укажите сумму'));
+    if (!place) return Alert.alert(tr('Объект'), tr('Выберите объект, на который куплено'));
     if (!shot) return Alert.alert(tr('Фото'), tr('Сфотографируйте чек или сам товар'));
     setBusy(true);
     try {
-      await rpc('req_reimb', { p_amount: a, p_what: what.trim(), p_supplier: supplier.trim() || null, p_photo: shot.path, p_lat: shot.fix.lat, p_lng: shot.fix.lng, p_acc: shot.fix.acc, p_mocked: shot.fix.mocked, p_device: deviceId() });
+      await rpc('req_reimb', { p_amount: a, p_what: what.trim(), p_supplier: supplier.trim() || null, p_photo: shot.path, p_lat: shot.fix.lat, p_lng: shot.fix.lng, p_acc: shot.fix.acc, p_mocked: shot.fix.mocked, p_device: deviceId(), p_place: place });
       await load();
       Alert.alert(tr('Запрос отправлен кассиру'), tr('Деньги вернёт кассир после решения директора.'));
       if (task) { ctx.setOpenTask(task); ctx.goTab('tasks'); } else nav('req');
@@ -1503,6 +1509,16 @@ function PurchaseScreen({ ctx, task }) {
         <Field label={tr('Что купили')} value={what} onChangeText={setWhat} placeholder={tr('Кабель солнечный 6 мм²')} maxLength={200} />
         <Field label={tr('Сумма, ֏')} value={sum} onChangeText={setSum} keyboardType="number-pad" />
         <Field label={tr('Где купили (не обязательно)')} value={supplier} onChangeText={setSupplier} placeholder={tr('Электротовары, ул. ...')} />
+      </Card>
+      <Card>
+        <T style={{ fontWeight: '700' }}>{tr('На какой объект куплено')}</T>
+        {shownObj.map((x) => (
+          <Pressable key={x.id} onPress={() => setPlace(x.id)} accessibilityRole="button" accessibilityState={{ selected: place === x.id }} style={{ minHeight: 48, borderRadius: 16, paddingHorizontal: 12, justifyContent: 'center', backgroundColor: place === x.id ? C.pine : '#fff', borderWidth: 1, borderColor: C.line }}>
+            <Text numberOfLines={2} style={{ color: place === x.id ? '#fff' : C.ink, fontWeight: '700', fontSize: 15 }}>{x.name}</Text>
+          </Pressable>
+        ))}
+        {mineObj.length && !allObj && objs.length > mineObj.length ? <Btn kind="ghost" title={tr('Другие объекты')} onPress={() => setAllObj(true)} /> : null}
+        {!objs.length ? <Muted>{tr('Нет объектов. Сначала нужен объект.')}</Muted> : null}
       </Card>
       <Card>
         <T style={{ fontWeight: '700' }}>{tr('Фото чека или товара')}</T>

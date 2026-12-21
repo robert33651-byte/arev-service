@@ -6,6 +6,7 @@ import { WebView } from 'react-native-webview';
 import { Audio } from 'expo-av';
 import { supabase, errText } from './supabase';
 import { openFile } from './FileView';
+import { StickerCard, StickerSheet } from './Stickers';
 import { getFix } from './device';
 import { CameraSheet, preparePhoto } from './photo';
 import { startTalk, stopTalk } from './talk';
@@ -189,7 +190,7 @@ function SysRow({ m }) {
   return <View style={{ alignSelf: 'center', maxWidth: '92%', backgroundColor: 'rgba(18,58,51,0.09)', borderRadius: 14, paddingHorizontal: 12, paddingVertical: 4 }}><Text style={{ textAlign: 'center', color: C.ink, fontSize: 12.5, fontWeight: '600' }}>{t}{' · '}{hm(m.at)}</Text></View>;
 }
 
-export function NotesFeed({ ctx, place, canWrite, msgs, reads, reload, onSeen, extra, camSig }) {
+export function NotesFeed({ ctx, place, canWrite, msgs, reads, reload, onSeen, extra, camSig, stk }) {
   const { uid, st } = ctx;
   const [pend, setPend] = useState([]);
   const [text, setText] = useState('');
@@ -197,6 +198,7 @@ export function NotesFeed({ ctx, place, canWrite, msgs, reads, reload, onSeen, e
   const [rec, setRec] = useState(null);
   const [view, setView] = useState(null);
   const [plus, setPlus] = useState(false);
+  const [sticker, setSticker] = useState(null);
   const sc = useRef(null);
   const loadPend = useCallback(async () => { setPend((await pqAll()).filter((x) => x.place === place.id)); }, [place.id]);
   useEffect(() => { loadPend(); return onPq(loadPend); }, [loadPend]);
@@ -292,6 +294,7 @@ export function NotesFeed({ ctx, place, canWrite, msgs, reads, reload, onSeen, e
     const day = new Date(m.at).toDateString();
     if (day !== lastDay) { lastDay = day; rows.push(<Text key={'d' + day} style={{ alignSelf: 'center', color: C.muted, fontSize: 12.5, fontWeight: '700', paddingVertical: 4 }}>{new Date(m.at).toLocaleDateString(loc(), { day: 'numeric', month: 'long' })}</Text>); }
     if (m.kind === 'sys') { rows.push(<SysRow key={m.id} m={m} />); return; }
+    if (m.kind === 'sticker') { rows.push(<StickerCard key={m.id} m={m} st={stk && stk[m.id]} onOpen={() => setSticker(m)} />); return; }
     const me = m.staff_id === uid;
     const state = it.kind === 'pend' ? (it.dead ? 'dead' : 'pending') : me && seenBy(m) ? 'seen' : 'sent';
     rows.push(<Bubble key={m.id} m={m} me={me} state={state} local={it.local} onOpen={openPhoto} onRetry={() => pqRetry(m.id).then(flush)} onDelete={() => pqRemove(m.id)} onLong={it.kind === 'srv' && canDel(m) ? () => askDel(m) : null} />);
@@ -340,6 +343,7 @@ export function NotesFeed({ ctx, place, canWrite, msgs, reads, reload, onSeen, e
       ) : (
         <View style={{ padding: 12, backgroundColor: 'rgba(255,255,255,0.7)' }}><Muted style={{ textAlign: 'center' }}>{tr('Писать может только ответственный за объект.')}</Muted></View>
       )}
+      <StickerSheet m={sticker} onClose={() => setSticker(null)} onChanged={reload} />
       <CameraSheet visible={cam} title={tr('Фото работы')} onClose={() => setCam(false)} onShot={onShot} />
       <Modal visible={plus} transparent animationType="slide" onRequestClose={() => setPlus(false)}>
         <Pressable style={{ flex: 1, backgroundColor: 'rgba(16,48,42,0.45)', justifyContent: 'flex-end' }} onPress={() => setPlus(false)}>

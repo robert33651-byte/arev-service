@@ -322,7 +322,9 @@ export function ObjectPage({ ctx, id, onBack }) {
   const [camSig, setCamSig] = useState(0);
   const [msgs, setMsgs] = useState(null);
   const [reads, setReads] = useState([]);
+  const [stk, setStk] = useState({});
   const reload = useCallback(async () => {
+    supabase.rpc('place_stickers', { p_place: id }).then((x) => { if (Array.isArray(x.data)) { const o = {}; x.data.forEach((z) => { o[z.msg] = z.st; }); setStk(o); } }, () => {});
     const [m, r] = await Promise.all([
       supabase.from('place_msgs').select('*').eq('place_id', id).order('at', { ascending: true }).limit(300),
       supabase.from('place_reads').select('staff_id,seen_at').eq('place_id', id),
@@ -375,7 +377,7 @@ export function ObjectPage({ ctx, id, onBack }) {
           <Icon name="chevron-forward" size={18} color={C.muted} />
         </Tap>
       ))}
-      <NotesFeed ctx={ctx} place={p} canWrite={isMine} msgs={msgs} reads={reads} reload={reload} onSeen={onSeen} extra={extra} camSig={camSig} />
+      <NotesFeed ctx={ctx} place={p} canWrite={isMine} msgs={msgs} reads={reads} reload={reload} onSeen={onSeen} extra={extra} camSig={camSig} stk={stk} />
       <Over open={!!todo} plain title={todo === 'money' ? tr('Деньги и новая работа') : tr('Дела по этапу')} onClose={() => { setTodo(false); reload(); }}>
         <TodoTab part={todo === 'money' ? 'money' : 'stage'} ctx={ctx} p={p} sc={sc} msgs={msgs} isMine={isMine} reload={reload} onNotes={() => { setTodo(false); if (isMine) setCamSig((n) => n + 1); }} />
       </Over>
