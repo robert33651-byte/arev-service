@@ -113,7 +113,7 @@ language sql stable security definer set search_path = public as $$
   select case when exists(select 1 from public.staff z where z.id = auth.uid() and z.status = 'approved') or public.is_admin() then coalesce((
     select jsonb_agg(jsonb_build_object('id', l.id, 'client_name', l.client_name, 'phone', l.phone, 'address', l.address, 'firm', l.firm, 'stage', l.stage,
              'need_meas', l.need_meas, 'need', l.need, 'holder_id', l.holder_id, 'holder_name', l.holder_name, 'staff_id', l.staff_id, 'staff_name', l.staff_name,
-             'found_by', l.found_by, 'created_at', l.created_at, 'touched_at', l.touched_at, 'hold_until', l.hold_until, 'place_id', l.place_id) order by l.created_at desc)
+             'found_by', l.found_by, 'found_name', l.found_name, 'created_at', l.created_at, 'touched_at', l.touched_at, 'hold_until', l.hold_until, 'place_id', l.place_id) order by l.created_at desc)
       from (select * from public.leads where stage not in ('closed','object') order by created_at desc limit 200) l), '[]'::jsonb)
     else '[]'::jsonb end $$;
 revoke all on function public.leads_board() from public, anon;

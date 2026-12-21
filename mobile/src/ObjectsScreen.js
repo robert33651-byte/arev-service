@@ -65,7 +65,8 @@ export function deriveObjects(st, uid) {
   const byName = (a, b) => String(a.name).localeCompare(String(b.name));
   mine.sort((a, b) => (od.unread[b.id] ? 1 : 0) - (od.unread[a.id] ? 1 : 0) || byName(a, b));
   other.sort(byName);
-  return { mine, other, defs: od.defs, unread: od.unread, last: od.last || {} };
+  const live = all.filter((p) => !p.stage_done).sort(byName), fin = all.filter((p) => p.stage_done).sort(byName);
+  return { mine, other, live, fin, defs: od.defs, unread: od.unread, last: od.last || {} };
 }
 
 const kw = (p) => (p.power_kw ? ' · ' + String(p.power_kw).replace('.', ',') + tr('кВт') : '');
@@ -202,61 +203,123 @@ function MiniCard({ icon, who, sub, line, chip, chipKind, when, mine, onOpen }) 
 }
 const dm2 = (ts) => { const d = new Date(ts); return p2(d.getDate()) + '.' + p2(d.getMonth() + 1); };
 const daysAgo = (ts) => Math.max(0, Math.floor((Date.now() - new Date(ts).getTime()) / 864e5));
-const FILTERS = [['all', 'Все'], ['mine', 'На вашем этапе'], ['oth', 'На других этапах'], ['lead', 'Новые клиенты'], ['meas', 'Замеры'], ['srv', 'Обслуживание']];
+const FILTERS = [['mine', 'Мои'], ['oth', 'Где участвовал(а)'], ['all', 'Все'], ['lead', 'Новые клиенты'], ['meas', 'Замеры'], ['srv', 'Обслуживание'], ['fin', 'Завершённые']];
+const LIM = 40;
+const norm = (t) => String(t || '').toLowerCase();
+const digitsOf = (t) => String(t || '').replace(/\D/g, '');
 
-// Общий список-чат: объекты, новые клиенты, замеры и обслуживание — всё, что сейчас у работника
+// Общий список-чат: все объекты и все новые клиенты видны всем; по умолчанию — «Мои»
 export function ObjectsList({ ctx }) {
   const { uid, st } = ctx;
   const d = deriveObjects(st, uid);
-  const [flt, setFlt] = useState('all');
+  const [flt, setFlt] = useState('mine');
+  const [q, setQ] = useState('');
+  const [firm, setFirm] = useState('');
+  const [more, setMore] = useState(LIM);
+  const [lead, setLead] = useState(null);
   const [leads, setLeads] = useState([]);
   const loadLeads = useCallback(async () => {
-    const q = (col) => supabase.from('leads').select('id,client_name,address,firm,stage,need_meas,need,holder_id,staff_id,found_by,created_at,touched_at,hold_until,log').eq(col, uid).order('created_at', { ascending: false }).limit(60);
     try {
-      const rs = await Promise.all([q('staff_id'), q('holder_id'), q('found_by')]); const seen = {};
+      const b = await supabase.rpc('leads_board');
+      if (!b.error && Array.isArray(b.data)) { setLeads(b.data); return; }
+      // база ещё без общего списка: показываем только свои заявки
+      const q2 = (col) => supabase.from('leads').select('id,client_name,address,phone,firm,stage,need_meas,need,holder_id,staff_id,found_by,created_at,touched_at,hold_until').eq(col, uid).order('created_at', { ascending: false }).limit(60);
+      const rs = await Promise.all([q2('staff_id'), q2('holder_id'), q2('found_by')]); const seen = {};
       setLeads(rs.reduce((a, r) => a.concat(r.error ? [] : r.data || []), []).filter((x) => !seen[x.id] && (seen[x.id] = 1) && x.stage !== 'object' && x.stage !== 'closed'));
     } catch (e) {}
   }, [uid]);
   useEffect(() => { loadLeads(); const t = setInterval(loadLeads, 30000); return () => clearInterval(t); }, [loadLeads]);
+  useEffect(() => { setMore(LIM); }, [flt, q, firm]);
   const tickets = (st.mine || []).filter((t) => ['assigned', 'enroute', 'onsite'].includes(t.status));
-  const meas = leads.filter((l) => l.need_meas), fresh = leads.filter((l) => !l.need_meas);
-  const cnt = { all: d.mine.length + d.other.length + leads.length + tickets.length, mine: d.mine.length, oth: d.other.length, lead: fresh.length, meas: meas.length, srv: tickets.length };
+  // поиск по названию, клиенту, адресу и телефону; фирма
+  const qq = norm(q.trim()), qd = digitsOf(q);
+  const okTxt = (a) => !qq || a.some((x) => norm(x).includes(qq)) || (qd.length >= 3 && digitsOf(a[a.length - 1]).includes(qd));
+  const okP = (p) => (!firm || p.firm === firm) && okTxt([p.name, p.client_name, p.address, p.phone]);
+  const okL = (l) => (!firm || l.firm === firm) && okTxt([l.client_name, l.address, l.phone]);
+  const myL = (l) => l.holder_id === uid || l.staff_id === uid || l.found_by === uid;
+  const sortL = (a, b) => (myL(b) ? 1 : 0) - (myL(a) ? 1 : 0);
+  const meas = leads.filter((l) => l.need_meas && okL(l)).sort(sortL), fresh = leads.filter((l) => !l.need_meas && okL(l)).sort(sortL);
+  const mineP = d.mine.filter(okP), othP = d.other.filter(okP), liveP = d.live.filter(okP).sort((a, b) => (a.holder_id === uid ? 0 : 1) - (b.holder_id === uid ? 0 : 1)), finP = d.fin.filter(okP);
+  const cnt = { mine: d.mine.length, oth: d.other.length, all: d.live.length + leads.length + tickets.length, lead: leads.filter((l) => !l.need_meas).length, meas: leads.filter((l) => l.need_meas).length, srv: tickets.length, fin: d.fin.length };
   const show = (k) => flt === 'all' || flt === k;
   const leadCard = (l) => {
     const lg = Array.isArray(l.log) && l.log.length ? l.log[l.log.length - 1] : null;
     const wait = daysAgo(l.touched_at || l.created_at);
     return <MiniCard key={'l' + l.id} icon={l.need_meas ? 'o_meas' : l.need === 'project' ? 'o_project' : 'o_newclient'} who={l.client_name || '—'} sub={l.address || (l.firm === 'eb' ? 'EnergoBuild' : l.firm === 'ae' ? 'Arev Energy' : '')}
-      line={lg ? String(lg.by || '').split(' ')[0] + '՝ ' + String(lg.body || lg.text || '') : ''} when={dm2(l.created_at)} mine={l.holder_id === uid}
+      line={lg ? String(lg.by || '').split(' ')[0] + '՝ ' + String(lg.body || lg.text || '') : (!myL(l) && l.holder_name ? tr('Ответственный') + ': ' + String(l.holder_name).split(' ')[0] : '')} when={dm2(l.created_at)} mine={l.holder_id === uid}
       chip={l.hold_until ? tr('Отложена до') + ' ' + String(l.hold_until).slice(8, 10) + '.' + String(l.hold_until).slice(5, 7) : (l.need_meas ? tr('Замер') : tr('Новый клиент')) + (wait ? ' · ' + wait + tr(' дн.') : '')}
-      chipKind={l.hold_until ? 'info' : wait >= 3 ? 'bad' : 'warn'} onOpen={() => ctx.nav('leadchat', { id: l.id })} />;
+      chipKind={l.hold_until ? 'info' : wait >= 3 ? 'bad' : 'warn'} onOpen={() => (myL(l) ? ctx.nav('leadchat', { id: l.id }) : setLead(l))} />;
   };
   const TS = { assigned: 'Назначен', enroute: 'В пути', onsite: 'На месте' };
-  const empty = !cnt[flt];
+  const card = (p) => <ObjectCard key={p.id} p={p} defs={d.defs} mine={p.holder_id === uid} unread={d.unread[p.id]} last={d.last[p.id]} uid={uid} onOpen={() => ctx.nav('obj', { id: p.id })} />;
+  const cap = (arr) => arr.slice(0, more);
+  const moreBtn = (n) => (n > more ? <Tap onPress={() => setMore((x) => x + LIM)} accessibilityRole="button" style={{ borderRadius: 22, backgroundColor: '#fff', borderWidth: 1, borderColor: C.glassLine, minHeight: 48, justifyContent: 'center', paddingHorizontal: 16 }}><Text style={{ color: C.ink, fontWeight: '800' }}>{tr('Показать ещё')} · {n - more}</Text></Tap> : null);
+  const total = (flt === 'mine' ? mineP.length : flt === 'oth' ? othP.length : flt === 'fin' ? finP.length : flt === 'lead' ? fresh.length : flt === 'meas' ? meas.length : flt === 'srv' ? tickets.length : liveP.length + fresh.length + meas.length + tickets.length);
+  const chip = (on, label, onPress) => (
+    <Tap onPress={onPress} accessibilityRole="button" accessibilityState={{ selected: on }} style={{ minHeight: 40, paddingHorizontal: 14, borderRadius: 20, justifyContent: 'center', backgroundColor: on ? C.pine : '#fff', borderWidth: 1, borderColor: on ? C.pine : C.glassLine }}>
+      <Text style={{ color: on ? '#fff' : C.pine, fontWeight: '700', fontSize: 13.5 }}>{label}</Text>
+    </Tap>
+  );
   return (
-    <ScrollView style={{ flex: 1 }} contentContainerStyle={{ padding: 16, gap: 12, paddingBottom: 40 }}
+    <ScrollView style={{ flex: 1 }} contentContainerStyle={{ padding: 16, gap: 12, paddingBottom: 40 }} keyboardShouldPersistTaps="handled"
       refreshControl={<RefreshControl refreshing={!!ctx.refreshing} onRefresh={() => { ctx.refresh(); loadLeads(); }} colors={[C.pine]} />}>
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-        {FILTERS.filter(([k]) => k === 'all' || k === 'mine' || cnt[k]).map(([k, l]) => (
-          <Tap key={k} onPress={() => setFlt(k)} accessibilityRole="button" accessibilityState={{ selected: flt === k }} style={{ minHeight: 40, paddingHorizontal: 14, borderRadius: 20, justifyContent: 'center', backgroundColor: flt === k ? C.pine : '#fff', borderWidth: 1, borderColor: C.line }}>
-            <Text style={{ color: flt === k ? '#fff' : C.pine, fontWeight: '700', fontSize: 13.5 }}>{tr(l)}{k !== 'all' && cnt[k] ? ' · ' + cnt[k] : ''}</Text>
-          </Tap>
-        ))}
+      <View style={{ minHeight: 48, borderRadius: 24, backgroundColor: '#fff', borderWidth: 1, borderColor: C.glassLine, flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 14 }}>
+        <Icon name="search" size={20} color={C.muted} />
+        <TextInput value={q} onChangeText={setQ} placeholder={tr('Имя, адрес или телефон')} placeholderTextColor={C.muted} accessibilityLabel={tr('Поиск')} style={{ flex: 1, color: C.ink, fontSize: 15.5, paddingVertical: 8 }} />
+        {q ? <Tap onPress={() => setQ('')} accessibilityRole="button" accessibilityLabel={tr('Очистить')} style={{ width: 34, height: 34, alignItems: 'center', justifyContent: 'center' }}><Icon name="close-circle" size={20} color={C.muted} /></Tap> : null}
       </View>
-      {show('srv') ? tickets.map((t) => <MiniCard key={'t' + t.id} icon="o_service" who={t.client_name || t.num} sub={t.address} line={t.descr || ''} mine chip={tr('Обслуживание') + ' · ' + tr(TS[t.status] || t.status)} chipKind={t.urgent ? 'bad' : 'warn'} when={t.num} onOpen={() => ctx.nav('ticket', { id: t.id })} />) : null}
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+        {FILTERS.filter(([k]) => k === 'mine' || k === 'all' || cnt[k]).map(([k, l]) => chip(flt === k, tr(l) + (k !== 'all' && cnt[k] ? ' · ' + cnt[k] : ''), () => setFlt(k)))}
+      </View>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+        {chip(!firm, tr('Обе фирмы'), () => setFirm(''))}
+        {chip(firm === 'ae', 'Arev Energy', () => setFirm('ae'))}
+        {chip(firm === 'eb', 'EnergoBuild', () => setFirm('eb'))}
+      </View>
+      {show('srv') ? tickets.map((t) => <MiniCard key={'t' + t.id} icon="o_service" who={t.client_name || t.num} sub={t.address} line={t.descr || ''} mine chip={tr('Обслуживание') + ' · ' + tr(TS[t.status] || t.status)} chipKind={t.urgent ? 'bad' : 'warn'} when={dm2(t.created_at)} onOpen={() => ctx.nav('ticket', { id: t.id })} />) : null}
       {show('meas') ? meas.map(leadCard) : null}
       {show('lead') ? fresh.map(leadCard) : null}
-      {show('mine') ? <MyObjects ctx={ctx} /> : null}
-      {show('oth') && d.other.length ? (
+      {flt === 'mine' ? (mineP.length ? <><Title n={mineP.length}>{tr('В моих руках')}</Title>{cap(mineP).map(card)}{moreBtn(mineP.length)}</> : null) : null}
+      {flt === 'oth' && othP.length ? (
         <>
           <View style={{ gap: 2 }}>
-            <Title n={d.other.length}>{tr('Где участвовал(а)')}</Title>
+            <Title n={othP.length}>{tr('Где участвовал(а)')}</Title>
             <Muted>{tr('Видно состояние, даже когда работа уже не у вас.')}</Muted>
           </View>
-          {d.other.map((p) => <ObjectCard key={p.id} p={p} defs={d.defs} unread={d.unread[p.id]} last={d.last[p.id]} uid={ctx.uid} onOpen={() => ctx.nav('obj', { id: p.id })} />)}
+          {cap(othP).map(card)}{moreBtn(othP.length)}
         </>
       ) : null}
-      {empty ? <Card><T style={{ fontWeight: '700' }}>{flt === 'all' || flt === 'mine' ? tr('Сейчас объектов в ваших руках нет') : tr('Здесь пока пусто')}</T></Card> : null}
+      {flt === 'all' ? <>{cap(liveP).map(card)}{moreBtn(liveP.length)}</> : null}
+      {flt === 'fin' ? <>{cap(finP).map(card)}{moreBtn(finP.length)}</> : null}
+      {!total ? <Card><T style={{ fontWeight: '700' }}>{q || firm ? tr('Ничего не найдено') : flt === 'mine' ? tr('Сейчас объектов в ваших руках нет') : tr('Здесь пока пусто')}</T></Card> : null}
+      <LeadInfo l={lead} onClose={() => setLead(null)} />
     </ScrollView>
+  );
+}
+
+// чужая заявка: контакты и состояние, без денег и без переписки
+function LeadInfo({ l, onClose }) {
+  const row = (k, v) => (v ? <View style={{ gap: 2 }}><Text style={{ color: C.muted, fontSize: 13 }}>{k}</Text><Text style={{ color: C.ink, fontWeight: '700', fontSize: 16 }}>{v}</Text></View> : null);
+  return (
+    <Modal visible={!!l} transparent animationType="fade" onRequestClose={onClose}>
+      <Pressable style={{ flex: 1, backgroundColor: 'rgba(8,30,26,0.45)', justifyContent: 'flex-end' }} onPress={onClose}>
+        <Pressable onPress={() => {}} style={{ backgroundColor: '#f4f8f6', borderTopLeftRadius: 28, borderTopRightRadius: 28, padding: 18, gap: 12 }}>
+          {l ? (
+            <>
+              <Text style={{ color: C.ink, fontWeight: '800', fontSize: 21 }}>{l.client_name || '—'}</Text>
+              {row(tr('Телефон'), l.phone)}
+              {row(tr('Адрес'), l.address)}
+              {row(tr('Фирма'), l.firm === 'eb' ? 'EnergoBuild' : l.firm === 'ae' ? 'Arev Energy' : '')}
+              {row(tr('Что нужно'), l.need_meas ? tr('Замер') : l.need === 'project' ? tr('Проект') : tr('Новый клиент'))}
+              {row(tr('Ответственный'), l.holder_name || l.staff_name)}
+              {row(tr('Привёл'), l.found_name || l.staff_name)}
+              {l.phone ? <Btn big title={tr('Позвонить')} onPress={() => Linking.openURL('tel:' + String(l.phone).replace(/[^\d+]/g, ''))} /> : null}
+              <Btn big kind="ghost" title={tr('Закрыть')} onPress={onClose} />
+            </>
+          ) : null}
+        </Pressable>
+      </Pressable>
+    </Modal>
   );
 }
 
@@ -353,9 +416,9 @@ export function ObjectPage({ ctx, id, onBack }) {
   const ib = { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' };
   // под «+»: деньги по объекту и дела по этапу; запросы денег, получение денег и доп. работа — стикеры у поля ввода
   const extra = [
-    { icon: 'm:cash-multiple', color: '#3d5550', title: tr('Деньги по объекту'), sub: tr('запросы, полученные деньги, доп. работы'), onPress: () => setTodo('money') },
+    isMine ? { icon: 'm:cash-multiple', color: '#3d5550', title: tr('Деньги по объекту'), sub: tr('запросы, полученные деньги, доп. работы'), onPress: () => setTodo('money') } : null,
     { icon: 'checkmark-done', color: C.pine, title: tr('Дела по этапу'), sub: isMine && sc && !sc.done ? tr('фото этапа, проверка, передать дальше') : '', onPress: () => setTodo('stage') },
-  ];
+  ].filter(Boolean);
   return (
     <View style={{ flex: 1 }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 2, backgroundColor: '#fff', paddingHorizontal: 4, paddingTop: 10, paddingBottom: 6 }}>
@@ -381,7 +444,7 @@ export function ObjectPage({ ctx, id, onBack }) {
           <Icon name="chevron-forward" size={18} color={C.muted} />
         </Tap>
       ))}
-      <NotesFeed ctx={ctx} place={p} canWrite={isMine} msgs={msgs} reads={reads} reload={reload} onSeen={onSeen} extra={extra} camSig={camSig} stk={stk} onStickers={() => setPanel(true)} />
+      <NotesFeed ctx={ctx} place={p} canWrite msgs={msgs} reads={reads} reload={reload} onSeen={onSeen} extra={extra} camSig={camSig} stk={stk} onStickers={isMine ? () => setPanel(true) : undefined} />
       <StickerPanel open={panel} onClose={() => setPanel(false)} onPick={(k) => { setPanel(false); if (k === 'cash') setSheet('hand'); else if (k === 'extra') setSheet('extra'); else setTimeout(() => setForm(k), 250); }} />
       <StickerForm kind={form} p={p} onClose={() => setForm(null)} onDone={reload} />
       <HandSheet open={sheet === 'hand'} onClose={() => setSheet(null)} p={p} onDone={reload} />
