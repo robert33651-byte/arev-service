@@ -271,6 +271,7 @@ button.dkpi{cursor:pointer}button.dkpi:hover{box-shadow:0 4px 14px rgba(20,30,45
 .dqi .tx{flex:1;min-width:0;overflow-wrap:anywhere;font-size:13px;line-height:1.3}.dqi .tx b{display:block;font-size:14px}.dqi .am{font-weight:700;white-space:nowrap;font-variant-numeric:tabular-nums}
 @media(max-width:1500px){.dgrid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:860px){.ks,.ks.nx{grid-template-columns:minmax(0,1fr)}.dgrid{grid-template-columns:minmax(0,1fr)}.ktop,.kbot{background:#0f2a4a}.kbot{border-radius:12px}.kbot button{border-radius:8px}.kbot button.on{color:#fff;background:var(--sun)}.kbot i{background:var(--bad);color:#fff}.khero b{font-size:30px}.dkpi.hot .n,.dkpi.calm .n{font-size:34px}}
+.ks.klk,.ks.klk.nx{grid-template-columns:minmax(0,1fr)!important}.ks.klk .ktop{display:flex!important}.klk main{max-width:560px;margin:0 auto}
 </style>
 </head>
 <body>
@@ -1309,6 +1310,7 @@ function shell(body){
   var lang='<button data-a="lang" data-v="'+(window.ARLANG==='hy'?'ru':'hy')+'">'+(window.ARLANG==='hy'?'Русский':'Հայերեն')+'</button>';
   var lang2='<button data-a="lang" data-v="'+(window.ARLANG==='hy'?'ru':'hy')+'" title="'+(window.ARLANG==='hy'?'Русский':'Հայերեն')+'">'+kic('lang')+'<span data-noi18n>'+(window.ARLANG==='hy'?'Русский':'Հայերեն')+'</span></button>';
   var tip=function(t){return window.ARLANG==='hy'&&window.HY&&window.HY[t]?window.HY[t]:t};
+  if(m.is_cashier&&!(S.pin&&S.pin.unlocked))return '<div class="ks klk"><div style="min-width:0"><div class="ktop"><span class="ksun"></span><b>Arev Касса</b><span class="sp"></span>'+lang+'<button data-a="logout">Выйти</button></div><main>'+body+'</main></div></div>';
   return '<div class="ks'+(sideNarrow()?' nx':'')+'"><aside class="kside"><button class="ktg" data-a="side" aria-label="Меню" title="'+h(tip('Свернуть или развернуть меню'))+'">'+kic('menu')+'<span data-noi18n>'+(m.is_cashier?'Arev Service':'Arev')+'</span></button><div class="kbrand"><div style="min-width:0"><small>'+hu(m.name)+'</small></div></div>'+
    '<nav class="knav">'+L.map(function(x){return '<button class="'+(v===x[0]?'on':'')+'" data-a="nav" data-v="'+x[0]+'" title="'+h(tip(x[1]))+'">'+kic(x[0])+'<span>'+x[1]+'</span>'+(x[3]?'<span class="cnt">'+x[3]+'</span>':'')+'</button>'}).join('')+'</nav>'+
    '<div class="kfoot">'+lang2+'<button data-a="reload" title="'+h(tip('Обновить'))+'">'+kic('fix')+'<span>Обновить</span></button><button data-a="logout" title="'+h(tip('Выйти'))+'">'+kic('out')+'<span>Выйти</span></button></div></aside>'+
@@ -1325,7 +1327,7 @@ function mainView(){
   if(!S.me.web_access)return header()+'<main><div class="flag">Вход с компьютера не разрешён. Попросите администратора включить «Вход с компьютера» в вашей карточке сотрудника.</div></main>';
   var s='';
   if(S.err)s+='<div class="flag">Касса не готова: администратору нужно выполнить обновление базы (файл ALL.sql).</div>';
-  var v=curView(),cs=S.me.is_cashier,locked=cs&&!(S.pin&&S.pin.unlocked);
+  var v=curView(),cs=S.me.is_cashier,locked=cs&&!(S.pin&&S.pin.unlocked);if(locked)v='cash';
   document.title=(cs?'Arev Касса':'Arev');
   if(v==='tasks')s+=title('Мои задачи')+shiftBlock()+tasksBlock();
   else if(v==='leave')s+=title('Отпроситься')+leaveBlock();
