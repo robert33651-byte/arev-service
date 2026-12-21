@@ -155,7 +155,7 @@ export function ExtraSheet({ open, onClose, p, onDone }) {
 
 /* ---------- деньги по объекту ---------- */
 // «Ստացա գումար»: работник отмечает деньги, полученные от клиента по объекту. Касса принимает их отдельно.
-function HandSheet({ open, onClose, p, onDone }) {
+export function HandSheet({ open, onClose, p, onDone }) {
   const [amount, setAmount] = useState('');
   const [how, setHow] = useState('cash');
   const [note, setNote] = useState('');
