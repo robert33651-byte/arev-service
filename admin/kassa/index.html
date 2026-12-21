@@ -1070,7 +1070,7 @@ function objForm(){var f=S.form,ll=parseLL(f.ol),short=/goo\.gl|maps\.app/i.test
    '<div class="row" style="margin-top:10px">'+inp('ox','Заметка','как найти, ориентир',' style="flex:1;min-width:240px"')+'</div>'+
    ordFields('o')+
    '<p class="tiny muted" style="margin:10px 0 0">Можно заполнить не всё: место, сумму и остальное потом можно добавить.</p>'+
-   '<div class="row" style="margin-top:12px"><button class="p" data-a="objsave"'+(S.busy?' disabled':'')+'>Добавить объект</button>'+(f.on||f.ol||f.oc||f.oa||f.op?'<button data-a="objclear">Очистить</button>':'')+'</div></section>'}
+   '<div class="row" style="margin-top:12px"><button class="p" data-a="objsave"'+(S.busy?' disabled':'')+'>Добавить объект</button><button data-a="objnew">Отмена</button>'+(f.on||f.ol||f.oc||f.oa||f.op?'<button data-a="objclear">Очистить</button>':'')+'</div></section>'}
 // заказ: сумма, валюта, как заплатят, кто принёс работу, когда ждём. p — префикс полей формы
 function ordFields(p){var f=S.form,kd=f[p+'kd']||'any';
   return '<div class="ordbox"><div class="ordh">💰 Заказ — ожидаемая оплата</div><div class="row" style="align-items:flex-end;flex-wrap:wrap">'+
@@ -1339,7 +1339,7 @@ function mainView(){
   else if(v==='bank')s+=title('Счета в банке')+bankBlock();
   else if(v==='fix')s+=title('Постоянные расходы')+fixBlock()+unplBlock();
   else if(v==='log')s+=title('Журнал')+ledger()+backBlock();
-  else if(v==='obj')s+=title('Объекты','<button class="p" data-a="oreqopen">+ Задание или напоминание</button>')+(S.form.oreq?taskGiveForm():objForm())+givenList()+objList();
+  else if(v==='obj')s+=title('Объекты','<button class="p" data-a="objnew">'+(S.objNew?'Скрыть форму':'+ Новый объект')+'</button><button class="p" data-a="oreqopen">+ Задание или напоминание</button>')+(S.form.oreq?taskGiveForm():(S.objNew||S.form.oid)?objForm():'')+givenList()+objList();
   else if(v==='prt')s+=title('Партнёры')+prtForm()+prtList();
   else if(v==='leads')s+=title('Клиенты','<button class="p" data-a="lnewopen">+ Новый клиент</button>')+howCard()+leadsBlock();
   else if(v==='debt')s+=title('Долги партнёрам')+ArevDebts.view();
@@ -1531,6 +1531,7 @@ var A={
     var r=f.pid?await sb.rpc('partner_update',Object.assign({p_id:f.pid},args)):await sb.rpc('partner_add',args);
     var d=r&&r.data;if(d&&d.error==='EXISTS')return toast('Такой партнёр уже есть в списке');var e=errOf(r);if(e)return toast(e);
     ['pn','pph','ptx','pno','pid'].forEach(function(k){delete S.form[k]});toast(f.pid?'Сохранено':'Партнёр добавлен');await load()})},
+  objnew:function(){S.objNew=!S.objNew;S.form.oreq=false;if(!S.objNew)['on','oc','op','oa','ol','ox','oid','olopen','kmq'].forEach(function(k){delete S.form[k]});S.kmjump=!!S.objNew;render()},
   objclear:function(){['on','oc','op','oa','ol','ox','oid','olopen','kmq'].forEach(function(k){delete S.form[k]});S.kms=null;S.kmjump=true;render()},
   objunpin:function(){delete S.form.ol;render()},
   kmfind:function(){var q=String(S.form.kmq||'').trim();if(q.length<2)return toast('Напишите, что искать: село, город или улицу');
@@ -1576,7 +1577,7 @@ var A={
     if(r.error)return toast('Ошибка: '+r.error.message);
     if(x.error)return toast(x.error==='BAD_LOCATION'?'Координаты не похожи на Армению — проверьте, не перепутаны ли цифры':x.error==='EMPTY'?'Форма пустая — впишите хоть что-нибудь об объекте':'Ошибка: '+ordErr(x.error));
     if(x.id){var fr=await sb.rpc('firm_set',{p_kind:'place',p_id:x.id,p_firm:ofm});if(errOf(fr))toast('Объект добавлен, но фирма не записана — отметьте её в списке')}
-    ['on','oc','op','oa','ol','ox','oam','oac','oab','odc','odb','ocur','okd','ost','odu','ofm'].forEach(function(k){delete S.form[k]});
+    S.objNew=false;['on','oc','op','oa','ol','ox','oam','oac','oab','odc','odb','ocur','okd','ost','odu','ofm'].forEach(function(k){delete S.form[k]});
     if(x.order&&oa.bank&&x.id){var be=await ordBank(x.id,oa);if(be){toast('Наличная часть записана, а банковская нет: '+ordErr(be));await load();return}
       toast('Объект и заказ добавлены: '+x.name+' — '+money(oa.amount)+' наличными + '+money(oa.bank)+' переводом');await load();return}
     if(x.order_error){toast('Объект добавлен, но заказ не записан: '+ordErr(x.order_error));await load();return}
