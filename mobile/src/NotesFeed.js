@@ -308,8 +308,7 @@ export function NotesFeed({ ctx, place, canWrite, msgs, reads, reload, onSeen, e
           <Pressable onPress={() => {}} style={{ backgroundColor: '#fff', borderTopLeftRadius: 26, borderTopRightRadius: 26, paddingHorizontal: 16, paddingTop: 10, paddingBottom: 22, gap: 4 }}>
             <View style={{ alignSelf: 'center', width: 40, height: 4, borderRadius: 2, backgroundColor: 'rgba(18,58,51,0.2)', marginBottom: 6 }} />
             <Text style={{ color: C.ink, fontWeight: '800', fontSize: 18, marginBottom: 2 }}>{tr('Добавить к объекту')}</Text>
-            {[{ icon: 'camera', color: C.info, title: tr('Снять на месте'), sub: tr('фото этапа — камерой приложения'), onPress: openCam },
-              { icon: 'document-attach', color: '#7a4fb3', title: tr('Файл или фото с телефона'), sub: tr('договор, проект, акт — до 25 МБ'), onPress: pickFile }].concat(extra || []).map((a, i) => (
+            {[{ icon: 'document-attach', color: '#7a4fb3', title: tr('Файл или фото с телефона'), sub: tr('договор, проект, акт — до 25 МБ'), onPress: pickFile }].concat(extra || []).map((a, i) => (
               <Tap key={i} onPress={() => { setPlus(false); setTimeout(a.onPress, 250); }} accessibilityRole="button" style={{ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 60 }}>
                 <View style={{ width: 44, height: 44, borderRadius: 14, backgroundColor: a.color, alignItems: 'center', justifyContent: 'center' }}><Icon name={a.icon} size={22} color="#fff" /></View>
                 <View style={{ flex: 1 }}>
