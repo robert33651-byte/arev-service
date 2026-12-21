@@ -717,6 +717,16 @@ function ServiceScreen({ ctx }) {
   return (
     <Page onRefresh={ctx.refresh} refreshing={ctx.refreshing}>
       {!mine.length && !st.pool.length ? <Card><T style={{ fontWeight: '700' }}>{tr('Заказов на обслуживание нет')}</T></Card> : null}
+      {st.pool.length ? <H2>{tr('Новые заказы (')}{st.pool.length})</H2> : null}
+      {st.pool.map((t) => (
+        <Pressable key={t.id} onPress={() => nav('ticket', { id: t.id, pooled: t })}>
+          <Card style={{ borderWidth: 2, borderColor: C.sun }}>
+            <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}><T style={{ fontWeight: '700', flex: 1 }}>{tr(CATS[t.category] || t.category)}</T><View style={{ flexDirection: 'row', gap: 6 }}>{t.urgent ? <Chip kind="bad">{tr('срочно')}</Chip> : null}<Chip kind="warn">{tr('Новый')}</Chip></View></View>
+            <Muted>{t.address}</Muted>
+            {t.est_min ? <T>{money(t.est_min)} – {money(t.est_max)}</T> : null}
+          </Card>
+        </Pressable>
+      ))}
       {mine.length ? <H2>{mine.length > 1 ? tr('Мои заказы') : tr('Мой заказ')}</H2> : null}
       {mine.map((t) => (
         <Pressable key={t.id} onPress={() => nav('ticket', { id: t.id })}>
@@ -725,16 +735,6 @@ function ServiceScreen({ ctx }) {
             <T style={{ fontWeight: '700' }}>{tr(CATS[t.category] || t.category)}</T>
             <Muted>{t.address}</Muted>
             <T>{t.client_name} · {t.client_phone}</T>
-          </Card>
-        </Pressable>
-      ))}
-      {st.pool.length ? <H2>{tr('Новые заказы (')}{st.pool.length})</H2> : null}
-      {st.pool.map((t) => (
-        <Pressable key={t.id} onPress={() => nav('ticket', { id: t.id, pooled: t })}>
-          <Card>
-            <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}><T style={{ fontWeight: '700', flex: 1 }}>{tr(CATS[t.category] || t.category)}</T>{t.urgent ? <Chip kind="bad">{tr('срочно')}</Chip> : null}</View>
-            <Muted>{t.address}</Muted>
-            {t.est_min ? <T>{money(t.est_min)} – {money(t.est_max)}</T> : null}
           </Card>
         </Pressable>
       ))}

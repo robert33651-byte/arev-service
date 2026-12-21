@@ -201,7 +201,7 @@ function MiniCard({ icon, who, sub, line, chip, chipKind, when, mine, onOpen }) 
 }
 const dm2 = (ts) => { const d = new Date(ts); return p2(d.getDate()) + '.' + p2(d.getMonth() + 1); };
 const daysAgo = (ts) => Math.max(0, Math.floor((Date.now() - new Date(ts).getTime()) / 864e5));
-const FILTERS = [['all', 'Все'], ['obj', 'Объекты'], ['lead', 'Новые клиенты'], ['meas', 'Замеры'], ['srv', 'Обслуживание']];
+const FILTERS = [['all', 'Все'], ['mine', 'На вашем этапе'], ['oth', 'На других этапах'], ['lead', 'Новые клиенты'], ['meas', 'Замеры'], ['srv', 'Обслуживание']];
 
 // Общий список-чат: объекты, новые клиенты, замеры и обслуживание — всё, что сейчас у работника
 export function ObjectsList({ ctx }) {
@@ -219,7 +219,7 @@ export function ObjectsList({ ctx }) {
   useEffect(() => { loadLeads(); const t = setInterval(loadLeads, 30000); return () => clearInterval(t); }, [loadLeads]);
   const tickets = (st.mine || []).filter((t) => ['assigned', 'enroute', 'onsite'].includes(t.status));
   const meas = leads.filter((l) => l.need_meas), fresh = leads.filter((l) => !l.need_meas);
-  const cnt = { all: d.mine.length + d.other.length + leads.length + tickets.length, obj: d.mine.length + d.other.length, lead: fresh.length, meas: meas.length, srv: tickets.length };
+  const cnt = { all: d.mine.length + d.other.length + leads.length + tickets.length, mine: d.mine.length, oth: d.other.length, lead: fresh.length, meas: meas.length, srv: tickets.length };
   const show = (k) => flt === 'all' || flt === k;
   const leadCard = (l) => {
     const lg = Array.isArray(l.log) && l.log.length ? l.log[l.log.length - 1] : null;
@@ -235,7 +235,7 @@ export function ObjectsList({ ctx }) {
     <ScrollView style={{ flex: 1 }} contentContainerStyle={{ padding: 16, gap: 12, paddingBottom: 40 }}
       refreshControl={<RefreshControl refreshing={!!ctx.refreshing} onRefresh={() => { ctx.refresh(); loadLeads(); }} colors={[C.pine]} />}>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-        {FILTERS.filter(([k]) => k === 'all' || k === 'obj' || cnt[k]).map(([k, l]) => (
+        {FILTERS.filter(([k]) => k === 'all' || k === 'mine' || cnt[k]).map(([k, l]) => (
           <Tap key={k} onPress={() => setFlt(k)} accessibilityRole="button" accessibilityState={{ selected: flt === k }} style={{ minHeight: 40, paddingHorizontal: 14, borderRadius: 20, justifyContent: 'center', backgroundColor: flt === k ? C.pine : '#fff', borderWidth: 1, borderColor: C.line }}>
             <Text style={{ color: flt === k ? '#fff' : C.pine, fontWeight: '700', fontSize: 13.5 }}>{tr(l)}{k !== 'all' && cnt[k] ? ' · ' + cnt[k] : ''}</Text>
           </Tap>
@@ -244,8 +244,8 @@ export function ObjectsList({ ctx }) {
       {show('srv') ? tickets.map((t) => <MiniCard key={'t' + t.id} icon="o_service" who={t.client_name || t.num} sub={t.address} line={t.descr || ''} mine chip={tr('Обслуживание') + ' · ' + tr(TS[t.status] || t.status)} chipKind={t.urgent ? 'bad' : 'warn'} when={t.num} onOpen={() => ctx.nav('ticket', { id: t.id })} />) : null}
       {show('meas') ? meas.map(leadCard) : null}
       {show('lead') ? fresh.map(leadCard) : null}
-      {show('obj') ? <MyObjects ctx={ctx} /> : null}
-      {show('obj') && d.other.length ? (
+      {show('mine') ? <MyObjects ctx={ctx} /> : null}
+      {show('oth') && d.other.length ? (
         <>
           <View style={{ gap: 2 }}>
             <Title n={d.other.length}>{tr('Где участвовал(а)')}</Title>
@@ -254,7 +254,7 @@ export function ObjectsList({ ctx }) {
           {d.other.map((p) => <ObjectCard key={p.id} p={p} defs={d.defs} unread={d.unread[p.id]} last={d.last[p.id]} uid={ctx.uid} onOpen={() => ctx.nav('obj', { id: p.id })} />)}
         </>
       ) : null}
-      {empty ? <Card><T style={{ fontWeight: '700' }}>{flt === 'all' || flt === 'obj' ? tr('Сейчас объектов в ваших руках нет') : tr('Здесь пока пусто')}</T></Card> : null}
+      {empty ? <Card><T style={{ fontWeight: '700' }}>{flt === 'all' || flt === 'mine' ? tr('Сейчас объектов в ваших руках нет') : tr('Здесь пока пусто')}</T></Card> : null}
     </ScrollView>
   );
 }
@@ -342,10 +342,14 @@ export function ObjectPage({ ctx, id, onBack }) {
   // «Завершить»: если на выездной стадии ещё нет фото — сразу камера; иначе лист «Дела» (там передача, проверка, обходы)
   const onMain = () => {
     if (sc && sc.cur.kind !== 'visit' && !proofOk(sc, p, msgs) && !(sc.cur.role === 'design' || sc.cur.role === 'office')) return setCamSig((n) => n + 1);
-    setTodo(true);
+    setTodo('stage');
   };
   const ib = { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' };
-  const extra = isMine && sc && !sc.done ? [{ icon: 'checkmark-done', color: C.pine, title: tr('Дела по этапу и деньги'), sub: tr('передать дальше, запрос денег, «получил деньги»'), onPress: () => setTodo(true) }] : [{ icon: 'list', color: C.pine, title: tr('Дела по этапу и деньги'), sub: '', onPress: () => setTodo(true) }];
+  // два пункта под «+»: деньги и доп. работа — отдельно от дел по этапу (фото, проверка, передача)
+  const extra = [
+    { icon: 'cash', color: '#2f8f4e', title: tr('Деньги и новая работа'), sub: tr('запрос денег, «получил деньги», доп. работа клиента'), onPress: () => setTodo('money') },
+    { icon: 'checkmark-done', color: C.pine, title: tr('Дела по этапу'), sub: isMine && sc && !sc.done ? tr('фото этапа, проверка, передать дальше') : '', onPress: () => setTodo('stage') },
+  ];
   return (
     <View style={{ flex: 1 }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 2, backgroundColor: '#fff', paddingHorizontal: 4, paddingTop: 10, paddingBottom: 6 }}>
@@ -360,7 +364,7 @@ export function ObjectPage({ ctx, id, onBack }) {
         {p.phone ? <Tap onPress={call} accessibilityRole="button" accessibilityLabel={tr('Позвонить')} style={ib}><Icon name="call" size={22} color={C.pine} /></Tap> : null}
         <Tap onPress={map} accessibilityRole="button" accessibilityLabel={tr('Построить маршрут')} style={ib}><Icon name="location" size={22} color={C.pine} /></Tap>
       </View>
-      <StageBar p={p} sc={sc} isMine={isMine} msgs={msgs} onMain={onMain} onOpen={() => setTodo(true)} />
+      <StageBar p={p} sc={sc} isMine={isMine} msgs={msgs} onMain={onMain} onOpen={() => setTodo('stage')} />
       {(st.tasks || []).filter((t) => t.place_id === p.id && t.status === 'new').slice(0, 3).map((t) => (
         <Tap key={t.id} onPress={() => { ctx.setOpenTask(t.id); ctx.goTab('tasks'); }} accessibilityRole="button" accessibilityLabel={tr('Задание') + ': ' + t.title} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: C.sunSoft, paddingHorizontal: 14, paddingVertical: 8, borderBottomWidth: 1, borderBottomColor: C.line, minHeight: 48 }}>
           <Icon name="clipboard" size={20} color={C.warn} />
@@ -372,8 +376,8 @@ export function ObjectPage({ ctx, id, onBack }) {
         </Tap>
       ))}
       <NotesFeed ctx={ctx} place={p} canWrite={isMine} msgs={msgs} reads={reads} reload={reload} onSeen={onSeen} extra={extra} camSig={camSig} />
-      <Over open={todo} plain title={tr('Дела по этапу')} onClose={() => { setTodo(false); reload(); }}>
-        <TodoTab ctx={ctx} p={p} sc={sc} msgs={msgs} isMine={isMine} reload={reload} onNotes={() => { setTodo(false); if (isMine) setCamSig((n) => n + 1); }} />
+      <Over open={!!todo} plain title={todo === 'money' ? tr('Деньги и новая работа') : tr('Дела по этапу')} onClose={() => { setTodo(false); reload(); }}>
+        <TodoTab part={todo === 'money' ? 'money' : 'stage'} ctx={ctx} p={p} sc={sc} msgs={msgs} isMine={isMine} reload={reload} onNotes={() => { setTodo(false); if (isMine) setCamSig((n) => n + 1); }} />
       </Over>
       <Over open={info} title={tr('Данные')} onClose={() => setInfo(false)}>
         <View style={{ alignItems: 'center', gap: 6 }}>
@@ -498,7 +502,7 @@ function VisitsCard({ ctx, p, isMine, reload, onMoved }) {
   );
 }
 
-function TodoTab({ ctx, p, sc, msgs, isMine, reload, onNotes }) {
+function TodoTab({ part, ctx, p, sc, msgs, isMine, reload, onNotes }) {
   const [pass, setPass] = useState(false);
   const [busy, setBusy] = useState(false);
   const [miss, setMiss] = useState(0);   // сколько обязательных данных клиента ещё не хватает
@@ -539,7 +543,8 @@ function TodoTab({ ctx, p, sc, msgs, isMine, reload, onNotes }) {
       {need ? <View style={{ backgroundColor: C.sunSoft, borderRadius: 8, paddingHorizontal: 8, paddingVertical: 2 }}><Text style={{ color: C.warn, fontWeight: '800', fontSize: 11.5 }}>{tr('обязательно')}</Text></View> : null}
     </View>
   );
-  const canPass = isMine && !sc.done && !isVisits;
+  const stagePart = part !== 'money';
+  const canPass = stagePart && isMine && !sc.done && !isVisits;
   return (
     <View style={{ flex: 1 }}>
     <ScrollView style={{ flex: 1 }} contentContainerStyle={{ padding: 16, gap: 14, paddingBottom: 24 }}
@@ -549,9 +554,9 @@ function TodoTab({ ctx, p, sc, msgs, isMine, reload, onNotes }) {
         <Text style={{ color: C.ink, fontWeight: '800', fontSize: 21 }}>{sc.done ? tr('Работа завершена') : sc.cur.name}</Text>
         {!isMine && !sc.done ? <Muted>{tr('Ответственный')}{': '}{p.holder_name || '—'}</Muted> : null}
       </View>
-      {miss ? <Tap onPress={() => ctx.nav('clients')} accessibilityRole="button"><Flag kind="bad">{tr('Не хватает данных клиента')}{': '}{miss}{'. '}{tr('Нажмите, чтобы добавить.')}</Flag></Tap> : null}
-      {isVisits && !sc.done ? <VisitsCard ctx={ctx} p={p} isMine={isMine} reload={reload} onMoved={done} /> : null}
-      {isMine && !sc.done && !isVisits ? (
+      {miss && stagePart ? <Tap onPress={() => ctx.nav('clients')} accessibilityRole="button"><Flag kind="bad">{tr('Не хватает данных клиента')}{': '}{miss}{'. '}{tr('Нажмите, чтобы добавить.')}</Flag></Tap> : null}
+      {stagePart && isVisits && !sc.done ? <VisitsCard ctx={ctx} p={p} isMine={isMine} reload={reload} onMoved={done} /> : null}
+      {stagePart && isMine && !sc.done && !isVisits ? (
         <>
           {step(1, isDesign ? tr('Документ или фото этапа') : tr('Фото этапа'), true)}
           {isDesign ? <Btn kind={hasPhoto ? 'ghost' : 'dark'} i3="blueprint" title={isProj ? tr('Прикрепить файл проекта') : tr('Прикрепить фото или документ')} onPress={addProject} /> : null}
@@ -570,8 +575,8 @@ function TodoTab({ ctx, p, sc, msgs, isMine, reload, onNotes }) {
           <PassSheet open={pass} onClose={() => setPass(false)} p={p} sc={sc} ctx={ctx} onDone={done} />
         </>
       ) : null}
-      <View style={{ height: 1, backgroundColor: C.line }} />
-      <ObjMoney p={p} isMine={isMine} />
+      {stagePart ? <View style={{ height: 1, backgroundColor: C.line }} /> : null}
+      {stagePart ? null : <ObjMoney p={p} isMine={isMine} />}
     </ScrollView>
       {canPass ? (
         <View style={{ paddingHorizontal: 16, paddingTop: 10, paddingBottom: 14, gap: 6, backgroundColor: '#fff', borderTopWidth: 1, borderTopColor: C.line }}>
