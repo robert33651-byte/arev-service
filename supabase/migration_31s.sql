@@ -213,6 +213,30 @@ end $$;
 revoke all on function public.cash_hand_add(uuid, int, text, text, text) from public, anon;
 grant execute on function public.cash_hand_add(uuid, int, text, text, text) to authenticated;
 
+-- 7c. суммы в списках «Деньги по объекту» видят только директор, кассир, ответственный и автор записи
+create or replace function public.place_reqs(p_place uuid) returns jsonb
+language sql stable security definer set search_path = public as $$
+  with g as (select (public.is_admin() or public._is_cashier() or exists(select 1 from public.places z where z.id = p_place and z.holder_id = auth.uid())) as ok)
+  select case when public._can_see_places() then coalesce((select jsonb_agg(jsonb_build_object('id', r.id,
+           'amount_asked', case when (select ok from g) or r.requester_id = auth.uid() then r.amount_asked end,
+           'amount_approved', case when (select ok from g) or r.requester_id = auth.uid() then r.amount_approved end,
+           'cat', r.cat, 'pay_how', r.pay_how, 'status', case when r.status = 'noted' then 'Записано в план объекта' else r.status end, 'by', r.requester_name, 'mine', r.requester_id = auth.uid(), 'at', r.created_at,
+           'purpose', case when (select ok from g) or r.requester_id = auth.uid() then r.purpose end) order by r.created_at desc)
+      from (select * from public.cash_requests where place_id = p_place order by created_at desc limit 50) r), '[]'::jsonb) else '[]'::jsonb end $$;
+
+create or replace function public.place_extras(p_place uuid) returns jsonb
+language sql stable security definer set search_path = public as $$
+  with g as (select (public.is_admin() or public._is_cashier() or exists(select 1 from public.places z where z.id = p_place and z.holder_id = auth.uid())) as ok)
+  select case when public._can_see_places() then coalesce((
+    select jsonb_agg(jsonb_build_object('id', e.id, 'at', e.created_at,
+                     'total', case when (select ok from g) or e.staff_id = auth.uid() then coalesce(e.amount_total, e.amount) end,
+                     'left', case when (select ok from g) or e.staff_id = auth.uid() then e.amount end, 'what', e.source,
+                     'kind', e.kind, 'status', e.status, 'by_name', e.by_name,
+                     'cost', case when (select ok from g) or e.staff_id = auth.uid() then e.extra_cost end) order by e.created_at desc)
+      from public.cash_expected e
+     where e.place_id = p_place and e.origin = 'worker' and e.status <> 'cancelled' and e.source like '% · Լրացուցիչ աշխատանք՝ %'), '[]'::jsonb)
+    else '[]'::jsonb end $$;
+
 -- 8. «Купил сам»: возврат привязывается к объекту (старые версии приложения шлют без объекта — это допустимо)
 drop function if exists public.req_reimb(int, text, text, text, double precision, double precision, real, boolean, text, text);
 create or replace function public.req_reimb(p_amount int, p_what text, p_supplier text, p_photo text, p_lat double precision, p_lng double precision,
