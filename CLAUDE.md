@@ -3,7 +3,7 @@
 Система для армянской компании (фирмы Arev Energy `ae` и EnergoBuild `eb`, общее `common`). Пользователь пишет по-русски, иногда по-армянски латиницей. Интерфейс везде армянский. Отвечать по-русски, просто и честно: что проверено, а что нет.
 
 ## Состав
-- `mobile/` — приложение работников, Expo SDK 52, RN 0.76, **только Android** (пакет `am.arevservice.master`). Сборка только через expo.dev: «Build from GitHub», профиль `preview`, ветка `main`, папка `/mobile`, проект `arev-service-maste` (владелец `abo33651s-team`). **Собирать только по прямой команде «собирай».** Версия в `mobile/app.json` (`version`, `versionCode`), текущая 3.3.1 / 41.
+- `mobile/` — приложение работников, Expo SDK 52, RN 0.76, **только Android** (пакет `am.arevservice.master`). Сборка только через expo.dev: «Build from GitHub», профиль `preview`, ветка `main`, папка `/mobile`, проект `arev-service-maste` (владелец `abo33651s-team`). **Собирать только по прямой команде «собирай».** Версия в `mobile/app.json` (`version`, `versionCode`), текущая 3.3.2 / 42.
 - `admin/` — сайт. Пуш в `main` = публикация на Vercel (админка v2 `arv-a.vercel.app/v2/`, касса `arv-k.vercel.app/kassa/`). Пуш в `mobile/` и `supabase/` ничего не публикует.
 - `supabase/` — миграции. Рабочая база: проект `fmndfdfrcdbuktmdwrgf`. Файлы `migration_*.sql`, свежие: 31p…31z. `ALL.sql` устарел и нужен только для справки.
 - Репозиторий **публичный**: не коммитить ключи, пароли, имена и суммы из рабочей базы.
