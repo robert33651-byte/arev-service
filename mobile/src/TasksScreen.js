@@ -109,6 +109,7 @@ export default function TasksScreen({ userId, embedded, openTaskId, onOpenedTask
   const [addFiles, setAddFiles] = useState([]);       // файлы для новой задачи себе: {uri,name,mime,size}
   const [pickPl, setPickPl] = useState(false);
   const [plusOpen, setPlusOpen] = useState(false);
+  const [newCl, setNewCl] = useState(null);           // короткая форма нового клиента для задачи себе
   const feedRef = useRef(null);
   const [addLead, setAddLead] = useState(null);       // клиент для новой задачи себе
   const [pickLd, setPickLd] = useState(false);
@@ -270,7 +271,7 @@ export default function TasksScreen({ userId, embedded, openTaskId, onOpenedTask
     } catch (e) { fail(e); } finally { setBusy(false); }
   }
   async function submitAdd() {
-    const title = form.title.trim(); if (!title || busy) return;
+    const title = form.title.trim(); if (!title || busy || !(addPlace || addLead)) return;
     setBusy(true);
     try {
       const made = await taskSelfAdd(title, form.note.trim() || null, form.due || null, form.priority, addPlace ? addPlace.id : null, addLead ? addLead.id : null);
@@ -289,8 +290,20 @@ export default function TasksScreen({ userId, embedded, openTaskId, onOpenedTask
           } catch (e) { warn = errText(e); }
         }
       }
-      setAddOpen(false); setForm({ title: '', note: '', due: '', priority: 'normal' }); setAddPlace(null); setAddLead(null); setAddFiles([]); await load(true);
+      setAddOpen(false); setForm({ title: '', note: '', due: '', priority: 'normal' }); setAddPlace(null); setAddLead(null); setAddFiles([]); setNewCl(null); await load(true);
       if (warn) Alert.alert(L.error, warn);
+      if (nid) openTask(nid);   // созданная задача открывается как обычная
+    } catch (e) { fail(e); } finally { setBusy(false); }
+  }
+  async function makeClient() {
+    if (busy || !newCl || !newCl.name.trim() || !newCl.firm) return;
+    setBusy(true);
+    try {
+      const r = await supabase.rpc('lead_new_worker', { p_client: newCl.name.trim(), p_phone: newCl.phone.trim() || null, p_address: null, p_lat: null, p_lng: null, p_note: null, p_firm: newCl.firm, p_kind: null, p_need: null });
+      if (r.error) throw r.error;
+      if (r.data && r.data.error) throw new Error(r.data.error === 'DUPLICATE' ? tr('Такой клиент уже есть. Выберите его из списка.') : r.data.error);
+      const lead = { id: r.data.id, client_name: newCl.name.trim() };
+      setLeads((cur) => [lead].concat(cur)); setAddLead(lead); setAddPlace(null); setNewCl(null);
     } catch (e) { fail(e); } finally { setBusy(false); }
   }
   async function addPickFile() {
@@ -491,39 +504,70 @@ export default function TasksScreen({ userId, embedded, openTaskId, onOpenedTask
         </View></View>
       </Modal>
 
-      {/* ----- задача себе ----- */}
-      <Modal visible={addOpen} transparent animationType="fade" onRequestClose={() => setAddOpen(false)}>
-        <View style={st.scrim}><ScrollView contentContainerStyle={{ flexGrow: 1, justifyContent: 'center' }}><View style={st.sheet}>
-          <Text style={st.h2}>{L.newTitle}</Text>
-          <TextInput style={st.input} value={form.title} onChangeText={(v) => setForm({ ...form, title: v })} placeholder={L.what} accessibilityLabel={L.what} />
-          <TextInput style={st.input} value={form.note} onChangeText={(v) => setForm({ ...form, note: v })} placeholder={L.noteLbl} accessibilityLabel={L.noteLbl} />
-          <Text style={st.label}>{L.deadline}</Text>
-          <View style={st.row}>
-            {[[L.today, plusDays(0)], [L.d1, plusDays(1)], [L.d3, plusDays(3)], [L.noDl, '']].map(([lbl, v]) => (
-              <Pressable key={lbl} onPress={() => setForm({ ...form, due: v })} accessibilityRole="button" style={[st.seg, form.due === v && st.segOn]}><Text style={[st.segT, form.due === v && { color: P.sunInk, fontWeight: '700' }]}>{lbl}</Text></Pressable>
-            ))}
+      {/* ----- задача себе: как чат; сначала объект или клиент (обязательно), потом текст ----- */}
+      <Modal visible={addOpen} animationType="slide" onRequestClose={() => setAddOpen(false)}>
+        <KeyboardAvoidingView style={st.mroot} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+          <Bg />
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 2, backgroundColor: '#fff', paddingHorizontal: 4, paddingTop: 10, paddingBottom: 8, borderBottomWidth: 1, borderBottomColor: P.line }}>
+            <Tap onPress={() => setAddOpen(false)} accessibilityRole="button" accessibilityLabel={L.close} style={st.hib}><Icon name="chevron-back" size={26} color={P.ink} /></Tap>
+            <View style={{ width: 42, height: 42, borderRadius: 21, overflow: 'hidden', backgroundColor: '#eef3f0' }}><Icon3 name={addLead ? 'client' : addPlace ? 'house' : 'tasks'} size={42} /></View>
+            <Tap onPress={() => { if (addPlace || addLead) { setAddPlace(null); setAddLead(null); } }} accessibilityRole="button" style={{ flex: 1, marginLeft: 8, minHeight: 44, justifyContent: 'center' }}>
+              <Text numberOfLines={1} style={{ color: P.ink, fontWeight: '800', fontSize: 16.5 }}>{addPlace ? addPlace.name : addLead ? (addLead.client_name || '—') : L.newTitle}</Text>
+              <Text numberOfLines={1} style={{ color: P.muted, fontSize: 12.5 }}>{addPlace || addLead ? tr('Нажмите, чтобы выбрать другое') : tr('Сначала выберите объект или клиента')}</Text>
+            </Tap>
           </View>
-          <Text style={st.label}>{L.priority}</Text>
-          <View style={st.row}>
-            {[[L.normal, 'normal'], [L.important, 'important'], [L.urgent, 'urgent']].map(([lbl, v]) => (
-              <Pressable key={v} onPress={() => setForm({ ...form, priority: v })} accessibilityRole="button" style={[st.seg, form.priority === v && st.segOn]}><Text style={[st.segT, form.priority === v && { color: P.sunInk, fontWeight: '700' }]}>{lbl}</Text></Pressable>
-            ))}
-          </View>
-          <Text style={st.label}>{tr('Объект или клиент')}</Text>
-          <Pressable onPress={() => setPickPl(true)} accessibilityRole="button" style={[st.seg, addPlace && st.segOn, { alignSelf: 'stretch' }]}><Text style={[st.segT, addPlace && { color: P.sunInk, fontWeight: '700' }]} numberOfLines={1}>{addPlace ? '📍 ' + addPlace.name : tr('Выбрать объект (необязательно)')}</Text></Pressable>
-          <Pressable onPress={() => setPickLd(true)} accessibilityRole="button" style={[st.seg, addLead && st.segOn, { alignSelf: 'stretch' }]}><Text style={[st.segT, addLead && { color: P.sunInk, fontWeight: '700' }]} numberOfLines={1}>{addLead ? '👤 ' + (addLead.client_name || '—') : tr('Выбрать клиента (необязательно)')}</Text></Pressable>
-          <Text style={st.label}>{tr('Файлы')}</Text>
-          {addFiles.map((f, i) => (
-            <View key={i} style={[st.row, { alignItems: 'center' }]}>
-              <Text style={[st.muted, { flex: 1 }]} numberOfLines={1}>📎 {f.name}</Text>
-              <Pressable onPress={() => setAddFiles((cur) => cur.filter((_, j) => j !== i))} accessibilityRole="button" accessibilityLabel={L.cancel} hitSlop={10}><Text style={{ fontSize: 18, color: P.bad }}>✕</Text></Pressable>
-            </View>
-          ))}
-          <Btn label={'📎 ' + tr('Прикрепить файл')} small kind="ghost" onPress={addPickFile} disabled={busy} />
-          <Text style={st.muted}>{L.selfNote}</Text>
-          <Btn label={L.save} onPress={submitAdd} disabled={!form.title.trim() || busy} />
-          <Btn label={L.cancel} kind="ghost" onPress={() => setAddOpen(false)} />
-        </View></ScrollView></View>
+          {!(addPlace || addLead) ? (
+            <ScrollView contentContainerStyle={{ padding: 16, gap: 12 }} keyboardShouldPersistTaps="handled">
+              <View style={{ flexDirection: 'row', gap: 10 }}>
+                {[['house', tr('Выбрать объект'), () => setPickPl(true)], ['client', tr('Выбрать клиента'), () => setPickLd(true)], ['o_newclient', tr('Новый клиент'), () => setNewCl(newCl ? null : { name: '', phone: '', firm: '' })]].map(([ic3, t, fn]) => (
+                  <Tap key={ic3} onPress={fn} accessibilityRole="button" accessibilityLabel={t} style={{ flex: 1, minHeight: 108, borderRadius: 22, backgroundColor: ic3 === 'o_newclient' && newCl ? P.warnSoft : '#fff', borderWidth: 1, borderColor: P.glass, alignItems: 'center', justifyContent: 'center', gap: 6, padding: 6 }}>
+                    <Icon3 name={ic3} size={44} />
+                    <Text numberOfLines={2} style={{ color: P.pine, fontWeight: '800', fontSize: 12.5, textAlign: 'center', lineHeight: 15 }}>{t}</Text>
+                  </Tap>))}
+              </View>
+              {newCl ? (
+                <View style={[st.sheet, { borderRadius: 22 }]}>
+                  <TextInput style={st.input} value={newCl.name} onChangeText={(v) => setNewCl({ ...newCl, name: v })} placeholder={tr('Имя клиента')} placeholderTextColor={P.muted} accessibilityLabel={tr('Имя клиента')} />
+                  <TextInput style={st.input} value={newCl.phone} onChangeText={(v) => setNewCl({ ...newCl, phone: v })} placeholder={tr('Телефон')} placeholderTextColor={P.muted} keyboardType="phone-pad" accessibilityLabel={tr('Телефон')} />
+                  <View style={{ flexDirection: 'row', gap: 8 }}>
+                    {[['ae', 'Arev Energy'], ['eb', 'EnergoBuild']].map(([k, t]) => (
+                      <Pressable key={k} onPress={() => setNewCl({ ...newCl, firm: k })} accessibilityRole="radio" accessibilityState={{ selected: newCl.firm === k }} style={[st.seg, { flex: 1, minHeight: 46, alignItems: 'center', justifyContent: 'center' }, newCl.firm === k && st.segOn]}><Text style={[st.segT, newCl.firm === k && { color: P.sunInk, fontWeight: '700' }]}>{t}</Text></Pressable>))}
+                  </View>
+                  <Btn label={tr('Создать клиента')} onPress={makeClient} disabled={!newCl.name.trim() || !newCl.firm || busy} />
+                </View>
+              ) : null}
+              {busy && <ActivityIndicator color={P.pine} />}
+            </ScrollView>
+          ) : (
+            <>
+              <ScrollView style={{ flex: 1 }} contentContainerStyle={{ padding: 12, gap: 8, flexGrow: 1, justifyContent: 'flex-end' }} keyboardShouldPersistTaps="handled">
+                <Text style={{ alignSelf: 'center', color: P.muted, fontSize: 12.5, backgroundColor: 'rgba(18,58,51,0.09)', paddingHorizontal: 12, paddingVertical: 5, borderRadius: 12, overflow: 'hidden', textAlign: 'center' }}>{L.selfNote}</Text>
+                {addFiles.map((f, i) => (
+                  <View key={i} style={[st.bubble, st.bubbleMine, { flexDirection: 'row', alignItems: 'center', gap: 8 }]}>
+                    <Icon name="document-attach" size={18} color={P.pine} />
+                    <Text style={[st.ink, { flexShrink: 1 }]} numberOfLines={1}>{f.name}</Text>
+                    <Pressable onPress={() => setAddFiles((cur) => cur.filter((_, j) => j !== i))} accessibilityRole="button" accessibilityLabel={L.cancel} hitSlop={10}><Icon name="close-circle" size={20} color={P.bad} /></Pressable>
+                  </View>))}
+                {busy && <ActivityIndicator color={P.pine} />}
+              </ScrollView>
+              <View style={{ flexDirection: 'row', gap: 8, paddingHorizontal: 12, paddingBottom: 6 }}>
+                <Pressable onPress={() => { const o = ['', plusDays(0), plusDays(1), plusDays(3)]; setForm({ ...form, due: o[(o.indexOf(form.due) + 1) % o.length] }); }} accessibilityRole="button" style={[st.seg, { flex: 1, minHeight: 44, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, backgroundColor: '#fff' }]}>
+                  <Icon name="calendar" size={16} color={P.pine} /><Text style={st.segT} numberOfLines={1}>{form.due === '' ? L.noDl : form.due === plusDays(0) ? L.today : fday(form.due).slice(0, 5)}</Text>
+                </Pressable>
+                <Pressable onPress={() => { const o = ['normal', 'important', 'urgent']; setForm({ ...form, priority: o[(o.indexOf(form.priority) + 1) % 3] }); }} accessibilityRole="button" style={[st.seg, { flex: 1, minHeight: 44, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, backgroundColor: form.priority === 'urgent' ? P.badSoft : form.priority === 'important' ? P.warnSoft : '#fff' }]}>
+                  <Icon name="flag" size={16} color={form.priority === 'urgent' ? P.bad : form.priority === 'important' ? P.warn : P.pine} /><Text style={st.segT} numberOfLines={1}>{form.priority === 'urgent' ? L.urgent : form.priority === 'important' ? L.important : L.normal}</Text>
+                </Pressable>
+              </View>
+              <View style={{ paddingHorizontal: 12, paddingTop: 4, paddingBottom: 10, flexDirection: 'row', alignItems: 'flex-end', gap: 8 }}>
+                <Tap onPress={addPickFile} disabled={busy} accessibilityRole="button" accessibilityLabel={tr('Прикрепить файл')} style={[st.hib2, { backgroundColor: 'rgba(18,58,51,0.09)' }]}><Icon name="add" size={27} color={P.pine} /></Tap>
+                <View style={{ flex: 1, minHeight: 46, borderRadius: 23, backgroundColor: '#fff', justifyContent: 'center', paddingHorizontal: 14 }}>
+                  <TextInput value={form.title} onChangeText={(v) => setForm({ ...form, title: v })} multiline autoFocus placeholder={L.what} placeholderTextColor={P.muted} accessibilityLabel={L.what} style={{ color: P.ink, fontSize: 15.5, maxHeight: 110, paddingVertical: 8 }} />
+                </View>
+                <Tap onPress={submitAdd} disabled={!form.title.trim() || busy} accessibilityRole="button" accessibilityLabel={L.save} style={[st.hib2, { backgroundColor: P.pine, opacity: form.title.trim() ? 1 : 0.4 }]}><Icon name="send" size={20} color="#fff" /></Tap>
+              </View>
+            </>
+          )}
+        </KeyboardAvoidingView>
       </Modal>
 
       <Modal visible={pickPl} transparent animationType="fade" onRequestClose={() => setPickPl(false)}>
@@ -535,7 +579,6 @@ export default function TasksScreen({ userId, embedded, openTaskId, onOpenedTask
               <Pressable key={p.id} onPress={() => { setAddPlace(p); setAddLead(null); setPickPl(false); }} accessibilityRole="button" style={[st.seg, { marginBottom: 6 }]}><Text style={st.segT}>📍 {p.name}</Text></Pressable>
             ))}
           </ScrollView>
-          {addPlace ? <Btn label={tr('Без объекта')} kind="ghost" onPress={() => { setAddPlace(null); setPickPl(false); }} /> : null}
           <Btn label={L.cancel} kind="ghost" onPress={() => setPickPl(false)} />
         </View></View>
       </Modal>
@@ -549,7 +592,6 @@ export default function TasksScreen({ userId, embedded, openTaskId, onOpenedTask
               <Pressable key={l.id} onPress={() => { setAddLead(l); setAddPlace(null); setPickLd(false); }} accessibilityRole="button" style={[st.seg, { marginBottom: 6 }]}><Text style={st.segT} numberOfLines={2}>👤 {l.client_name || '—'}{l.address ? ' · ' + l.address : ''}</Text></Pressable>
             ))}
           </ScrollView>
-          {addLead ? <Btn label={tr('Без клиента')} kind="ghost" onPress={() => { setAddLead(null); setPickLd(false); }} /> : null}
           <Btn label={L.cancel} kind="ghost" onPress={() => setPickLd(false)} />
         </View></View>
       </Modal>
