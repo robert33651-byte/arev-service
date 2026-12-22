@@ -372,6 +372,11 @@ async function load(){
   S.exp=q[6]&&!q[6].error?(q[6].data||[]):null;
   S.tasks=q[4].error?null:(q[4].data||[]);
   S.reqs=q[5].error?null:(q[5].data||[]);
+  // комментарии работника к незакрытым запросам — показываем сразу в строке, не только после «Открыть»
+  try{var rqo=(S.reqs||[]).filter(function(x){return ['paid','cancelled','rejected','declined'].indexOf(x.status)<0}).map(function(x){return x.id}).slice(0,150),rn={};
+    for(var ci=0;ci<rqo.length;ci+=50){var cr=await sb.from('cash_request_log').select('request_id,at,actor_role,body').in('request_id',rqo.slice(ci,ci+50)).eq('kind','text').order('at');
+      (cr.data||[]).forEach(function(m){if(m.body&&m.actor_role==='worker')(rn[m.request_id]=rn[m.request_id]||[]).push(m.body)})}
+    S.rnotes=rn}catch(e){S.rnotes=S.rnotes||{}}
   S.shifts=q[3].error?null:(q[3].data||[]);
   S.me=q[0].data||null;S.cash=q[1].data||[];S.err=q[1].error?q[1].error.message:'';
   var c=q[2].data||{};S.cfg=c;S.purposes=Array.isArray(c.cash_purposes)&&c.cash_purposes.length?c.cash_purposes:['Закупка материалов','Командировка','Топливо','Зарплата / аванс','Прочее'];S.hours=+c.cash_confirm_hours||24;
@@ -681,7 +686,7 @@ function rRow(r,role){
   var extra='';
   if(role==='cashier'&&r.status==='approved'&&S.issueReq===r.id)extra='<div class="flag" style="margin-top:8px">Выдать <b>'+money(r.amount_approved)+'</b> сотруднику <b>'+hu(r.requester_name)+'</b> наличными из кассы?<div style="margin-top:8px">'+firmField('Расход какой фирмы','rf'+r.id,true)+'</div><div class="row" style="margin-top:6px"><button class="bad" data-a="reqissue" data-id="'+h(r.id)+'"'+(S.busy?' disabled':'')+'>Да, выдать</button><button data-a="reqissueno">Отмена</button></div></div>';
   if(role==='cashier'&&S.fwId===r.id)extra+='<div style="margin-top:8px"><div class="field"><label>Ваш комментарий директору (необязательно)</label><input data-f="rq_fw" maxlength="500" value="'+h(S.form.rq_fw||'')+'"></div>'+recUI('fw:'+r.id)+'<div class="row" style="margin-top:8px"><button class="p" data-a="reqforward" data-id="'+h(r.id)+'"'+(S.busy?' disabled':'')+'>Отправить директору</button><button data-a="fwno">Отмена</button></div></div>';
-  return '<div class="recv" style="padding:10px 12px"><div class="row between"><div><div>'+(role==='cashier'?'<b>'+hu(r.requester_name)+'</b> · ':'')+rAmt(r)+' · '+hu(r.purpose)+'</div><div class="tiny muted">'+fT(ms(r.created_at))+(r.origin==='boss'?' · назначил директор':'')+' · '+rChip(r)+'</div></div><div class="row">'+btns+'</div></div>'+(role==='cashier'&&(r.status!=='paid'||open)?rPlaceSel(r):'')+extra+(open?rThread(r):'')+'</div>'}
+  return '<div class="recv" style="padding:10px 12px"><div class="row between"><div><div>'+(role==='cashier'?'<b>'+hu(r.requester_name)+'</b> · ':'')+rAmt(r)+' · '+hu(r.purpose)+'</div>'+(!open&&S.rnotes&&S.rnotes[r.id]?'<div style="margin:3px 0;padding:6px 10px;border-radius:10px;background:rgba(18,58,51,.07);font-size:14px;white-space:pre-wrap;overflow-wrap:anywhere">'+S.rnotes[r.id].map(h).join('<br>')+'</div>':'')+'<div class="tiny muted">'+fT(ms(r.created_at))+(r.origin==='boss'?' · назначил директор':'')+' · '+rChip(r)+'</div></div><div class="row">'+btns+'</div></div>'+(role==='cashier'&&(r.status!=='paid'||open)?rPlaceSel(r):'')+extra+(open?rThread(r):'')+'</div>'}
 function monthStart(){var d=new Date();return new Date(d.getFullYear(),d.getMonth(),1).getTime()}
 function reqWorker(){
   if(S.reqs===null||!S.me||S.me.is_cashier)return '';
