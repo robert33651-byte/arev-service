@@ -109,6 +109,7 @@ export default function TasksScreen({ userId, embedded, openTaskId, onOpenedTask
   const [addFiles, setAddFiles] = useState([]);       // файлы для новой задачи себе: {uri,name,mime,size}
   const [pickPl, setPickPl] = useState(false);
   const [plusOpen, setPlusOpen] = useState(false);
+  const [infoOpen, setInfoOpen] = useState(false);
   const [newCl, setNewCl] = useState(null);           // короткая форма нового клиента для задачи себе
   const feedRef = useRef(null);
   const [addLead, setAddLead] = useState(null);       // клиент для новой задачи себе
@@ -412,6 +413,7 @@ export default function TasksScreen({ userId, embedded, openTaskId, onOpenedTask
                 <Text numberOfLines={1} style={{ color: P.muted, fontSize: 12.5 }}>{[placeOf(task) ? placeOf(task).name : leadOf(task) ? leadOf(task).client_name : '', partner ? L.with + ' ' + partner : ''].filter(Boolean).join(' · ') || (task.self_added || task.by_self ? tr('добавлено мной') : tr('от руководителя'))}</Text>
               </View>
               {(task.place_id || task.lat != null) ? <Tap onPress={() => openRoute(task)} accessibilityRole="button" accessibilityLabel={L.route} style={st.hib}><Icon name="location" size={22} color={P.pine} /></Tap> : null}
+              <Tap onPress={() => setInfoOpen(true)} accessibilityRole="button" accessibilityLabel={L.history} style={st.hib}><Icon name="information-circle-outline" size={24} color={P.pine} /></Tap>
             </View>
             <View style={{ backgroundColor: '#fff', paddingHorizontal: 14, paddingTop: 8, paddingBottom: 10, gap: 8, borderBottomWidth: 1, borderBottomColor: P.line }}>
               <View style={[st.row, { alignItems: 'center' }]}>
@@ -427,7 +429,7 @@ export default function TasksScreen({ userId, embedded, openTaskId, onOpenedTask
             </View>
             <ScrollView style={{ flex: 1 }} contentContainerStyle={{ padding: 12, gap: 8, flexGrow: 1, justifyContent: 'flex-end' }} ref={feedRef} onContentSizeChange={() => { try { feedRef.current && feedRef.current.scrollToEnd({ animated: false }); } catch (e) {} }}>
               {!!task.note && <View style={[st.bubble, st.bubbleOther]}><Text style={st.ink}>{task.note}</Text></View>}
-              {log.map((l) => <LogRow key={l.id} l={l} mine={uid && l.actor_id === uid} urls={urls} playing={playing} onPlay={play} onZoom={setZoom} />)}
+              {log.filter((l) => l.kind !== 'event').map((l) => <LogRow key={l.id} l={l} mine={uid && l.actor_id === uid} urls={urls} playing={playing} onPlay={play} onZoom={setZoom} />)}
               {busy && <ActivityIndicator color={P.pine} />}
             </ScrollView>
             <View style={{ paddingHorizontal: 12, paddingTop: 8, paddingBottom: 10, backgroundColor: 'rgba(255,255,255,0.7)', flexDirection: 'row', alignItems: 'flex-end', gap: 8 }}>
@@ -456,6 +458,22 @@ export default function TasksScreen({ userId, embedded, openTaskId, onOpenedTask
                 </>
               )}
             </View>
+            <Modal visible={infoOpen} transparent animationType="slide" onRequestClose={() => setInfoOpen(false)}>
+              <Pressable style={{ flex: 1, backgroundColor: 'rgba(16,48,42,0.45)', justifyContent: 'flex-end' }} onPress={() => setInfoOpen(false)}>
+                <Pressable onPress={() => {}} style={{ backgroundColor: '#fff', borderTopLeftRadius: 26, borderTopRightRadius: 26, paddingHorizontal: 18, paddingTop: 10, paddingBottom: 22, gap: 8, maxHeight: '70%' }}>
+                  <View style={{ alignSelf: 'center', width: 40, height: 4, borderRadius: 2, backgroundColor: 'rgba(18,58,51,0.2)' }} />
+                  <Text style={st.h2}>{L.history}</Text>
+                  <ScrollView>
+                    {log.filter((l) => l.kind === 'event').map((l) => { const f = L.ev[l.code]; const label = typeof f === 'function' ? f(l.body || '') : (f || l.code || ''); return (
+                      <View key={l.id} style={{ flexDirection: 'row', gap: 10, paddingVertical: 7, borderBottomWidth: 1, borderBottomColor: P.line }}>
+                        <Text style={{ width: 86, color: P.muted, fontSize: 12.5 }}>{fdt(l.at)}</Text>
+                        <Text style={{ flex: 1, color: P.ink, fontSize: 14 }}>{label}{l.actor_role !== 'system' && l.code !== 'created' ? ' · ' + l.actor_name : ''}</Text>
+                      </View>); })}
+                    {!!seen && <Text style={{ color: P.ok, fontSize: 13, paddingTop: 8 }}>{L.opened + ' ' + fdt(seen)}</Text>}
+                  </ScrollView>
+                </Pressable>
+              </Pressable>
+            </Modal>
             <Modal visible={plusOpen} transparent animationType="slide" onRequestClose={() => setPlusOpen(false)}>
               <Pressable style={{ flex: 1, backgroundColor: 'rgba(16,48,42,0.45)', justifyContent: 'flex-end' }} onPress={() => setPlusOpen(false)}>
                 <Pressable onPress={() => {}} style={{ backgroundColor: '#fff', borderTopLeftRadius: 26, borderTopRightRadius: 26, paddingHorizontal: 16, paddingTop: 10, paddingBottom: 22, gap: 10 }}>
