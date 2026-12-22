@@ -1,0 +1,37 @@
+# Обновление приложения работников «по воздуху» (EAS Update), без новой сборки и без ссылки.
+# Запуск: вручную (Actions → EAS Update → Run workflow) или пуш метки вида ota-…
+# Нужен секрет репозитория EXPO_TOKEN (Settings → Secrets and variables → Actions).
+# Получают обновление только сборки с тем же номером версии (mobile/app.json → version) и каналом preview.
+name: EAS Update
+on:
+  workflow_dispatch:
+    inputs:
+      message:
+        description: Что изменилось (одной строкой)
+        required: true
+  push:
+    tags: ['ota-*']
+permissions:
+  contents: read
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: mobile
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Проверить, что ключ Expo задан
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+        run: test -n "$EXPO_TOKEN" || { echo "Не задан секрет EXPO_TOKEN"; exit 1; }
+      - run: npm install --no-audit --no-fund
+      - name: Опубликовать обновление
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+          MSG: ${{ github.event.inputs.message || github.ref_name }}
+        run: npx eas-cli@latest update --channel preview --platform android --message "$MSG" --non-interactive

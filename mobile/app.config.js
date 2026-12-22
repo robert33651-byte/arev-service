@@ -5,10 +5,13 @@
 //   admintest  — «Arev Admin ТЕСТ»: то же, но открывает тестовую базу
 module.exports = ({ config }) => {
   const v = process.env.APP_VARIANT;
+  // Обновления «по воздуху» (EAS Update) включены только у рабочего приложения сотрудника.
+  // У вариантов они выключены: у них другой проект или другой код запуска, чужое обновление их сломает.
+  const noOta = (c) => { const o = Object.assign({}, c, { updates: { enabled: false } }); delete o.runtimeVersion; return o; };
   if (v === 'test') {
     const android = Object.assign({}, config.android, { package: 'am.arevservice.master.test' });
     delete android.googleServicesFile; // push в тестовой сборке выключены, пока в Firebase не добавлен пакет .test
-    return Object.assign({}, config, {
+    return Object.assign({}, noOta(config), {
       name: 'Arev ТЕСТ', slug: 'arev-test', owner: 'testarevs-team', android,
       extra: Object.assign({}, config.extra, { testBuild: true, eas: { projectId: '59de04cb-b4d4-4246-8beb-5a5171ffe8c1' } }),
     });
@@ -21,7 +24,7 @@ module.exports = ({ config }) => {
       versionCode: 3,
     });
     // пакеты am.arevservice.admin и .admin.test добавлены в Firebase (google-services.json), push включены
-    const out = Object.assign({}, config, {
+    const out = Object.assign({}, noOta(config), {
       name: t ? 'Arev Admin ТЕСТ' : 'Arev Admin', android,
       plugins: (config.plugins || []).filter((p) => !['expo-location', 'expo-camera'].includes(Array.isArray(p) ? p[0] : p)),
       extra: Object.assign({}, config.extra, { adminApp: true, adminUrl: t ? 'https://arev-service-admin.vercel.app/?test=1' : 'https://arev-service-admin.vercel.app/' }),

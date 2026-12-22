@@ -10,6 +10,7 @@ import { deviceId, getFix, officeWifiOk, distM, permStatus, askPermissions } fro
 import { startTrack, stopTrack, flushTrack, flushAllTrack, reviveTrack } from './src/track';
 import { CameraSheet, uploadPhoto, preparePhoto, uploadPrepared } from './src/photo';
 import { pickImages } from './src/ReqPhotos';
+import { UpdateBar, updateLabel } from './src/UpdateBar';
 import { cap, C, Btn, Card, H1, H2, Label, Muted, T, Field, Flag, Chip, Icon, Tile, Action, Row, Check, TabBar, Bg, Fade, Ring, FlashHost, flash, Skeleton, RoundBtn, GridTile, Tap } from './src/ui';
 import { BottomBar, PlusSheet } from './src/ui3';
 import { Icon3 } from './src/icons3';
@@ -58,6 +59,7 @@ export default function App() {
     <SafeAreaView key={lang || 'x'} style={{ flex: 1, backgroundColor: '#c2d2ca', paddingTop: RNStatusBar.currentHeight || 0 }}>
       <Bg />
       <StatusBar style="dark" />
+      <UpdateBar />
       {session === undefined || !lang ? <Splash /> : session ? <Main session={session} /> : <Auth />}
       <FlashHost />
       <FileViewHost />
@@ -2173,7 +2175,7 @@ function Profile({ ctx }) {
         )) : <Muted>{tr('Рабочих дней пока нет.')}</Muted>}
       </Card>
       {!st.open ? <Btn kind="ghost" title={tr('Выйти из аккаунта')} onPress={() => supabase.auth.signOut()} /> : <Muted style={{ textAlign: 'center' }}>{tr('Выйти можно после окончания рабочего дня.')}</Muted>}
-      <Muted style={{ textAlign: 'center', fontSize: 12 }}>{tr('Arev Service · версия')}{' '}{Application.nativeApplicationVersion || '—'}</Muted>
+      <Muted style={{ textAlign: 'center', fontSize: 12 }}>{tr('Arev Service · версия')}{' '}{Application.nativeApplicationVersion || '—'}{updateLabel() ? ' · ' + tr('обновление от') + ' ' + updateLabel() : ''}</Muted>
     </Page>
   );
 }

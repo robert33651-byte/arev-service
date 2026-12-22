@@ -73,6 +73,12 @@
       }
     },
     "owner": "abo33651s-team",
+    "runtimeVersion": {
+      "policy": "appVersion"
+    },
+    "updates": {
+      "url": "https://u.expo.dev/5d449219-c6f3-4e80-b202-e27a54b9bbeb"
+    },
     "icon": "./assets/icon.png",
     "splash": {
       "image": "./assets/splash-icon.png",

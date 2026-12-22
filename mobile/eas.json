@@ -9,31 +9,36 @@
       "android": {
         "buildType": "apk"
       },
-      "node": "20.18.0"
+      "node": "20.18.0",
+      "channel": "preview"
     },
     "production": {
       "android": {
         "buildType": "app-bundle"
       },
-      "node": "20.18.0"
+      "node": "20.18.0",
+      "channel": "production"
     },
     "test": {
       "extends": "preview",
       "env": {
         "APP_VARIANT": "test"
-      }
+      },
+      "channel": "test"
     },
     "admintest": {
       "extends": "preview",
       "env": {
         "APP_VARIANT": "admintest"
-      }
+      },
+      "channel": "admintest"
     },
     "admin": {
       "extends": "preview",
       "env": {
         "APP_VARIANT": "admin"
-      }
+      },
+      "channel": "admin"
     }
   }
 }
