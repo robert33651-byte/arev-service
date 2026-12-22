@@ -788,7 +788,7 @@ function TaskList({ ctx, tasks, preview }) {
       </View>
       {tasks.map((t, i) => (
         <View key={t.id} style={{ gap: 8, borderTopWidth: i ? 1 : 0, borderTopColor: C.line, paddingTop: i ? 10 : 0 }}>
-          <View style={{ flexDirection: 'row', gap: 10, alignItems: 'flex-start' }}>
+          <Pressable onPress={() => { ctx.setOpenTask(t.id); ctx.goTab('tasks'); }} accessibilityRole="button" accessibilityLabel={tr('Задание') + ': ' + t.title} style={{ flexDirection: 'row', gap: 10, alignItems: 'flex-start', minHeight: 44 }}>
             <Icon name={t.status === 'done' ? 'checkmark-circle' : 'ellipse-outline'} size={22} color={t.status === 'done' ? C.ok : C.muted} />
             <View style={{ flex: 1, gap: 2 }}>
               <Text style={{ fontSize: 15.5, fontWeight: '700', color: t.status === 'done' ? C.muted : C.ink }}>{t.title}</Text>
@@ -796,7 +796,8 @@ function TaskList({ ctx, tasks, preview }) {
               {t.note ? <Muted>{t.note}</Muted> : null}
               {t.status === 'done' ? <Text style={{ color: C.ok, fontSize: 13 }}>{tr('Выполнено в')}{' '}{hm(t.done_at)}</Text> : null}
             </View>
-          </View>
+            <Icon name="chevron-forward" size={18} color={C.muted} />
+          </Pressable>
           {t.status === 'new' && !preview ? (
             <View style={{ flexDirection: 'row', gap: 8 }}>
               <Btn kind="ghost" title={tr('Маршрут')} onPress={() => mapsTo(t.lat, t.lng, placeName(t) || t.title)} style={{ flex: 1 }} />
