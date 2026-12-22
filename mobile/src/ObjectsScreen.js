@@ -416,7 +416,7 @@ export function ObjectPage({ ctx, id, onBack }) {
   const ib = { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' };
   // под «+»: деньги по объекту и дела по этапу; запросы денег, получение денег и доп. работа — стикеры у поля ввода
   const extra = [
-    isMine ? { icon: 'm:cash-multiple', color: '#3d5550', title: tr('Деньги по объекту'), sub: tr('запросы, полученные деньги, доп. работы'), onPress: () => setTodo('money') } : null,
+    { icon: 'm:cash-multiple', color: '#3d5550', title: tr('Деньги по объекту'), sub: tr('запросы, полученные деньги, доп. работы'), onPress: () => setTodo('money') },
     { icon: 'checkmark-done', color: C.pine, title: tr('Дела по этапу'), sub: isMine && sc && !sc.done ? tr('фото этапа, проверка, передать дальше') : '', onPress: () => setTodo('stage') },
   ].filter(Boolean);
   return (
@@ -444,7 +444,7 @@ export function ObjectPage({ ctx, id, onBack }) {
           <Icon name="chevron-forward" size={18} color={C.muted} />
         </Tap>
       ))}
-      <NotesFeed ctx={ctx} place={p} canWrite msgs={msgs} reads={reads} reload={reload} onSeen={onSeen} extra={extra} camSig={camSig} stk={stk} onStickers={isMine ? () => setPanel(true) : undefined} />
+      <NotesFeed ctx={ctx} place={p} canWrite msgs={msgs} reads={reads} reload={reload} onSeen={onSeen} extra={extra} camSig={camSig} stk={stk} onStickers={() => setPanel(true)} />
       <StickerPanel open={panel} onClose={() => setPanel(false)} onPick={(k) => { setPanel(false); if (k === 'cash') setSheet('hand'); else if (k === 'extra') setSheet('extra'); else setTimeout(() => setForm(k), 250); }} />
       <StickerForm kind={form} p={p} onClose={() => setForm(null)} onDone={reload} />
       <HandSheet open={sheet === 'hand'} onClose={() => setSheet(null)} p={p} onDone={reload} />
