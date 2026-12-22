@@ -104,6 +104,9 @@ export default function TasksScreen({ userId, embedded, openTaskId, onOpenedTask
   const [placeOpen, setPlaceOpen] = useState(false);
   const [form, setForm] = useState({ title: '', note: '', due: '', priority: 'normal' });
   const [zoom, setZoom] = useState(null);
+  const [addPlace, setAddPlace] = useState(null);     // объект для новой задачи себе
+  const [addFiles, setAddFiles] = useState([]);       // файлы для новой задачи себе: {uri,name,mime,size}
+  const [pickPl, setPickPl] = useState(false);
   const stopPlay = useRef(null);
   useEffect(() => {
     if (!recording) { setRecSec(0); return undefined; }
@@ -262,9 +265,37 @@ export default function TasksScreen({ userId, embedded, openTaskId, onOpenedTask
     const title = form.title.trim(); if (!title || busy) return;
     setBusy(true);
     try {
-      await taskSelfAdd(title, form.note.trim() || null, form.due || null, form.priority);
-      setAddOpen(false); setForm({ title: '', note: '', due: '', priority: 'normal' }); await load(true);
+      const made = await taskSelfAdd(title, form.note.trim() || null, form.due || null, form.priority);
+      if (made && made.error) throw new Error(made.error);
+      const nid = made && made.id; let warn = '';
+      if (nid && addPlace) { try { await taskSetPlace(nid, addPlace.id, null); } catch (e) { warn = errText(e); } }
+      if (nid) {
+        for (const f of addFiles) {
+          try {
+            const m = /\.([a-z0-9]{1,5})$/i.exec(f.name || ''); const ext = m ? m[1].toLowerCase() : 'bin';
+            const b64 = await FileSystem.readAsStringAsync(f.uri, { encoding: FileSystem.EncodingType.Base64 });
+            const path = uid + '/task-' + Date.now() + '-' + Math.floor(Math.random() * 1000) + '.' + ext;
+            const up = await supabase.storage.from('photos').upload(path, decode(b64), { contentType: f.mime || 'application/octet-stream', upsert: false });
+            if (up.error) throw up.error;
+            const r = await supabase.rpc('task_post_file', { p_id: nid, p_path: path, p_name: f.name || ('file.' + ext), p_body: null });
+            if (r.error) throw r.error; if (r.data && r.data.error) throw new Error(r.data.error);
+          } catch (e) { warn = errText(e); }
+        }
+      }
+      setAddOpen(false); setForm({ title: '', note: '', due: '', priority: 'normal' }); setAddPlace(null); setAddFiles([]); await load(true);
+      if (warn) Alert.alert(L.error, warn);
     } catch (e) { fail(e); } finally { setBusy(false); }
+  }
+  async function addPickFile() {
+    if (busy) return;
+    try {
+      const d = await DocumentPicker.getDocumentAsync({ type: ['*/*'], multiple: true, copyToCacheDirectory: true });
+      if (d.canceled || !d.assets || !d.assets.length) return;
+      const ok = []; let big = false;
+      d.assets.forEach((a) => { if (a.size && a.size > 25 * 1024 * 1024) big = true; else ok.push({ uri: a.uri, name: a.name, mime: a.mimeType, size: a.size }); });
+      if (big) Alert.alert(tr('Файл слишком большой'), tr('Можно до 25 МБ'));
+      setAddFiles((cur) => cur.concat(ok).slice(0, 10));
+    } catch (e) { fail(e); }
   }
 
   const mine1 = task && uid && task.staff_id === uid;
@@ -432,10 +463,34 @@ export default function TasksScreen({ userId, embedded, openTaskId, onOpenedTask
               <Pressable key={v} onPress={() => setForm({ ...form, priority: v })} accessibilityRole="button" style={[st.seg, form.priority === v && st.segOn]}><Text style={[st.segT, form.priority === v && { color: P.sunInk, fontWeight: '700' }]}>{lbl}</Text></Pressable>
             ))}
           </View>
+          <Text style={st.label}>{tr('Объект')}</Text>
+          <Pressable onPress={() => setPickPl(true)} accessibilityRole="button" style={[st.seg, addPlace && st.segOn, { alignSelf: 'stretch' }]}><Text style={[st.segT, addPlace && { color: P.sunInk, fontWeight: '700' }]} numberOfLines={1}>{addPlace ? '📍 ' + addPlace.name : tr('Выбрать объект (необязательно)')}</Text></Pressable>
+          <Text style={st.label}>{tr('Файлы')}</Text>
+          {addFiles.map((f, i) => (
+            <View key={i} style={[st.row, { alignItems: 'center' }]}>
+              <Text style={[st.muted, { flex: 1 }]} numberOfLines={1}>📎 {f.name}</Text>
+              <Pressable onPress={() => setAddFiles((cur) => cur.filter((_, j) => j !== i))} accessibilityRole="button" accessibilityLabel={L.cancel} hitSlop={10}><Text style={{ fontSize: 18, color: P.bad }}>✕</Text></Pressable>
+            </View>
+          ))}
+          <Btn label={'📎 ' + tr('Прикрепить файл')} small kind="ghost" onPress={addPickFile} disabled={busy} />
           <Text style={st.muted}>{L.selfNote}</Text>
           <Btn label={L.save} onPress={submitAdd} disabled={!form.title.trim() || busy} />
           <Btn label={L.cancel} kind="ghost" onPress={() => setAddOpen(false)} />
         </View></ScrollView></View>
+      </Modal>
+
+      <Modal visible={pickPl} transparent animationType="fade" onRequestClose={() => setPickPl(false)}>
+        <View style={st.scrim}><View style={[st.sheet, { maxHeight: '80%' }]}>
+          <Text style={st.h2}>{L.placeTitle}</Text>
+          <ScrollView style={{ maxHeight: 360 }}>
+            {(places || []).length === 0 && <Text style={st.muted}>{L.noPlaces}</Text>}
+            {(places || []).map((p) => (
+              <Pressable key={p.id} onPress={() => { setAddPlace(p); setPickPl(false); }} accessibilityRole="button" style={[st.seg, { marginBottom: 6 }]}><Text style={st.segT}>📍 {p.name}</Text></Pressable>
+            ))}
+          </ScrollView>
+          {addPlace ? <Btn label={tr('Без объекта')} kind="ghost" onPress={() => { setAddPlace(null); setPickPl(false); }} /> : null}
+          <Btn label={L.cancel} kind="ghost" onPress={() => setPickPl(false)} />
+        </View></View>
       </Modal>
 
       <Modal visible={!!zoom} transparent animationType="fade" onRequestClose={() => setZoom(null)}>
