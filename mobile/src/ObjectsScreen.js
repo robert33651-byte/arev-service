@@ -274,20 +274,20 @@ export function ObjectsList({ ctx }) {
         {q ? <Tap onPress={() => setQ('')} accessibilityRole="button" accessibilityLabel={tr('Очистить')} style={{ width: 34, height: 34, alignItems: 'center', justifyContent: 'center' }}><Icon name="close-circle" size={20} color={C.muted} /></Tap> : null}
       </View>
       <View style={{ flexDirection: 'row', gap: 8 }}>
-        {[['mine', 'helmet', tr('Мои'), cnt.mine], ['all', 'house', tr('Все'), d.live.length], ['lead', 'client', tr('Новые клиенты'), leads.length]].map(([k, ic3, l, n]) => { const on = flt === k; return (
+        {[['mine', 'helmet', tr('Мои'), cnt.mine], ['all', 'house', tr('Все'), d.live.length], ['lead', 'client', tr('Клиенты'), leads.length]].map(([k, ic3, l, n]) => { const on = flt === k; return (
           <Tap key={k} onPress={() => setFlt(k)} accessibilityRole="button" accessibilityState={{ selected: on }} accessibilityLabel={l + ' ' + n} style={{ flex: 1, minHeight: 92, borderRadius: 22, backgroundColor: on ? C.pine : '#fff', borderWidth: 1, borderColor: on ? C.pine : C.glassLine, alignItems: 'center', justifyContent: 'center', gap: 3, paddingHorizontal: 4, paddingVertical: 8 }}>
             <Icon3 name={ic3} size={36} />
-            <Text numberOfLines={2} style={{ color: on ? '#fff' : C.pine, fontWeight: '800', fontSize: 12.5, textAlign: 'center', lineHeight: 15 }}>{l}</Text>
+            <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6} style={{ color: on ? '#fff' : C.pine, fontWeight: '800', fontSize: 13, textAlign: 'center', alignSelf: 'stretch' }}>{l}</Text>
             <Text style={{ color: on ? '#fff' : C.muted, fontWeight: '700', fontSize: 12 }}>{n}</Text>
           </Tap>); })}
       </View>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-        <Tap onPress={() => setFirm(firm === '' ? 'ae' : firm === 'ae' ? 'eb' : '')} accessibilityRole="button" accessibilityLabel={tr('Фирма')} style={{ minHeight: 38, paddingHorizontal: 14, borderRadius: 19, flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: firm ? C.pine : '#fff', borderWidth: 1, borderColor: firm ? C.pine : C.glassLine }}>
+        <Tap onPress={() => setFirm(firm === '' ? 'ae' : firm === 'ae' ? 'eb' : '')} accessibilityRole="button" accessibilityLabel={tr('Фирма')} style={{ minHeight: 38, paddingHorizontal: 14, borderRadius: 19, flexDirection: 'row', alignItems: 'center', gap: 6, flexShrink: 1, backgroundColor: firm ? C.pine : '#fff', borderWidth: 1, borderColor: firm ? C.pine : C.glassLine }}>
           <Icon name="funnel" size={15} color={firm ? '#fff' : C.pine} />
-          <Text style={{ color: firm ? '#fff' : C.pine, fontWeight: '700', fontSize: 13 }}>{firm === 'ae' ? 'Arev Energy' : firm === 'eb' ? 'EnergoBuild' : tr('Обе фирмы')}</Text>
+          <Text numberOfLines={1} style={{ color: firm ? '#fff' : C.pine, fontWeight: '700', fontSize: 13, flexShrink: 1 }}>{firm === 'ae' ? 'Arev Energy' : firm === 'eb' ? 'EnergoBuild' : tr('Все фирмы')}</Text>
         </Tap>
-        <View style={{ flex: 1 }} />
-        {cnt.fin ? <Tap onPress={() => setFlt(flt === 'fin' ? 'all' : 'fin')} accessibilityRole="button" style={{ minHeight: 38, justifyContent: 'center', paddingHorizontal: 6 }}><Text style={{ color: flt === 'fin' ? C.ink : C.muted, fontWeight: '700', fontSize: 13, textDecorationLine: 'underline' }}>{tr('Завершённые')} · {cnt.fin}</Text></Tap> : null}
+        <View style={{ flexGrow: 1 }} />
+        {cnt.fin ? <Tap onPress={() => setFlt(flt === 'fin' ? 'all' : 'fin')} accessibilityRole="button" style={{ minHeight: 38, justifyContent: 'center', paddingHorizontal: 6, flexShrink: 0 }}><Text numberOfLines={1} style={{ color: flt === 'fin' ? C.ink : C.muted, fontWeight: '700', fontSize: 13, textDecorationLine: 'underline' }}>{tr('Завершённые')} · {cnt.fin}</Text></Tap> : null}
       </View>
       {show('srv') ? tickets.map((t) => <MiniCard key={'t' + t.id} icon="o_service" who={t.client_name || t.num} sub={t.address} line={t.descr || ''} mine chip={tr('Обслуживание') + ' · ' + tr(TS[t.status] || t.status)} chipKind={t.urgent ? 'bad' : 'warn'} when={dm2(t.created_at)} onOpen={() => ctx.nav('ticket', { id: t.id })} />) : null}
       {show('meas') ? meas.map(leadCard) : null}
@@ -432,7 +432,7 @@ export function ObjectPage({ ctx, id, onBack }) {
   const newTask = () => { ctx.setNewTaskPlace(p.id); ctx.goTab('tasks'); };
   const extra = [
     { i3: 'tasks', title: tr('Задача'), onPress: newTask },
-    { i3: 'cart', title: tr('Купил за свой счёт'), onPress: () => ctx.nav('purchase', { place: p.id }) },
+    { i3: 'cart', title: tr('Купил сам'), onPress: () => ctx.nav('purchase', { place: p.id }) },
   ];
   const myTasks = (st.tasks || []).filter((t) => t.place_id === p.id);
   const openN = myTasks.filter((t) => t.status === 'new').length;
@@ -457,7 +457,7 @@ export function ObjectPage({ ctx, id, onBack }) {
         {TABS.map(([k, ic, l, n]) => { const on = tab === k; return (
           <Tap key={k} onPress={() => setTab(k)} accessibilityRole="tab" accessibilityState={{ selected: on }} accessibilityLabel={l} style={{ flex: 1, minHeight: 52, borderRadius: 16, backgroundColor: on ? C.pine : 'rgba(18,58,51,0.06)', alignItems: 'center', justifyContent: 'center', gap: 2, paddingHorizontal: 2 }}>
             <Icon name={ic} size={18} color={on ? '#fff' : C.pine} />
-            <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} style={{ color: on ? '#fff' : C.pine, fontWeight: '700', fontSize: 11.5 }}>{l}</Text>
+            <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6} style={{ color: on ? '#fff' : C.pine, fontWeight: '700', fontSize: 11.5, alignSelf: 'stretch', textAlign: 'center' }}>{l}</Text>
             {n ? <View style={{ position: 'absolute', top: 4, right: 8, minWidth: 18, height: 18, borderRadius: 9, backgroundColor: C.sun, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 4 }}><Text style={{ color: C.sunInk, fontSize: 11, fontWeight: '800' }}>{n}</Text></View> : null}
           </Tap>); })}
       </View>

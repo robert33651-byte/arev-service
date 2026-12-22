@@ -810,7 +810,7 @@ export function ClientsScreen({ ctx, only }) {
     const liveL = r.stage !== 'closed' && r.stage !== 'object';
     // под «+»: файл или фото и задача — всем; передать, отложить и отказ — только у кого клиент на руках или кто его завёл
     const acts = !liveL ? [] : [
-      { i3: 'folders', title: tr('Файл или фото из телефона'), onPress: () => addPick(r) },
+      { i3: 'folders', title: tr('Файл, фото'), onPress: () => addPick(r) },
       { i3: 'tasks', title: tr('Задача'), onPress: () => { ctx.setNewTaskLead({ id: r.id, client_name: r.client_name }); ctx.goTab('tasks'); } },
     ];
     const acts2 = !canEdit ? [] : (mineNow ? [{ icon: 'person-add', color: C.pine, title: tr('Передать другому'), sub: '', onPress: () => setPass(r) }] : [])
@@ -894,7 +894,7 @@ export function ClientsScreen({ ctx, only }) {
                 {acts.map((a, i) => (
                   <Tap key={i} onPress={() => { setPlus(false); setTimeout(a.onPress, 250); }} accessibilityRole="button" accessibilityLabel={a.title} style={{ flex: 1, minHeight: 100, borderRadius: 20, backgroundColor: '#f3f6f5', alignItems: 'center', justifyContent: 'center', gap: 5, padding: 6 }}>
                     <Icon3 name={a.i3} size={42} />
-                    <Text numberOfLines={2} style={{ color: C.pine, fontWeight: '800', fontSize: 12.5, textAlign: 'center', lineHeight: 15 }}>{a.title}</Text>
+                    <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6} style={{ color: C.pine, fontWeight: '800', fontSize: 12.5, textAlign: 'center', alignSelf: 'stretch' }}>{a.title}</Text>
                   </Tap>))}
               </View>
               {acts2.map((a, i) => (

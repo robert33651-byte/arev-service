@@ -461,12 +461,12 @@ export default function TasksScreen({ userId, embedded, openTaskId, onOpenedTask
                 <Pressable onPress={() => {}} style={{ backgroundColor: '#fff', borderTopLeftRadius: 26, borderTopRightRadius: 26, paddingHorizontal: 16, paddingTop: 10, paddingBottom: 22, gap: 10 }}>
                   <View style={{ alignSelf: 'center', width: 40, height: 4, borderRadius: 2, backgroundColor: 'rgba(18,58,51,0.2)' }} />
                   <View style={{ flexDirection: 'row', gap: 8 }}>
-                    {[['folders', tr('Файл или фото из телефона'), () => { setPlusOpen(false); pickFile(); }],
+                    {[['folders', tr('Файл, фото'), () => { setPlusOpen(false); pickFile(); }],
                       onPurchase ? ['cart', L.buy, () => { const id = task.id; setPlusOpen(false); closeTask(); onPurchase(id); }] : null,
                       ['pin', task.place_id || task.lat != null ? L.changePlace : L.addPlace, () => { setPlusOpen(false); setPlaceOpen(true); }]].filter(Boolean).map(([ic3, t, fn]) => (
                       <Tap key={ic3} onPress={fn} accessibilityRole="button" accessibilityLabel={emoIcon(t).title} style={{ flex: 1, minHeight: 96, borderRadius: 20, backgroundColor: '#f3f6f5', alignItems: 'center', justifyContent: 'center', gap: 5, padding: 6 }}>
                         <Icon3 name={ic3} size={40} />
-                        <Text numberOfLines={2} style={{ color: P.pine, fontWeight: '800', fontSize: 12.5, textAlign: 'center', lineHeight: 15 }}>{emoIcon(t).title}</Text>
+                        <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6} style={{ color: P.pine, fontWeight: '800', fontSize: 12.5, textAlign: 'center', alignSelf: 'stretch' }}>{emoIcon(t).title}</Text>
                       </Tap>))}
                   </View>
                 </Pressable>
@@ -524,7 +524,7 @@ export default function TasksScreen({ userId, embedded, openTaskId, onOpenedTask
                 {[['house', tr('Выбрать объект'), () => setPickPl(true)], ['client', tr('Выбрать клиента'), () => setPickLd(true)], ['o_newclient', tr('Новый клиент'), () => setNewCl(newCl ? null : { name: '', phone: '', firm: '' })]].map(([ic3, t, fn]) => (
                   <Tap key={ic3} onPress={fn} accessibilityRole="button" accessibilityLabel={t} style={{ flex: 1, minHeight: 108, borderRadius: 22, backgroundColor: ic3 === 'o_newclient' && newCl ? P.warnSoft : '#fff', borderWidth: 1, borderColor: P.glass, alignItems: 'center', justifyContent: 'center', gap: 6, padding: 6 }}>
                     <Icon3 name={ic3} size={44} />
-                    <Text numberOfLines={2} style={{ color: P.pine, fontWeight: '800', fontSize: 12.5, textAlign: 'center', lineHeight: 15 }}>{t}</Text>
+                    <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6} style={{ color: P.pine, fontWeight: '800', fontSize: 12.5, textAlign: 'center', alignSelf: 'stretch' }}>{t}</Text>
                   </Tap>))}
               </View>
               {newCl ? (

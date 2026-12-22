@@ -352,10 +352,10 @@ export function NotesFeed({ ctx, place, canWrite, msgs, reads, reload, onSeen, e
           <Pressable onPress={() => {}} style={{ backgroundColor: '#fff', borderTopLeftRadius: 26, borderTopRightRadius: 26, paddingHorizontal: 16, paddingTop: 10, paddingBottom: 22, gap: 4 }}>
             <View style={{ alignSelf: 'center', width: 40, height: 4, borderRadius: 2, backgroundColor: 'rgba(18,58,51,0.2)', marginBottom: 6 }} />
             <View style={{ flexDirection: 'row', gap: 8, marginTop: 6 }}>
-            {[{ i3: 'folders', title: tr('Файл или фото из телефона'), onPress: pickFile }].concat(extra || []).map((a, i) => (
+            {[{ i3: 'folders', title: tr('Файл, фото'), onPress: pickFile }].concat(extra || []).map((a, i) => (
               <Tap key={i} onPress={() => { setPlus(false); setTimeout(a.onPress, 250); }} accessibilityRole="button" accessibilityLabel={a.title} style={{ flex: 1, minHeight: 100, borderRadius: 20, backgroundColor: '#f3f6f5', alignItems: 'center', justifyContent: 'center', gap: 5, padding: 6 }}>
                 <Icon3 name={a.i3 || 'doc'} size={42} />
-                <Text numberOfLines={2} style={{ color: C.pine, fontWeight: '800', fontSize: 12.5, textAlign: 'center', lineHeight: 15 }}>{a.title}</Text>
+                <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6} style={{ color: C.pine, fontWeight: '800', fontSize: 12.5, textAlign: 'center', alignSelf: 'stretch' }}>{a.title}</Text>
               </Tap>
             ))}
             </View>

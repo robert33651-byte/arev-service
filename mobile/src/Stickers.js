@@ -18,7 +18,9 @@ export const IMG = {
   crew: require('../assets/stickers/crew.png'), mech: require('../assets/stickers/mech.png'), mat: require('../assets/stickers/mat.png'),
   cash: require('../assets/stickers/cash.png'), extra: require('../assets/stickers/extra.png'),
 };
-const WH = (k) => { const a = Image.resolveAssetSource(IMG[k]) || { width: 520, height: 400 }; return a.width / a.height; };
+// пропорции картинок заданы числами: на телефоне расчёт по файлу давал картинку во весь экран
+const RATIO = { crew: 1.62, mech: 1.241, mat: 1.07, cash: 1.218, extra: 1.07 };
+const SW = 190;
 // какой стикер у записи ленты
 export const stickerKey = (refKind, cat) => (refKind === 'hand' ? 'cash' : refKind === 'extra' ? 'extra' : cat === 'crew' ? 'crew' : cat === 'machinery' ? 'mech' : 'mat');
 // порядок в панели
@@ -42,7 +44,7 @@ export function StickerCard({ m, st, cat, me, onOpen }) {
   return (
     <Tap onPress={onOpen} accessibilityRole="button" accessibilityLabel={tr(PANEL_CAP[k]) + '. ' + title + '. ' + tr(lbl)}
       style={{ alignSelf: me ? 'flex-end' : 'flex-start', maxWidth: '88%', alignItems: me ? 'flex-end' : 'flex-start', gap: 4, paddingVertical: 4 }}>
-      <Image source={IMG[k]} style={{ width: 230, aspectRatio: WH(k) }} resizeMode="contain" />
+      <Image source={IMG[k]} style={{ width: SW, height: Math.round(SW / (RATIO[k] || 1.2)) }} resizeMode="contain" />
       {title ? <Text numberOfLines={2} style={{ color: C.ink, fontWeight: '800', fontSize: 15.5 }}>{title}</Text> : null}
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
         <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: dot }} />
