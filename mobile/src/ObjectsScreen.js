@@ -1,7 +1,8 @@
 // Объекты работника: данные, карточка, список и страница объекта. С версии 3.2 объект открывается как чат:
 // сверху клиент и закреплённая полоска стадии, ниже лента; «Дела» и «Данные» открываются поверх.
 import React, { useCallback, useEffect, useState } from 'react';
-import { View, Text, ScrollView, RefreshControl, Linking, Modal, Pressable, Alert, TextInput, useWindowDimensions } from 'react-native';
+import { View, Text, Image, ScrollView, RefreshControl, Linking, Modal, Pressable, Alert, TextInput, useWindowDimensions } from 'react-native';
+const FIRM_LOGO = { ae: require('../assets/firm-ae.png'), eb: require('../assets/firm-eb.png') };
 import { supabase, rpc, errText } from './supabase';
 import { deviceId } from './device';
 import { NotesFeed, PhotoThumb, FileRow } from './NotesFeed';
@@ -281,13 +282,11 @@ export function ObjectsList({ ctx }) {
             <Text style={{ color: on ? '#fff' : C.muted, fontWeight: '700', fontSize: 12 }}>{n}</Text>
           </Tap>); })}
       </View>
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-        <Tap onPress={() => setFirm(firm === '' ? 'ae' : firm === 'ae' ? 'eb' : '')} accessibilityRole="button" accessibilityLabel={tr('Фирма')} style={{ minHeight: 38, paddingHorizontal: 14, borderRadius: 19, flexDirection: 'row', alignItems: 'center', gap: 6, flexShrink: 1, backgroundColor: firm ? C.pine : '#fff', borderWidth: 1, borderColor: firm ? C.pine : C.glassLine }}>
-          <Icon name="funnel" size={15} color={firm ? '#fff' : C.pine} />
-          <Text numberOfLines={1} style={{ color: firm ? '#fff' : C.pine, fontWeight: '700', fontSize: 13, flexShrink: 1 }}>{firm === 'ae' ? 'Arev Energy' : firm === 'eb' ? 'EnergoBuild' : tr('Все фирмы')}</Text>
-        </Tap>
-        <View style={{ flexGrow: 1 }} />
-        {cnt.fin ? <Tap onPress={() => setFlt(flt === 'fin' ? 'all' : 'fin')} accessibilityRole="button" style={{ minHeight: 38, justifyContent: 'center', paddingHorizontal: 6, flexShrink: 0 }}><Text numberOfLines={1} style={{ color: flt === 'fin' ? C.ink : C.muted, fontWeight: '700', fontSize: 13, textDecorationLine: 'underline' }}>{tr('Завершённые')} · {cnt.fin}</Text></Tap> : null}
+      <View style={{ flexDirection: 'row', gap: 6, padding: 5, borderRadius: 24, backgroundColor: 'rgba(18,58,51,0.09)' }}>
+        {[['', null, tr('Все')], ['ae', FIRM_LOGO.ae, 'Arev Energy'], ['eb', FIRM_LOGO.eb, 'EnergoBuild']].map(([k, logo, l]) => { const on = firm === k; return (
+          <Tap key={k || 'all'} onPress={() => setFirm(k)} accessibilityRole="radio" accessibilityState={{ selected: on }} accessibilityLabel={l} style={{ flex: 1, height: 44, borderRadius: 19, backgroundColor: '#fff', alignItems: 'center', justifyContent: 'center', borderWidth: 2.5, borderColor: on ? C.sun : 'transparent', opacity: on ? 1 : 0.75 }}>
+            {logo ? <Image source={logo} style={{ height: 26, width: 78 }} resizeMode="contain" /> : <Text style={{ color: C.pine, fontWeight: '800', fontSize: 13.5 }}>{l}</Text>}
+          </Tap>); })}
       </View>
       {show('srv') ? tickets.map((t) => <MiniCard key={'t' + t.id} icon="o_service" who={t.client_name || t.num} sub={t.address} line={t.descr || ''} mine chip={tr('Обслуживание') + ' · ' + tr(TS[t.status] || t.status)} chipKind={t.urgent ? 'bad' : 'warn'} when={dm2(t.created_at)} onOpen={() => ctx.nav('ticket', { id: t.id })} />) : null}
       {show('meas') ? meas.map(leadCard) : null}
@@ -304,6 +303,7 @@ export function ObjectsList({ ctx }) {
       ) : null}
       {flt === 'all' ? <>{cap(liveP).map(card)}{moreBtn(liveP.length)}</> : null}
       {flt === 'fin' ? <>{cap(finP).map(card)}{moreBtn(finP.length)}</> : null}
+      {cnt.fin && flt !== 'lead' ? <Btn kind="ghost" icon={flt === 'fin' ? 'arrow-back' : 'checkmark-done'} title={flt === 'fin' ? tr('Назад к текущим') : tr('Завершённые') + ' · ' + cnt.fin} onPress={() => setFlt(flt === 'fin' ? 'all' : 'fin')} /> : null}
       {!total ? <Card><T style={{ fontWeight: '700' }}>{q || firm ? tr('Ничего не найдено') : flt === 'mine' ? tr('Сейчас объектов в ваших руках нет') : tr('Здесь пока пусто')}</T></Card> : null}
       <LeadInfo l={lead} onClose={() => setLead(null)} />
     </ScrollView>
