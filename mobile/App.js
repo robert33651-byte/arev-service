@@ -9,6 +9,7 @@ import { supabase, rpc, errText, phoneEmail, normPhone } from './src/supabase';
 import { deviceId, getFix, officeWifiOk, distM, permStatus, askPermissions } from './src/device';
 import { startTrack, stopTrack, flushTrack, flushAllTrack, reviveTrack } from './src/track';
 import { CameraSheet, uploadPhoto, preparePhoto, uploadPrepared } from './src/photo';
+import { pickImages } from './src/ReqPhotos';
 import { cap, C, Btn, Card, H1, H2, Label, Muted, T, Field, Flag, Chip, Icon, Tile, Action, Row, Check, TabBar, Bg, Fade, Ring, FlashHost, flash, Skeleton, RoundBtn, GridTile, Tap } from './src/ui';
 import { BottomBar, PlusSheet } from './src/ui3';
 import { Icon3 } from './src/icons3';
@@ -1492,6 +1493,17 @@ function PurchaseScreen({ ctx, task, placeId }) {
       setShot({ ...up, fix }); setCam(false);
     } catch (e) { setCam(false); Alert.alert(tr('Не получилось'), errText(e)); }
   };
+  // фото чека из галереи: без места и времени съёмки, кассир видит пометку
+  const fromGallery = async () => {
+    if (busy) return;
+    try {
+      const got = await pickImages(1);
+      if (!got.length) return;
+      setBusy(true);
+      const up = await uploadPhoto(got[0].uri, uid, 'buy');
+      setShot({ ...up, fix: { lat: null, lng: null, acc: null, mocked: false }, gallery: true });
+    } catch (e) { Alert.alert(tr('Не получилось'), errText(e)); } finally { setBusy(false); }
+  };
   const submit = async () => {
     const a = parseInt(String(sum).replace(/\D/g, ''), 10);
     if (!what.trim()) return Alert.alert(tr('Что купили'), tr('Впишите, что купили'));
@@ -1500,7 +1512,7 @@ function PurchaseScreen({ ctx, task, placeId }) {
     if (!shot) return Alert.alert(tr('Фото'), tr('Сфотографируйте чек или сам товар'));
     setBusy(true);
     try {
-      await rpc('req_reimb', { p_amount: a, p_what: what.trim(), p_supplier: supplier.trim() || null, p_photo: shot.path, p_lat: shot.fix.lat, p_lng: shot.fix.lng, p_acc: shot.fix.acc, p_mocked: shot.fix.mocked, p_device: deviceId(), p_place: place });
+      await rpc('req_reimb', { p_amount: a, p_what: what.trim() + (shot.gallery ? ' · ' + tr('фото из галереи') : ''), p_supplier: supplier.trim() || null, p_photo: shot.path, p_lat: shot.fix.lat, p_lng: shot.fix.lng, p_acc: shot.fix.acc, p_mocked: shot.fix.mocked, p_device: deviceId(), p_place: place });
       await load();
       Alert.alert(tr('Запрос отправлен кассиру'), tr('Деньги вернёт кассир после решения директора.'));
       if (task) { ctx.setOpenTask(task); ctx.goTab('tasks'); } else nav('req');
@@ -1539,7 +1551,9 @@ function PurchaseScreen({ ctx, task, placeId }) {
       <Card>
         <T style={{ fontWeight: '700' }}>{tr('Фото чека или товара')}</T>
         {shot ? <Image source={{ uri: shot.uri }} style={{ width: '100%', aspectRatio: 3 / 4, borderRadius: 10 }} /> : null}
+        {shot && shot.gallery ? <Muted>{tr('Фото из галереи: место и время съёмки не записаны.')}</Muted> : null}
         <Btn kind={shot ? 'ghost' : 'dark'} title={shot ? tr('Переснять') : tr('Сфотографировать')} onPress={() => setCam(true)} />
+        <Btn kind="ghost" icon="images" title={tr('Фото из галереи')} onPress={fromGallery} busy={busy && !shot} />
       </Card>
       <CameraSheet visible={cam} title={tr('Чек или товар')} onClose={() => setCam(false)} onShot={onShot} />
     </Page>

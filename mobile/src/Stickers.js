@@ -1,6 +1,7 @@
 // Стикеры ленты объекта: иллюстрации с подписью (бригада, техника, материал, получил деньги, доп. работа).
 // В ленте стикер крупный и без сумм; поля и суммы — в окне по нажатию. Суммы отдаёт сервер (sticker_detail)
 // только директору, кассиру, ответственному за объект и автору записи.
+import { PhotoPick, ReqPhotos, attachToReq } from './ReqPhotos';
 import React, { useEffect, useState } from 'react';
 import { View, Text, Image, Modal, Pressable, ScrollView, TextInput, Alert, ActivityIndicator } from 'react-native';
 import { supabase, rpc, errText } from './supabase';
@@ -130,7 +131,8 @@ export function StickerForm({ kind, p, onClose, onDone }) {
   const [how, setHow] = useState('cash');
   const [note, setNote] = useState('');
   const [busy, setBusy] = useState(false);
-  useEffect(() => { if (kind) { setWho(''); setMore(''); setAmount(''); setHow('cash'); setNote(''); } }, [kind]);
+  const [pics, setPics] = useState([]);
+  useEffect(() => { if (kind) { setWho(''); setMore(''); setAmount(''); setHow('cash'); setNote(''); setPics([]); } }, [kind]);
   if (!cfg) return null;
   const sum = digits(amount);
   const go = async () => {
@@ -140,7 +142,8 @@ export function StickerForm({ kind, p, onClose, onDone }) {
     setBusy(true);
     try {
       const parts = [more.trim() && (tr(cfg.more) + ': ' + more.trim()), note.trim()].filter(Boolean).join(' · ');
-      await rpc('req_create_obj', { p_place: p.id, p_cat: cfg.cat, p_amount: sum, p_how: cfg.how ? how : 'cash', p_note: parts || null, p_device: deviceId(), p_voice: null, p_title: who.trim() });
+      const made = await rpc('req_create_obj', { p_place: p.id, p_cat: cfg.cat, p_amount: sum, p_how: cfg.how ? how : 'cash', p_note: parts || null, p_device: deviceId(), p_voice: null, p_title: who.trim() });
+      if (pics.length && made && made.id) { try { await attachToReq(made.id, pics); } catch (e) { Alert.alert(tr('Запрос отправлен'), tr('Но фото прикрепить не получилось. Откройте запрос и прикрепите ещё раз.')); } }
       onClose(); flash(tr(cfg.how && how === 'transfer' ? 'Записано в план объекта' : 'Запрос отправлен кассиру')); onDone();
     } catch (e) { Alert.alert(tr('Не получилось'), errText(e)); } finally { setBusy(false); }
   };
@@ -152,6 +155,7 @@ export function StickerForm({ kind, p, onClose, onDone }) {
       <Fld label={tr(kind === 'mat' ? 'Сколько денег нужно' : 'Планируемая сумма')} value={amount} onChangeText={setAmount} numeric suffix={'֏'} />
       {cfg.how ? <HowRow how={how} setHow={setHow} /> : null}
       <Fld label={tr('Комментарий')} value={note} onChangeText={setNote} />
+      <PhotoPick items={pics} setItems={setPics} busy={busy} />
       <Btn big title={tr('Отправить')} onPress={go} busy={busy} disabled={!who.trim() || !sum} />
       <Muted style={{ textAlign: 'center' }}>{cfg.how && how === 'transfer' ? tr('Перевод записывается в план объекта, подтверждение не нужно.') : tr('Запрос идёт кассиру, затем директору. Вы увидите каждый этап и получите уведомление.')}</Muted>
     </Sheet>
@@ -246,6 +250,7 @@ export function StickerSheet({ m, cat, onClose, onChanged }) {
               {d.can_edit ? <Fld label={tr('Фактические затраты')} value={b} onChangeText={setB} numeric suffix={'֏'} /> : line(tr('Фактические затраты'), money(d.fact))}
             </>
           )}
+          {d.kind === 'req' && m && m.ref_id ? <ReqPhotos reqId={m.ref_id} ownerId={m.staff_id} canAdd={d.st !== 'cancelled' && d.st !== 'rejected'} /> : null}
           {d.can_edit ? <Btn big title={tr('Сохранить')} onPress={save} busy={busy} /> : <Btn big kind="ghost" title={tr('Закрыть')} onPress={onClose} />}
         </>
       )}

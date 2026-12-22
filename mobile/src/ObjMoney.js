@@ -1,4 +1,5 @@
 // Деньги по объекту и проверка качества: окно запроса денег с видом расхода, список заявок объекта, «Որակի ստուգում».
+import { PhotoPick, attachToReq } from './ReqPhotos';
 import React, { useCallback, useEffect, useState } from 'react';
 import { View, Text, Modal, Pressable, ScrollView, TextInput, Alert, useWindowDimensions } from 'react-native';
 import * as DocumentPicker from 'expo-document-picker';
@@ -33,7 +34,8 @@ export function ReqSheet({ open, onClose, p, onDone }) {
   const [note, setNote] = useState('');
   const [busy, setBusy] = useState(false);
   const narrow = useWindowDimensions().width < 360;
-  useEffect(() => { if (open) { setCat(null); setAmount(''); setHow('cash'); setNote(''); } }, [open]);
+  const [pics, setPics] = useState([]);
+  useEffect(() => { if (open) { setCat(null); setAmount(''); setHow('cash'); setNote(''); setPics([]); } }, [open]);
   const sum = parseInt(String(amount).replace(/\D/g, ''), 10) || 0;
   const go = async () => {
     if (busy) return;
@@ -41,7 +43,8 @@ export function ReqSheet({ open, onClose, p, onDone }) {
     if (!sum) return Alert.alert(tr('Сумма'), tr('Укажите сумму'));
     setBusy(true);
     try {
-      await rpc('req_create_obj', { p_place: p.id, p_cat: cat, p_amount: sum, p_how: ASKS_HOW[cat] ? how : 'cash', p_note: note.trim() || null, p_device: deviceId(), p_voice: null });
+      const made = await rpc('req_create_obj', { p_place: p.id, p_cat: cat, p_amount: sum, p_how: ASKS_HOW[cat] ? how : 'cash', p_note: note.trim() || null, p_device: deviceId(), p_voice: null });
+      if (pics.length && made && made.id) { try { await attachToReq(made.id, pics); } catch (e) { Alert.alert(tr('Запрос отправлен'), tr('Но фото прикрепить не получилось. Откройте запрос и прикрепите ещё раз.')); } }
       onClose(); flash(tr('Запрос отправлен кассиру')); onDone();
     } catch (e) { Alert.alert(tr('Не получилось'), errText(e)); } finally { setBusy(false); }
   };
@@ -79,6 +82,7 @@ export function ReqSheet({ open, onClose, p, onDone }) {
             <View style={{ minHeight: 46, borderRadius: 18, backgroundColor: '#fff', paddingHorizontal: 14, justifyContent: 'center' }}>
               <TextInput value={note} onChangeText={setNote} placeholder={tr('Комментарий')} placeholderTextColor={C.muted} maxLength={500} style={{ color: C.ink, fontSize: 15, paddingVertical: 8 }} />
             </View>
+            <PhotoPick items={pics} setItems={setPics} busy={busy} />
             <Btn big title={tr('Отправить запрос')} onPress={go} busy={busy} disabled={!cat || !sum} />
             <Muted style={{ textAlign: 'center' }}>{tr('Запрос идёт кассиру, затем директору. Вы увидите каждый этап и получите уведомление.')}</Muted>
           </ScrollView>

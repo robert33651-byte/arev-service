@@ -1,5 +1,6 @@
 // Запрос денег: работник просит сумму → кассир → директор решает → кассир выдаёт наличными.
 // Работник видит все стадии; уведомления приходят push-ом. Каждый месяц список начинается заново, прошлые — в архиве.
+import { PhotoPick, ReqPhotos, attachToReq } from './ReqPhotos';
 import React, { useCallback, useEffect, useState } from 'react';
 import { ScrollView, View, Text, Pressable, RefreshControl, Alert, TextInput, BackHandler } from 'react-native';
 import { SafeAreaView } from 'react-native';
@@ -43,7 +44,7 @@ function VoiceBtn({ path }) {
   return <Btn title={(playing ? '⏸ ' : '▶ ') + (playing ? tr('Пауза') : tr('Слушать'))} kind="ghost" onPress={toggle} />;
 }
 
-function Thread({ id, uid }) {
+function Thread({ id, uid, closed }) {
   const [log, setLog] = useState(null);
   const [say, setSay] = useState('');
   const [busy, setBusy] = useState(false);
@@ -60,12 +61,13 @@ function Thread({ id, uid }) {
   };
   return (
     <View style={{ marginTop: 8, borderTopWidth: 1, borderTopColor: C.line, paddingTop: 8, gap: 6 }}>
-      {log === null ? <Muted>{tr('Загрузка…')}</Muted> : log.length === 0 ? <Muted>{tr('Сообщений пока нет.')}</Muted> : log.map((m, i) => (
+      {log === null ? <Muted>{tr('Загрузка…')}</Muted> : log.length === 0 ? <Muted>{tr('Сообщений пока нет.')}</Muted> : log.filter((m) => m.kind !== 'photo').map((m, i) => (
         <View key={i}>
           <Muted style={{ fontSize: 11 }}>{fmt(m.at)} · {tr(ROLE[m.actor_role] || m.actor_role)}</Muted>
           {m.kind === 'voice' && m.path ? <VoiceBtn path={m.path} /> : <T>{m.kind === 'text' ? m.body : tr(EV[m.code] || m.code || '') + (['created', 'approved', 'paid', 'boss_created'].includes(m.code) && m.body ? ': ' + money(+m.body) : '')}</T>}
         </View>
       ))}
+      <ReqPhotos reqId={id} canAdd={!closed} />
       <View style={{ flexDirection: 'row', gap: 8, alignItems: 'flex-end' }}>
         <View style={{ flex: 1 }}><Field label={tr('Ваше сообщение')} value={say} onChangeText={setSay} maxLength={500} /></View>
         <Btn title={tr('Отправить')} onPress={send} busy={busy} kind="ghost" />
@@ -83,6 +85,7 @@ export default function RequestsScreen({ ctx, fuel }) {
   const [note, setNote] = useState('');
   const [rec, setRec] = useState(false);       // идёт запись голосового
   const [voiceUri, setVoiceUri] = useState(null); // записанное голосовое к запросу
+  const [pics, setPics] = useState([]);          // фото из галереи к новому запросу
   const [busy, setBusy] = useState(false);
   const [showForm, setShowForm] = useState(!!fuel);
   const [open, setOpen] = useState(null);
@@ -109,7 +112,11 @@ export default function RequestsScreen({ ctx, fuel }) {
     setBusy(true);
     try {
       const vp = voiceUri ? await uploadVoice(voiceUri, uid) : null;
-      await rpc('req_create', { p_amount: sum, p_purpose: 'Վառելիք', p_note: note.trim() || null, p_device: deviceId(), p_voice: vp });
+      const made = await rpc('req_create', { p_amount: sum, p_purpose: 'Վառելիք', p_note: note.trim() || null, p_device: deviceId(), p_voice: vp });
+      let picFail = false;
+      if (pics.length && made && made.id) { try { await attachToReq(made.id, pics); } catch (e) { picFail = true; } }
+      setPics([]);
+      if (picFail) Alert.alert(tr('Запрос отправлен'), tr('Но фото прикрепить не получилось. Откройте запрос и прикрепите ещё раз.'));
       setAmount(''); setPurpose(''); setNote(''); setVoiceUri(null); setMo(0); setShowForm(false); await refresh(); reloadMain && reloadMain();
       flash(tr('Запрос отправлен кассиру'));
     } catch (e) { Alert.alert(tr('Не получилось'), eText(e)); } finally { setBusy(false); }
@@ -140,6 +147,7 @@ export default function RequestsScreen({ ctx, fuel }) {
             <Pressable onPress={() => setVoiceUri(null)} hitSlop={10}><Text style={{ color: C.bad || '#b3261e', fontWeight: '700' }}>{tr('Удалить')}</Text></Pressable>
           </View>
         ) : null}
+        <PhotoPick items={pics} setItems={setPics} busy={busy} />
         <Btn title={tr('Отправить запрос')} onPress={send} busy={busy} big />
         <Btn title={tr('Закрыть')} kind="ghost" onPress={() => setShowForm(false)} />
         <Muted>{tr('Запрос идёт кассиру, затем директору. Вы увидите каждый этап и получите уведомление. Деньги выдаёт кассир наличными.')}</Muted>
@@ -172,7 +180,7 @@ export default function RequestsScreen({ ctx, fuel }) {
               <Btn title={open === r.id ? tr('Скрыть переписку') : tr('Переписка')} kind="ghost" onPress={() => setOpen(open === r.id ? null : r.id)} />
               {live && r.origin === 'worker' ? <Btn title={tr('Отменить запрос')} kind="ghost" onPress={() => cancel(r)} /> : null}
             </View>
-            {open === r.id ? <Thread id={r.id} uid={uid} /> : null}
+            {open === r.id ? <Thread id={r.id} uid={uid} closed={r.status === 'cancelled' || r.status === 'rejected'} /> : null}
           </Card>
         );
       })}
