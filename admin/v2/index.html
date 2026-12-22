@@ -964,7 +964,7 @@ function objChat(p){const D=R.d,rdy=R.pc&&R.pc.id===p.id;if((!rdy||Date.now()-R.
   ${lds.map(l=>ldFiles(l).replace('Ֆայլեր ·','Չափագրման ֆայլեր ·')).join('')}
   ${G.map(g=>`<div class="lkb"><span class="k">${esc(g.k)} · ${g.f.length}</span><div class="ldf">${g.f.map(m=>pcTile({path:m.path,name:(m.by_name||'')+' · '+dm(ms(m.at))})).join('')}</div></div>`).join('')}</details>`;
  // «Նշումներ»՝ только переписка и передачи; «Բոլոր գործողությունները»՝ переписка + весь журнал объекта (деньги, задания, стадии)
- const isSys=m=>m.kind==='sys'||m.role==='system',HO=/[Փփ]ոխանցվել է|Պատասխանատուն հանվել է/,
+ const isSys=m=>m.kind==='sys'||m.role==='system',HO=/[Փփ]ոխանցվել է|օբյեկտը փոխանցել է|Պատասխանատուն հանվել է|հանել է պատասխանատուին/,
   feed=all?[...P.msgs.filter(m=>!isSys(m)).map(m=>({t:ms(m.at),m})),...Hh.map(x=>({t:x.t,x}))].sort((a,b)=>a.t-b.t):P.msgs.map(m=>({t:ms(m.at),m}));
  let pd='';const U=R.urls||{},th=feed.map(f=>{const m=f.m,tt=f.t,d=ymd(tt),h=d!==pd?`<span class="d">${dmy(d)}</span>`:'';pd=d;
    if(f.x)return h+`<span class="ev hx">${ico(f.x.ic,f.x.c?'var(--'+f.x.c+')':'var(--p)',1)}<span>${f.x.tx}${f.x.by&&f.x.by!=='—'?' · '+esc(f.x.by):''} · ${hm(tt)}</span></span>`;
