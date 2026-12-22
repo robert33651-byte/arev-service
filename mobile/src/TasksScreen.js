@@ -11,6 +11,7 @@ import { CameraSheet } from './photo';
 import { getFix, distM } from './device';
 import { C, Bg, Tap, buzz, Icon, emoIcon } from './ui';
 import { tr, getLang } from './i18n';
+import { Icon3 } from './icons3';
 import { openFile } from './FileView';
 import * as DocumentPicker from 'expo-document-picker';
 import * as FileSystem from 'expo-file-system';
@@ -107,6 +108,8 @@ export default function TasksScreen({ userId, embedded, openTaskId, onOpenedTask
   const [addPlace, setAddPlace] = useState(null);     // объект для новой задачи себе
   const [addFiles, setAddFiles] = useState([]);       // файлы для новой задачи себе: {uri,name,mime,size}
   const [pickPl, setPickPl] = useState(false);
+  const [plusOpen, setPlusOpen] = useState(false);
+  const feedRef = useRef(null);
   const [addLead, setAddLead] = useState(null);       // клиент для новой задачи себе
   const [pickLd, setPickLd] = useState(false);
   const [leads, setLeads] = useState([]);             // клиенты (без цен) для выбора и для подписи в задаче
@@ -309,7 +312,10 @@ export default function TasksScreen({ userId, embedded, openTaskId, onOpenedTask
   // полоска дней: выбранный день + просроченные всегда сверху
   const today = ymd(Date.now());
   const overdue = tasks.filter((x) => isOver(x) && x.status === 'new');
-  const ofDay = tasks.filter((x) => !overdue.includes(x) && (String(x.due || '').slice(0, 10) === day || (day === today && (!x.due || x.status === 'report'))));
+  // задача видна на каждом дне от дня получения до дня срока; без срока — только во «Все»
+  const fromOf = (x) => (x.created_at ? ymd(new Date(x.created_at)) : today);
+  const onDay = (x, k) => !!x.due && fromOf(x) <= k && k <= String(x.due).slice(0, 10);
+  const ofDay = tasks.filter((x) => !overdue.includes(x) && onDay(x, day));
   const nOver = day === 'all' ? 0 : overdue.length;
   const shown = day === 'all' ? tasks : overdue.concat(ofDay);
 
@@ -325,12 +331,15 @@ export default function TasksScreen({ userId, embedded, openTaskId, onOpenedTask
           <Text style={[st.dayW, day === 'all' && { color: '#fff' }]}>{tasks.length}</Text>
         </Tap>
         {DAYS().map((d) => {
-          const on = day === d.key; const n = tasks.filter((x) => String(x.due || '').slice(0, 10) === d.key).length;
+          const on = day === d.key; const n = tasks.filter((x) => !overdue.includes(x) && onDay(x, d.key)).length;
+          const late = d.key === today && overdue.length > 0;
+          // цвет самого дня: красноватый — есть просроченное, жёлтый — есть дела
+          const tint = on ? null : late ? { backgroundColor: P.badSoft, borderColor: P.badSoft } : n ? { backgroundColor: P.warnSoft, borderColor: P.warnSoft } : null;
+          const fg = on ? '#fff' : late ? P.bad : n ? P.warn : null;
           return (
-            <Tap key={d.key} onPress={() => setDay(d.key)} accessibilityRole="button" style={[st.day, on && st.dayOn]}>
-              <Text style={[st.dayN, on && { color: '#fff' }]}>{d.n}</Text>
-              <Text style={[st.dayW, on && { color: '#fff' }]}>{d.w}</Text>
-              {n ? <View style={[st.dayDot, on && { backgroundColor: P.sun }]} /> : null}
+            <Tap key={d.key} onPress={() => setDay(d.key)} accessibilityRole="button" accessibilityLabel={d.n + ' ' + d.w + (n ? ', ' + n : '')} style={[st.day, tint, on && st.dayOn]}>
+              <Text style={[st.dayN, fg && { color: fg }]}>{d.n}</Text>
+              <Text style={[st.dayW, fg && { color: fg }]}>{d.w}</Text>
             </Tap>
           );
         })}
@@ -350,9 +359,14 @@ export default function TasksScreen({ userId, embedded, openTaskId, onOpenedTask
               <View style={{ flexDirection: 'row' }}><Text style={[st.tab, { backgroundColor: tab[1], color: tab[2] }]}>{tab[0]}</Text></View>
               <Pressable onPress={() => { buzz(); openTask(t.id); }} accessibilityRole="button" accessibilityLabel={t.title} style={[st.card, { borderTopLeftRadius: 0 }]}>
                 <Text style={st.cardT}>{t.title}</Text>
-                {!!t.note && <Text style={st.muted} numberOfLines={2}>{t.note}</Text>}
-                {!!placeOf(t) && <Text style={st.muted}>📍 {placeOf(t).name}</Text>}
-                {!!leadOf(t) && <Text style={st.muted}>👤 {leadOf(t).client_name}</Text>}
+                {!!placeOf(t) && <Text style={st.muted} numberOfLines={1}>{placeOf(t).name}</Text>}
+                {!!leadOf(t) && <Text style={st.muted} numberOfLines={1}>{leadOf(t).client_name}</Text>}
+                {t.due ? (() => { const a = new Date(fromOf(t)).getTime(), b = new Date(String(t.due).slice(0, 10)).getTime() + 864e5, k = Math.max(0.06, Math.min(1, (Date.now() - a) / Math.max(1, b - a))); const col = isOver(t) ? P.bad : t.priority === 'urgent' || t.priority === 'important' ? P.warn : P.sun; return (
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                    <Text style={{ fontSize: 12, fontWeight: '700', color: P.ink }}>{fday(fromOf(t)).slice(0, 5)}</Text>
+                    <View style={{ flex: 1, height: 6, borderRadius: 3, backgroundColor: P.line, overflow: 'hidden' }}><View style={{ width: (k * 100) + '%', height: 6, borderRadius: 3, backgroundColor: col }} /></View>
+                    <Text style={{ fontSize: 12, fontWeight: '700', color: isOver(t) ? P.bad : P.ink }}>{fday(t.due).slice(0, 5)}</Text>
+                  </View>); })() : null}
                 <View style={st.row}>
                   {!!t.project && <Chip text={t.project} fg={P.ink} bg={P.line} />}
                   {pr && <Chip text={pr[0]} fg={pr[1]} bg={pr[2]} />}
@@ -370,53 +384,79 @@ export default function TasksScreen({ userId, embedded, openTaskId, onOpenedTask
         </ScrollView>
       )}
 
-      {/* ----- карточка задачи ----- */}
+      {/* ----- карточка задачи: тот же вид, что у «Заметок» объекта ----- */}
       <Modal visible={!!task} animationType="slide" onRequestClose={closeTask}>
         {task && (
           <KeyboardAvoidingView style={st.mroot} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
             <Bg />
-            <View style={st.head}>
-              <Pressable onPress={closeTask} hitSlop={10} accessibilityRole="button" accessibilityLabel={L.close} style={st.backBtn}><Text style={st.back}>‹ {L.close}</Text></Pressable>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 2, backgroundColor: '#fff', paddingHorizontal: 4, paddingTop: 10, paddingBottom: 6 }}>
+              <Tap onPress={closeTask} accessibilityRole="button" accessibilityLabel={L.close} style={st.hib}><Icon name="chevron-back" size={26} color={P.ink} /></Tap>
+              <View style={{ width: 42, height: 42, borderRadius: 21, overflow: 'hidden', backgroundColor: '#eef3f0' }}><Icon3 name="tasks" size={42} /></View>
+              <View style={{ flex: 1, marginLeft: 8 }}>
+                <Text numberOfLines={1} style={{ color: P.ink, fontWeight: '800', fontSize: 16.5 }}>{task.title}</Text>
+                <Text numberOfLines={1} style={{ color: P.muted, fontSize: 12.5 }}>{[placeOf(task) ? placeOf(task).name : leadOf(task) ? leadOf(task).client_name : '', partner ? L.with + ' ' + partner : ''].filter(Boolean).join(' · ') || (task.self_added || task.by_self ? tr('добавлено мной') : tr('от руководителя'))}</Text>
+              </View>
+              {(task.place_id || task.lat != null) ? <Tap onPress={() => openRoute(task)} accessibilityRole="button" accessibilityLabel={L.route} style={st.hib}><Icon name="location" size={22} color={P.pine} /></Tap> : null}
             </View>
-            <ScrollView contentContainerStyle={{ padding: 16, gap: 12 }}>
-              <Text style={st.h1}>{task.title}</Text>
-              {task.money ? <Text style={{ color: '#2c8a57', fontWeight: '700', marginTop: 4 }}>{tr('Выдано на задачу')}: {Math.round(task.money).toLocaleString('ru-RU')} ֏</Text> : null}
-              <View style={st.row}>
-                {!!task.project && <Chip text={task.project} fg={P.ink} bg={P.line} />}
+            <View style={{ backgroundColor: '#fff', paddingHorizontal: 14, paddingTop: 8, paddingBottom: 10, gap: 8, borderBottomWidth: 1, borderBottomColor: P.line }}>
+              <View style={[st.row, { alignItems: 'center' }]}>
                 {PRI[task.priority] && <Chip text={PRI[task.priority][0]} fg={PRI[task.priority][1]} bg={PRI[task.priority][2]} />}
-                {!!seen && <Chip text={L.opened + ' ' + fdt(seen)} fg={P.ok} bg={P.okSoft} />}
+                <Chip text={task.due ? L.due + ' ' + fday(task.due).slice(0, 5) : L.noDue} fg={isOver(task) ? P.bad : P.ink} bg={isOver(task) ? P.badSoft : P.line} />
+                {!!task.project && <Chip text={task.project} fg={P.ink} bg={P.line} />}
+                {task.money ? <Chip text={Math.round(task.money).toLocaleString('ru-RU') + ' ֏'} fg={P.ok} bg={P.okSoft} /> : null}
               </View>
-              {!!task.note && <View style={st.flag}><Text style={st.ink}>{task.note}</Text></View>}
-              <Text style={st.muted}>{L.due}: {task.due ? fday(task.due) : L.noDue}{partner ? '  ·  ' + L.with + ' ' + partner : ''}</Text>
-              {!!placeOf(task) && <Text style={st.muted}>📍 {L.place}: {placeOf(task).name}</Text>}
-              {!!leadOf(task) && <Text style={st.muted}>👤 {tr('Клиент')}: {leadOf(task).client_name}</Text>}
-              {task.status === 'report' && <View style={[st.flag, { backgroundColor: P.warnSoft }]}><Text style={{ color: P.warn }}>{L.waitReview}</Text></View>}
-              {task.disc_status === 'open' && <View style={[st.flag, { backgroundColor: P.badSoft }]}><Text style={{ color: P.bad }}>{L.discOpen}</Text></View>}
-
-              <Text style={st.label}>{L.history}</Text>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                <Text style={{ flex: 1, color: task.status === 'report' ? P.warn : task.disc_status === 'open' ? P.bad : P.ink, fontWeight: '800', fontSize: 14.5 }}>{task.status === 'report' ? L.waitReview : task.disc_status === 'open' ? L.discOpen : isOver(task) ? L.overdue : tr('В работе')}</Text>
+                {task.status === 'new' ? <Tap onPress={() => setDoneOpen(true)} accessibilityRole="button" accessibilityLabel={L.done} style={{ minHeight: 42, paddingHorizontal: 16, borderRadius: 21, backgroundColor: P.pine, flexDirection: 'row', alignItems: 'center', gap: 6 }}><Icon name="checkmark" size={18} color="#fff" /><Text style={{ color: '#fff', fontWeight: '800', fontSize: 14.5 }}>{emoIcon(L.done).title}</Text></Tap> : null}
+              </View>
+            </View>
+            <ScrollView style={{ flex: 1 }} contentContainerStyle={{ padding: 12, gap: 8, flexGrow: 1, justifyContent: 'flex-end' }} ref={feedRef} onContentSizeChange={() => { try { feedRef.current && feedRef.current.scrollToEnd({ animated: false }); } catch (e) {} }}>
+              {!!task.note && <View style={[st.bubble, st.bubbleOther]}><Text style={st.ink}>{task.note}</Text></View>}
               {log.map((l) => <LogRow key={l.id} l={l} mine={uid && l.actor_id === uid} urls={urls} playing={playing} onPlay={play} onZoom={setZoom} />)}
-
-              <TextInput style={st.input} value={text} onChangeText={setText} placeholder={L.msgHint} multiline submitBehavior="submit" returnKeyType="send" onSubmitEditing={sendText} accessibilityLabel={L.msgHint} />
-              {recording && (
-                <View style={[st.flag, { backgroundColor: P.badSoft, flexDirection: 'row', alignItems: 'center', gap: 10 }]} accessibilityLiveRegion="polite">
-                  <View style={{ width: 12, height: 12, borderRadius: 6, backgroundColor: P.bad }} />
-                  <Text style={{ color: P.bad, fontWeight: '800', fontSize: 18 }}>{L.rec} {Math.floor(recSec / 60)}:{p2(recSec % 60)}</Text>
-                </View>
-              )}
-              <View style={st.row}>
-                <Btn label={L.send} small onPress={sendText} disabled={!text.trim() || busy} />
-                <Btn label={'📷 ' + L.photo} small kind="ghost" onPress={() => setCam('post')} disabled={busy} />
-                <Btn label={'📎 ' + tr('Файл')} small kind="ghost" onPress={pickFile} disabled={busy} />
-                <Btn label={recording ? L.stop + ' · ' + Math.floor(recSec / 60) + ':' + p2(recSec % 60) : '🎤 ' + L.voice} small kind={recording ? 'danger' : 'ghost'} onPress={toggleVoice} disabled={busy && !recording} />
-              </View>
               {busy && <ActivityIndicator color={P.pine} />}
-              {(task.place_id || task.lat != null) && <Btn label={L.route} kind="ghost" onPress={() => openRoute(task)} />}
-              <View style={st.row}>
-                <Btn label={task.place_id || task.lat != null ? L.changePlace : L.addPlace} small kind="ghost" onPress={() => setPlaceOpen(true)} disabled={busy} />
-                {onPurchase && <Btn label={L.buy} small kind="ghost" onPress={() => { const id = task.id; closeTask(); onPurchase(id); }} disabled={busy} />}
-              </View>
-              {task.status === 'new' && <Btn label={L.done} kind="dark" onPress={() => setDoneOpen(true)} />}
             </ScrollView>
+            <View style={{ paddingHorizontal: 12, paddingTop: 8, paddingBottom: 10, backgroundColor: 'rgba(255,255,255,0.7)', flexDirection: 'row', alignItems: 'flex-end', gap: 8 }}>
+              {recording ? (
+                <>
+                  <View style={{ flex: 1, minHeight: 46, borderRadius: 23, backgroundColor: '#fff', flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 16 }} accessibilityLiveRegion="polite">
+                    <View style={{ width: 12, height: 12, borderRadius: 6, backgroundColor: P.bad }} />
+                    <Text style={{ color: P.bad, fontWeight: '800', fontSize: 16 }}>{L.rec} {Math.floor(recSec / 60)}:{p2(recSec % 60)}</Text>
+                  </View>
+                  <Tap onPress={toggleVoice} accessibilityRole="button" accessibilityLabel={L.stop} style={[st.hib2, { backgroundColor: P.pine }]}><Icon name="send" size={20} color="#fff" /></Tap>
+                </>
+              ) : (
+                <>
+                  <Tap onPress={() => setPlusOpen(true)} accessibilityRole="button" accessibilityLabel={tr('Добавить')} style={[st.hib2, { backgroundColor: 'rgba(18,58,51,0.09)' }]}><Icon name="add" size={27} color={P.pine} /></Tap>
+                  <View style={{ flex: 1, minHeight: 46, borderRadius: 23, backgroundColor: '#fff', justifyContent: 'center', paddingHorizontal: 14 }}>
+                    <TextInput value={text} onChangeText={setText} multiline placeholder={L.msgHint} placeholderTextColor={P.muted} accessibilityLabel={L.msgHint} style={{ color: P.ink, fontSize: 15.5, maxHeight: 110, paddingVertical: 8 }} />
+                  </View>
+                  {text.trim() ? (
+                    <Tap onPress={sendText} disabled={busy} accessibilityRole="button" accessibilityLabel={L.send} style={[st.hib2, { backgroundColor: P.pine }]}><Icon name="send" size={20} color="#fff" /></Tap>
+                  ) : (
+                    <>
+                      <Tap onPress={() => setCam('post')} disabled={busy} accessibilityRole="button" accessibilityLabel={L.photo} style={{ width: 44, height: 46, alignItems: 'center', justifyContent: 'center' }}><Icon name="camera" size={24} color={P.pine} /></Tap>
+                      <Tap onPress={toggleVoice} disabled={busy} accessibilityRole="button" accessibilityLabel={L.voice} style={[st.hib2, { backgroundColor: P.pine }]}><Icon name="mic" size={22} color="#fff" /></Tap>
+                    </>
+                  )}
+                </>
+              )}
+            </View>
+            <Modal visible={plusOpen} transparent animationType="slide" onRequestClose={() => setPlusOpen(false)}>
+              <Pressable style={{ flex: 1, backgroundColor: 'rgba(16,48,42,0.45)', justifyContent: 'flex-end' }} onPress={() => setPlusOpen(false)}>
+                <Pressable onPress={() => {}} style={{ backgroundColor: '#fff', borderTopLeftRadius: 26, borderTopRightRadius: 26, paddingHorizontal: 16, paddingTop: 10, paddingBottom: 22, gap: 10 }}>
+                  <View style={{ alignSelf: 'center', width: 40, height: 4, borderRadius: 2, backgroundColor: 'rgba(18,58,51,0.2)' }} />
+                  <View style={{ flexDirection: 'row', gap: 8 }}>
+                    {[['folders', tr('Файл или фото из телефона'), () => { setPlusOpen(false); pickFile(); }],
+                      onPurchase ? ['cart', L.buy, () => { const id = task.id; setPlusOpen(false); closeTask(); onPurchase(id); }] : null,
+                      ['pin', task.place_id || task.lat != null ? L.changePlace : L.addPlace, () => { setPlusOpen(false); setPlaceOpen(true); }]].filter(Boolean).map(([ic3, t, fn]) => (
+                      <Tap key={ic3} onPress={fn} accessibilityRole="button" accessibilityLabel={emoIcon(t).title} style={{ flex: 1, minHeight: 96, borderRadius: 20, backgroundColor: '#f3f6f5', alignItems: 'center', justifyContent: 'center', gap: 5, padding: 6 }}>
+                        <Icon3 name={ic3} size={40} />
+                        <Text numberOfLines={2} style={{ color: P.pine, fontWeight: '800', fontSize: 12.5, textAlign: 'center', lineHeight: 15 }}>{emoIcon(t).title}</Text>
+                      </Tap>))}
+                  </View>
+                </Pressable>
+              </Pressable>
+            </Modal>
           </KeyboardAvoidingView>
         )}
       </Modal>
@@ -556,6 +596,8 @@ function LogRow({ l, mine, urls, playing, onPlay, onZoom }) {
 
 const st = StyleSheet.create({
   root: { flex: 1, backgroundColor: P.bg },
+  hib: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
+  hib2: { width: 46, height: 46, borderRadius: 23, alignItems: 'center', justifyContent: 'center' },
   mroot: { flex: 1, backgroundColor: '#c2d2ca' },
   head: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16, paddingVertical: 8 },
   days: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 16, paddingBottom: 4 },
