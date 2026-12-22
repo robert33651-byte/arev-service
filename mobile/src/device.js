@@ -26,10 +26,11 @@ export async function permStatus() {
 }
 
 // Запросить все разрешения по очереди: местоположение → «всегда» → камера
-export async function askPermissions() {
+// office = офисный сотрудник: фоновое «всегда» ему не нужно, поэтому и не спрашиваем
+export async function askPermissions(office) {
   try {
     const fg = await Location.requestForegroundPermissionsAsync();
-    if (fg.status === 'granted') { try { await Location.requestBackgroundPermissionsAsync(); } catch (e) {} }
+    if (fg.status === 'granted' && !office) { try { await Location.requestBackgroundPermissionsAsync(); } catch (e) {} }
   } catch (e) {}
   try { await Camera.requestCameraPermissionsAsync(); } catch (e) {}
   return permStatus();

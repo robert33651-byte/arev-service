@@ -460,7 +460,7 @@ function PermCard({ always, office }) {
   const ask = async () => {
     setBusy(true);
     try {
-      const r = await askPermissions();
+      const r = await askPermissions(office);
       setP(r);
       if (r.loc && !r.bg && !office) {
         Alert.alert(tr('Нужно «Разрешить всегда»'), tr('Откроются настройки приложения. Выберите «Разрешения» → «Местоположение» → «Разрешить в любом режиме» (или «Всегда»).'), [{ text: tr('Открыть настройки'), onPress: () => Linking.openSettings() }]);
