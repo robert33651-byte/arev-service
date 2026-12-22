@@ -532,6 +532,8 @@ async function load(){
  D.reqs=(q[4].data||[]).map(x=>({...x,t:ms(x.created_at)}));
  D.exp=(q[5].data||[]).map(x=>({...x,t:ms(x.created_at)}));
  D.leaves=q[6].error?[]:(q[6].data||[]);D.places=(q[7].data||[]).filter(x=>x.active!==false||x.lat==null);
+ // «Մեր օբյեկտ»-ի 1 ֏-անոց սպասվող մուտքը միայն լրացման համար է․ գումարների, նախազգուշացումների և ուշացումների մեջ այն չի հաշվվում (բազայում մնում է)
+ {const own=new Set(D.places.filter(x=>x.dir_own).map(x=>x.id));D.expPh=D.exp.filter(e=>e.status==='open'&&own.has(e.place_id)&&+e.amount<=1);if(D.expPh.length){const ph=new Set(D.expPh.map(e=>e.id));D.exp=D.exp.filter(e=>!ph.has(e.id))}}
  D.leads=q[8].error?[]:(q[8].data||[]);D.pos=Array.isArray(q[9].data)?q[9].data.map(x=>({...x,t:ms(x.at)})):[];
 D.unpl=q[17]&&!q[17].error?(q[17].data||[]).map(x=>({...x,amount:+x.amount||0,t:ms(x.created_at)})):null;
  D.fix=q[16]&&!q[16].error?(q[16].data||[]).filter(x=>x.active!==false).map(x=>{const sk=!!x.skip_month&&x.skip_month===ymd(now).slice(0,7);return{...x,full:+x.amount||0,skip:sk,amount:sk?0:+x.amount||0}}):null;
