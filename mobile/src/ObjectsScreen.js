@@ -245,7 +245,7 @@ export function ObjectsList({ ctx }) {
   const meas = leads.filter((l) => l.need_meas && okL(l)).sort(sortL), fresh = leads.filter((l) => !l.need_meas && okL(l)).sort(sortL);
   const mineP = d.mine.filter(okP), othP = d.other.filter(okP), liveP = d.live.filter(okP).sort((a, b) => (a.holder_id === uid ? 0 : 1) - (b.holder_id === uid ? 0 : 1)), finP = d.fin.filter(okP);
   const cnt = { mine: d.mine.length, oth: d.other.length, all: d.live.length + leads.length + tickets.length, lead: leads.filter((l) => !l.need_meas).length, meas: leads.filter((l) => l.need_meas).length, srv: tickets.length, fin: d.fin.length };
-  const show = (k) => flt === 'all' || flt === k;
+  const show = (k) => flt === 'all' || flt === k || (k === 'meas' && flt === 'lead');   // «Նոր հաճախորդներ»՝ և՛ չափագրման, և՛ նոր հայտերը
   const leadCard = (l) => {
     const lg = Array.isArray(l.log) && l.log.length ? l.log[l.log.length - 1] : null;
     const wait = daysAgo(l.touched_at || l.created_at);
@@ -258,7 +258,7 @@ export function ObjectsList({ ctx }) {
   const card = (p) => <ObjectCard key={p.id} p={p} defs={d.defs} mine={p.holder_id === uid} unread={d.unread[p.id]} last={d.last[p.id]} uid={uid} onOpen={() => ctx.nav('obj', { id: p.id })} />;
   const cap = (arr) => arr.slice(0, more);
   const moreBtn = (n) => (n > more ? <Tap onPress={() => setMore((x) => x + LIM)} accessibilityRole="button" style={{ borderRadius: 22, backgroundColor: '#fff', borderWidth: 1, borderColor: C.glassLine, minHeight: 48, justifyContent: 'center', paddingHorizontal: 16 }}><Text style={{ color: C.ink, fontWeight: '800' }}>{tr('Показать ещё')} · {n - more}</Text></Tap> : null);
-  const total = (flt === 'mine' ? mineP.length : flt === 'oth' ? othP.length : flt === 'fin' ? finP.length : flt === 'lead' ? fresh.length : flt === 'meas' ? meas.length : flt === 'srv' ? tickets.length : liveP.length + fresh.length + meas.length + tickets.length);
+  const total = (flt === 'mine' ? mineP.length : flt === 'oth' ? othP.length : flt === 'fin' ? finP.length : flt === 'lead' ? fresh.length + meas.length : flt === 'meas' ? meas.length : flt === 'srv' ? tickets.length : liveP.length + fresh.length + meas.length + tickets.length);
   const chip = (on, label, onPress) => (
     <Tap onPress={onPress} accessibilityRole="button" accessibilityState={{ selected: on }} style={{ minHeight: 40, paddingHorizontal: 14, borderRadius: 20, justifyContent: 'center', backgroundColor: on ? C.pine : '#fff', borderWidth: 1, borderColor: on ? C.pine : C.glassLine }}>
       <Text style={{ color: on ? '#fff' : C.pine, fontWeight: '700', fontSize: 13.5 }}>{label}</Text>
@@ -272,13 +272,21 @@ export function ObjectsList({ ctx }) {
         <TextInput value={q} onChangeText={setQ} placeholder={tr('Имя, адрес или телефон')} placeholderTextColor={C.muted} accessibilityLabel={tr('Поиск')} style={{ flex: 1, color: C.ink, fontSize: 15.5, paddingVertical: 8 }} />
         {q ? <Tap onPress={() => setQ('')} accessibilityRole="button" accessibilityLabel={tr('Очистить')} style={{ width: 34, height: 34, alignItems: 'center', justifyContent: 'center' }}><Icon name="close-circle" size={20} color={C.muted} /></Tap> : null}
       </View>
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-        {FILTERS.filter(([k]) => k === 'mine' || k === 'all' || cnt[k]).map(([k, l]) => chip(flt === k, tr(l) + (k !== 'all' && cnt[k] ? ' · ' + cnt[k] : ''), () => setFlt(k)))}
+      <View style={{ flexDirection: 'row', gap: 8 }}>
+        {[['mine', 'helmet', tr('Мои'), cnt.mine], ['all', 'house', tr('Все'), d.live.length], ['lead', 'client', tr('Новые клиенты'), leads.length]].map(([k, ic3, l, n]) => { const on = flt === k; return (
+          <Tap key={k} onPress={() => setFlt(k)} accessibilityRole="button" accessibilityState={{ selected: on }} accessibilityLabel={l + ' ' + n} style={{ flex: 1, minHeight: 92, borderRadius: 22, backgroundColor: on ? C.pine : '#fff', borderWidth: 1, borderColor: on ? C.pine : C.glassLine, alignItems: 'center', justifyContent: 'center', gap: 3, paddingHorizontal: 4, paddingVertical: 8 }}>
+            <Icon3 name={ic3} size={36} />
+            <Text numberOfLines={2} style={{ color: on ? '#fff' : C.pine, fontWeight: '800', fontSize: 12.5, textAlign: 'center', lineHeight: 15 }}>{l}</Text>
+            <Text style={{ color: on ? '#fff' : C.muted, fontWeight: '700', fontSize: 12 }}>{n}</Text>
+          </Tap>); })}
       </View>
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-        {chip(!firm, tr('Обе фирмы'), () => setFirm(''))}
-        {chip(firm === 'ae', 'Arev Energy', () => setFirm('ae'))}
-        {chip(firm === 'eb', 'EnergoBuild', () => setFirm('eb'))}
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+        <Tap onPress={() => setFirm(firm === '' ? 'ae' : firm === 'ae' ? 'eb' : '')} accessibilityRole="button" accessibilityLabel={tr('Фирма')} style={{ minHeight: 38, paddingHorizontal: 14, borderRadius: 19, flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: firm ? C.pine : '#fff', borderWidth: 1, borderColor: firm ? C.pine : C.glassLine }}>
+          <Icon name="funnel" size={15} color={firm ? '#fff' : C.pine} />
+          <Text style={{ color: firm ? '#fff' : C.pine, fontWeight: '700', fontSize: 13 }}>{firm === 'ae' ? 'Arev Energy' : firm === 'eb' ? 'EnergoBuild' : tr('Обе фирмы')}</Text>
+        </Tap>
+        <View style={{ flex: 1 }} />
+        {cnt.fin ? <Tap onPress={() => setFlt(flt === 'fin' ? 'all' : 'fin')} accessibilityRole="button" style={{ minHeight: 38, justifyContent: 'center', paddingHorizontal: 6 }}><Text style={{ color: flt === 'fin' ? C.ink : C.muted, fontWeight: '700', fontSize: 13, textDecorationLine: 'underline' }}>{tr('Завершённые')} · {cnt.fin}</Text></Tap> : null}
       </View>
       {show('srv') ? tickets.map((t) => <MiniCard key={'t' + t.id} icon="o_service" who={t.client_name || t.num} sub={t.address} line={t.descr || ''} mine chip={tr('Обслуживание') + ' · ' + tr(TS[t.status] || t.status)} chipKind={t.urgent ? 'bad' : 'warn'} when={dm2(t.created_at)} onOpen={() => ctx.nav('ticket', { id: t.id })} />) : null}
       {show('meas') ? meas.map(leadCard) : null}
