@@ -13,7 +13,7 @@ import { cap, C, Btn, Card, H1, H2, Label, Muted, T, Field, Flag, Chip, Icon, Ti
 import { BottomBar, PlusSheet } from './src/ui3';
 import { Icon3 } from './src/icons3';
 import { ReqSheet } from './src/ObjMoney';
-import { ObjectsList, ObjectPage, MyObjects, loadObjData, placeTitle, deriveObjects } from './src/ObjectsScreen';
+import { ObjectsList, ObjectPage, MyObjects, loadObjData, placeTitle, deriveObjects, objWho, objSub } from './src/ObjectsScreen';
 import { setupNotify, planReminders, notifyGranted } from './src/notify';
 import { addToBox, flushBox, boxCount, isNetErr } from './src/outbox';
 import { pqFlush, pqCount, onPq } from './src/placeq';
@@ -695,15 +695,16 @@ function ObjExpScreen({ ctx }) {
   const { st, uid, nav } = ctx;
   const d = deriveObjects(st, uid);
   const seen = {};
-  const list = [...(d.mine || []), ...(d.part || []), ...(d.other || [])].filter((p) => p && !seen[p.id] && (seen[p.id] = 1));
+  // объекты видят все сотрудники: сначала свои, потом остальные действующие
+  const list = [...(d.mine || []), ...(d.live || [])].filter((p) => p && !seen[p.id] && (seen[p.id] = 1));
   const [p, setP] = useState(null);
   return (
     <Page>
       <Card>
         <H2>{tr('Выберите объект')}</H2>
         {list.length ? list.map((o, i) => (
-          <Row key={o.id} icon="home" title={placeTitle(o)} sub={o.firm === 'eb' ? 'EnergoBuild' : o.firm === 'ae' ? 'Arev Energy' : undefined} onPress={() => setP(o)} last={i === list.length - 1} />
-        )) : <Muted>{tr('Вы пока не участвуете ни в одном объекте.')}</Muted>}
+          <Row key={o.id} icon="home" title={objWho(o)} sub={[objSub(o), o.firm === 'eb' ? 'EnergoBuild' : o.firm === 'ae' ? 'Arev Energy' : ''].filter(Boolean).join(' · ') || undefined} onPress={() => setP(o)} last={i === list.length - 1} />
+        )) : <Muted>{tr('Объектов пока нет.')}</Muted>}
       </Card>
       <ReqSheet open={!!p} p={p || {}} onClose={() => setP(null)} onDone={() => nav('req')} />
     </Page>
@@ -1474,8 +1475,11 @@ function PurchaseScreen({ ctx, task }) {
   const [cam, setCam] = useState(false);
   const [shot, setShot] = useState(null);
   const [busy, setBusy] = useState(false);
-  const [place, setPlace] = useState(null);   // объект, на который куплено (обязательно)
+  const tk = task ? (ctx.st.tasks || []).find((x) => x.id === task) : null;
+  const tkPlace = tk && tk.place_id ? (ctx.st.places || []).find((x) => x.id === tk.place_id) || null : null;   // покупка из задания: объект уже известен
+  const [place, setPlace] = useState(tkPlace ? tkPlace.id : null);   // объект, на который куплено (обязательно)
   const [allObj, setAllObj] = useState(false);
+  const [fixed, setFixed] = useState(!!tkPlace);
   const objs = (ctx.st.places || []).filter((x) => x.active !== false && !x.stage_done).sort((a, b) => (b.holder_id === uid) - (a.holder_id === uid));
   const mineObj = objs.filter((x) => x.holder_id === uid);
   const shownObj = allObj || !mineObj.length ? objs : mineObj;
@@ -1512,12 +1516,22 @@ function PurchaseScreen({ ctx, task }) {
       </Card>
       <Card>
         <T style={{ fontWeight: '700' }}>{tr('На какой объект куплено')}</T>
-        {shownObj.map((x) => (
+        {fixed && tkPlace ? (
+          <View style={{ gap: 6 }}>
+            <View style={{ minHeight: 48, borderRadius: 16, paddingHorizontal: 12, paddingVertical: 8, justifyContent: 'center', backgroundColor: C.pine }}>
+              <Text numberOfLines={2} style={{ color: '#fff', fontWeight: '700', fontSize: 15 }}>{objWho(tkPlace)}</Text>
+              <Text numberOfLines={1} style={{ color: '#fff', opacity: 0.85, fontSize: 12.5 }}>{tr('по заданию')}{': '}{tk.title}</Text>
+            </View>
+            <Btn kind="ghost" title={tr('Выбрать другой объект')} onPress={() => setFixed(false)} />
+          </View>
+        ) : null}
+        {fixed && tkPlace ? null : shownObj.map((x) => (
           <Pressable key={x.id} onPress={() => setPlace(x.id)} accessibilityRole="button" accessibilityState={{ selected: place === x.id }} style={{ minHeight: 48, borderRadius: 16, paddingHorizontal: 12, justifyContent: 'center', backgroundColor: place === x.id ? C.pine : '#fff', borderWidth: 1, borderColor: C.line }}>
-            <Text numberOfLines={2} style={{ color: place === x.id ? '#fff' : C.ink, fontWeight: '700', fontSize: 15 }}>{x.name}</Text>
+            <Text numberOfLines={2} style={{ color: place === x.id ? '#fff' : C.ink, fontWeight: '700', fontSize: 15 }}>{objWho(x)}</Text>
+            {objSub(x) ? <Text numberOfLines={1} style={{ color: place === x.id ? '#fff' : C.muted, fontSize: 12.5 }}>{objSub(x)}</Text> : null}
           </Pressable>
         ))}
-        {mineObj.length && !allObj && objs.length > mineObj.length ? <Btn kind="ghost" title={tr('Другие объекты')} onPress={() => setAllObj(true)} /> : null}
+        {!(fixed && tkPlace) && mineObj.length && !allObj && objs.length > mineObj.length ? <Btn kind="ghost" title={tr('Другие объекты')} onPress={() => setAllObj(true)} /> : null}
         {!objs.length ? <Muted>{tr('Нет объектов. Сначала нужен объект.')}</Muted> : null}
       </Card>
       <Card>
