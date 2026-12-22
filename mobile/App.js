@@ -194,6 +194,7 @@ function Main({ session }) {
   const [refreshing, setRefreshing] = useState(false);
   const [boxN, setBoxN] = useState(0);
   const [openTask, setOpenTask] = useState(null);
+  const [newTaskPlace, setNewTaskPlace] = useState(null);   // «Առաջադրանք» из объекта: объект уже выбран
   const [plus, setPlus] = useState(false);
   const timer = useRef(null);
 
@@ -348,7 +349,7 @@ function Main({ session }) {
   const secure = SECURE_VIEWS.includes(view.name) || (view.name === 'home' && tab === 'objects');
   useEffect(() => { try { if (secure) ScreenCapture.preventScreenCaptureAsync('arev').catch(() => {}); else ScreenCapture.allowScreenCaptureAsync('arev').catch(() => {}); } catch (e) {} }, [secure]);
   const goTab = (t) => { setTab(t); setView({ name: 'home' }); };
-  const ctx = { uid, setOpenTask, phone: String(session.user.email || '').split('@')[0], st, load, nav, goTab, refreshing, refresh, boxN, setBoxN, syncBox };
+  const ctx = { uid, setOpenTask, setNewTaskPlace, phone: String(session.user.email || '').split('@')[0], st, load, nav, goTab, refreshing, refresh, boxN, setBoxN, syncBox };
 
   if (st.loading) return <Splash />;
   if (!st.staff && st.offline) return <Offline ctx={ctx} />;
@@ -361,7 +362,7 @@ function Main({ session }) {
     if (view.name === 'shift') body = <ShiftScreen ctx={ctx} />;
     else if (view.name === 'fuel') body = <FuelScreen ctx={ctx} />;
     else if (view.name === 'ticket') body = <TicketScreen ctx={ctx} id={view.id} pooled={view.pooled} />;
-    else if (view.name === 'purchase') body = <PurchaseScreen ctx={ctx} ticket={view.ticket} task={view.task} />;
+    else if (view.name === 'purchase') body = <PurchaseScreen ctx={ctx} ticket={view.ticket} task={view.task} placeId={view.place} />;
     else if (view.name === 'deliver') body = <DeliverScreen ctx={ctx} id={view.id} />;
     else if (view.name === 'work') body = <WorkScreen ctx={ctx} ticket={view.ticket} />;
     else if (view.name === 'task') body = <TaskScreen ctx={ctx} id={view.id} />;
@@ -396,7 +397,7 @@ function Main({ session }) {
   else if (tab === 'history') body = <History ctx={ctx} />;
   else if (tab === 'profile') body = <Profile ctx={ctx} />;
   else if (tab === 'objects') body = <ObjectsList ctx={ctx} />;
-  else if (tab === 'tasks') body = <TasksScreen userId={uid} embedded openTaskId={openTask} onOpenedTask={() => setOpenTask(null)} places={st.places} onPurchase={(id) => nav('purchase', { task: id })} />;
+  else if (tab === 'tasks') body = <TasksScreen userId={uid} embedded openTaskId={openTask} onOpenedTask={() => setOpenTask(null)} newForPlace={newTaskPlace} onNewOpened={() => setNewTaskPlace(null)} places={st.places} onPurchase={(id) => nav('purchase', { task: id })} />;
   else body = <Home ctx={ctx} />;
   return (
     <>
@@ -1465,7 +1466,7 @@ function TicketBuys({ ctx, t }) {
   );
 }
 
-function PurchaseScreen({ ctx, task }) {
+function PurchaseScreen({ ctx, task, placeId }) {
   // «Купил за свои»: фото чека или товара, что купил и сумма → запрос на возврат уходит кассиру, чек проверяется
   const { uid, load, nav } = ctx;
   const [what, setWhat] = useState('');
@@ -1475,7 +1476,7 @@ function PurchaseScreen({ ctx, task }) {
   const [shot, setShot] = useState(null);
   const [busy, setBusy] = useState(false);
   const tk = task ? (ctx.st.tasks || []).find((x) => x.id === task) : null;
-  const tkPlace = tk && tk.place_id ? (ctx.st.places || []).find((x) => x.id === tk.place_id) || null : null;   // покупка из задания: объект уже известен
+  const tkPlace = (tk && tk.place_id) || placeId ? (ctx.st.places || []).find((x) => x.id === ((tk && tk.place_id) || placeId)) || null : null;   // покупка из задания: объект уже известен
   const [place, setPlace] = useState(tkPlace ? tkPlace.id : null);   // объект, на который куплено (обязательно)
   const [allObj, setAllObj] = useState(false);
   const [fixed, setFixed] = useState(!!tkPlace);

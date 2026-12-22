@@ -12,6 +12,7 @@ import { CameraSheet, preparePhoto } from './photo';
 import { startTalk, stopTalk } from './talk';
 import { pqAdd, pqAll, pqFlush, pqRemove, pqRetry, onPq } from './placeq';
 import { C, Tap, Icon, Muted, Skeleton } from './ui';
+import { Icon3 } from './icons3';
 import { tr, loc } from './i18n';
 
 const p2 = (n) => String(n).padStart(2, '0');
@@ -107,7 +108,7 @@ function PhotoGallery({ view, onClose }) {
   );
 }
 
-function PhotoThumb({ m, local, onOpen }) {
+export function PhotoThumb({ m, local, onOpen }) {
   const url = useSigned(m.path, !!local);
   const src = local || url;
   return (
@@ -117,7 +118,7 @@ function PhotoThumb({ m, local, onOpen }) {
   );
 }
 
-function FileRow({ m, local }) {
+export function FileRow({ m, local }) {
   const url = useSigned(m.path, true);
   const open = async () => { try { const u = local || url || (await signed(m.path)); if (u) openFile({ url: u, name: m.fname || m.path, title: m.fname }); } catch (e) { Alert.alert(tr('Не получилось'), errText(e)); } };
   return (
@@ -350,18 +351,14 @@ export function NotesFeed({ ctx, place, canWrite, msgs, reads, reload, onSeen, e
         <Pressable style={{ flex: 1, backgroundColor: 'rgba(16,48,42,0.45)', justifyContent: 'flex-end' }} onPress={() => setPlus(false)}>
           <Pressable onPress={() => {}} style={{ backgroundColor: '#fff', borderTopLeftRadius: 26, borderTopRightRadius: 26, paddingHorizontal: 16, paddingTop: 10, paddingBottom: 22, gap: 4 }}>
             <View style={{ alignSelf: 'center', width: 40, height: 4, borderRadius: 2, backgroundColor: 'rgba(18,58,51,0.2)', marginBottom: 6 }} />
-            <Text style={{ color: C.ink, fontWeight: '800', fontSize: 18, marginBottom: 2 }}>{tr('Добавить к объекту')}</Text>
-            <ScrollView style={{ maxHeight: 400 }} showsVerticalScrollIndicator={false}>
-            {[{ icon: 'document-attach', color: '#7a4fb3', title: tr('Файл или фото с телефона'), sub: tr('договор, проект, акт — до 25 МБ'), onPress: pickFile }].concat(extra || []).map((a, i) => (
-              <Tap key={i} onPress={() => { setPlus(false); setTimeout(a.onPress, 250); }} accessibilityRole="button" style={{ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 60 }}>
-                <View style={{ width: 44, height: 44, borderRadius: 14, backgroundColor: a.color, alignItems: 'center', justifyContent: 'center' }}><Icon name={a.icon} size={22} color="#fff" /></View>
-                <View style={{ flex: 1 }}>
-                  <Text style={{ color: C.ink, fontWeight: '700', fontSize: 15.5 }}>{a.title}</Text>
-                  {a.sub ? <Text style={{ color: C.muted, fontSize: 12.5 }}>{a.sub}</Text> : null}
-                </View>
+            <View style={{ flexDirection: 'row', gap: 8, marginTop: 6 }}>
+            {[{ i3: 'folders', title: tr('Файл или фото из телефона'), onPress: pickFile }].concat(extra || []).map((a, i) => (
+              <Tap key={i} onPress={() => { setPlus(false); setTimeout(a.onPress, 250); }} accessibilityRole="button" accessibilityLabel={a.title} style={{ flex: 1, minHeight: 100, borderRadius: 20, backgroundColor: '#f3f6f5', alignItems: 'center', justifyContent: 'center', gap: 5, padding: 6 }}>
+                <Icon3 name={a.i3 || 'doc'} size={42} />
+                <Text numberOfLines={2} style={{ color: C.pine, fontWeight: '800', fontSize: 12.5, textAlign: 'center', lineHeight: 15 }}>{a.title}</Text>
               </Tap>
             ))}
-            </ScrollView>
+            </View>
           </Pressable>
         </Pressable>
       </Modal>

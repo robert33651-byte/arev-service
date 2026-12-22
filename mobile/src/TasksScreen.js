@@ -82,7 +82,7 @@ function Btn({ label, onPress, kind, disabled, small }) {
   );
 }
 
-export default function TasksScreen({ userId, embedded, openTaskId, onOpenedTask, places, onPurchase }) {
+export default function TasksScreen({ userId, embedded, openTaskId, onOpenedTask, places, onPurchase, newForPlace, onNewOpened }) {
   const [uid, setUid] = useState(userId || null);
   const [tasks, setTasks] = useState([]);
   const [day, setDay] = useState(() => { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); });
@@ -172,6 +172,7 @@ export default function TasksScreen({ userId, embedded, openTaskId, onOpenedTask
   };
   // открыть задачу по нажатию на уведомление (приходит из главного экрана)
   useEffect(() => { if (openTaskId && !loading) { openTask(openTaskId); if (onOpenedTask) onOpenedTask(); } }, [openTaskId, loading]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (!newForPlace) return; const pl = (places || []).find((x) => x.id === newForPlace); if (pl) { setAddPlace(pl); setAddLead(null); setAddOpen(true); } if (onNewOpened) onNewOpened(); }, [newForPlace]); // eslint-disable-line react-hooks/exhaustive-deps
   const task = tasks.find((x) => x.id === openId) || null;
   // менеджер принял задачу, пока она открыта: она пропала из списка, закрываем карточку
   useEffect(() => { if (openId && !loading && !task) { setOpenId(null); openRef.current = null; } }, [openId, loading, task]);

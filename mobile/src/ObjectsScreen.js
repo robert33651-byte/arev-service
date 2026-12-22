@@ -4,7 +4,8 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { View, Text, ScrollView, RefreshControl, Linking, Modal, Pressable, Alert, TextInput, useWindowDimensions } from 'react-native';
 import { supabase, rpc, errText } from './supabase';
 import { deviceId } from './device';
-import { NotesFeed } from './NotesFeed';
+import { NotesFeed, PhotoThumb, FileRow } from './NotesFeed';
+import { openFile } from './FileView';
 import { ObjMoney, QcCard, ExtraSheet, HandSheet } from './ObjMoney';
 import { StickerPanel, StickerForm } from './Stickers';
 import * as DocumentPicker from 'expo-document-picker';
@@ -402,6 +403,7 @@ export function ObjectPage({ ctx, id, onBack }) {
   const [msgs, setMsgs] = useState(null);
   const [reads, setReads] = useState([]);
   const [stk, setStk] = useState({});
+  const [tab, setTab] = useState('notes');   // notes | tasks | money | files
   const reload = useCallback(async () => {
     supabase.rpc('place_stickers', { p_place: id }).then((x) => { if (Array.isArray(x.data)) { const o = {}; x.data.forEach((z) => { o[z.msg] = { st: z.st, cat: z.cat }; }); setStk(o); } }, () => {});
     const [m, r] = await Promise.all([
@@ -426,11 +428,16 @@ export function ObjectPage({ ctx, id, onBack }) {
     setTodo('stage');
   };
   const ib = { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' };
-  // под «+»: деньги по объекту и дела по этапу; запросы денег, получение денег и доп. работа — стикеры у поля ввода
+  // под «+» три равные плитки: файл (в самой ленте), задача и покупка — объект уже выбран
+  const newTask = () => { ctx.setNewTaskPlace(p.id); ctx.goTab('tasks'); };
   const extra = [
-    { icon: 'm:cash-multiple', color: '#3d5550', title: tr('Деньги по объекту'), sub: tr('запросы, полученные деньги, доп. работы'), onPress: () => setTodo('money') },
-    sc ? { icon: 'checkmark-done', color: C.pine, title: tr('Дела по этапу'), sub: isMine && !sc.done ? tr('фото этапа, проверка, передать дальше') : '', onPress: () => setTodo('stage') } : null,
-  ].filter(Boolean);
+    { i3: 'tasks', title: tr('Задача'), onPress: newTask },
+    { i3: 'cart', title: tr('Купил за свой счёт'), onPress: () => ctx.nav('purchase', { place: p.id }) },
+  ];
+  const myTasks = (st.tasks || []).filter((t) => t.place_id === p.id);
+  const openN = myTasks.filter((t) => t.status === 'new').length;
+  const files = (msgs || []).filter((m) => m.kind === 'photo' || m.kind === 'file').slice().reverse();
+  const TABS = [['notes', 'chatbubbles', tr('Заметки'), 0], ['tasks', 'clipboard', tr('Задачи'), openN], ['money', 'wallet', tr('Деньги'), 0], ['files', 'folder', tr('Файлы'), 0]];
   return (
     <View style={{ flex: 1 }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 2, backgroundColor: '#fff', paddingHorizontal: 4, paddingTop: 10, paddingBottom: 6 }}>
@@ -446,17 +453,43 @@ export function ObjectPage({ ctx, id, onBack }) {
         <Tap onPress={map} accessibilityRole="button" accessibilityLabel={tr('Построить маршрут')} style={ib}><Icon name="location" size={22} color={C.pine} /></Tap>
       </View>
       <StageBar p={p} sc={sc} isMine={isMine} msgs={msgs} onMain={onMain} onOpen={() => setTodo('stage')} />
-      {(st.tasks || []).filter((t) => t.place_id === p.id && t.status === 'new').slice(0, 3).map((t) => (
-        <Tap key={t.id} onPress={() => { ctx.setOpenTask(t.id); ctx.goTab('tasks'); }} accessibilityRole="button" accessibilityLabel={tr('Задание') + ': ' + t.title} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: C.sunSoft, paddingHorizontal: 14, paddingVertical: 8, borderBottomWidth: 1, borderBottomColor: C.line, minHeight: 48 }}>
-          <Icon name="clipboard" size={20} color={C.warn} />
-          <View style={{ flex: 1 }}>
-            <Text numberOfLines={1} style={{ color: C.ink, fontWeight: '800', fontSize: 14 }}>{tr('Задание')}{': '}{t.title}</Text>
-            <Text numberOfLines={1} style={{ color: C.muted, fontSize: 12 }}>{t.created_by_name || t.author_name || tr('Директор')}{t.due ? ' · ' + tr('до') + ' ' + String(t.due).slice(8, 10) + '.' + String(t.due).slice(5, 7) : ''}</Text>
-          </View>
-          <Icon name="chevron-forward" size={18} color={C.muted} />
-        </Tap>
-      ))}
-      <NotesFeed ctx={ctx} place={p} canWrite msgs={msgs} reads={reads} reload={reload} onSeen={onSeen} extra={extra} camSig={camSig} stk={stk} onStickers={() => setPanel(true)} />
+      <View style={{ flexDirection: 'row', gap: 6, backgroundColor: '#fff', paddingHorizontal: 10, paddingBottom: 8, borderBottomWidth: 1, borderBottomColor: C.line }}>
+        {TABS.map(([k, ic, l, n]) => { const on = tab === k; return (
+          <Tap key={k} onPress={() => setTab(k)} accessibilityRole="tab" accessibilityState={{ selected: on }} accessibilityLabel={l} style={{ flex: 1, minHeight: 52, borderRadius: 16, backgroundColor: on ? C.pine : 'rgba(18,58,51,0.06)', alignItems: 'center', justifyContent: 'center', gap: 2, paddingHorizontal: 2 }}>
+            <Icon name={ic} size={18} color={on ? '#fff' : C.pine} />
+            <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} style={{ color: on ? '#fff' : C.pine, fontWeight: '700', fontSize: 11.5 }}>{l}</Text>
+            {n ? <View style={{ position: 'absolute', top: 4, right: 8, minWidth: 18, height: 18, borderRadius: 9, backgroundColor: C.sun, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 4 }}><Text style={{ color: C.sunInk, fontSize: 11, fontWeight: '800' }}>{n}</Text></View> : null}
+          </Tap>); })}
+      </View>
+      {tab === 'notes' ? (
+        <NotesFeed ctx={ctx} place={p} canWrite msgs={msgs} reads={reads} reload={reload} onSeen={onSeen} extra={extra} camSig={camSig} stk={stk} onStickers={() => setPanel(true)} />
+      ) : tab === 'tasks' ? (
+        <ScrollView style={{ flex: 1 }} contentContainerStyle={{ padding: 14, gap: 10, paddingBottom: 24 }}>
+          {myTasks.length ? myTasks.map((t) => (
+            <Tap key={t.id} onPress={() => { ctx.setOpenTask(t.id); ctx.goTab('tasks'); }} accessibilityRole="button" accessibilityLabel={t.title} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 60, borderRadius: 18, backgroundColor: '#fff', borderWidth: 1, borderColor: C.glassLine, paddingHorizontal: 14, paddingVertical: 10, borderLeftWidth: 5, borderLeftColor: t.status === 'new' ? C.sun : GREEN }}>
+              <View style={{ flex: 1 }}>
+                <Text numberOfLines={2} style={{ color: C.ink, fontWeight: '800', fontSize: 14.5 }}>{t.title}</Text>
+                <Text numberOfLines={1} style={{ color: C.muted, fontSize: 12.5 }}>{t.status === 'new' ? (t.due ? tr('до') + ' ' + String(t.due).slice(8, 10) + '.' + String(t.due).slice(5, 7) : tr('Без срока')) : t.status === 'report' ? tr('Ждёт проверки') : tr('Выполнено')}</Text>
+              </View>
+              <Icon name="chevron-forward" size={18} color={C.muted} />
+            </Tap>
+          )) : <Card><T style={{ fontWeight: '700' }}>{tr('По этому объекту у вас задач нет')}</T></Card>}
+          <Btn kind="dark" icon="add" title={tr('Задача')} onPress={newTask} />
+        </ScrollView>
+      ) : tab === 'money' ? (
+        !sc ? <ScrollView style={{ flex: 1 }} contentContainerStyle={{ padding: 16, gap: 14, paddingBottom: 24 }}><ObjMoney p={p} isMine={isMine} /></ScrollView>
+          : <View style={{ flex: 1 }}><TodoTab part="money" ctx={ctx} p={p} sc={sc} msgs={msgs} isMine={isMine} reload={reload} onNotes={() => setTab('notes')} /></View>
+      ) : (
+        <ScrollView style={{ flex: 1 }} contentContainerStyle={{ padding: 14, gap: 10, paddingBottom: 24 }}>
+          {files.length ? (
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
+              {files.map((m) => m.kind === 'photo'
+                ? <View key={m.id} style={{ gap: 3 }}><PhotoThumb m={m} onOpen={(u) => openFile({ url: u, name: 'photo.jpg', title: m.by_name })} /><Text style={{ color: C.muted, fontSize: 11.5 }}>{m.by_name}</Text></View>
+                : <View key={m.id} style={{ width: '100%', borderRadius: 16, backgroundColor: '#fff', borderWidth: 1, borderColor: C.glassLine, padding: 10 }}><FileRow m={m} /><Text style={{ color: C.muted, fontSize: 11.5 }}>{m.by_name}</Text></View>)}
+            </View>
+          ) : <Card><T style={{ fontWeight: '700' }}>{msgs ? tr('Файлов и фото пока нет') : tr('Загрузка…')}</T></Card>}
+        </ScrollView>
+      )}
       <StickerPanel open={panel} onClose={() => setPanel(false)} onPick={(k) => { setPanel(false); if (k === 'cash') setSheet('hand'); else if (k === 'extra') setSheet('extra'); else setTimeout(() => setForm(k), 250); }} />
       <StickerForm kind={form} p={p} onClose={() => setForm(null)} onDone={reload} />
       <HandSheet open={sheet === 'hand'} onClose={() => setSheet(null)} p={p} onDone={reload} />
