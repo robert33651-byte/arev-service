@@ -194,6 +194,7 @@ function Main({ session }) {
   const [refreshing, setRefreshing] = useState(false);
   const [boxN, setBoxN] = useState(0);
   const [openTask, setOpenTask] = useState(null);
+  const [newTaskLead, setNewTaskLead] = useState(null);     // «Առաջադրանք» из карточки клиента: { id, client_name }
   const [newTaskPlace, setNewTaskPlace] = useState(null);   // «Առաջադրանք» из объекта: объект уже выбран
   const [plus, setPlus] = useState(false);
   const timer = useRef(null);
@@ -349,7 +350,7 @@ function Main({ session }) {
   const secure = SECURE_VIEWS.includes(view.name) || (view.name === 'home' && tab === 'objects');
   useEffect(() => { try { if (secure) ScreenCapture.preventScreenCaptureAsync('arev').catch(() => {}); else ScreenCapture.allowScreenCaptureAsync('arev').catch(() => {}); } catch (e) {} }, [secure]);
   const goTab = (t) => { setTab(t); setView({ name: 'home' }); };
-  const ctx = { uid, setOpenTask, setNewTaskPlace, phone: String(session.user.email || '').split('@')[0], st, load, nav, goTab, refreshing, refresh, boxN, setBoxN, syncBox };
+  const ctx = { uid, setOpenTask, setNewTaskPlace, setNewTaskLead, phone: String(session.user.email || '').split('@')[0], st, load, nav, goTab, refreshing, refresh, boxN, setBoxN, syncBox };
 
   if (st.loading) return <Splash />;
   if (!st.staff && st.offline) return <Offline ctx={ctx} />;
@@ -397,7 +398,7 @@ function Main({ session }) {
   else if (tab === 'history') body = <History ctx={ctx} />;
   else if (tab === 'profile') body = <Profile ctx={ctx} />;
   else if (tab === 'objects') body = <ObjectsList ctx={ctx} />;
-  else if (tab === 'tasks') body = <TasksScreen userId={uid} embedded openTaskId={openTask} onOpenedTask={() => setOpenTask(null)} newForPlace={newTaskPlace} onNewOpened={() => setNewTaskPlace(null)} places={st.places} onPurchase={(id) => nav('purchase', { task: id })} />;
+  else if (tab === 'tasks') body = <TasksScreen userId={uid} embedded openTaskId={openTask} onOpenedTask={() => setOpenTask(null)} newForPlace={newTaskPlace} newForLead={newTaskLead} onNewOpened={() => { setNewTaskPlace(null); setNewTaskLead(null); }} places={st.places} onPurchase={(id) => nav('purchase', { task: id })} />;
   else body = <Home ctx={ctx} />;
   return (
     <>
@@ -1506,6 +1507,7 @@ function PurchaseScreen({ ctx, task, placeId }) {
     } catch (e) { Alert.alert(tr('Не получилось'), errText(e)); } finally { setBusy(false); }
   };
   return (
+    <View style={{ flex: 1 }}>
     <Page>
       <H1>{tr('Купил за свои')}</H1>
       <Muted>{tr('Купили что-то нужное для работы на свои деньги? Сфотографируйте чек или товар, и кассир вернёт деньги.')}</Muted>
@@ -1520,7 +1522,7 @@ function PurchaseScreen({ ctx, task, placeId }) {
           <View style={{ gap: 6 }}>
             <View style={{ minHeight: 48, borderRadius: 16, paddingHorizontal: 12, paddingVertical: 8, justifyContent: 'center', backgroundColor: C.pine }}>
               <Text numberOfLines={2} style={{ color: '#fff', fontWeight: '700', fontSize: 15 }}>{objWho(tkPlace)}</Text>
-              <Text numberOfLines={1} style={{ color: '#fff', opacity: 0.85, fontSize: 12.5 }}>{tr('по заданию')}{': '}{tk.title}</Text>
+              <Text numberOfLines={1} style={{ color: '#fff', opacity: 0.85, fontSize: 12.5 }}>{tk ? tr('по заданию') + ': ' + tk.title : objSub(tkPlace)}</Text>
             </View>
             <Btn kind="ghost" title={tr('Выбрать другой объект')} onPress={() => setFixed(false)} />
           </View>
@@ -1539,9 +1541,12 @@ function PurchaseScreen({ ctx, task, placeId }) {
         {shot ? <Image source={{ uri: shot.uri }} style={{ width: '100%', aspectRatio: 3 / 4, borderRadius: 10 }} /> : null}
         <Btn kind={shot ? 'ghost' : 'dark'} title={shot ? tr('Переснять') : tr('Сфотографировать')} onPress={() => setCam(true)} />
       </Card>
-      <Btn title={tr('Отправить кассиру')} onPress={submit} busy={busy} big />
       <CameraSheet visible={cam} title={tr('Чек или товар')} onClose={() => setCam(false)} onShot={onShot} />
     </Page>
+      <View style={{ paddingHorizontal: 16, paddingTop: 10, paddingBottom: 14, backgroundColor: '#fff', borderTopWidth: 1, borderTopColor: C.line }}>
+        <Btn title={tr('Отправить кассиру')} onPress={submit} busy={busy} big />
+      </View>
+    </View>
   );
 }
 

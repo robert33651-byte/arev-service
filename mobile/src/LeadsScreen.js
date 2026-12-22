@@ -570,9 +570,9 @@ function EndSheet({ end, onClose, onDone }) {
 
 // Файлы заявки (от работника, кассира, директора): фото открываются на весь экран, остальные — во внешней программе
 const IMG_RE = /\.(jpe?g|png|webp|gif|heic)$/i;
-function LeadFiles({ r }) {
+function LeadFiles({ r, startOpen }) {
   const F = (Array.isArray(r.photos) ? r.photos : []).filter((f) => f && f.path);
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(!!startOpen);
   const [urls, setUrls] = useState(null);
   const [view, setView] = useState(null);
   const key = F.map((f) => f.path).join('|');
@@ -688,6 +688,8 @@ export function ClientsScreen({ ctx, only }) {
   const [arch, setArch] = useState(false);
   const [end, setEnd] = useState(null);           // { lead, mode: 'hold' | 'reject' }
   const [chat, setChat] = useState(null);         // заявка с открытым чатом
+  const [guest, setGuest] = useState(null);       // чужой клиент: карточка без цен (lead_view)
+  const [ltab, setLtab] = useState('notes');      // notes | tasks | files
   const [msg, setMsg] = useState('');
   const [msgBusy, setMsgBusy] = useState(false);
   const sendMsg = async (r) => {
@@ -725,6 +727,14 @@ export function ClientsScreen({ ctx, only }) {
     setRows(rs.reduce((a, r) => a.concat(r.error ? [] : r.data || []), []).filter((x) => !seen[x.id] && (seen[x.id] = 1)).sort((x, y) => String(y.created_at).localeCompare(String(x.created_at))));
   }, [uid]);
   useEffect(() => { refresh(); const t = setInterval(refresh, 30000); return () => clearInterval(t); }, [refresh]);
+  const isOwn = !!only && (rows || []).some((x) => x.id === only);
+  useEffect(() => {
+    if (!only || rows == null || isOwn) { setGuest(null); return undefined; }
+    let on = true;
+    const get = () => supabase.rpc('lead_view', { p_id: only }).then((x) => { if (on && x.data && !x.data.error) setGuest(x.data); }, () => {});
+    get(); const t = setInterval(get, 15000);
+    return () => { on = false; clearInterval(t); };
+  }, [only, rows == null, isOwn, msgBusy, addBusy]); // eslint-disable-line react-hooks/exhaustive-deps
   const live = (rows || []).filter((r) => r.stage !== 'object' && r.stage !== 'closed');
   const given = live.filter((r) => r.holder_id === uid && r.found_by !== uid);
   const mine = live.filter((r) => r.holder_id === uid && r.found_by === uid);
@@ -781,7 +791,7 @@ export function ClientsScreen({ ctx, only }) {
   };
   // ---- 3.2: одна заявка (новый клиент или замер) как чат ----
   if (only) {
-    const r = (rows || []).find((x) => x.id === only);
+    const r = (rows || []).find((x) => x.id === only) || (guest && guest.id === only ? guest : null);
     const sheets = (
       <>
         <PassSheet lead={pass} uid={uid} onClose={() => setPass(null)} onDone={refresh} />
@@ -794,15 +804,20 @@ export function ClientsScreen({ ctx, only }) {
     const back = <Tap onPress={() => nav('home')} accessibilityRole="button" accessibilityLabel={tr('Назад')} style={ib}><Icon name="chevron-back" size={26} color={C.ink} /></Tap>;
     if (!r) return <View style={{ flex: 1 }}><View style={{ flexDirection: 'row', alignItems: 'center', backgroundColor: '#fff', paddingTop: 10, paddingBottom: 6, paddingHorizontal: 4 }}>{back}<Text style={{ color: C.ink, fontWeight: '800', fontSize: 16.5 }}>{tr('Клиенты')}</Text></View><View style={{ padding: 16 }}><Muted>{rows === null ? tr('Загрузка…') : tr('Заявка не найдена.')}</Muted></View></View>;
     const mineNow = r.holder_id === uid, canEdit = (mineNow || r.staff_id === uid) && r.stage !== 'closed' && r.stage !== 'object';
-    const miss = docsMissing(r), s0 = ST[r.stage] || ST.new;
+    const miss = r.guest ? [] : docsMissing(r), s0 = ST[r.stage] || ST.new;
     const wait = Math.max(0, Math.floor((Date.now() - new Date(r.touched_at || r.created_at).getTime()) / 864e5));
     const kindT = r.need_meas ? tr('Замер') : r.stage === 'new' ? tr('Новый клиент') : tr(s0[0]);
-    const acts = !canEdit ? [] : [
-      { icon: 'camera', color: C.info, title: tr('Добавить фото'), sub: '', onPress: () => setAddCam(r) },
-      { icon: 'document-attach', color: '#7a4fb3', title: tr('Добавить файл'), sub: tr('договор, проект, акт — до 25 МБ'), onPress: () => addPick(r) },
-    ].concat(mineNow ? [{ icon: 'person-add', color: C.pine, title: tr('Передать другому'), sub: '', onPress: () => setPass(r) }] : [])
+    const liveL = r.stage !== 'closed' && r.stage !== 'object';
+    // под «+»: файл или фото и задача — всем; передать, отложить и отказ — только у кого клиент на руках или кто его завёл
+    const acts = !liveL ? [] : [
+      { i3: 'folders', title: tr('Файл или фото из телефона'), onPress: () => addPick(r) },
+      { i3: 'tasks', title: tr('Задача'), onPress: () => { ctx.setNewTaskLead({ id: r.id, client_name: r.client_name }); ctx.goTab('tasks'); } },
+    ];
+    const acts2 = !canEdit ? [] : (mineNow ? [{ icon: 'person-add', color: C.pine, title: tr('Передать другому'), sub: '', onPress: () => setPass(r) }] : [])
       .concat([{ icon: 'time', color: C.warn, title: tr('Отложить'), sub: tr('срок и причина'), onPress: () => setEnd({ lead: r, mode: 'hold' }) },
         { icon: 'close-circle', color: C.bad, title: tr('Отказ'), sub: tr('клиент не стал объектом'), onPress: () => setEnd({ lead: r, mode: 'reject' }) }]);
+    const lTasks = (ctx.st.tasks || []).filter((t) => t.lead_id === r.id);
+    const lFiles = (Array.isArray(r.photos) ? r.photos : []).filter((f) => f && f.path);
     return (
       <View style={{ flex: 1 }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 2, backgroundColor: '#fff', paddingHorizontal: 4, paddingTop: 10, paddingBottom: 6 }}>
@@ -819,7 +834,7 @@ export function ClientsScreen({ ctx, only }) {
           <View style={{ flex: 1, gap: 2 }}>
             <Text numberOfLines={1} style={{ color: C.ink, fontWeight: '800', fontSize: 14.5 }}>{kindT}{r.need ? ' · ' + needName(r.need) : ''}{r.price ? ' · ' + money(r.price) : ''}</Text>
             <Text numberOfLines={1} style={{ color: r.hold_until ? C.info : wait >= 3 && canEdit ? C.bad : C.muted, fontSize: 12.5, fontWeight: '600' }}>
-              {r.hold_until && canEdit ? tr('Отложена до') + ' ' + String(r.hold_until).slice(8, 10) + '.' + String(r.hold_until).slice(5, 7) : !mineNow && r.holder_name ? tr('Сейчас у') + ' ' + r.holder_name : canEdit ? tr('ждёт') + ' ' + wait + tr(' дн.') : tr(s0[0])}
+              {r.hold_until && canEdit ? tr('Отложена до') + ' ' + String(r.hold_until).slice(8, 10) + '.' + String(r.hold_until).slice(5, 7) : [liveL ? tr('ждёт') + ' ' + wait + tr(' дн.') : tr(s0[0]), mineNow ? tr('у вас') : r.holder_name || r.staff_name || '', r.found_name && r.found_name !== (r.holder_name || r.staff_name) ? tr('Привёл') + ' ' + r.found_name : ''].filter(Boolean).join(' · ')}
             </Text>
           </View>
           {mineNow && r.need_meas ? (
@@ -827,6 +842,27 @@ export function ClientsScreen({ ctx, only }) {
               <Text style={{ color: C.sunInk, fontWeight: '800', fontSize: 14 }}>{tr('Замер сделан')}</Text>
             </Tap>) : null}
         </View>
+        <View style={{ flexDirection: 'row', gap: 6, backgroundColor: '#fff', paddingHorizontal: 10, paddingVertical: 8, borderBottomWidth: 1, borderBottomColor: C.line }}>
+          {[['notes', 'chatbubbles', tr('Заметки'), 0], ['tasks', 'clipboard', tr('Задачи'), lTasks.filter((t) => t.status === 'new').length], ['files', 'folder', tr('Файлы'), lFiles.length]].map(([k, ic, l, n]) => { const on = ltab === k; return (
+            <Tap key={k} onPress={() => setLtab(k)} accessibilityRole="tab" accessibilityState={{ selected: on }} accessibilityLabel={l} style={{ flex: 1, minHeight: 46, borderRadius: 16, backgroundColor: on ? C.pine : 'rgba(18,58,51,0.06)', flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, paddingHorizontal: 4 }}>
+              <Icon name={ic} size={17} color={on ? '#fff' : C.pine} />
+              <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} style={{ color: on ? '#fff' : C.pine, fontWeight: '700', fontSize: 12.5, flexShrink: 1 }}>{l}{n ? ' · ' + n : ''}</Text>
+            </Tap>); })}
+        </View>
+        {ltab === 'tasks' ? (
+          <ScrollView style={{ flex: 1 }} contentContainerStyle={{ padding: 14, gap: 10, paddingBottom: 24 }}>
+            {lTasks.length ? lTasks.map((t) => (
+              <Tap key={t.id} onPress={() => { ctx.setOpenTask(t.id); ctx.goTab('tasks'); }} accessibilityRole="button" accessibilityLabel={t.title} style={{ minHeight: 56, borderRadius: 18, backgroundColor: '#fff', paddingHorizontal: 14, paddingVertical: 10, borderLeftWidth: 5, borderLeftColor: t.status === 'new' ? C.sun : C.ok, justifyContent: 'center' }}>
+                <Text numberOfLines={2} style={{ color: C.ink, fontWeight: '800', fontSize: 14.5 }}>{t.title}</Text>
+              </Tap>)) : <Muted>{tr('По этому клиенту у вас задач нет')}</Muted>}
+            {liveL ? <Btn kind="dark" icon="add" title={tr('Задача')} onPress={acts[1].onPress} /> : null}
+          </ScrollView>
+        ) : ltab === 'files' ? (
+          <ScrollView style={{ flex: 1 }} contentContainerStyle={{ padding: 14, gap: 10, paddingBottom: 24 }}>
+            {lFiles.length ? <LeadFiles r={r} startOpen /> : <Muted>{tr('Файлов и фото пока нет')}</Muted>}
+            {liveL ? <Btn kind="dark" icon="add" title={tr('Файл или фото из телефона')} busy={addBusy === r.id} onPress={() => addPick(r)} /> : null}
+          </ScrollView>
+        ) : (<>
         <ScrollView ref={feed} style={{ flex: 1 }} contentContainerStyle={{ padding: 14, gap: 10, paddingBottom: 12, flexGrow: 1, justifyContent: 'flex-end' }}
           onContentSizeChange={() => feed.current && feed.current.scrollToEnd({ animated: false })}
           refreshControl={<RefreshControl refreshing={refreshing} onRefresh={async () => { setRefreshing(true); await refresh(); setRefreshing(false); }} />}>
@@ -839,7 +875,6 @@ export function ClientsScreen({ ctx, only }) {
               <Text style={{ color: C.ink, fontSize: 13.5 }}>{miss.map((m) => tr(m[2])).join(', ')}</Text>
               <Text style={{ color: C.pine, fontWeight: '700', fontSize: 13.5 }}>{tr('Нажмите, чтобы добавить')}</Text>
             </Tap>) : null}
-          <LeadFiles r={r} />
           <LeadChat page r={r} uid={uid} />
         </ScrollView>
         {r.stage !== 'closed' && r.stage !== 'object' ? (
@@ -850,11 +885,19 @@ export function ClientsScreen({ ctx, only }) {
             </View>
             <Tap onPress={() => sendMsg(r)} disabled={msgBusy || !msg.trim()} accessibilityRole="button" accessibilityLabel={tr('Отправить')} style={{ width: 46, height: 46, borderRadius: 23, backgroundColor: msg.trim() ? C.pine : 'rgba(18,58,51,0.15)', alignItems: 'center', justifyContent: 'center' }}><Icon name="send" size={20} color="#fff" /></Tap>
           </View>) : null}
+        </>)}
         <Modal visible={plus} transparent animationType="slide" onRequestClose={() => setPlus(false)}>
           <Pressable style={{ flex: 1, backgroundColor: 'rgba(16,48,42,0.45)', justifyContent: 'flex-end' }} onPress={() => setPlus(false)}>
             <Pressable onPress={() => {}} style={{ backgroundColor: '#fff', borderTopLeftRadius: 26, borderTopRightRadius: 26, paddingHorizontal: 16, paddingTop: 10, paddingBottom: 22, gap: 4 }}>
               <View style={{ alignSelf: 'center', width: 40, height: 4, borderRadius: 2, backgroundColor: 'rgba(18,58,51,0.2)', marginBottom: 6 }} />
-              {acts.map((a, i) => (
+              <View style={{ flexDirection: 'row', gap: 8, marginBottom: acts2.length ? 8 : 0 }}>
+                {acts.map((a, i) => (
+                  <Tap key={i} onPress={() => { setPlus(false); setTimeout(a.onPress, 250); }} accessibilityRole="button" accessibilityLabel={a.title} style={{ flex: 1, minHeight: 100, borderRadius: 20, backgroundColor: '#f3f6f5', alignItems: 'center', justifyContent: 'center', gap: 5, padding: 6 }}>
+                    <Icon3 name={a.i3} size={42} />
+                    <Text numberOfLines={2} style={{ color: C.pine, fontWeight: '800', fontSize: 12.5, textAlign: 'center', lineHeight: 15 }}>{a.title}</Text>
+                  </Tap>))}
+              </View>
+              {acts2.map((a, i) => (
                 <Tap key={i} onPress={() => { setPlus(false); setTimeout(a.onPress, 250); }} accessibilityRole="button" style={{ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 58 }}>
                   <View style={{ width: 44, height: 44, borderRadius: 14, backgroundColor: a.color, alignItems: 'center', justifyContent: 'center' }}><Icon name={a.icon} size={22} color="#fff" /></View>
                   <View style={{ flex: 1 }}>
