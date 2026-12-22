@@ -59,7 +59,7 @@ export function stageScope(defsAll, p) {
 // Объекты работника: мои (я ответственный), где участвовал
 export function deriveObjects(st, uid) {
   const od = st.obj || { defs: { ae: [], eb: [] }, unread: {}, involved: {} };
-  const all = (st.places || []).filter((p) => (p.firm === 'ae' || p.firm === 'eb') && p.stage != null && !p.client_at);
+  const all = (st.places || []).filter((p) => (p.firm === 'ae' || p.firm === 'eb') && (p.stage != null || p.dir_own) && !p.client_at);
   const mine = all.filter((p) => p.holder_id === uid && !p.stage_done);
   const other = all.filter((p) => p.holder_id !== uid && od.involved[p.id]);
   const byName = (a, b) => String(a.name).localeCompare(String(b.name));
@@ -83,8 +83,10 @@ export function ObjAvatar({ p, size = 48 }) {
   );
 }
 // клиент — на первом месте; если клиента нет, название объекта
-export const objWho = (p) => String(p.client_name || '').trim() || placeTitle(p);
-export const objSub = (p) => (String(p.client_name || '').trim() ? placeTitle(p) : (p.address || ''));
+// «Մեր օբյեկտ» (свой объект компании): на первом месте название объекта, имя — второй строкой
+export const objWho = (p) => (p.dir_own ? placeTitle(p) : String(p.client_name || '').trim() || placeTitle(p));
+export const objSub = (p) => (p.dir_own ? (String(p.client_name || '').trim() && String(p.client_name).trim() !== placeTitle(p) ? String(p.client_name).trim() : (p.address || '')) : (String(p.client_name || '').trim() ? placeTitle(p) : (p.address || '')));
+export const OwnChip = () => <View style={{ backgroundColor: '#ece8ff', borderRadius: 7, paddingHorizontal: 7, paddingVertical: 2 }}><Text style={{ color: '#5b43d6', fontWeight: '800', fontSize: 11.5 }}>{tr('Наш объект')}</Text></View>;
 const lastLine = (m, uid) => {
   if (!m) return '';
   const what = m.kind === 'photo' ? tr('Фото') : m.kind === 'voice' ? tr('Голосовое') : m.kind === 'file' ? (m.fname || tr('Файл')) : String(m.body || '');
@@ -98,9 +100,9 @@ const lastWhen = (m) => {
 };
 
 export function ObjectCard({ p, defs, mine, unread, last, uid, onOpen }) {
-  const sc = stageScope(defs, p);
-  if (!sc) return null;
-  const num = sc.done ? sc.total + '/' + sc.total : (sc.at + 1) + '/' + sc.total;
+  const sc = p.stage == null ? null : stageScope(defs, p);
+  if (!sc && !p.dir_own) return null;
+  const num = !sc ? '' : sc.done ? sc.total + '/' + sc.total : (sc.at + 1) + '/' + sc.total;
   const sub = objSub(p);
   return (
     <Tap onPress={onOpen} accessibilityRole="button" accessibilityLabel={objWho(p)} style={{ borderRadius: 24, backgroundColor: '#fff', borderWidth: 1.5, borderColor: mine ? C.sun : C.glassLine, padding: 14, gap: 8 }}>
@@ -123,13 +125,15 @@ export function ObjectCard({ p, defs, mine, unread, last, uid, onOpen }) {
           {unread ? <View style={{ minWidth: 22, height: 22, borderRadius: 11, paddingHorizontal: 6, backgroundColor: C.sun, alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: C.sunInk, fontSize: 12, fontWeight: '800' }}>{unread}</Text></View> : null}
         </View>
       ) : null}
-      {sc.groups ? <GroupChips sc={sc} /> : null}
-      <StageDots total={sc.total} at={sc.at} late={sc.late} done={sc.done} />
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+      {sc && sc.groups ? <GroupChips sc={sc} /> : null}
+      {sc ? <StageDots total={sc.total} at={sc.at} late={sc.late} done={sc.done} /> : null}
+      {!sc ? <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}><OwnChip /><View style={{ flex: 1 }} />{mine ? <View style={{ backgroundColor: C.sun, borderRadius: 7, paddingHorizontal: 7, paddingVertical: 2 }}><Text style={{ color: C.sunInk, fontWeight: '800', fontSize: 11.5 }}>{tr('у вас')}</Text></View> : null}</View> : null}
+      {!sc ? null : <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+        {p.dir_own ? <OwnChip /> : null}
         <Text numberOfLines={1} style={{ flex: 1, color: C.ink, fontWeight: '700', fontSize: 13 }}>{num}{' · '}{sc.done ? tr('Работа завершена') : sc.cur.name}{!sc.done && p.stage_at ? ' · ' + sc.daysIn + tr(' дн.') + (sc.lim ? ' / ' + sc.lim : '') : ''}</Text>
         {mine ? <View style={{ backgroundColor: C.sun, borderRadius: 7, paddingHorizontal: 7, paddingVertical: 2 }}><Text style={{ color: C.sunInk, fontWeight: '800', fontSize: 11.5 }}>{tr('у вас')}</Text></View>
           : <Text numberOfLines={1} style={{ color: C.muted, fontSize: 12, maxWidth: '40%' }}>{String(p.holder_name || '—').split(' ')[0]}</Text>}
-      </View>
+      </View>}
     </Tap>
   );
 }
@@ -404,7 +408,7 @@ export function ObjectPage({ ctx, id, onBack }) {
     try { await rpc('place_seen', { p_place: id }); const r = await supabase.from('place_reads').select('staff_id,seen_at').eq('place_id', id); if (!r.error) setReads(r.data || []); ctx.load(); } catch (e) {}
   }, [id]);
   if (!p) return <View style={{ padding: 16 }}><Muted>{tr('Объект не найден.')}</Muted></View>;
-  const sc = stageScope((st.obj || {}).defs, p);
+  const sc = p.stage == null ? null : stageScope((st.obj || {}).defs, p);   // у объекта без этапа (например, «наш объект») этапных дел нет
   const isMine = p.holder_id === uid;
   const call = () => Linking.openURL('tel:' + String(p.phone).replace(/[^\d+]/g, ''));
   const map = () => Linking.openURL(p.lat != null ? 'https://www.google.com/maps/dir/?api=1&destination=' + p.lat + ',' + p.lng : 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(p.address || p.name));
@@ -417,7 +421,7 @@ export function ObjectPage({ ctx, id, onBack }) {
   // под «+»: деньги по объекту и дела по этапу; запросы денег, получение денег и доп. работа — стикеры у поля ввода
   const extra = [
     { icon: 'm:cash-multiple', color: '#3d5550', title: tr('Деньги по объекту'), sub: tr('запросы, полученные деньги, доп. работы'), onPress: () => setTodo('money') },
-    { icon: 'checkmark-done', color: C.pine, title: tr('Дела по этапу'), sub: isMine && sc && !sc.done ? tr('фото этапа, проверка, передать дальше') : '', onPress: () => setTodo('stage') },
+    sc ? { icon: 'checkmark-done', color: C.pine, title: tr('Дела по этапу'), sub: isMine && !sc.done ? tr('фото этапа, проверка, передать дальше') : '', onPress: () => setTodo('stage') } : null,
   ].filter(Boolean);
   return (
     <View style={{ flex: 1 }}>
@@ -450,14 +454,15 @@ export function ObjectPage({ ctx, id, onBack }) {
       <HandSheet open={sheet === 'hand'} onClose={() => setSheet(null)} p={p} onDone={reload} />
       <ExtraSheet open={sheet === 'extra'} onClose={() => setSheet(null)} p={p} onDone={reload} />
       <Over open={!!todo} plain title={todo === 'money' ? tr('Деньги и новая работа') : tr('Дела по этапу')} onClose={() => { setTodo(false); reload(); }}>
-        <TodoTab part={todo === 'money' ? 'money' : 'stage'} ctx={ctx} p={p} sc={sc} msgs={msgs} isMine={isMine} reload={reload} onNotes={() => { setTodo(false); if (isMine) setCamSig((n) => n + 1); }} />
+        {!sc && todo === 'money' ? <ScrollView style={{ flex: 1 }} contentContainerStyle={{ padding: 16, gap: 14, paddingBottom: 24 }}><ObjMoney p={p} isMine={isMine} /></ScrollView>
+          : <TodoTab part={todo === 'money' ? 'money' : 'stage'} ctx={ctx} p={p} sc={sc} msgs={msgs} isMine={isMine} reload={reload} onNotes={() => { setTodo(false); if (isMine) setCamSig((n) => n + 1); }} />}
       </Over>
       <Over open={info} title={tr('Данные')} onClose={() => setInfo(false)}>
         <View style={{ alignItems: 'center', gap: 6 }}>
           <ObjAvatar p={p} size={76} />
           <Text style={{ color: C.ink, fontWeight: '800', fontSize: 21, textAlign: 'center' }}>{objWho(p)}</Text>
           {objSub(p) ? <Text style={{ color: C.muted, fontSize: 14, textAlign: 'center' }}>{objSub(p)}</Text> : null}
-          <View style={{ alignSelf: 'center' }}><FirmChip firm={p.firm} /></View>
+          <View style={{ alignSelf: 'center', flexDirection: 'row', gap: 6 }}><FirmChip firm={p.firm} />{p.dir_own ? <OwnChip /> : null}</View>
         </View>
         <DataTab p={p} equip={(st.equip || []).filter((e) => e.place_id === p.id)} />
         <InfoExtra p={p} office={st.staff && st.staff.kind === 'office'} />

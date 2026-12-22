@@ -44,7 +44,7 @@ export const taskReport = (id, photoPath, note) => rpc('task_report', { p_id: id
 export const taskSetPlace = (id, placeId, fix) => rpc('task_set_place', { p_id: id, p_place: placeId || null, p_lat: fix ? fix.lat : null, p_lng: fix ? fix.lng : null, p_mocked: fix ? !!fix.mocked : false, p_device: deviceId() });
 export const taskReportGeo = (id, photoPath, fix, note) => rpc('task_report_geo', { p_id: id, p_photo: photoPath, p_lat: fix.lat, p_lng: fix.lng, p_acc: fix.acc, p_mocked: !!fix.mocked, p_device: deviceId(), p_note: note || null });
 export const taskPost = (id, kind, body, path) => rpc('task_post', { p_id: id, p_kind: kind, p_body: body || null, p_path: path || null }); // 💬 текст / голос / фото
-export const taskSelfAdd = (title, note, due, priority) => rpc('task_self_add', { p_title: title, p_note: note || null, p_due: due || null, p_priority: priority || 'normal' });
+export const taskSelfAdd = (title, note, due, priority, placeId, leadId) => rpc('task_self_add', { p_title: title, p_note: note || null, p_due: due || null, p_priority: priority || 'normal', p_place: placeId || null, p_lead: placeId ? null : (leadId || null) });
 
 // Фото к задаче (только камера, как везде в приложении): возвращает путь для taskPost/taskReport
 export async function uploadTaskPhoto(uri, userId) { return (await uploadPhoto(uri, userId, 'task')).path; }

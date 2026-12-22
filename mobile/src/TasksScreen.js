@@ -107,6 +107,11 @@ export default function TasksScreen({ userId, embedded, openTaskId, onOpenedTask
   const [addPlace, setAddPlace] = useState(null);     // объект для новой задачи себе
   const [addFiles, setAddFiles] = useState([]);       // файлы для новой задачи себе: {uri,name,mime,size}
   const [pickPl, setPickPl] = useState(false);
+  const [addLead, setAddLead] = useState(null);       // клиент для новой задачи себе
+  const [pickLd, setPickLd] = useState(false);
+  const [leads, setLeads] = useState([]);             // клиенты (без цен) для выбора и для подписи в задаче
+  useEffect(() => { let on = true; supabase.rpc('leads_board').then((r) => { if (on && !r.error && Array.isArray(r.data)) setLeads(r.data); }, () => {}); return () => { on = false; }; }, []);
+  const leadOf = (t) => (t && t.lead_id && !t.place_id ? leads.find((l) => l.id === t.lead_id) || null : null);
   const stopPlay = useRef(null);
   useEffect(() => {
     if (!recording) { setRecSec(0); return undefined; }
@@ -265,10 +270,9 @@ export default function TasksScreen({ userId, embedded, openTaskId, onOpenedTask
     const title = form.title.trim(); if (!title || busy) return;
     setBusy(true);
     try {
-      const made = await taskSelfAdd(title, form.note.trim() || null, form.due || null, form.priority);
+      const made = await taskSelfAdd(title, form.note.trim() || null, form.due || null, form.priority, addPlace ? addPlace.id : null, addLead ? addLead.id : null);
       if (made && made.error) throw new Error(made.error);
       const nid = made && made.id; let warn = '';
-      if (nid && addPlace) { try { await taskSetPlace(nid, addPlace.id, null); } catch (e) { warn = errText(e); } }
       if (nid) {
         for (const f of addFiles) {
           try {
@@ -282,7 +286,7 @@ export default function TasksScreen({ userId, embedded, openTaskId, onOpenedTask
           } catch (e) { warn = errText(e); }
         }
       }
-      setAddOpen(false); setForm({ title: '', note: '', due: '', priority: 'normal' }); setAddPlace(null); setAddFiles([]); await load(true);
+      setAddOpen(false); setForm({ title: '', note: '', due: '', priority: 'normal' }); setAddPlace(null); setAddLead(null); setAddFiles([]); await load(true);
       if (warn) Alert.alert(L.error, warn);
     } catch (e) { fail(e); } finally { setBusy(false); }
   }
@@ -348,6 +352,7 @@ export default function TasksScreen({ userId, embedded, openTaskId, onOpenedTask
                 <Text style={st.cardT}>{t.title}</Text>
                 {!!t.note && <Text style={st.muted} numberOfLines={2}>{t.note}</Text>}
                 {!!placeOf(t) && <Text style={st.muted}>📍 {placeOf(t).name}</Text>}
+                {!!leadOf(t) && <Text style={st.muted}>👤 {leadOf(t).client_name}</Text>}
                 <View style={st.row}>
                   {!!t.project && <Chip text={t.project} fg={P.ink} bg={P.line} />}
                   {pr && <Chip text={pr[0]} fg={pr[1]} bg={pr[2]} />}
@@ -384,6 +389,7 @@ export default function TasksScreen({ userId, embedded, openTaskId, onOpenedTask
               {!!task.note && <View style={st.flag}><Text style={st.ink}>{task.note}</Text></View>}
               <Text style={st.muted}>{L.due}: {task.due ? fday(task.due) : L.noDue}{partner ? '  ·  ' + L.with + ' ' + partner : ''}</Text>
               {!!placeOf(task) && <Text style={st.muted}>📍 {L.place}: {placeOf(task).name}</Text>}
+              {!!leadOf(task) && <Text style={st.muted}>👤 {tr('Клиент')}: {leadOf(task).client_name}</Text>}
               {task.status === 'report' && <View style={[st.flag, { backgroundColor: P.warnSoft }]}><Text style={{ color: P.warn }}>{L.waitReview}</Text></View>}
               {task.disc_status === 'open' && <View style={[st.flag, { backgroundColor: P.badSoft }]}><Text style={{ color: P.bad }}>{L.discOpen}</Text></View>}
 
@@ -463,8 +469,9 @@ export default function TasksScreen({ userId, embedded, openTaskId, onOpenedTask
               <Pressable key={v} onPress={() => setForm({ ...form, priority: v })} accessibilityRole="button" style={[st.seg, form.priority === v && st.segOn]}><Text style={[st.segT, form.priority === v && { color: P.sunInk, fontWeight: '700' }]}>{lbl}</Text></Pressable>
             ))}
           </View>
-          <Text style={st.label}>{tr('Объект')}</Text>
+          <Text style={st.label}>{tr('Объект или клиент')}</Text>
           <Pressable onPress={() => setPickPl(true)} accessibilityRole="button" style={[st.seg, addPlace && st.segOn, { alignSelf: 'stretch' }]}><Text style={[st.segT, addPlace && { color: P.sunInk, fontWeight: '700' }]} numberOfLines={1}>{addPlace ? '📍 ' + addPlace.name : tr('Выбрать объект (необязательно)')}</Text></Pressable>
+          <Pressable onPress={() => setPickLd(true)} accessibilityRole="button" style={[st.seg, addLead && st.segOn, { alignSelf: 'stretch' }]}><Text style={[st.segT, addLead && { color: P.sunInk, fontWeight: '700' }]} numberOfLines={1}>{addLead ? '👤 ' + (addLead.client_name || '—') : tr('Выбрать клиента (необязательно)')}</Text></Pressable>
           <Text style={st.label}>{tr('Файлы')}</Text>
           {addFiles.map((f, i) => (
             <View key={i} style={[st.row, { alignItems: 'center' }]}>
@@ -485,11 +492,25 @@ export default function TasksScreen({ userId, embedded, openTaskId, onOpenedTask
           <ScrollView style={{ maxHeight: 360 }}>
             {(places || []).length === 0 && <Text style={st.muted}>{L.noPlaces}</Text>}
             {(places || []).map((p) => (
-              <Pressable key={p.id} onPress={() => { setAddPlace(p); setPickPl(false); }} accessibilityRole="button" style={[st.seg, { marginBottom: 6 }]}><Text style={st.segT}>📍 {p.name}</Text></Pressable>
+              <Pressable key={p.id} onPress={() => { setAddPlace(p); setAddLead(null); setPickPl(false); }} accessibilityRole="button" style={[st.seg, { marginBottom: 6 }]}><Text style={st.segT}>📍 {p.name}</Text></Pressable>
             ))}
           </ScrollView>
           {addPlace ? <Btn label={tr('Без объекта')} kind="ghost" onPress={() => { setAddPlace(null); setPickPl(false); }} /> : null}
           <Btn label={L.cancel} kind="ghost" onPress={() => setPickPl(false)} />
+        </View></View>
+      </Modal>
+
+      <Modal visible={pickLd} transparent animationType="fade" onRequestClose={() => setPickLd(false)}>
+        <View style={st.scrim}><View style={[st.sheet, { maxHeight: '80%' }]}>
+          <Text style={st.h2}>{tr('Клиент')}</Text>
+          <ScrollView style={{ maxHeight: 360 }}>
+            {leads.length === 0 && <Text style={st.muted}>{tr('Клиентов пока нет')}</Text>}
+            {leads.map((l) => (
+              <Pressable key={l.id} onPress={() => { setAddLead(l); setAddPlace(null); setPickLd(false); }} accessibilityRole="button" style={[st.seg, { marginBottom: 6 }]}><Text style={st.segT} numberOfLines={2}>👤 {l.client_name || '—'}{l.address ? ' · ' + l.address : ''}</Text></Pressable>
+            ))}
+          </ScrollView>
+          {addLead ? <Btn label={tr('Без клиента')} kind="ghost" onPress={() => { setAddLead(null); setPickLd(false); }} /> : null}
+          <Btn label={L.cancel} kind="ghost" onPress={() => setPickLd(false)} />
         </View></View>
       </Modal>
 
