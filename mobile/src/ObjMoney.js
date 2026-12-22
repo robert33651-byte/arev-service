@@ -229,7 +229,7 @@ export function ObjMoney({ p, isMine, tick }) {
         <Text style={{ color: C.ink, fontWeight: '800', fontSize: 18 }}>{tr('Деньги по объекту')}</Text>
         {live.length ? <Muted>{tr('в ожидании')}{': '}{money(total)}</Muted> : null}
       </View>
-      {isMine ? <Btn kind="dark" icon="wallet" title={tr('Попросить деньги')} onPress={() => setOpen(true)} /> : null}
+      <Btn kind="dark" icon="wallet" title={tr('Попросить деньги')} onPress={() => setOpen(true)} />
       <Btn kind="ghost" icon="add-circle" title={tr('Дополнительная работа за деньги')} onPress={() => setXo(true)} />
       <Btn kind="ghost" i3="walletin" title={tr('Получил деньги')} onPress={() => setHand(true)} />
       {hands.length ? (
