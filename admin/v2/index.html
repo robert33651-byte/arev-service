@@ -1195,6 +1195,8 @@ function taskForm(){const F=R.form,D=R.d,T=team(),dk=F.tk_dk||'today',pr=F.tk_pr
  ${lab('Ըստ հաճախորդի կամ օբյեկտի (ըստ ցանկության)',`<select data-sel="tk_o" id="tk_o" style="width:100%;min-height:46px"><option value="">— առանց կապելու —</option>${Ld.length?`<optgroup label="Նոր հաճախորդներ">${Ld.map(l=>`<option value="l:${l.id}" ${F.tk_o==='l:'+l.id?'selected':''}>${esc(l.client_name||'—')}</option>`).join('')}</optgroup>`:''}${Pl.length?`<optgroup label="Օբյեկտներ">${Pl.map(p=>`<option value="p:${p.id}" ${F.tk_o==='p:'+p.id?'selected':''}>${esc(pfull(p))}</option>`).join('')}</optgroup>`:''}</select>`)}
  </div><div class="row" style="padding-top:10px;align-items:flex-end"><span class="tf" style="flex:0 1 auto;min-width:0"><span>Երբ է պետք անել</span><span class="seg">${[['today','Այսօր'],['tom','Վաղը'],['date','Ամսաթիվ'],['none','Առանց ժամկետի']].map(([k,t])=>`<button class="${dk===k?'on':''}" data-act="tkdk" data-id="${k}">${t}</button>`).join('')}</span></span>${dk==='date'?`<input type="date" data-sel="tk_d" value="${esc(F.tk_d||'')}" min="${ymd(Date.now())}" aria-label="Ամսաթիվ" style="min-height:40px">`:''}</div>
  <div class="row" style="padding-top:10px"><span class="tf" style="flex:0 1 auto;min-width:0"><span>Կարևորություն</span><span class="seg">${[['normal','Սովորական'],['important','Կարևոր'],['urgent','Շտապ']].map(([k,t])=>`<button class="${pr===k?'on':''}" data-act="tkpr" data-id="${k}">${t}</button>`).join('')}</span></span></div>
+ <div class="row" style="padding-top:12px;align-items:center"><span class="tf" style="flex:0 1 auto;min-width:0"><span>Կցել (ըստ ցանկության)</span><span class="row" style="gap:8px"><button class="bt o" data-act="tfphoto">${ic('cam')}Լուսանկար</button><button class="bt ${R.frec?'r':'o'}" data-act="tfrec" aria-pressed="${!!R.frec}">${ic('mic')}${R.frec?'Ավարտել ձայնագրումը':'Ձայնային'}</button></span></span></div>
+ ${(R.tatt||[]).length?`<div class="row" style="gap:8px;padding-top:8px">${R.tatt.map((a,i)=>`<span class="chip" style="gap:6px">${ic(a.kind==='voice'?'mic':'cam')}${a.kind==='voice'?'Ձայնային · '+a.sec+' վրկ':esc(a.name||'Լուսանկար')}<button class="lk" data-act="tfdel" data-id="${i}" aria-label="Հանել" style="color:var(--rd);padding:0 4px">✕</button></span>`).join('')}</div>`:''}
  <div class="row" style="padding-top:14px;justify-content:flex-end"><button class="bt o" data-act="tnew">Չեղարկել</button><button class="bt" data-act="tadd" ${R.busy?'disabled':''}>Տալ առաջադրանքը</button></div></section>`}
 function vWork(){const D=R.d,wf=R.view.wf||'',T=swFil(team()).map(m=>({m,w:work(m),s:stat(m)})).sort((a,b)=>b.w.late.length-a.w.late.length||wn(b.w)-wn(a.w)||String(a.m.name).localeCompare(String(b.m.name)));
  const all=T.reduce((n,x)=>n+x.w.open.length,0),late=T.reduce((n,x)=>n+x.w.late.length,0),rep=T.reduce((n,x)=>n+x.w.rep.length,0);
@@ -1440,7 +1442,7 @@ async function shrinkImg(file){try{const bmp=await createImageBitmap(file),k=Mat
 async function sendTaskMedia(id,kind,blob){const ty=blob.type||'',ext=ty.includes('mp4')?'m4a':ty.includes('webm')?'webm':ty.includes('ogg')?'ogg':ty.includes('jpeg')?'jpg':ty.includes('png')?'png':'bin',path=R.uid+'/task-'+kind+'-'+Date.now()+'.'+ext;
  toast('Ուղարկվում է…');let up;try{up=await sb.storage.from('photos').upload(path,blob,{contentType:ty||undefined,upsert:false})}catch(e){up={error:e}}if(up.error)return toast('Չբեռնվեց՝ '+(up.error.message||up.error));
  const tx=document.getElementById('tr-text'),cap=tx?tx.value.trim():'';if(await tact(()=>sb.rpc('task_reply',{p_id:id,p_kind:kind,p_body:cap||null,p_path:path}),'Ուղարկված է')){R._tx=null;render()}}
-let recSt=null;
+let recSt=null,tfRec=null;
 async function act(fn,okMsg){if(R.busy)return;R.busy=true;try{const x=await fn(),e=rpcErr(x);if(e){toast('Չհաջողվեց՝ '+e);return}await load();toast(okMsg)}catch(e){toast('Չհաջողվեց՝ '+(e.message||e))}finally{R.busy=false}}
 const A={
  tg(id){R.view={...R.view,tg:R.view.tg===id?'':id};render()},
@@ -1477,7 +1479,19 @@ const A={
   const o=String(F.tk_o||''),pl=o[0]==='p'?R.d.places.find(p=>p.id===o.slice(2)):null,ld=o[0]==='l'?R.d.leads.find(l=>l.id===o.slice(2)):null,src=pl||ld;
   const c=src?[src.client_name,src.phone].filter(Boolean).join(' · '):'',note=[c?'👤 '+c:'',src&&src.address?'📍 '+src.address:'',(F.tk_n||'').trim()].filter(Boolean).join('\n')||null;
   const row={staff_id:F.tk_w,staff2_id:F.tk_w2||null,day:ymd(Date.now()),due,priority:F.tk_pr||'normal',created_by:R.uid,place_id:pl?pl.id:(ld&&ld.place_id)||null,lead_id:ld?ld.id:null,title,note,lat:src&&src.lat!=null?src.lat:null,lng:src&&src.lat!=null?src.lng:null,ord:0};
-  if(await tact(()=>sb.from('tasks').insert(row),'Առաջադրանքը տրված է · աշխատակիցը կստանա ծանուցում')){['tk_w2','tk_t','tk_n','tk_o','tk_dk','tk_d','tk_pr'].forEach(k=>delete R.form[k]);R.tnew=false;render()}},
+  if(tfRec)return toast('Նախ ավարտեք ձայնագրումը');const att=(R.tatt||[]).slice();let bad=0;
+  if(await tact(async()=>{const r=await sb.from('tasks').insert(row).select('id').single();if(r.error||!r.data)return r;
+    for(const a of att){try{const ty=a.blob.type||'',ext=ty.includes('mp4')?'m4a':ty.includes('webm')?'webm':ty.includes('ogg')?'ogg':ty.includes('png')?'png':'jpg',path=R.uid+'/task-'+a.kind+'-'+Date.now()+'-'+Math.floor(Math.random()*1000)+'.'+ext;
+      const up=await sb.storage.from('photos').upload(path,a.blob,{contentType:ty||undefined,upsert:false});if(up.error)throw up.error;
+      const q=await sb.rpc('task_reply',{p_id:r.data.id,p_kind:a.kind,p_body:null,p_path:path});if(q.error||(q.data&&q.data.error))throw new Error('reply')}catch(e){bad++}}
+    return r},'Առաջադրանքը տրված է · աշխատակիցը կստանա ծանուցում')){['tk_w2','tk_t','tk_n','tk_o','tk_dk','tk_d','tk_pr'].forEach(k=>delete R.form[k]);R.tatt=[];R.tnew=false;render();if(bad)toast('Առաջադրանքը տրված է, բայց '+bad+' կցորդ չբեռնվեց։ Ավելացրեք առաջադրանքի էջից։')}},
+ tfphoto(){const i=document.createElement('input');i.type='file';i.accept='image/*';i.multiple=true;i.onchange=async()=>{keepForm();R.tatt=R.tatt||[];for(const f of [...(i.files||[])].slice(0,6-R.tatt.length)){R.tatt.push({kind:'photo',blob:await shrinkImg(f),name:f.name})}render()};i.click()},
+ tfdel(id){keepForm();(R.tatt||[]).splice(+id,1);render()},
+ async tfrec(){if(tfRec){tfRec.stop();return}if(!navigator.mediaDevices||!window.MediaRecorder)return toast('Այս բրաուզերը չի կարողանում ձայն գրել');
+  let stream;try{stream=await navigator.mediaDevices.getUserMedia({audio:true})}catch(e){return toast('Խոսափողի թույլտվություն չկա')}
+  const mime=['audio/mp4','audio/webm;codecs=opus','audio/webm'].find(x=>MediaRecorder.isTypeSupported&&MediaRecorder.isTypeSupported(x))||'',mr=new MediaRecorder(stream,mime?{mimeType:mime}:undefined),ch=[],t0=Date.now();
+  mr.ondataavailable=e=>{if(e.data&&e.data.size)ch.push(e.data)};mr.onstop=()=>{stream.getTracks().forEach(t=>t.stop());tfRec=null;R.frec=false;keepForm();R.tatt=R.tatt||[];R.tatt.push({kind:'voice',blob:new Blob(ch,{type:mr.mimeType||mime||'audio/webm'}),sec:Math.max(1,Math.round((Date.now()-t0)/1000))});render()};
+  keepForm();tfRec=mr;mr.start();R.frec=true;render()},
  tconfirm(id){tact(()=>sb.rpc('task_confirm',{p_id:id}),'Ընդունված է · առաջադրանքն արխիվում է')},
  async treopen(id){const tx=document.getElementById('tr-text'),n=tx?tx.value.trim():'';if(await tact(()=>sb.rpc('task_reopen',{p_id:id,p_note:n||null}),'Վերադարձված է աշխ.')){R._tx=null;render()}},
  tdisc(id){tact(()=>sb.rpc('task_close_discussion',{p_id:id}),'Հարցը փակված է · աշխատակիցները կստանան ծանուցում')},
