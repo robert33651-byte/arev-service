@@ -10,7 +10,7 @@ import { supabase, rpc, errText } from './supabase';
 import { C, Btn, Card, H2, Label, Muted, T, Field, Chip, Tap, Icon, flash, s as US } from './ui';
 import { Icon3 } from './icons3';
 import { openFile as openDoc } from './FileView';
-const I3MAP = { camera: 'camera', 'camera-outline': 'camera', attach: 'doc', 'document-attach': 'doc', 'document-text': 'doc', mic: 'mic', 'mic-outline': 'mic' };
+const I3MAP = { camera: 'camera', 'camera-outline': 'camera', attach: 'doc', 'document-attach': 'doc', 'document-text': 'doc', mic: 'mic', 'mic-outline': 'mic', location: 'pin' };
 import { tr, loc } from './i18n';
 import { CameraSheet, uploadPhoto } from './photo';
 import { getFix } from './device';
@@ -217,7 +217,6 @@ export default function LeadsScreen({ ctx, mode = 'meas', lead = null }) {
       if (!address.trim()) b.address = 1;
     }
     if (!isNew) {
-      if (!type) b.type = 1;
       if (!(pr > 0)) b.price = 1;
     }
     setBad(b);
@@ -246,7 +245,7 @@ export default function LeadsScreen({ ctx, mode = 'meas', lead = null }) {
         } catch (e) { Alert.alert(tr('Не получилось'), eText(e)); } finally { setBusy(false); }
       } },
     ]);
-    Alert.alert(tr('Отправить замер кассиру?'), cname + '\n' + tr(type) + ' · ' + money(pr), [
+    Alert.alert(tr('Отправить замер кассиру?'), cname + '\n' + money(pr), [
       { text: tr('Нет'), style: 'cancel' },
       { text: tr('Отправить'), onPress: async () => {
         setBusy(true);
@@ -256,7 +255,7 @@ export default function LeadsScreen({ ctx, mode = 'meas', lead = null }) {
           let n = 0;
           for (const f of files) up.push({ path: await upFile(f.uri, uid, 'f' + (n++), extOf(f.name, 'bin'), f.mime), name: f.name });
           for (const v of voices) up.push({ path: await upFile(v.uri, uid, 'v' + (n++), 'm4a', 'audio/mp4'), name: tr('Голосовое') + ' ' + dur(v.ms) + '.m4a' });
-          const note = [tr('Вид') + ': ' + tr(type), other.trim() ? tr('Другие работы') + ': ' + other.trim() : ''].filter(Boolean).join('\n');
+          const note = [other.trim() ? tr('Другие работы') + ': ' + other.trim() : ''].filter(Boolean).join('\n') || null;
           // обязательные данные: фото загружаются, текст и «сейчас нет» идут как есть
           let dj = null;
           if (needDocs) {
@@ -270,7 +269,7 @@ export default function LeadsScreen({ ctx, mode = 'meas', lead = null }) {
             }
           }
           if (isDone) {
-            await rpc('lead_meas_worker', { p_id: lead.id, p_equipment: equip.trim() || tr(type), p_price: pr || null, p_note: note, p_photos: up.length ? up : null, p_docs: dj });
+            await rpc('lead_meas_worker', { p_id: lead.id, p_equipment: equip.trim() || tr('Без описания'), p_price: pr || null, p_note: note, p_photos: up.length ? up : null, p_docs: dj });
             flash(tr('Замер отправлен'));
             ctx.nav('clients');
             return;
@@ -295,7 +294,8 @@ export default function LeadsScreen({ ctx, mode = 'meas', lead = null }) {
       <Icon name="trash-outline" size={17} color={light ? C.bad : C.ink} />
     </Tap>);
   return (
-    <ScrollView style={{ flex: 1, backgroundColor: C.bg }} contentContainerStyle={{ padding: 16, gap: 14, paddingBottom: 40 }} keyboardShouldPersistTaps="handled"
+    <View style={{ flex: 1 }}>
+    <ScrollView style={{ flex: 1, backgroundColor: C.bg }} contentContainerStyle={{ padding: 16, gap: 14, paddingBottom: 24 }} keyboardShouldPersistTaps="handled"
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={async () => { setRefreshing(true); await refresh(); setRefreshing(false); }} />}>
       <Card style={{ gap: 14 }}>
         <H2>{isNew ? tr('Новая заявка') : isDone ? tr('Замер сделан') : tr('Новый замер')}</H2>
@@ -340,14 +340,6 @@ export default function LeadsScreen({ ctx, mode = 'meas', lead = null }) {
           </F>) : null}
         {isNew ? <F label={tr('Что хочет клиент')} hint={tr('по желанию')}><TextInput placeholderTextColor="#7b8d87" style={inp(false, true)} value={other} onChangeText={setOther} maxLength={1500} multiline /></F> : null}
         {isNew ? null : (<>
-        <F label={tr('Вид')} req bad={bad.type}>
-          <View style={[{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }, bad.type && { borderWidth: 2, borderColor: C.bad, borderRadius: 20, padding: 6 }]}>
-            {LEAD_TYPES.map((k) => { const on = type === k; return (
-              <Tap key={k} onPress={() => { setType(k); clr('type'); }} accessibilityRole="radio" accessibilityState={{ selected: on }} style={{ flexGrow: 1, flexBasis: '46%', minHeight: 50, borderRadius: 17, paddingHorizontal: 10, alignItems: 'center', justifyContent: 'center', backgroundColor: on ? C.pine : '#fff', borderWidth: 1.5, borderColor: on ? C.pine : 'rgba(18,58,51,0.16)' }}>
-                <Text style={{ color: on ? '#fff' : C.ink, fontWeight: '700', fontSize: 15, textAlign: 'center' }}>{tr(k)}</Text>
-              </Tap>); })}
-          </View>
-        </F>
         <F label={tr('Стоимость, ֏')} req bad={bad.price}><TextInput placeholderTextColor="#7b8d87" style={[inp(bad.price), { fontSize: 21, fontWeight: '800' }]} value={price} onChangeText={(v) => { setPrice(v); clr('price'); }} keyboardType="number-pad" placeholder="0" /></F>
         {pr > 0 ? <Muted>{money(pr)}</Muted> : null}
         <F label={tr('Описание станции')} hint={tr('по желанию')}><TextInput placeholderTextColor="#7b8d87" style={inp(false, true)} value={equip} onChangeText={setEquip} maxLength={2000} multiline placeholder={tr('мощность, панели, инвертор, крыша…')} /></F>
@@ -368,8 +360,10 @@ export default function LeadsScreen({ ctx, mode = 'meas', lead = null }) {
             </View>
           ) : (
             <View style={{ gap: 10 }}>
-              <Btn kind="dark" icon="location" title={tr('Я сейчас на объекте')} busy={geoBusy} onPress={here} />
-              <Btn kind="ghost" title={tr('Выбрать место на карте')} onPress={() => setMap({ mode: 'manual', start: null })} />
+              <View style={{ flexDirection: 'row', gap: 8, opacity: geoBusy ? 0.5 : 1 }}>
+                {tile('location', tr('Я сейчас на объекте'), geoBusy ? () => {} : here)}
+                {tile('map', tr('Выбрать место на карте'), () => setMap({ mode: 'manual', start: null }))}
+              </View>
               <Muted style={{ textAlign: 'center' }}>{tr('В обоих случаях откроется карта, и вы подтвердите место.')}</Muted>
             </View>
           )}
@@ -421,7 +415,6 @@ export default function LeadsScreen({ ctx, mode = 'meas', lead = null }) {
           </View>
         </F>
         )}
-        <Btn title={isNew ? tr('Сохранить заявку') : tr('Отправить замер')} onPress={send} busy={busy} big />
         <MapPicker open={!!map} gps={map && map.mode === 'gps'} start={map ? map.start : null} onClose={() => setMap(null)} onPick={(p) => setFix({ lat: p.lat, lng: p.lng, manual: true })} />
         {isNew ? null : <Muted>{tr('Замер получит кассир. После банка вам придёт просьба подтвердить цену и оборудование — только после этого заявка станет объектом.')}</Muted>}
       </Card>
@@ -430,6 +423,10 @@ export default function LeadsScreen({ ctx, mode = 'meas', lead = null }) {
       <CameraSheet visible={cam} title={tr('Фото замера')} onClose={() => setCam(false)} onShot={(uri) => { setCam(false); setPhotos((x) => x.concat([uri]).slice(0, MAX_ATT)); }} />
       <CameraSheet visible={!!docCam} title={tr('Фото документа')} onClose={() => setDocCam(null)} onShot={(uri) => { const k = docCam; setDocCam(null); setDoc(k, { uri }); }} />
     </ScrollView>
+      <View style={{ paddingHorizontal: 16, paddingTop: 10, paddingBottom: 14, backgroundColor: '#fff', borderTopWidth: 1, borderTopColor: C.line }}>
+        <Btn title={isNew ? tr('Сохранить заявку') : tr('Отправить замер')} onPress={send} busy={busy} big />
+      </View>
+    </View>
   );
 }
 

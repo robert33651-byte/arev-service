@@ -667,9 +667,8 @@ function Home({ ctx }) {
       {isOff ? null : <FuelCard ctx={ctx} />}
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
         {isOff ? <QuickTile i3="house" title={tr('Объекты')} badge={myObj || null} onPress={() => ctx.goTab('objects')} /> : <QuickTile i3="fuel" title={tr('Топливо')} onPress={() => nav('fuel')} />}
-        <QuickTile i3="coins" title={tr('Деньги')} badge={(st.cashPend || 0) + (st.ackN || 0) || null} onPress={() => nav('cash')} />
-        <QuickTile i3="cart" title={tr('Купил за свой счёт')} onPress={() => nav('purchase')} />
         <QuickTile i3="handshake" title={tr('Клиенты')} badge={st.myLeads || null} onPress={() => nav('clients')} />
+        <QuickTile i3="coins" title={tr('Деньги')} badge={(st.cashPend || 0) + (st.ackN || 0) || null} onPress={() => nav('cash')} />
         <QuickTile i3="wrench" title={tr('Обслуживание')} badge={mine.length + st.pool.length || null} onPress={() => nav('service')} />
       </View>
       <MyObjects ctx={ctx} limit={3} />
@@ -682,7 +681,7 @@ function Home({ ctx }) {
 
 function QuickTile({ i3, title, onPress, badge }) {
   return (
-    <Tap onPress={onPress} accessibilityRole="button" accessibilityLabel={title} style={{ flexGrow: 1, flexShrink: 1, flexBasis: '30%', minHeight: 104, borderRadius: 24, backgroundColor: '#fff', borderWidth: 1, borderColor: C.glassLine, alignItems: 'center', justifyContent: 'center', gap: 6, paddingHorizontal: 6, paddingVertical: 10 }}>
+    <Tap onPress={onPress} accessibilityRole="button" accessibilityLabel={title} style={{ flexGrow: 1, flexShrink: 1, flexBasis: '45%', minHeight: 104, borderRadius: 24, backgroundColor: '#fff', borderWidth: 1, borderColor: C.glassLine, alignItems: 'center', justifyContent: 'center', gap: 6, paddingHorizontal: 6, paddingVertical: 10 }}>
       <Icon3 name={i3} size={44} />
       <Text numberOfLines={2} style={{ color: C.ink, fontWeight: '700', fontSize: 13.5, textAlign: 'center', lineHeight: 17 }}>{title}</Text>
       {badge ? <View style={{ position: 'absolute', top: 8, right: 8, minWidth: 22, height: 22, borderRadius: 11, paddingHorizontal: 6, backgroundColor: C.sun, alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: C.sunInk, fontSize: 12, fontWeight: '800' }}>{badge}</Text></View> : null}
@@ -792,16 +791,15 @@ function TaskList({ ctx, tasks, preview }) {
             <Icon name={t.status === 'done' ? 'checkmark-circle' : 'ellipse-outline'} size={22} color={t.status === 'done' ? C.ok : C.muted} />
             <View style={{ flex: 1, gap: 2 }}>
               <Text style={{ fontSize: 15.5, fontWeight: '700', color: t.status === 'done' ? C.muted : C.ink }}>{t.title}</Text>
-              {placeName(t) ? <Muted>{placeName(t)}</Muted> : null}
-              {t.note ? <Muted>{t.note}</Muted> : null}
+              {placeName(t) ? <Text numberOfLines={1} style={{ color: C.muted, fontSize: 13.5 }}>{placeName(t)}</Text> : null}
               {t.status === 'done' ? <Text style={{ color: C.ok, fontSize: 13 }}>{tr('Выполнено в')}{' '}{hm(t.done_at)}</Text> : null}
             </View>
             <Icon name="chevron-forward" size={18} color={C.muted} />
           </Pressable>
           {t.status === 'new' && !preview ? (
             <View style={{ flexDirection: 'row', gap: 8 }}>
-              <Btn kind="ghost" title={tr('Маршрут')} onPress={() => mapsTo(t.lat, t.lng, placeName(t) || t.title)} style={{ flex: 1 }} />
-              <Btn kind="dark" title={tr('Выполнено')} onPress={() => nav('task', { id: t.id })} style={{ flex: 1 }} />
+              <Btn kind="ghost" icon="navigate" title={tr('Маршрут')} onPress={() => mapsTo(t.lat, t.lng, placeName(t) || t.title)} style={{ flex: 1, paddingHorizontal: 8 }} />
+              <Btn kind="dark" icon="checkmark" title={tr('Выполнено')} onPress={() => nav('task', { id: t.id })} style={{ flex: 1.5, paddingHorizontal: 8 }} />
             </View>
           ) : null}
         </View>
