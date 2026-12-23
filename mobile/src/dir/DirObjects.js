@@ -1,7 +1,7 @@
 // Главная директора: объекты и клиенты раздельно, свои фильтры, фирмы с логотипами, поиск.
 // Объекты, по которым ждут решения директора, стоят первыми и не прячутся фильтром по фирме.
 import React, { useEffect, useMemo, useState } from 'react';
-import { View, Text, TextInput, FlatList, Image, Alert, RefreshControl, Modal, Pressable, ScrollView, Linking } from 'react-native';
+import { View, Text, TextInput, FlatList, Image, Alert, RefreshControl, Modal, Pressable, ScrollView, Linking, useWindowDimensions } from 'react-native';
 import { supabase } from '../supabase';
 import { Thumbs } from '../Thumbs';
 import { C, Tap, Icon, Muted, Skeleton } from '../ui';
@@ -60,53 +60,66 @@ function Big({ on, onPick, nObj, nCl }) {
   return <View style={{ flexDirection: 'row', gap: 8 }}>{f('obj', 'house', tr('Объекты'), nObj)}{f('cl', 'handshake', tr('Клиенты'), nCl)}</View>;
 }
 
-// Карточка клиента: лист снизу. Кто, где, телефон, кому поручен, заметки и файлы; если уже есть объект — переход в него.
+// Карточка клиента: лист снизу, устроен как остальное приложение — шапка, две метки, переключатель «заметки / файлы».
+// Заметки идут перепиской; файлы — ровной сеткой по три. Одно и то же фото не показывается дважды на одном экране.
 function LeadSheet({ l, who, onClose, onOpenObj }) {
   const [v, setV] = useState(null);
+  const [tab, setTab] = useState('notes');
+  const W = useWindowDimensions().width;
   useEffect(() => {
-    setV(null);
+    setV(null); setTab('notes');
     if (!l) return;
     supabase.rpc('lead_view', { p_id: l.id }).then((r) => { if (r.data && !r.data.error) setV(r.data); }, () => {});
   }, [l && l.id]);
   if (!l) return null;
   const x = v || l;
-  const row = (k, t) => (t ? <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 12, paddingVertical: 8, borderBottomWidth: 1, borderBottomColor: '#edf1ef' }}><Text style={{ color: C.muted, fontSize: 13.5 }}>{k}</Text><Text style={{ color: C.ink, fontSize: 14, fontWeight: '700', flex: 1, textAlign: 'right' }}>{t}</Text></View> : null);
-  const notes = ((v && v.log) || []).filter((e) => e.body || e.text || (e.files && e.files.length));
+  const clean = (t) => String(t || '').replace(/^\s*📎\s*[×x]?\s*\d*\s*/u, '').trim();   // служебная пометка «📎 ×2» вместо текста
+  const notes = ((v && v.log) || []).map((e) => ({ ...e, t: clean(e.body || e.text) })).filter((e) => e.t || (e.files && e.files.length));
+  const files = (v && v.photos) || [];
   const p2 = (n) => String(n).padStart(2, '0');
-  const when = (at) => { const d = new Date(at); return p2(d.getDate()) + '.' + p2(d.getMonth() + 1) + ' ' + p2(d.getHours()) + ':' + p2(d.getMinutes()); };
+  const when = (at) => { const d = new Date(at); return p2(d.getDate()) + '.' + p2(d.getMonth() + 1) + ' · ' + p2(d.getHours()) + ':' + p2(d.getMinutes()); };
+  const cell = Math.floor((W - 32 - 16) / 3);          // три в ряд: поля листа 16+16, два промежутка по 8
+  const inb = Math.floor((W - 32 - 24 - 8) / 3);       // внутри заметки
+  const line = (ic, t) => (t ? <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}><Icon name={ic} size={17} color={C.muted} /><Text style={{ color: C.ink, fontSize: 14, flex: 1 }}>{t}</Text></View> : null);
   return (
     <Modal visible transparent animationType="slide" onRequestClose={onClose}>
       <Pressable style={{ flex: 1, backgroundColor: 'rgba(16,48,42,0.45)', justifyContent: 'flex-end' }} onPress={onClose}>
-        <Pressable onPress={() => {}} style={{ backgroundColor: '#fff', borderTopLeftRadius: 26, borderTopRightRadius: 26, paddingHorizontal: 16, paddingTop: 10, paddingBottom: 18, maxHeight: '86%' }}>
+        <Pressable onPress={() => {}} style={{ backgroundColor: '#fff', borderTopLeftRadius: 26, borderTopRightRadius: 26, paddingHorizontal: 16, paddingTop: 10, paddingBottom: 16, maxHeight: '88%' }}>
           <View style={{ alignSelf: 'center', width: 44, height: 5, borderRadius: 3, backgroundColor: '#d5ddd9', marginBottom: 10 }} />
-          <ScrollView contentContainerStyle={{ gap: 4 }}>
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingBottom: 6 }}>
-              <Icon3 name={x.stage === 'new' ? 'o_newclient' : 'o_meas'} size={48} />
-              <View style={{ flex: 1, minWidth: 0 }}>
-                <Text style={{ color: C.ink, fontSize: 18, fontWeight: '800' }}>{String(x.client_name || '—')}</Text>
-                <Text style={{ color: C.muted, fontSize: 13 }}>{(FIRM[x.firm] || {}).name || ''}</Text>
-              </View>
-              {x.phone ? <Tap onPress={() => Linking.openURL('tel:' + String(x.phone).replace(/[^\d+]/g, ''))} accessibilityLabel={tr('Позвонить')} style={{ width: 46, height: 46, borderRadius: 23, backgroundColor: C.pine, alignItems: 'center', justifyContent: 'center' }}><Icon name="call" size={21} color="#fff" /></Tap> : null}
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+            <Icon3 name={x.stage === 'new' ? 'o_newclient' : 'o_meas'} size={48} />
+            <View style={{ flex: 1, minWidth: 0 }}>
+              <Text style={{ color: C.ink, fontSize: 18, fontWeight: '800' }}>{String(x.client_name || '—')}</Text>
+              <Text style={{ color: C.muted, fontSize: 13 }}>{(FIRM[x.firm] || {}).name || ''}</Text>
             </View>
-            {row(tr('Состояние'), x.stage === 'new' ? tr('Новая заявка') : tr('Замер'))}
-            {row(tr('Кому поручен'), who || tr('Не назначен'))}
-            {row(tr('Адрес'), x.address)}
-            {row(tr('Телефон'), x.phone)}
-            {v && v.photos && v.photos.length ? <View style={{ paddingTop: 10 }}><Thumbs files={v.photos} size={78} /></View> : null}
-            {notes.length ? <Text style={{ color: C.muted, fontWeight: '800', fontSize: 12, paddingTop: 12 }}>{tr('Заметки')}</Text> : null}
-            {notes.map((e, i) => (
-              <View key={i} style={{ backgroundColor: '#f3f6f5', borderRadius: 16, padding: 10, gap: 6 }}>
-                {e.body || e.text ? <Text style={{ color: C.ink, fontSize: 14.5 }}>{String(e.body || e.text)}</Text> : null}
-                {e.files && e.files.length ? <Thumbs files={e.files} size={72} /> : null}
-                <Text style={{ color: C.muted, fontSize: 11.5, textAlign: 'right' }}>{String(e.by || '')} · {when(e.at)}</Text>
+            {x.phone ? <Tap onPress={() => Linking.openURL('tel:' + String(x.phone).replace(/[^\d+]/g, ''))} accessibilityLabel={tr('Позвонить')} style={{ width: 46, height: 46, borderRadius: 23, backgroundColor: C.pine, alignItems: 'center', justifyContent: 'center' }}><Icon name="call" size={21} color="#fff" /></Tap> : null}
+          </View>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, paddingTop: 10 }}>
+            <Chip t={x.stage === 'new' ? tr('Новая заявка') : tr('Замер')} bg={C.sunSoft} fg={C.warn} />
+            <Chip t={who || tr('Не назначен')} />
+          </View>
+          <View style={{ gap: 6, paddingTop: 10, paddingBottom: 12 }}>
+            {line('location-outline', x.address)}
+            {line('call-outline', x.phone)}
+          </View>
+          <Seg on={tab} onPick={setTab} items={[['notes', tr('Заметки') + ' · ' + notes.length], ['files', tr('Файлы') + ' · ' + files.length]]} />
+          <ScrollView style={{ marginTop: 10 }} contentContainerStyle={{ gap: 8, paddingBottom: 4 }}>
+            {!v ? <Skeleton rows={2} /> : tab === 'files' ? (
+              files.length ? <Thumbs files={files} size={cell} gap={8} /> : <Muted style={{ textAlign: 'center', padding: 18 }}>{tr('Файлов пока нет.')}</Muted>
+            ) : notes.length ? notes.map((e, i) => (
+              <View key={i} style={{ alignSelf: 'flex-start', maxWidth: '100%', backgroundColor: '#f3f6f5', borderRadius: 18, borderBottomLeftRadius: 6, padding: 12, gap: 8 }}>
+                <Text style={{ color: C.info, fontSize: 12.5, fontWeight: '800' }}>{String(e.by || '')}</Text>
+                {e.t ? <Text style={{ color: C.ink, fontSize: 14.5 }}>{e.t}</Text> : null}
+                {e.files && e.files.length ? <Thumbs files={e.files} size={inb} gap={4} /> : null}
+                <Text style={{ color: C.muted, fontSize: 11.5, alignSelf: 'flex-end' }}>{when(e.at)}</Text>
               </View>
-            ))}
-            {x.place_id ? (
-              <Tap onPress={() => { onClose(); onOpenObj(x.place_id); }} accessibilityRole="button" style={{ minHeight: 50, borderRadius: 25, backgroundColor: C.pine, alignItems: 'center', justifyContent: 'center', marginTop: 12 }}>
-                <Text style={{ color: '#fff', fontWeight: '800', fontSize: 15 }}>{tr('Открыть объект')}</Text>
-              </Tap>
-            ) : null}
+            )) : <Muted style={{ textAlign: 'center', padding: 18 }}>{tr('Заметок пока нет')}</Muted>}
           </ScrollView>
+          {x.place_id ? (
+            <Tap onPress={() => { onClose(); onOpenObj(x.place_id); }} accessibilityRole="button" style={{ minHeight: 50, borderRadius: 25, backgroundColor: C.pine, alignItems: 'center', justifyContent: 'center', marginTop: 10 }}>
+              <Text style={{ color: '#fff', fontWeight: '800', fontSize: 15 }}>{tr('Открыть объект')}</Text>
+            </Tap>
+          ) : null}
         </Pressable>
       </Pressable>
     </Modal>
