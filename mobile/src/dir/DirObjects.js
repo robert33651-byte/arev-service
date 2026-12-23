@@ -62,7 +62,7 @@ function Big({ on, onPick, nObj, nCl }) {
 export function DirObjects({ ctx, loading, onSignOut }) {
   const { d } = ctx;
   const [side, setSide] = useState('obj');
-  const [flt, setFlt] = useState('cur');     // cur | wait | done | off
+  const [flt, setFlt] = useState('cur');     // cur | wait | done
   const [clf, setClf] = useState('new');     // new | meas | hold | closed
   const [firm, setFirm] = useState('');
   const [q, setQ] = useState('');
@@ -86,8 +86,8 @@ export function DirObjects({ ctx, loading, onSignOut }) {
   const allP0 = (d.places || []).filter((p) => (p.kind === 'client' || !p.kind) && (p.active !== false || p.lat == null));
   const allP = allP0.filter(inFirm);
   // то, что ждёт решения директора в другой фирме, не прячется: о нём говорит строка над списком
-  const otherWait = firm ? allP0.filter((p) => p.active !== false && !p.stage_done && p.firm !== firm && byPlace[p.id]).reduce((n, p) => n + byPlace[p.id].n, 0) : 0;
-  const live = allP.filter((p) => p.active !== false), off = allP.filter((p) => p.active === false);
+  const otherWait = firm ? allP0.filter((p) => !p.stage_done && p.firm !== firm && byPlace[p.id]).reduce((n, p) => n + byPlace[p.id].n, 0) : 0;
+  const live = allP;   // объекты без точки на карте — тоже в работе: идут в общие списки с красной меткой
   const cur = live.filter((p) => !p.stage_done), done = live.filter((p) => p.stage_done);
   const waitL = cur.filter((p) => byPlace[p.id]);
   const leadsAll = (d.leads || []).filter(inFirm);
@@ -103,7 +103,7 @@ export function DirObjects({ ctx, loading, onSignOut }) {
 
   let rows;
   if (side === 'obj') {
-    const base = flt === 'done' ? done : flt === 'off' ? off : flt === 'wait' ? waitL : cur;
+    const base = flt === 'done' ? done : flt === 'wait' ? waitL : cur;
     rows = base.filter((p) => hit(p.name, p.client_name, p.address, p.phone, p.holder_name))
       .sort((a, b) => (byPlace[b.id] ? 1 : 0) - (byPlace[a.id] ? 1 : 0) || String(objWho(a)).localeCompare(String(objWho(b))))
       .map((p) => ({ k: 'p' + p.id, p }));
@@ -133,7 +133,7 @@ export function DirObjects({ ctx, loading, onSignOut }) {
       </View>
       <Big on={side} onPick={setSide} nObj={allP.length} nCl={leadsAll.length} />
       {side === 'obj'
-        ? <Seg small on={flt} onPick={setFlt} items={[['cur', tr('Текущие') + ' · ' + cur.length], ['wait', tr('Ждут') + ' · ' + waitL.length], ['done', tr('Готовые') + ' · ' + done.length], ['off', tr('Без места') + ' · ' + off.length]]} />
+        ? <Seg small on={flt} onPick={setFlt} items={[['cur', tr('Текущие') + ' · ' + cur.length], ['wait', tr('Ждут') + ' · ' + waitL.length], ['done', tr('Готовые') + ' · ' + done.length]]} />
         : <Seg small on={clf} onPick={setClf} items={[['new', tr('Новые') + ' · ' + newL.length], ['meas', tr('Замер') + ' · ' + measL.length], ['hold', tr('Отложены') + ' · ' + holdL.length], ['closed', tr('Отклонены') + ' · ' + closedL.length]]} />}
       <FirmSwitch on={firm} onPick={setFirm} />
       {otherWait ? <Tap onPress={() => { setFirm(''); setSide('obj'); setFlt('wait'); }} accessibilityRole="button" style={{ minHeight: 40, borderRadius: 20, backgroundColor: C.badSoft, paddingHorizontal: 14, flexDirection: 'row', alignItems: 'center', gap: 8 }}><Text style={{ flex: 1, color: C.bad, fontWeight: '800', fontSize: 13 }}>{tr('В другой фирме ждут запросы') + ' · ' + otherWait}</Text><Icon name="chevron-forward" size={17} color={C.bad} /></Tap> : null}
@@ -165,10 +165,11 @@ export function DirObjects({ ctx, loading, onSignOut }) {
               {role ? <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}><Text style={{ color: C.muted, fontSize: 12.5 }}>{tr('Сейчас в поле')}</Text><LateName name={role} late={!!sc.late} blink={blink} /></View> : null}
             </View>
           ) : null}
-          {w || lt ? (
+          {w || lt || p.lat == null ? (
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
               {w ? <Chip t={tr('Запрос денег') + ' · ' + money(w.sum) + ' ֏'} bg={C.badSoft} fg={C.bad} /> : null}
               {lt ? <Chip t={tr('Просрочено заданий') + ' · ' + lt} bg={C.badSoft} fg={C.bad} /> : null}
+              {p.lat == null ? <Chip t={tr('Место не указано')} bg={C.badSoft} fg={C.bad} /> : null}
             </View>
           ) : null}
         </Tap>
