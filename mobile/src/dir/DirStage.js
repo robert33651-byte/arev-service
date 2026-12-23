@@ -34,6 +34,10 @@ export function DirDots({ sc, blink }) {
   return <View style={{ flexDirection: 'row', alignItems: 'center', gap: 3, flexWrap: 'wrap' }}>{out}</View>;
 }
 
+// В чьём поле объект на текущей стадии: отдел из описания стадии (те же названия, что на сайте)
+const ROLE = { meas: 'Замерщики', design: 'Проектировщик', office: 'Офис', supply: 'Снабжение', build: 'Строительство', qc: 'Контроль качества' };
+export const stageRole = (sc) => (sc && !sc.done && sc.cur && ROLE[sc.cur.role] ? tr(ROLE[sc.cur.role]) : '');
+
 // подпись под точками: «6/26 · Монтаж · 10 дн.» и срок, если он задан
 export function stageLine(sc) {
   if (!sc) return '';

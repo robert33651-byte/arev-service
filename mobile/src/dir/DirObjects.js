@@ -5,7 +5,7 @@ import { View, Text, TextInput, FlatList, Image, Alert, RefreshControl } from 'r
 import { C, Tap, Icon, Muted, Skeleton } from '../ui';
 import { Icon3 } from '../icons3';
 import { ObjAvatar, objWho, stageScope } from '../ObjectsScreen';
-import { DirDots, LateName, stageLine, useBlink } from './DirStage';
+import { DirDots, LateName, stageLine, stageRole, useBlink } from './DirStage';
 import { FIRM } from '../ui3';
 import { tr } from '../i18n';
 import { money } from './DirReqCard';
@@ -79,7 +79,8 @@ export function DirObjects({ ctx, loading, onSignOut }) {
   const staffName = (id) => { const s = (d.staff || []).find((x) => x.id === id); return s ? String(s.name || '').split(' ')[0] : ''; };
 
   // Числа считаются так же, как на сайте: «все объекты» = текущие + завершённые + выключенные
-  const allP = (d.places || []).filter((p) => p.kind === 'client' || !p.kind);
+  // как на сайте: выключенный объект виден, только если у него не указано место
+  const allP = (d.places || []).filter((p) => (p.kind === 'client' || !p.kind) && (p.active !== false || p.lat == null));
   const live = allP.filter((p) => p.active !== false), off = allP.filter((p) => p.active === false);
   const cur = live.filter((p) => !p.stage_done), done = live.filter((p) => p.stage_done);
   const waitL = cur.filter((p) => byPlace[p.id]);
@@ -134,7 +135,7 @@ export function DirObjects({ ctx, loading, onSignOut }) {
   const card = { backgroundColor: '#fff', borderRadius: 22, paddingHorizontal: 13, paddingVertical: 12, gap: 7 };
   const item = ({ item: it }) => {
     if (it.p) {
-      const p = it.p, w = byPlace[p.id], sc = scOf(p), lt = lateTasks[p.id] || 0, late = !!(sc && sc.late) || lt > 0;
+      const p = it.p, w = byPlace[p.id], sc = scOf(p), lt = lateTasks[p.id] || 0, role = stageRole(sc);
       return (
         <Tap onPress={() => ctx.openObj(p.id)} accessibilityRole="button" style={card}>
           <View style={{ flexDirection: 'row', gap: 11, alignItems: 'flex-start' }}>
@@ -143,8 +144,7 @@ export function DirObjects({ ctx, loading, onSignOut }) {
               <Text style={{ color: C.ink, fontSize: 16, fontWeight: '800' }}>{objWho(p)}</Text>
               <View style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 5 }}>
                 <Text style={{ color: C.muted, fontSize: 12.5 }}>{(FIRM[p.firm] || {}).name || ''}</Text>
-                {p.holder_name ? <Text style={{ color: C.muted, fontSize: 12.5 }}>·</Text> : null}
-                <LateName name={p.holder_name ? String(p.holder_name).split(' ')[0] : ''} late={late} blink={blink} />
+                {p.holder_name ? <Text style={{ color: C.muted, fontSize: 12.5 }}>· {String(p.holder_name).split(' ')[0]}</Text> : null}
               </View>
             </View>
             <Badge n={w ? w.n : 0} />
@@ -153,6 +153,7 @@ export function DirObjects({ ctx, loading, onSignOut }) {
             <View style={{ gap: 4 }}>
               <DirDots sc={sc} blink={blink} />
               <Text style={{ color: sc.late ? C.bad : C.muted, fontSize: 12.5, fontWeight: sc.late ? '800' : '500' }}>{stageLine(sc)}</Text>
+              {role ? <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}><Text style={{ color: C.muted, fontSize: 12.5 }}>{tr('Сейчас в поле')}</Text><LateName name={role} late={!!sc.late} blink={blink} /></View> : null}
             </View>
           ) : null}
           {w || lt ? (

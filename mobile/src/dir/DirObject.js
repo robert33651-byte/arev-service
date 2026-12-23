@@ -6,7 +6,7 @@ import { C, Tap, Icon, Muted } from '../ui';
 import { Icon3 } from '../icons3';
 import { NotesFeed } from '../NotesFeed';
 import { ObjAvatar, objWho, objSub, stageScope } from '../ObjectsScreen';
-import { DirDots, LateName, stageLine, useBlink } from './DirStage';
+import { DirDots, LateName, stageLine, stageRole, useBlink } from './DirStage';
 import { FIRM } from '../ui3';
 import { tr } from '../i18n';
 import { DirReqCard, money } from './DirReqCard';
@@ -142,8 +142,7 @@ export function DirObject({ ctx, id, focus, tab0, onBack }) {
   const call = () => Linking.openURL('tel:' + String(p.phone).replace(/[^\d+]/g, ''));
   const map = () => Linking.openURL(p.lat != null ? 'https://www.google.com/maps/dir/?api=1&destination=' + p.lat + ',' + p.lng : 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(p.address || p.name));
   const sc = p.stage == null ? null : stageScope(ctx.d.defs, p);
-  const lateT = (ctx.d.late || []).filter((t) => t.place_id === p.id).length;
-  const late = !!(sc && sc.late) || lateT > 0;
+
   const ib = { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' };
 
   return (
@@ -155,8 +154,7 @@ export function DirObject({ ctx, id, focus, tab0, onBack }) {
           <Text numberOfLines={1} style={{ color: C.ink, fontSize: 16.5, fontWeight: '800' }}>{objWho(p)}</Text>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
             <Text numberOfLines={1} style={{ color: C.muted, fontSize: 12.5, flexShrink: 1 }}>{(FIRM[p.firm] || {}).name || objSub(p)}</Text>
-            {p.holder_name ? <Text style={{ color: C.muted, fontSize: 12.5 }}>·</Text> : null}
-            <LateName name={p.holder_name ? String(p.holder_name).split(' ')[0] : ''} late={late} blink={blink} />
+            {p.holder_name ? <Text numberOfLines={1} style={{ color: C.muted, fontSize: 12.5 }}>· {String(p.holder_name).split(' ')[0]}</Text> : null}
           </View>
         </View>
         {p.phone ? <Tap onPress={call} accessibilityLabel={tr('Позвонить')} style={ib}><Icon name="call-outline" size={23} color={C.pine} /></Tap> : null}
@@ -166,6 +164,7 @@ export function DirObject({ ctx, id, focus, tab0, onBack }) {
         <View style={{ backgroundColor: '#fff', paddingHorizontal: 14, paddingBottom: 8, gap: 4 }}>
           <DirDots sc={sc} blink={blink} />
           <Text style={{ color: sc.late ? C.bad : C.muted, fontSize: 12.5, fontWeight: sc.late ? '800' : '500' }}>{stageLine(sc)}</Text>
+          {stageRole(sc) ? <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}><Text style={{ color: C.muted, fontSize: 12.5 }}>{tr('Сейчас в поле')}</Text><LateName name={stageRole(sc)} late={!!sc.late} blink={blink} /></View> : null}
         </View>
       ) : null}
       <Tabs tab={tab} onTab={setTab} badges={{ tasks: treport }} />
