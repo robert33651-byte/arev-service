@@ -445,6 +445,20 @@ html,body{max-width:100%;overflow-x:hidden;overscroll-behavior-x:none}
 }
 
 body::after{content:"ՓՈՐՁՆԱԿԱՆ";position:fixed;top:6px;right:8px;z-index:9999;font:700 10px/1 system-ui;letter-spacing:.06em;color:#2e1f00;background:#e9a11b;padding:4px 7px;border-radius:8px;pointer-events:none;opacity:.9}
+
+@media (max-width:900px){
+ input[type=search],input[type=date],input[type=text],input[type=tel],input[type=number],input:not([type]){-webkit-appearance:none;appearance:none;border-radius:14px!important;border:1.5px solid rgba(17,26,23,.14)!important;background:#fff!important;padding:0 14px;min-height:46px!important;box-sizing:border-box;color:var(--ink);box-shadow:none;outline-offset:2px}
+ input[type=search]{max-width:none!important}
+ input[type=search]::-webkit-search-decoration,input[type=search]::-webkit-search-cancel-button{-webkit-appearance:none}
+ input[type=date]{display:inline-flex;align-items:center;min-width:158px;width:auto;line-height:1.2}
+ input[type=date]::-webkit-date-and-time-value{text-align:left;margin:0}
+ .wn,.ocard h3,.dec b{overflow-wrap:anywhere;min-width:0}
+ .wc .wn{font-size:16px;hyphens:auto}
+ .kpi .t{min-width:0;overflow-wrap:break-word}.g4 .kpi .t span,.g4 .kpi .t b{font-size:14.5px;line-height:1.2}
+ .seg{display:flex;width:100%;box-sizing:border-box}.seg button{flex:1 1 auto;min-height:42px;text-align:center;justify-content:center;white-space:nowrap}
+ .row.fend{display:grid;grid-template-columns:1fr 1.4fr;gap:10px}.row.fend .bt{width:100%;justify-content:center;margin:0}
+ body.kbd .tabs{display:none}
+}
 </style>
 </head>
 <body>
@@ -1190,7 +1204,7 @@ function taskForm(){const F=R.form,D=R.d,T=team(),dk=F.tk_dk||'today',pr=F.tk_pr
  <div class="row" style="padding-top:10px"><span class="tf" style="flex:0 1 auto;min-width:0"><span>Կարևորություն</span><span class="seg">${[['normal','Սովորական'],['important','Կարևոր'],['urgent','Շտապ']].map(([k,t])=>`<button class="${pr===k?'on':''}" data-act="tkpr" data-id="${k}">${t}</button>`).join('')}</span></span></div>
  <div class="row" style="padding-top:12px;align-items:center"><span class="tf" style="flex:0 1 auto;min-width:0"><span>Կցել (ըստ ցանկության)</span><span class="row" style="gap:8px"><button class="bt o" data-act="tfphoto">${ic('cam')}Լուսանկար</button><button class="bt ${R.frec?'r':'o'}" data-act="tfrec" aria-pressed="${!!R.frec}">${ic('mic')}${R.frec?'Ավարտել ձայնագրումը':'Ձայնային'}</button></span></span></div>
  ${(R.tatt||[]).length?`<div class="row" style="gap:8px;padding-top:8px">${R.tatt.map((a,i)=>`<span class="chip" style="gap:6px">${ic(a.kind==='voice'?'mic':'cam')}${a.kind==='voice'?'Ձայնային · '+a.sec+' վրկ':esc(a.name||'Լուսանկար')}<button class="lk" data-act="tfdel" data-id="${i}" aria-label="Հանել" style="color:var(--rd);padding:0 4px">✕</button></span>`).join('')}</div>`:''}
- <div class="row" style="padding-top:14px;justify-content:flex-end"><button class="bt o" data-act="tnew">Չեղարկել</button><button class="bt" data-act="tadd" ${R.busy?'disabled':''}>Տալ առաջադրանքը</button></div></section>`}
+ <div class="row fend" style="padding-top:14px;justify-content:flex-end"><button class="bt o" data-act="tnew">Չեղարկել</button><button class="bt" data-act="tadd" ${R.busy?'disabled':''}>Տալ առաջադրանքը</button></div></section>`}
 function vWork(){const D=R.d,wf=R.view.wf||'',T=swFil(team()).map(m=>({m,w:work(m),s:stat(m)})).sort((a,b)=>b.w.late.length-a.w.late.length||wn(b.w)-wn(a.w)||String(a.m.name).localeCompare(String(b.m.name)));
  const all=T.reduce((n,x)=>n+x.w.open.length,0),late=T.reduce((n,x)=>n+x.w.late.length,0),rep=T.reduce((n,x)=>n+x.w.rep.length,0);
  // երկու կատարող ունեցող առաջադրանքը հաշվվում է մեկ անգամ
@@ -1612,7 +1626,7 @@ document.addEventListener('click',e=>{const fb=e.target.closest('button[data-fir
 document.addEventListener('change',e=>{if(e.target.dataset&&e.target.dataset.ch==='phwho'){R.view={...R.view,who:e.target.value};render()}});
 document.addEventListener('change',e=>{if(e.target.dataset&&e.target.dataset.ch==='dwho'){R.view={...R.view,who:e.target.value};render()}});
 document.addEventListener('change',e=>{if(e.target.dataset&&e.target.dataset.ch==='lwho'){R.view={...R.view,who:e.target.value};render()}});
-document.addEventListener('focusin',e=>{if(e.target.tagName==='SELECT')window.__selOpen=1});const selOff=e=>{if(e.target.tagName==='SELECT')window.__selOpen=0};document.addEventListener('change',selOff,true);document.addEventListener('focusout',selOff,true);
+document.addEventListener('focusin',e=>{if(e.target.tagName==='SELECT')window.__selOpen=1});const isTxt=e=>e&&(e.tagName==='TEXTAREA'||(e.tagName==='INPUT'&&!/^(checkbox|radio|file|date|button|submit|range)$/.test(e.type)));document.addEventListener('focusin',e=>{if(isTxt(e.target))document.body.classList.add('kbd')});document.addEventListener('focusout',()=>setTimeout(()=>{if(!isTxt(document.activeElement))document.body.classList.remove('kbd')},120));const selOff=e=>{if(e.target.tagName==='SELECT')window.__selOpen=0};document.addEventListener('change',selOff,true);document.addEventListener('focusout',selOff,true);
 document.addEventListener('change',e=>{if(e.target.dataset&&e.target.dataset.ch==='rday'&&e.target.value){R.view={...R.view,tab:'route',day:e.target.value,seg:null};render()}});
 document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.classList&&e.target.classList.contains('lnk'))e.target.click()});
 document.addEventListener('change',e=>{const k=e.target.dataset&&e.target.dataset.sel;if(k){R.form[k]=e.target.value;if(k==='tk_w'&&R.form.tk_w2===e.target.value)delete R.form.tk_w2;render()}});
