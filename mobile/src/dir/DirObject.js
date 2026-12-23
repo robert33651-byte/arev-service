@@ -15,6 +15,26 @@ import { errText } from '../supabase';
 import { flash } from '../ui';
 import { Alert } from 'react-native';
 
+// История клиента до того, как он стал объектом: заметки и файлы заявки превращаются в строки ленты.
+// Они стоят в начале ленты, под отметкой «история клиента», и попадают во вкладку файлов.
+const clean = (t) => String(t || '').replace(/^\s*📎\s*[×x]?\s*\d*\s*/u, '').trim();
+const isImgName = (f) => /\.(jpe?g|png|webp|heic|gif)$/i.test(String((f && (f.name || f.path)) || ''));
+export function leadHistory(leads) {
+  const out = [];
+  (leads || []).forEach((l) => {
+    const L = (Array.isArray(l.log) ? l.log : []).filter((e) => e && e.msg === true && e.at);
+    if (!L.length) return;
+    out.push({ id: 'L' + l.id + ':h', kind: 'sys', role: 'system', body: tr('История клиента') + (l.client_name ? ' · ' + l.client_name : ''), at: L[0].at, place_id: l.place_id, lead: true });
+    L.forEach((e, i) => {
+      const base = { place_id: l.place_id, staff_id: null, by_name: e.by || '', role: e.role || 'worker', at: e.at, lead: true };
+      const t = clean(e.body || e.text);
+      if (t) out.push({ ...base, id: 'L' + l.id + ':' + i, kind: 'text', body: t });
+      (Array.isArray(e.files) ? e.files : []).forEach((f, j) => { if (f && f.path) out.push({ ...base, id: 'L' + l.id + ':' + i + ':' + j, kind: f.kind === 'photo' || isImgName(f) || !f.name ? 'photo' : 'file', path: f.path, fname: f.name || null }); });
+    });
+  });
+  return out;
+}
+
 const TABS = [['notes', 'Заметки', 'chat'], ['tasks', 'Задания', 'tasks'], ['omoney', 'Деньги', 'coins'], ['files', 'Файлы', 'folders']];
 
 function Tabs({ tab, onTab, badges }) {
@@ -55,6 +75,7 @@ export function DirObject({ ctx, id, focus, onBack }) {
   const [reads, setReads] = useState([]);
   const [reqs, setReqs] = useState({});
   const [stk, setStk] = useState({});
+  const [hist, setHist] = useState([]);
   const [plus, setPlus] = useState(null);     // { id, asked, amount, task }
   const [ver, setVer] = useState(0);          // сбросить суммы в карточках после отмены
   const [draft, setDraft] = useState(null);   // новое задание: { staff, when, photos }
@@ -63,6 +84,7 @@ export function DirObject({ ctx, id, focus, onBack }) {
 
   const reload = useCallback(async () => {
     supabase.rpc('place_stickers', { p_place: id }).then((x) => { if (Array.isArray(x.data)) { const o = {}; x.data.forEach((z) => { o[z.msg] = { st: z.st, cat: z.cat }; }); setStk(o); } }, () => {});
+    supabase.from('leads').select('id,client_name,place_id,log').eq('place_id', id).limit(5).then((x) => { if (!x.error) setHist(leadHistory(x.data)); }, () => {});
     const [m, r, q] = await Promise.all([
       supabase.from('place_msgs').select('*').eq('place_id', id).order('at', { ascending: true }).limit(300),
       supabase.from('place_reads').select('staff_id,seen_at').eq('place_id', id),
@@ -77,6 +99,7 @@ export function DirObject({ ctx, id, focus, onBack }) {
   if (!p) return <View style={{ padding: 16, gap: 12 }}><Muted>{tr('Объект не найден.')}</Muted><Tap onPress={onBack}><Text style={{ color: C.pine, fontWeight: '800' }}>{tr('Назад')}</Text></Tap></View>;
 
   const changed = () => { reload(); ctx.load(); };
+  const feed = msgs == null ? null : hist.concat(msgs).sort((a, b) => new Date(a.at).getTime() - new Date(b.at).getTime());
   const cancelPlus = () => { setPlus(null); setVer((n) => n + 1); };
   const renderSticker = (m) => {
     if (m.ref_kind !== 'req') return null;       // остальные стикеры рисуются как у работников
@@ -112,13 +135,13 @@ export function DirObject({ ctx, id, focus, onBack }) {
       </View>
       <Tabs tab={tab} onTab={setTab} badges={{ notes: wait, tasks: treport }} />
       {tab === 'notes' ? (
-        <NotesFeed ctx={ctx} place={p} canWrite free msgs={msgs} reads={reads} reload={reload} onSeen={() => {}} stk={stk}
+        <NotesFeed ctx={ctx} place={p} canWrite free msgs={feed} reads={reads} reload={reload} onSeen={() => {}} stk={stk}
           renderSticker={renderSticker}
           extra={[{ i3: 'tasks', title: tr('Задание'), onPress: newTask }]}
           replyBar={draft ? <TaskBar ctx={ctx} draft={draft} setDraft={setDraft} onClose={() => setDraft(null)} /> : plus ? <ReplyBar plus={plus} onClose={cancelPlus} /> : null}
           onReplyText={draft ? sendTask : plus && !plus.task ? (t) => setPlus((x) => (x ? { ...x, task: t } : x)) : null} />
       ) : tab === 'tasks' ? <DirTasks ctx={ctx} p={p} onNew={newTask} sig={tsig} onCount={setTreport} />
-        : tab === 'files' ? <DirFiles msgs={msgs} />
+        : tab === 'files' ? <DirFiles msgs={feed} />
         : <DirSoon tab={tab} />}
     </View>
   );
