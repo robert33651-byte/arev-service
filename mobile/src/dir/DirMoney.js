@@ -11,6 +11,7 @@ import { loadMoney, calc, objMoney, sum, firmResult, firmRows, monOf } from './m
 import { RecSheet, recOut, recIn, recCash } from './DirRec';
 import { sv, who1 } from './sv';
 import { useToTop } from './ToTop';
+import { StaffPick } from './StaffPick';
 
 const FIRM_LOGO = { ae: require('../../assets/firm-ae.png'), eb: require('../../assets/firm-eb.png') };
 const p2 = (n) => String(n).padStart(2, '0');
@@ -93,10 +94,12 @@ const COL = { ink: C.ink, ok: C.ok, bad: C.bad };
 function Window({ n, D, m, firm, ctx, onBack }) {
   const tt = useToTop();
   const [rec, setRec] = useState(null);
+  const [who, setWho] = useState('');
   const w = WIN[n - 1], pn = (id) => { const p = (D.places || []).find((x) => x.id === id); return p ? String(p.client_name || '').trim() || p.name : ''; };
   let total = w[2](m), body;
   if (n === 1) {
-    const L = D.cash.slice(0, 120);   // касса общая: записи всех фирм
+    const L = D.cash.filter((x) => !who || x.staff_id === who).slice(0, who ? 400 : 120);   // касса общая: записи всех фирм
+    if (who) total = L.reduce((a, x) => a + (x.kind === 'topup' ? 1 : -1) * (+x.amount || 0), 0);
     body = L.length ? L.map((x, i) => <Line key={x.id} last={i === L.length - 1} icon={x.kind === 'topup' ? 'walletin' : 'coins'} title={String(x.purpose || x.partner || x.staff_name || (x.kind === 'topup' ? tr('Приход') : tr('Выдача')))} sub={[dm(x.t), first(x.staff_name), pn(x.place_id)].filter(Boolean).join(' · ')} value={(x.kind === 'topup' ? '+ ' : '− ') + money(x.amount)} color={x.kind === 'topup' ? C.ok : C.bad} onPress={() => setRec(recCash(x, pn))} />) : <Empty t={tr('Записей пока нет.')} />;
   } else if (n === 2) {
     const L = m.accs;
@@ -123,7 +126,8 @@ function Window({ n, D, m, firm, ctx, onBack }) {
     <ScrollView {...tt.props} contentContainerStyle={{ padding: 14, gap: 8 }}>
       <RecSheet rec={rec} onClose={() => setRec(null)} onObj={(id) => ctx.openObj(id)} />
       <Head title={n + '. ' + tr(w[1])} sub={firm ? FIRM[firm].name : tr('Все фирмы')} onBack={onBack} />
-      {n === 5 && firm ? <View style={[card, { backgroundColor: C.sunSoft }]}><Text style={{ color: C.warn, fontWeight: '700', fontSize: 13 }}>{tr('Остатки партнёров не делятся по фирмам. Они вычитаются только в общем виде; ниже — все партнёры.')}</Text></View> : <Total label={tr('Всего')} value={n === 5 ? sg(total) : money(total)} color={COL[w[3]]} />}
+      {n === 5 && firm ? <View style={[card, { backgroundColor: C.sunSoft }]}><Text style={{ color: C.warn, fontWeight: '700', fontSize: 13 }}>{tr('Остатки партнёров не делятся по фирмам. Они вычитаются только в общем виде; ниже — все партнёры.')}</Text></View> : <Total label={tr('Всего')} value={n === 5 || who ? sg(total) : money(total)} color={COL[w[3]]} />}
+      {n === 1 ? <StaffPick wide staff={ctx.d.staff} value={who} onPick={setWho} /> : null}
       <View style={[card, { paddingVertical: 4 }]}>{body}</View>
       {n === 6 ? <Muted style={{ paddingHorizontal: 4, fontSize: 12 }}>{tr('Красным — где потрачено больше запланированного.')}</Muted> : null}
     </ScrollView>
@@ -137,7 +141,8 @@ function FirmList({ D, firm, mon, what, ctx, onBack }) {
   const tt = useToTop();
   const [rec, setRec] = useState(null);
   const pn = (id) => { const p = (D.places || []).find((x) => x.id === id); return p ? String(p.client_name || '').trim() || p.name : ''; };
-  const L = firmRows(D, firm, mon, what), out = what === 'sp';
+  const [who, setWho] = useState('');
+  const out = what === 'sp', L = firmRows(D, firm, mon, what).filter((x) => !who || !out || x.requester_id === who);
   const total = sum(L, (x) => (out ? +x.amount_approved || +x.amount_asked || 0 : +x.amount || 0));
   return (
     <View style={{ flex: 1 }}>
@@ -145,6 +150,7 @@ function FirmList({ D, firm, mon, what, ctx, onBack }) {
       <RecSheet rec={rec} onClose={() => setRec(null)} onObj={(id) => ctx.openObj(id)} />
       <Head title={tr(out ? 'Потрачено' : 'Получено')} sub={FIRM[firm].name + ' · ' + (mon ? monLabel(mon) : tr('На сегодня'))} onBack={onBack} />
       <Total label={tr('Всего')} value={money(total)} color={out ? C.bad : C.ok} />
+      {out ? <StaffPick wide staff={ctx.d.staff} value={who} onPick={setWho} /> : null}
       <View style={[card, { paddingVertical: 4 }]}>
         {L.length ? L.slice(0, 300).map((x, i) => (out
           ? <Line key={x.id} last={i === Math.min(L.length, 300) - 1} icon={x.cat === 'fuel' ? 'fuel' : x.cat === 'tool' ? 'wrench' : 'cart'} title={String(x.purpose || '').split(' · ')[0] || tr('Расход')} sub={[dm(x.pt), first(x.requester_name), pn(x.place_id)].filter(Boolean).join(' · ')} value={'− ' + money(+x.amount_approved || +x.amount_asked || 0)} color={C.bad} onPress={() => setRec(recOut(x, pn))} />
@@ -303,6 +309,7 @@ export function DirObjMoney({ ctx, p, reqs, plus, onPlus, onChanged }) {
   const [D] = useMoney();
   const [flt, setFlt] = useState('all');   // all | in | out | req
   const [rec, setRec] = useState(null);
+  const [who, setWho] = useState('');
   const pn1 = () => String(p.client_name || '').trim() || p.name;
   const o = useMemo(() => (D && D.cash ? objMoney(D, p) : null), [D, p]);
   const R = Object.values(reqs || {}).sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
@@ -320,8 +327,8 @@ export function DirObjMoney({ ctx, p, reqs, plus, onPlus, onChanged }) {
   );
   if (!o) return <View style={{ padding: 14 }}><Skeleton rows={4} /></View>;
   const moves = [];
-  if (flt !== 'out' && flt !== 'req') o.ins.forEach((l) => moves.push({ k: 'i' + l.id, t: l.t, icon: 'walletin', title: tr('Оплата клиента'), sub: [dm(l.t), l.how === 'bank' ? tr('перевод') : tr('оплата'), first(l.by_name)].filter(Boolean).join(' · '), value: '+ ' + money(l.amount), color: C.ok, rec: () => ({ ...recIn(l, pn1), placeId: null }) }));
-  if (flt !== 'in' && flt !== 'req') o.outs.forEach((r) => moves.push({ k: 'o' + r.id, t: r.t, icon: r.cat === 'fuel' ? 'fuel' : r.cat === 'tool' ? 'wrench' : 'cart', title: String(r.purpose || '').split(' · ')[0] || tr('Расход'), sub: [dm(r.t), first(r.requester_name)].filter(Boolean).join(' · '), value: '− ' + money(+r.amount_approved || +r.amount_asked || 0), color: C.bad, rec: () => ({ ...recOut(r, pn1), placeId: null }) }));
+  if (flt !== 'out' && flt !== 'req' && !who) o.ins.forEach((l) => moves.push({ k: 'i' + l.id, t: l.t, icon: 'walletin', title: tr('Оплата клиента'), sub: [dm(l.t), l.how === 'bank' ? tr('перевод') : tr('оплата'), first(l.by_name)].filter(Boolean).join(' · '), value: '+ ' + money(l.amount), color: C.ok, rec: () => ({ ...recIn(l, pn1), placeId: null }) }));
+  if (flt !== 'in' && flt !== 'req') o.outs.filter((r) => !who || r.requester_id === who).forEach((r) => moves.push({ k: 'o' + r.id, t: r.t, icon: r.cat === 'fuel' ? 'fuel' : r.cat === 'tool' ? 'wrench' : 'cart', title: String(r.purpose || '').split(' · ')[0] || tr('Расход'), sub: [dm(r.t), first(r.requester_name)].filter(Boolean).join(' · '), value: '− ' + money(+r.amount_approved || +r.amount_asked || 0), color: C.bad, rec: () => ({ ...recOut(r, pn1), placeId: null }) }));
   moves.sort((a, b) => b.t - a.t);
   const pct = o.total > 0 ? Math.round((o.got / o.total) * 100) : 0;
   return (
@@ -340,6 +347,8 @@ export function DirObjMoney({ ctx, p, reqs, plus, onPlus, onChanged }) {
       <View style={{ flexDirection: 'row', gap: 4, padding: 4, borderRadius: 22, backgroundColor: 'rgba(18,58,51,0.09)' }}>
         {seg('all', tr('Все'))}{seg('in', tr('Приход'))}{seg('out', tr('Расход'))}{seg('req', tr('Запросы') + (waitR.length ? ' · ' + waitR.length : ''))}
       </View>
+      {flt === 'req' ? null : <StaffPick wide staff={ctx.d.staff} value={who} onPick={setWho} />}
+      {who && flt !== 'req' ? <Total label={tr('Потратил')} value={money(sum(o.outs.filter((r) => r.requester_id === who), (r) => +r.amount_approved || +r.amount_asked || 0))} color={C.bad} /> : null}
       {(flt === 'all' ? waitR : flt === 'req' ? R : []).map((r) => <DirReqCard key={r.id} r={r} plus={plus} onPlus={onPlus} onChanged={onChanged} />)}
       {flt === 'req' ? (R.length ? null : <Empty t={tr('Запросов по объекту нет.')} />) : (
         <View style={[card, { paddingVertical: 4 }]}>

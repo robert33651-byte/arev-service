@@ -9,6 +9,7 @@ import { DirDots, LateName, stageLine, stageWho, useBlink } from './DirStage';
 import { FIRM } from '../ui3';
 import { tr } from '../i18n';
 import { useToTop } from './ToTop';
+import { StaffPick } from './StaffPick';
 import { money } from './DirReqCard';
 
 const FIRM_LOGO = { ae: require('../../assets/firm-ae.png'), eb: require('../../assets/firm-eb.png') };
@@ -66,6 +67,7 @@ export function DirObjects({ ctx, loading, onSignOut }) {
   const [flt, setFlt] = useState('cur');     // cur | wait | done
   const [clf, setClf] = useState('new');     // new | meas | hold | closed
   const [firm, setFirm] = useState('');
+  const [who, setWho] = useState('');         // фильтр по работнику: у кого объект на руках, кто ведёт клиента
   const [q, setQ] = useState('');
   const [busy, setBusy] = useState(false);
   const tt = useToTop();
@@ -84,7 +86,7 @@ export function DirObjects({ ctx, loading, onSignOut }) {
   // active=false ставится при создании объекта из клиента без точки на карте (и снимается, когда точку указали):
   // это не архив, а рабочие объекты, у которых ещё не указано место
   // фирма — жёсткий фильтр: и списки, и все числа считаются только по выбранной фирме
-  const inFirm = (x) => !firm || x.firm === firm;
+  const inFirm = (x) => (!firm || x.firm === firm) && (!who || x.holder_id === who || (x.holder_id == null && x.staff_id === who));
   const allP0 = (d.places || []).filter((p) => (p.kind === 'client' || !p.kind) && (p.active !== false || p.lat == null));
   const allP = allP0.filter(inFirm);
   // то, что ждёт решения директора в другой фирме, не прячется: о нём говорит строка над списком
@@ -137,7 +139,11 @@ export function DirObjects({ ctx, loading, onSignOut }) {
       {side === 'obj'
         ? <Seg small on={flt} onPick={setFlt} items={[['cur', tr('Текущие') + ' · ' + cur.length], ['wait', tr('Ждут') + ' · ' + waitL.length], ['done', tr('Готовые') + ' · ' + done.length]]} />
         : <Seg small on={clf} onPick={setClf} items={[['new', tr('Новые') + ' · ' + newL.length], ['meas', tr('Замер') + ' · ' + measL.length], ['hold', tr('Отложены') + ' · ' + holdL.length], ['closed', tr('Отклонены') + ' · ' + closedL.length]]} />}
-      <FirmSwitch on={firm} onPick={setFirm} />
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+        <View style={{ flex: 1 }}><FirmSwitch on={firm} onPick={setFirm} /></View>
+        <StaffPick staff={d.staff} value={who} onPick={setWho} />
+      </View>
+      {who ? <Text style={{ color: C.muted, fontSize: 12.5, paddingHorizontal: 4 }}>{(side === 'obj' ? tr('На руках у') : tr('Ведёт')) + ': ' + staffName(who)}</Text> : null}
       {otherWait ? <Tap onPress={() => { setFirm(''); setSide('obj'); setFlt('wait'); }} accessibilityRole="button" style={{ minHeight: 40, borderRadius: 20, backgroundColor: C.badSoft, paddingHorizontal: 14, flexDirection: 'row', alignItems: 'center', gap: 8 }}><Text style={{ flex: 1, color: C.bad, fontWeight: '800', fontSize: 13 }}>{tr('В другой фирме ждут запросы') + ' · ' + otherWait}</Text><Icon name="chevron-forward" size={17} color={C.bad} /></Tap> : null}
       {d.err ? <Text style={{ color: C.bad, fontWeight: '700' }}>{d.err}</Text> : null}
     </View>
