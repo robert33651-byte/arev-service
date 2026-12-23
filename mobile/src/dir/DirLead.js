@@ -9,6 +9,8 @@ import { CameraSheet, uploadPhoto } from '../photo';
 import { Thumbs } from '../Thumbs';
 import { FIRM } from '../ui3';
 import { tr } from '../i18n';
+import { flash } from '../ui';
+import { DirTasks, TaskBar, createTask } from './DirTasks';
 
 const p2 = (n) => String(n).padStart(2, '0');
 const hm = (at) => { const d = new Date(at); return p2(d.getHours()) + ':' + p2(d.getMinutes()); };
@@ -21,6 +23,9 @@ export function DirLead({ ctx, lead, onBack }) {
   const [text, setText] = useState('');
   const [busy, setBusy] = useState(false);
   const [cam, setCam] = useState(false);
+  const [draft, setDraft] = useState(null);   // новое задание по клиенту
+  const [tsig, setTsig] = useState(0);
+  const [treport, setTreport] = useState(0);
   const sc = useRef(null);
   const W = useWindowDimensions().width;
   const load = useCallback(async () => {
@@ -42,7 +47,18 @@ export function DirLead({ ctx, lead, onBack }) {
       await load(); return true;
     } catch (e) { Alert.alert(tr('Не получилось'), errText(e)); return false; } finally { setBusy(false); }
   };
-  const send = async () => { const t = text.trim(); if (!t) return; if (await note({ p_id: lead.id, p_text: t, p_photos: null })) setText(''); };
+  const newTask = () => { setDraft({ staff: x.holder_id || x.staff_id || null, when: 'today', photos: [] }); setTab('notes'); };
+  const send = async () => {
+    const t = text.trim(); if (!t) return;
+    if (draft) {
+      if (busy) return;
+      setBusy(true);
+      try { const r = await createTask({ uid: ctx.uid, lead: x, draft, title: t }); setText(''); setDraft(null); setTsig((n) => n + 1); flash(r.bad ? tr('Задание дано, но не все фото загрузились.') : tr('Задание дано')); }
+      catch (e) { Alert.alert(tr('Не получилось'), errText(e)); } finally { setBusy(false); }
+      return;
+    }
+    if (await note({ p_id: lead.id, p_text: t, p_photos: null })) setText('');
+  };
   const sendImgs = async (uris) => {
     try { const up = []; for (const u of uris) up.push({ path: (await uploadPhoto(u, ctx.uid, 'lead')).path }); if (up.length) await note({ p_id: lead.id, p_text: null, p_photos: up }); }
     catch (e) { Alert.alert(tr('Не получилось'), errText(e)); }
@@ -75,9 +91,9 @@ export function DirLead({ ctx, lead, onBack }) {
         {x.address ? <Tap onPress={() => Linking.openURL(x.lat != null ? 'https://www.google.com/maps/dir/?api=1&destination=' + x.lat + ',' + x.lng : 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(x.address))} accessibilityLabel={tr('Карта')} style={ib}><Icon name="location-outline" size={24} color={C.pine} /></Tap> : null}
       </View>
       <View style={{ flexDirection: 'row', gap: 8, backgroundColor: '#fff', paddingHorizontal: 12, paddingBottom: 10, borderBottomWidth: 1, borderBottomColor: C.line }}>
-        {seg('notes', tr('Заметки') + ' · ' + notes.length)}{seg('files', tr('Файлы') + ' · ' + files.length)}
+        {seg('notes', tr('Заметки') + ' · ' + notes.length)}{seg('tasks', tr('Задания') + (treport ? ' · ' + treport : ''))}{seg('files', tr('Файлы') + ' · ' + files.length)}
       </View>
-      {tab === 'files' ? (
+      {tab === 'tasks' ? <DirTasks ctx={ctx} lead={x} onNew={newTask} sig={tsig} onCount={setTreport} /> : tab === 'files' ? (
         <ScrollView contentContainerStyle={{ padding: 14 }}>
           {!v ? <Skeleton rows={2} /> : files.length ? <Thumbs files={files} size={cell} gap={8} /> : <Muted style={{ textAlign: 'center', padding: 24 }}>{tr('Файлов пока нет.')}</Muted>}
         </ScrollView>
@@ -104,11 +120,12 @@ export function DirLead({ ctx, lead, onBack }) {
           <Icon3 name="house" size={26} /><Text style={{ flex: 1, color: C.pine, fontWeight: '800', fontSize: 14 }}>{tr('Открыть объект')}</Text><Icon name="chevron-forward" size={18} color="#8a9893" />
         </Tap>
       ) : null}
-      {closed ? null : (
+      {closed || tab !== 'notes' || !draft ? null : <TaskBar ctx={ctx} draft={draft} setDraft={setDraft} onClose={() => setDraft(null)} />}
+      {closed || tab !== 'notes' ? null : (
         <View style={{ paddingHorizontal: 12, paddingTop: 8, paddingBottom: 10, backgroundColor: 'rgba(255,255,255,0.7)', flexDirection: 'row', alignItems: 'flex-end', gap: 8 }}>
-          <Tap disabled={busy} onPress={gallery} accessibilityLabel={tr('Из галереи')} style={{ width: 46, height: 46, borderRadius: 23, backgroundColor: 'rgba(18,58,51,0.09)', alignItems: 'center', justifyContent: 'center' }}><Icon name="add" size={26} color={C.pine} /></Tap>
+          <Tap disabled={busy} onPress={() => (draft ? null : Alert.alert(tr('Добавить'), '', [{ text: tr('Задание'), onPress: newTask }, { text: tr('Фото из галереи'), onPress: gallery }, { text: tr('Отмена'), style: 'cancel' }]))} accessibilityLabel={tr('Добавить')} style={{ width: 46, height: 46, borderRadius: 23, backgroundColor: 'rgba(18,58,51,0.09)', opacity: draft ? 0.4 : 1, alignItems: 'center', justifyContent: 'center' }}><Icon name="add" size={26} color={C.pine} /></Tap>
           <View style={{ flex: 1, minHeight: 46, borderRadius: 23, backgroundColor: '#fff', justifyContent: 'center', paddingHorizontal: 14 }}>
-            <TextInput value={text} onChangeText={setText} multiline placeholder={tr('Написать заметку…')} placeholderTextColor={C.muted} style={{ color: C.ink, fontSize: 15.5, maxHeight: 110, paddingVertical: 8 }} />
+            <TextInput value={text} onChangeText={setText} multiline placeholder={draft ? tr('Что нужно сделать') : tr('Написать заметку…')} placeholderTextColor={C.muted} style={{ color: C.ink, fontSize: 15.5, maxHeight: 110, paddingVertical: 8 }} />
           </View>
           {text.trim()
             ? <Tap disabled={busy} onPress={send} accessibilityLabel={tr('Отправить')} style={{ width: 46, height: 46, borderRadius: 23, backgroundColor: C.pine, alignItems: 'center', justifyContent: 'center' }}><Icon name="send" size={20} color="#fff" /></Tap>

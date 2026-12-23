@@ -94,12 +94,14 @@ export function TaskBar({ ctx, draft, setDraft, onClose }) {
 }
 
 // Создать задание по объекту. Вложения — фото; загрузка каждого отдельно, неудачные считаем и говорим честно.
-export async function createTask({ uid, p, draft, title }) {
+// p — объект, lead — клиент (хотя бы одно из двух)
+export async function createTask({ uid, p, lead, draft, title }) {
+  const src = p || lead || {};
   if (!draft.staff) throw new Error(tr('Выберите, кому дать задание.'));
   const due = draft.when === 'tom' ? ymd(Date.now() + 864e5) : ymd(Date.now());
-  const c = [p.client_name, p.phone].filter(Boolean).join(' · ');
-  const note = [c ? '👤 ' + c : '', p.address ? '📍 ' + p.address : ''].filter(Boolean).join('\n') || null;
-  const row = { staff_id: draft.staff, staff2_id: null, day: ymd(Date.now()), due, priority: 'normal', created_by: uid, place_id: p.id, lead_id: null, title, note, lat: p.lat != null ? p.lat : null, lng: p.lat != null ? p.lng : null, ord: 0 };
+  const c = [src.client_name, src.phone].filter(Boolean).join(' · ');
+  const note = [c ? '👤 ' + c : '', src.address ? '📍 ' + src.address : ''].filter(Boolean).join('\n') || null;
+  const row = { staff_id: draft.staff, staff2_id: null, day: ymd(Date.now()), due, priority: 'normal', created_by: uid, place_id: p ? p.id : (lead && lead.place_id) || null, lead_id: lead ? lead.id : null, title, note, lat: src.lat != null ? src.lat : null, lng: src.lat != null ? src.lng : null, ord: 0 };
   const r = await supabase.from('tasks').insert(row).select('id').single();
   if (r.error || !r.data) throw (r.error || new Error('insert'));
   let bad = 0;
@@ -197,13 +199,14 @@ function TaskSheet({ t, name, onClose, onChanged }) {
 }
 
 // ---------- вкладка «Задания» объекта ----------
-export function DirTasks({ ctx, p, onNew, sig, onCount }) {
+export function DirTasks({ ctx, p, lead, onNew, sig, onCount }) {
+  const col = lead ? 'lead_id' : 'place_id', key = lead ? lead.id : p.id;
   const [list, setList] = useState(null);
   const [open, setOpen] = useState(null);
   const load = useCallback(async () => {
-    const r = await supabase.from('tasks').select('id,staff_id,title,status,due,day,done_at,created_at,archived_at').eq('place_id', p.id).order('created_at', { ascending: false }).limit(200);
+    const r = await supabase.from('tasks').select('id,staff_id,title,status,due,day,done_at,created_at,archived_at').eq(col, key).order('created_at', { ascending: false }).limit(200);
     if (!r.error) { setList(r.data || []); onCount && onCount((r.data || []).filter((t) => t.status === 'report' && !t.archived_at).length); }
-  }, [p.id]);
+  }, [col, key]);
   useEffect(() => { load(); const t = setInterval(load, 20000); return () => clearInterval(t); }, [load, sig]);
   const nm = (id) => first(((ctx.d.staff || []).find((s) => s.id === id) || {}).name);
   const L = (list || []).filter((t) => !t.archived_at && t.status !== 'cancelled');
@@ -215,7 +218,7 @@ export function DirTasks({ ctx, p, onNew, sig, onCount }) {
           <Icon name="add" size={24} color={C.sunInk} /><Text style={{ color: C.sunInk, fontWeight: '800', fontSize: 15.5 }}>{tr('Новое задание')}</Text>
         </Tap>
         {list == null ? <Skeleton rows={3} /> : !L.length ? (
-          <View style={{ alignItems: 'center', padding: 24, gap: 8 }}><Icon3 name="tasks" size={56} /><Muted style={{ textAlign: 'center' }}>{tr('По этому объекту заданий пока нет.')}</Muted></View>
+          <View style={{ alignItems: 'center', padding: 24, gap: 8 }}><Icon3 name="tasks" size={56} /><Muted style={{ textAlign: 'center' }}>{lead ? tr('По этому клиенту заданий пока нет.') : tr('По этому объекту заданий пока нет.')}</Muted></View>
         ) : G.map(([st, title, col]) => {
           const X = L.filter((t) => t.status === st).slice(0, st === 'done' ? 20 : 100);
           if (!X.length) return null;
