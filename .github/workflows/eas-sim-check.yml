@@ -13,7 +13,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 22
       - name: Ключ Expo задан
         env:
           EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
@@ -22,9 +22,10 @@ jobs:
         env:
           EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
         run: npx --yes eas-cli@latest whoami >/dev/null
+      - run: npm install --no-audit --no-fund
       - name: Команда симулятора отвечает
         env:
           EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
-        run: npx --yes eas-cli@latest simulator:availability --json > /tmp/av.json 2>/tmp/av.err || (tail -5 /tmp/av.err | sed 's/[A-Za-z0-9_-]\{30,\}/***/g'; exit 1)
+        run: npx --yes eas-cli@latest simulator:availability --json > /tmp/av.json 2>/tmp/av.err || (cat /tmp/av.json; tail -5 /tmp/av.err | sed 's/[A-Za-z0-9_-]\{30,\}/***/g'; exit 1)
       - name: Симулятор доступен аккаунту
-        run: grep -q '"available"[[:space:]]*:[[:space:]]*true' /tmp/av.json
+        run: cat /tmp/av.json; grep -q '"available"[[:space:]]*:[[:space:]]*true' /tmp/av.json
