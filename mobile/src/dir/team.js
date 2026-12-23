@@ -14,13 +14,17 @@ export function distM(a, b) {
   const x = Math.sin(dLa / 2) ** 2 + Math.cos(a.lat * t) * Math.cos(b.lat * t) * Math.sin(dLo / 2) ** 2;
   return 2 * R * Math.asin(Math.sqrt(x));
 }
-// точка внутри радиуса объекта (+50 м) — объект; в 250 м от офиса — офис; иначе неизвестное место
+// точка внутри радиуса объекта (+50 м) — объект; в 250 м от офиса — офис; в 250 м от адреса клиента — клиент; иначе неизвестное место
 export function placeAt(T, p) {
   let best = null, bd = 1e9;
   (T.places || []).forEach((x) => { if (x.lat == null) return; const d = distM(p, x); if (d <= (+x.radius || 200) + 50 && d < bd) { bd = d; best = x; } });
   if (best) return { id: best.id, t: String(best.client_name || '').trim() || best.name, known: true };
   const c = T.cfg || {};
   if (c.office_lat != null && distM(p, { lat: c.office_lat, lng: c.office_lng }) <= 250) return { office: true, t: '', known: true };
+  // адрес клиента, который ещё не стал объектом (замер, переговоры), — тоже известное место
+  let bl = null, ld = 1e9;
+  (T.leads || []).forEach((x) => { const d = distM(p, x); if (d <= 250 && d < ld) { ld = d; bl = x; } });
+  if (bl) return { lead: bl.id, t: String(bl.client_name || '').trim(), known: true };
   return { t: '', known: false };
 }
 // где человек сейчас: на объекте, в офисе или вне объектов (тогда ближайший объект и расстояние)
@@ -106,6 +110,7 @@ export async function loadTeam() {
     supabase.from('shifts').select('id,staff_id,start_at,end_at,start_odo,end_odo,ride_with,no_car').gte('start_at', from.toISOString()).order('start_at', { ascending: false }).limit(3000),
     supabase.rpc('last_positions'),
     supabase.from('places').select('id,name,client_name,lat,lng,radius,firm,kind,stage_done').not('lat', 'is', null).limit(1000),
+    supabase.from('leads').select('id,client_name,lat,lng,stage').not('lat', 'is', null).neq('stage', 'object').neq('stage', 'closed').limit(500),
     supabase.from('tasks').select('id,staff_id,title,status,due,day,done_at,created_at,place_id,lead_id').is('archived_at', null).gte('created_at', from.toISOString()).order('created_at', { ascending: false }).limit(2000),
   ]);
   const bad = [q[1], q[2]].find((r) => r.error);
@@ -114,7 +119,8 @@ export async function loadTeam() {
     cfg: (q[0] && q[0].data) || {}, staff: q[1].data || [],
     shifts: (q[2].data || []).map((x) => ({ ...x, s: ms(x.start_at), e: ms(x.end_at) })),
     pos: Array.isArray(q[3].data) ? q[3].data.map((x) => ({ ...x, lat: +x.lat, lng: +x.lng, t: ms(x.at) })) : [],
-    places: q[4].error ? [] : (q[4].data || []), tasks: q[5].error ? [] : (q[5].data || []),
+    places: q[4].error ? [] : (q[4].data || []), tasks: q[6].error ? [] : (q[6].data || []),
+    leads: q[5].error ? [] : (q[5].data || []).map((x) => ({ ...x, lat: +x.lat, lng: +x.lng })).filter((x) => isFinite(x.lat) && isFinite(x.lng)),
   };
 }
 export async function loadTrack(id, day) {

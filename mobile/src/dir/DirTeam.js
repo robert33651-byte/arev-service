@@ -77,7 +77,7 @@ const Step = ({ label, onPrev, onNext, canNext }) => (
 function whereText(T, pos) {
   if (!pos) return { t: tr('точек за два дня нет'), c: C.muted };
   const w = whereIs(T, pos);
-  if (w.on) return { t: w.office ? tr('Офис') : w.t, c: C.ink, id: w.id };
+  if (w.on) return { t: w.office ? tr('Офис') : w.lead ? tr('У клиента') + ' · ' + w.t : w.t, c: C.ink, id: w.id };
   return { t: tr('Вне объектов') + (w.near ? ' · ' + w.near + ', ' + distT(w.d) : ''), c: C.warn };
 }
 const openTasks = (T, id) => (T.tasks || []).filter((t) => t.staff_id === id && t.status === 'new');
@@ -90,6 +90,7 @@ const mapPage = (o) => `<!doctype html><html><head><meta charset="utf-8"><meta n
 .pp{width:30px;height:30px;border-radius:50% 50% 50% 0;transform:rotate(-45deg);border:3px solid #fff;box-shadow:0 3px 8px rgba(0,0,0,.4);display:flex;align-items:center;justify-content:center}
 .pp b{transform:rotate(45deg);color:#fff;font:800 13px sans-serif}
 .ob{width:12px;height:12px;border-radius:4px;background:#123a33;border:2px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.4)}
+.cl{width:11px;height:11px;border-radius:50%;background:#e9a11b;border:2px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.4)}
 .sp{width:22px;height:22px;border-radius:11px;background:#fff;border:3px solid #123a33;color:#123a33;font:800 11px sans-serif;display:flex;align-items:center;justify-content:center}</style></head>
 <body><div id="m"></div><div id="e">${esc(o.fail)}</div>
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
@@ -101,6 +102,7 @@ else{
   var m=L.map('m',{zoomControl:false,attributionControl:true}).setView([40.1811,44.5136],11);
   L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© OpenStreetMap'}).addTo(m);
   (D.objs||[]).forEach(function(p){L.marker([p[0],p[1]],{interactive:false,icon:L.divIcon({className:'',html:'<div class="ob"></div>',iconSize:[16,16],iconAnchor:[8,8]})}).addTo(m)});
+  (D.leads||[]).forEach(function(p){L.marker([p[0],p[1]],{interactive:false,icon:L.divIcon({className:'',html:'<div class="cl"></div>',iconSize:[15,15],iconAnchor:[7,7]})}).addTo(m)});
   if(D.route&&D.route.length>1){L.polyline(D.route,{color:'#2c67a6',weight:5,opacity:.9}).addTo(m);D.route.forEach(function(p){B.push(p)})}
   (D.stops||[]).forEach(function(s,i){L.marker([s[0],s[1]],{interactive:false,icon:L.divIcon({className:'',html:'<div class="sp">'+(i+1)+'</div>',iconSize:[22,22],iconAnchor:[11,11]})}).addTo(m);B.push([s[0],s[1]])});
   (D.people||[]).forEach(function(p){var k=L.marker([p.lat,p.lng],{icon:L.divIcon({className:'',html:'<div class="pp" style="background:'+p.c+'"><b>'+p.l+'</b></div>',iconSize:[30,30],iconAnchor:[15,30]})}).addTo(m);k.on('click',function(){send({id:p.id})});B.push([p.lat,p.lng])});
@@ -147,7 +149,7 @@ export function DirTeam({ ctx, shown = true }) {
     return (
       <View style={{ flex: 1, padding: 14, gap: 8 }}>
         {head}
-        <MapBox data={{ people: pts, objs: T.places.filter((p) => !p.stage_done).map((p) => [+p.lat, +p.lng]) }} onPick={setPick} />
+        <MapBox data={{ people: pts, objs: T.places.filter((p) => !p.stage_done).map((p) => [+p.lat, +p.lng]), leads: (T.leads || []).map((l) => [l.lat, l.lng]) }} onPick={setPick} />
         {sel ? (
           <View style={[card, { flexDirection: 'row', alignItems: 'center', gap: 10 }]}>
             <Ava name={sel.m.name} />
@@ -157,7 +159,7 @@ export function DirTeam({ ctx, shown = true }) {
             </View>
             <Tap onPress={() => ctx.openPerson(sel.m.id)} accessibilityRole="button" style={{ minHeight: 40, borderRadius: 20, backgroundColor: C.infoSoft, paddingHorizontal: 14, justifyContent: 'center' }}><Text style={{ color: C.info, fontWeight: '800', fontSize: 13 }}>{tr('Маршрут')}</Text></Tap>
           </View>
-        ) : <Muted style={{ textAlign: 'center', fontSize: 12 }}>{pts.length ? tr('Последняя точка каждого за два дня. Нажмите на метку.') : tr('Точек за последние два дня нет.')}</Muted>}
+        ) : <Muted style={{ textAlign: 'center', fontSize: 12 }}>{pts.length ? tr('Квадраты — объекты, жёлтые точки — клиенты. Нажмите на метку работника.') : tr('Точек за последние два дня нет.')}</Muted>}
       </View>
     );
   }
@@ -346,7 +348,7 @@ export function DirPerson({ ctx, id, tab0, onBack, top = true }) {
         <View style={card}><Muted style={{ textAlign: 'center', padding: 10 }}>{sh.length ? tr('Точек маршрута за этот день нет.') : tr('В этот день не работал.')}</Muted></View>
       ) : (
         <>
-          <MapBox height={230} data={{ route: trk.pts.filter((_, i) => i % Math.max(1, Math.ceil(trk.pts.length / 600)) === 0).map((p) => [p.lat, p.lng]), stops: ds.st.map((x) => [x.lat, x.lng]), objs: T.places.filter((p) => !p.stage_done).map((p) => [+p.lat, +p.lng]) }} />
+          <MapBox height={230} data={{ route: trk.pts.filter((_, i) => i % Math.max(1, Math.ceil(trk.pts.length / 600)) === 0).map((p) => [p.lat, p.lng]), stops: ds.st.map((x) => [x.lat, x.lng]), objs: T.places.filter((p) => !p.stage_done).map((p) => [+p.lat, +p.lng]), leads: (T.leads || []).map((l) => [l.lat, l.lng]) }} />
           <View style={[card, { paddingVertical: 4 }]}>
             {ds.st.length ? ds.st.map((x, i) => {
               const inner = (
@@ -354,16 +356,17 @@ export function DirPerson({ ctx, id, tab0, onBack, top = true }) {
                   <View style={{ width: 24, height: 24, borderRadius: 12, borderWidth: 2.5, borderColor: C.pine, alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: C.pine, fontWeight: '800', fontSize: 11 }}>{i + 1}</Text></View>
                   <Text style={{ width: 44, color: C.ink, fontSize: 13.5, fontWeight: '800' }}>{hm(x.t)}</Text>
                   <View style={{ flex: 1, minWidth: 0 }}>
-                    <Text style={{ color: x.place.known ? C.ink : C.bad, fontSize: 14.5, fontWeight: '700' }}>{x.place.office ? tr('Офис') : x.place.known ? x.place.t : tr('Неизвестное место')}</Text>
+                    <Text style={{ color: x.place.known ? C.ink : C.bad, fontSize: 14.5, fontWeight: '700' }}>{x.place.office ? tr('Офис') : x.place.lead ? tr('У клиента') + ' · ' + x.place.t : x.place.known ? x.place.t : tr('Неизвестное место')}</Text>
                     <Text style={{ color: C.muted, fontSize: 12 }}>{tr('стоял') + ' ' + dur(x.dur) + ' · ' + tr('до') + ' ' + hm(x.end)}</Text>
                   </View>
-                  {x.place.id ? <Icon name="chevron-forward" size={16} color="#8a9893" /> : null}
+                  {x.place.id || x.place.lead ? <Icon name="chevron-forward" size={16} color="#8a9893" /> : null}
                 </View>
               );
-              return x.place.id ? <Tap key={x.t} onPress={() => ctx.openObj(x.place.id)} accessibilityRole="button">{inner}</Tap> : <View key={x.t}>{inner}</View>;
+              const ld = x.place.lead ? (ctx.d.leads || []).find((l) => l.id === x.place.lead) : null;
+              return x.place.id ? <Tap key={x.t} onPress={() => ctx.openObj(x.place.id)} accessibilityRole="button">{inner}</Tap> : ld ? <Tap key={x.t} onPress={() => ctx.openLead(ld)} accessibilityRole="button">{inner}</Tap> : <View key={x.t}>{inner}</View>;
             }) : <Muted style={{ textAlign: 'center', padding: 14 }}>{tr('Остановок дольше положенного нет.')}</Muted>}
           </View>
-          <Muted style={{ fontSize: 12, paddingHorizontal: 4 }}>{tr('Остановка — стоял на одном месте не меньше') + ' ' + (+T.cfg.stop_min || 20) + ' ' + tr('мин') + '. ' + tr('Красным — место, где нет ни объекта, ни офиса.')}</Muted>
+          <Muted style={{ fontSize: 12, paddingHorizontal: 4 }}>{tr('Остановка — стоял на одном месте не меньше') + ' ' + (+T.cfg.stop_min || 20) + ' ' + tr('мин') + '. ' + tr('Красным — место, где нет ни объекта, ни клиента, ни офиса.')}</Muted>
         </>
       )}
     </ScrollView>
