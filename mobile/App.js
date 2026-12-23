@@ -264,9 +264,9 @@ function Main({ session }) {
       let od = null;
       try { od = await loadObjData(uid); } catch (e) {}
       // клиенты, которые ждут моего действия (заявка у меня, замера ещё не было)
-      // объекты без точки на карте (неактивные) тоже показываем тому, кто за них отвечает
+      // объекты без точки на карте (неактивные, пока место не указано) видят все, как и остальные объекты
       try {
-        const hr = await supabase.from('places').select('id,name,kind,lat,lng,radius,client_name,phone,address,power_kw,installed_at,note,firm,hh,stage,stage_at,stage_done,holder_id,holder_name,client_at,qc_at,qc_stage,dir_own').eq('active', false).eq('holder_id', uid);
+        const hr = await supabase.from('places').select('id,name,kind,lat,lng,radius,client_name,phone,address,power_kw,installed_at,note,firm,hh,stage,stage_at,stage_done,holder_id,holder_name,client_at,qc_at,qc_stage,dir_own').eq('active', false).or('lat.is.null,holder_id.eq.' + uid);
         if (!hr.error && hr.data && hr.data.length) { const have = new Set((next.places || []).map((x) => x.id)); next.places = (next.places || []).concat(hr.data.filter((x) => !have.has(x.id))); }
       } catch (e) {}
       let ml = null;

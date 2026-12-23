@@ -119,6 +119,7 @@ export function ObjectCard({ p, defs, mine, unread, last, uid, onOpen }) {
             <View style={{ backgroundColor: FIRM[p.firm] ? FIRM[p.firm].bg : '#eee', borderRadius: 7, paddingHorizontal: 6, paddingVertical: 1 }}><Text style={{ color: FIRM[p.firm] ? FIRM[p.firm].fg : C.ink, fontWeight: '700', fontSize: 11.5 }}>{p.firm === 'eb' ? 'Energo' : 'Arev'}</Text></View>
             {sub ? <Text numberOfLines={1} style={{ flex: 1, color: C.muted, fontSize: 13 }}>{sub}</Text> : null}
           </View>
+          {p.lat == null ? <View style={{ alignSelf: 'flex-start', backgroundColor: C.badSoft, borderRadius: 9, paddingHorizontal: 8, paddingVertical: 2 }}><Text style={{ color: C.bad, fontWeight: '800', fontSize: 12 }}>{tr('Место не указано')}</Text></View> : null}
         </View>
       </View>
       {last || unread ? (
@@ -220,7 +221,7 @@ export function ObjectsList({ ctx }) {
   const d = deriveObjects(st, uid);
   const [flt, setFlt] = useState('mine');
   const [side, setSide] = useState('obj');   // obj — объекты, cl — клиенты: списки раздельные
-  const [clf, setClf] = useState('all');     // фильтр клиентов: all | new | meas
+  const [clf, setClf] = useState('new');     // группы клиентов не пересекаются: new | meas | hold | closed
   const [q, setQ] = useState('');
   const [qFocus, setQFocus] = useState(false);
   const [firm, setFirm] = useState('');
@@ -229,6 +230,9 @@ export function ObjectsList({ ctx }) {
   const [leads, setLeads] = useState([]);
   const loadLeads = useCallback(async () => {
     try {
+      // полный список вместе с отклонёнными и пояснениями (32c); если базы с ним ещё нет — прежний список
+      const b2 = await supabase.rpc('leads_board2');
+      if (!b2.error && Array.isArray(b2.data)) { setLeads(b2.data); return; }
       const b = await supabase.rpc('leads_board');
       if (!b.error && Array.isArray(b.data)) { setLeads(b.data); return; }
       // база ещё без общего списка: показываем только свои заявки
@@ -247,26 +251,32 @@ export function ObjectsList({ ctx }) {
   const okL = (l) => (!firm || l.firm === firm) && okTxt([l.client_name, l.address, l.phone]);
   const myL = (l) => l.holder_id === uid || l.staff_id === uid || l.found_by === uid;
   const sortL = (a, b) => (myL(b) ? 1 : 0) - (myL(a) ? 1 : 0);
-  const meas = leads.filter((l) => l.need_meas && okL(l)).sort(sortL), fresh = leads.filter((l) => !l.need_meas && okL(l)).sort(sortL);
+  // фирма — жёсткий фильтр: по ней считаются и списки, и все числа
+  const inFirm = (x) => !firm || x.firm === firm;
+  const leadsF = leads.filter(inFirm);
+  const isClosed = (l) => l.stage === 'closed', isHold = (l) => !isClosed(l) && !!l.hold_until, isOpen = (l) => !isClosed(l) && !l.hold_until;
+  const meas = leads.filter((l) => isOpen(l) && l.need_meas && okL(l)).sort(sortL), fresh = leads.filter((l) => isOpen(l) && !l.need_meas && okL(l)).sort(sortL);
+  const heldL = leads.filter((l) => isHold(l) && okL(l)).sort(sortL), closedL = leads.filter((l) => isClosed(l) && okL(l)).sort(sortL);
   const mineP = d.mine.filter(okP), othP = d.other.filter(okP), liveP = d.live.filter(okP).sort((a, b) => (a.holder_id === uid ? 0 : 1) - (b.holder_id === uid ? 0 : 1)), finP = d.fin.filter(okP);
-  const cnt = { mine: d.mine.length, oth: d.other.length, all: d.live.length + leads.length + tickets.length, lead: leads.filter((l) => !l.need_meas).length, meas: leads.filter((l) => l.need_meas).length, srv: tickets.length, fin: d.fin.length };
+  const liveN = d.live.filter(inFirm).length;
+  const cnt = { mine: d.mine.filter(inFirm).length, oth: d.other.length, all: liveN, lead: leadsF.filter((l) => isOpen(l) && !l.need_meas).length, meas: leadsF.filter((l) => isOpen(l) && l.need_meas).length, hold: leadsF.filter(isHold).length, closed: leadsF.filter(isClosed).length, srv: tickets.length, fin: d.fin.filter(inFirm).length };
   const searching = !!q.trim();
   const isObj = side === 'obj';
   // при поиске показываем всё найденное; иначе объекты и клиенты — отдельными списками
-  const show = (k) => searching || (k === 'srv' ? isObj && flt === 'all' : k === 'meas' ? !isObj && clf !== 'new' : k === 'lead' ? !isObj && clf !== 'meas' : false);
+  const show = (k) => searching || (k === 'srv' ? isObj && flt === 'all' : k === 'meas' ? !isObj && clf === 'meas' : k === 'lead' ? !isObj && clf === 'new' : k === 'hold' ? !isObj && clf === 'hold' : k === 'closed' ? !isObj && clf === 'closed' : false);
   const leadCard = (l) => {
     const lg = Array.isArray(l.log) && l.log.length ? l.log[l.log.length - 1] : null;
     const wait = daysAgo(l.touched_at || l.created_at);
     return <MiniCard key={'l' + l.id} icon={l.need_meas ? 'o_meas' : l.need === 'project' ? 'o_project' : 'o_newclient'} who={l.client_name || '—'} sub={l.address || (l.firm === 'eb' ? 'EnergoBuild' : l.firm === 'ae' ? 'Arev Energy' : '')}
-      line={lg ? String(lg.by || '').split(' ')[0] + '՝ ' + String(lg.body || lg.text || '') : (!myL(l) && l.holder_name ? tr('Ответственный') + ': ' + String(l.holder_name).split(' ')[0] : '')} when={dm2(l.created_at)} mine={l.holder_id === uid}
-      chip={l.hold_until ? tr('Отложена до') + ' ' + String(l.hold_until).slice(8, 10) + '.' + String(l.hold_until).slice(5, 7) : (l.need_meas ? tr('Замер') : tr('Новый клиент')) + (wait ? ' · ' + wait + tr(' дн.') : '')}
-      chipKind={l.hold_until ? 'info' : wait >= 3 ? 'bad' : 'warn'} onOpen={() => ctx.nav('leadchat', { id: l.id })} />;
+      line={l.stage === 'closed' && l.closed_reason ? String(l.closed_reason) : l.hold_until && l.hold_reason ? String(l.hold_reason) : lg ? String(lg.by || '').split(' ')[0] + '՝ ' + String(lg.body || lg.text || '') : (!myL(l) && l.holder_name ? tr('Ответственный') + ': ' + String(l.holder_name).split(' ')[0] : '')} when={dm2(l.created_at)} mine={l.holder_id === uid}
+      chip={l.stage === 'closed' ? tr('Отклонён') : l.hold_until ? tr('Отложена до') + ' ' + String(l.hold_until).slice(8, 10) + '.' + String(l.hold_until).slice(5, 7) : (l.need_meas ? tr('Замер') : tr('Новый клиент')) + (wait ? ' · ' + wait + tr(' дн.') : '')}
+      chipKind={l.stage === 'closed' ? 'bad' : l.hold_until ? 'info' : wait >= 3 ? 'bad' : 'warn'} onOpen={() => ctx.nav('leadchat', { id: l.id })} />;
   };
   const TS = { assigned: 'Назначен', enroute: 'В пути', onsite: 'На месте' };
   const card = (p) => <ObjectCard key={p.id} p={p} defs={d.defs} mine={p.holder_id === uid} unread={d.unread[p.id]} last={d.last[p.id]} uid={uid} onOpen={() => ctx.nav('obj', { id: p.id })} />;
   const cap = (arr) => arr.slice(0, more);
   const moreBtn = (n) => (n > more ? <Tap onPress={() => setMore((x) => x + LIM)} accessibilityRole="button" style={{ borderRadius: 22, backgroundColor: '#fff', borderWidth: 1, borderColor: C.glassLine, minHeight: 48, justifyContent: 'center', paddingHorizontal: 16 }}><Text style={{ color: C.ink, fontWeight: '800' }}>{tr('Показать ещё')} · {n - more}</Text></Tap> : null);
-  const total = searching ? liveP.length + finP.length + fresh.length + meas.length + tickets.length : !isObj ? (clf === 'new' ? fresh.length : clf === 'meas' ? meas.length : fresh.length + meas.length) : flt === 'mine' ? mineP.length : flt === 'fin' ? finP.length : liveP.length + tickets.length;
+  const total = searching ? liveP.length + finP.length + fresh.length + meas.length + heldL.length + closedL.length + tickets.length : !isObj ? (clf === 'meas' ? meas.length : clf === 'hold' ? heldL.length : clf === 'closed' ? closedL.length : fresh.length) : flt === 'mine' ? mineP.length : flt === 'fin' ? finP.length : liveP.length + tickets.length;
   const chip = (on, label, onPress) => (
     <Tap onPress={onPress} accessibilityRole="button" accessibilityState={{ selected: on }} style={{ minHeight: 40, paddingHorizontal: 14, borderRadius: 20, justifyContent: 'center', backgroundColor: on ? C.pine : '#fff', borderWidth: 1, borderColor: on ? C.pine : C.glassLine }}>
       <Text style={{ color: on ? '#fff' : C.pine, fontWeight: '700', fontSize: 13.5 }}>{label}</Text>
@@ -282,7 +292,7 @@ export function ObjectsList({ ctx }) {
       </View>
       {searching || qFocus ? null : (<>
       <View style={{ flexDirection: 'row', gap: 8 }}>
-        {[['obj', 'house', tr('Объекты'), d.live.length], ['cl', 'client', tr('Клиенты'), leads.length]].map(([k, ic3, l, n]) => { const on = side === k; return (
+        {[['obj', 'house', tr('Объекты'), liveN], ['cl', 'client', tr('Клиенты'), leadsF.length]].map(([k, ic3, l, n]) => { const on = side === k; return (
           <Tap key={k} onPress={() => { setSide(k); if (k === 'obj' && flt !== 'mine' && flt !== 'fin') setFlt('all'); }} accessibilityRole="tab" accessibilityState={{ selected: on }} accessibilityLabel={l + ' ' + n} style={{ flex: 1, minHeight: 96, borderRadius: 22, backgroundColor: on ? C.pine : '#fff', borderWidth: 1, borderColor: on ? C.pine : C.glassLine, alignItems: 'center', justifyContent: 'center', gap: 2, paddingHorizontal: 6, paddingVertical: 8 }}>
             <Icon3 name={ic3} size={38} />
             <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={{ color: on ? '#fff' : C.pine, fontWeight: '800', fontSize: 14.5, textAlign: 'center', alignSelf: 'stretch' }}>{l}</Text>
@@ -290,7 +300,7 @@ export function ObjectsList({ ctx }) {
           </Tap>); })}
       </View>
       <View style={{ flexDirection: 'row', gap: 6 }}>
-        {(isObj ? [['mine', tr('Мои'), cnt.mine], ['all', tr('Все'), d.live.length], ['fin', tr('Завершённые'), cnt.fin]] : [['all', tr('Все'), leads.length], ['new', tr('Новые'), cnt.lead], ['meas', tr('Замеры'), cnt.meas]]).map(([k, l, n]) => { const on = (isObj ? (flt === 'mine' || flt === 'fin' ? flt : 'all') : clf) === k; return (
+        {(isObj ? [['mine', tr('Мои'), cnt.mine], ['all', tr('Все'), liveN], ['fin', tr('Завершённые'), cnt.fin]] : [['new', tr('Новые'), cnt.lead], ['meas', tr('Замеры'), cnt.meas], ['hold', tr('Отложены'), cnt.hold], ['closed', tr('Отклонены'), cnt.closed]]).map(([k, l, n]) => { const on = (isObj ? (flt === 'mine' || flt === 'fin' ? flt : 'all') : clf) === k; return (
           <Tap key={k} onPress={() => (isObj ? setFlt(k) : setClf(k))} accessibilityRole="radio" accessibilityState={{ selected: on }} accessibilityLabel={l + ' ' + n} style={{ flex: 1, minHeight: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 6, backgroundColor: on ? C.sun : 'rgba(18,58,51,0.08)' }}>
             <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.65} style={{ color: on ? C.sunInk : C.pine, fontWeight: '800', fontSize: 12.5, alignSelf: 'stretch', textAlign: 'center' }}>{l}{' · '}{n}</Text>
           </Tap>); })}
@@ -305,6 +315,8 @@ export function ObjectsList({ ctx }) {
       {show('srv') ? tickets.map((t) => <MiniCard key={'t' + t.id} icon="o_service" who={t.client_name || t.num} sub={t.address} line={t.descr || ''} mine chip={tr('Обслуживание') + ' · ' + tr(TS[t.status] || t.status)} chipKind={t.urgent ? 'bad' : 'warn'} when={dm2(t.created_at)} onOpen={() => ctx.nav('ticket', { id: t.id })} />) : null}
       {show('meas') ? meas.map(leadCard) : null}
       {show('lead') ? fresh.map(leadCard) : null}
+      {show('hold') ? heldL.map(leadCard) : null}
+      {show('closed') ? closedL.map(leadCard) : null}
       {!searching && isObj && flt === 'mine' ? (mineP.length ? <><Title n={mineP.length}>{tr('В моих руках')}</Title>{cap(mineP).map(card)}{moreBtn(mineP.length)}</> : null) : null}
       {false && othP.length ? (
         <>
