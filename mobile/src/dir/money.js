@@ -89,7 +89,8 @@ export const fcRows = (D) => objsAll(D).filter((p) => p.forecast != null && !p.s
 export function calc(D, firm) {
   const fok = (x) => !firm || x.firm === firm;
   const cashAll = D.bal != null ? D.bal : sum(D.cash, sg1) - reqResv(D.reqs);
-  const cash = firm ? sum(D.cash.filter(fok), sg1) - reqResv(D.reqs.filter(fok)) : cashAll;
+  // касса одна на обе фирмы: крупные расходы записаны как общие, поэтому деление по фирме давало бессмысленные числа
+  const cash = cashAll;
   const accs = D.bank || [], bank = sum(accs);
   const open = D.exp.filter((e) => e.status === 'open'), E = (k) => open.filter((e) => e.kind === k && fok(e));
   const ec = E('cash'), eb = E('bank'), ea = E('any');

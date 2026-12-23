@@ -71,7 +71,7 @@ function ReplyBar({ plus, onClose }) {
   );
 }
 
-export function DirObject({ ctx, id, focus, tab0, onBack }) {
+export function DirObject({ ctx, id, focus, tab0, onBack, top = true }) {
   const p = (ctx.d.places || []).find((x) => x.id === id);
   const [tab, setTab] = useState(tab0 || 'notes');
   const [msgs, setMsgs] = useState(null);
@@ -114,10 +114,10 @@ export function DirObject({ ctx, id, focus, tab0, onBack }) {
   useEffect(() => { reload(); const t = setInterval(reload, 12000); return () => clearInterval(t); }, [reload]);
   // «назад» из вкладки сначала возвращает в ленту
   useEffect(() => {
-    if (tab === 'notes') return undefined;
+    if (tab === 'notes' || !top) return undefined;
     const sub = BackHandler.addEventListener('hardwareBackPress', () => { setTab('notes'); return true; });
     return () => sub.remove();
-  }, [tab]);
+  }, [tab, top]);
   const blink = useBlink(true);
 
   if (!p) return <View style={{ padding: 16, gap: 12 }}><Muted>{tr('Объект не найден.')}</Muted><Tap onPress={onBack}><Text style={{ color: C.pine, fontWeight: '800' }}>{tr('Назад')}</Text></Tap></View>;

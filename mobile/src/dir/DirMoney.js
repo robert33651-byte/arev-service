@@ -1,6 +1,6 @@
 // «Деньги» у директора: состояние фирмы, восемь окон как на сайте, запросы денег по всем объектам, деньги одного объекта.
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { View, Text, ScrollView, Image, RefreshControl, BackHandler } from 'react-native';
+import { View, Text, ScrollView, Image, RefreshControl } from 'react-native';
 import { supabase } from '../supabase';
 import { C, Tap, Icon, Muted, Skeleton } from '../ui';
 import { Icon3 } from '../icons3';
@@ -91,7 +91,7 @@ function Window({ n, D, m, firm, ctx, onBack }) {
   const w = WIN[n - 1], pn = (id) => { const p = (D.places || []).find((x) => x.id === id); return p ? String(p.client_name || '').trim() || p.name : ''; };
   let total = w[2](m), body;
   if (n === 1) {
-    const L = D.cash.filter(m.fok).slice(0, 120);
+    const L = D.cash.slice(0, 120);   // касса общая: записи всех фирм
     body = L.length ? L.map((x, i) => <Line key={x.id} last={i === L.length - 1} icon={x.kind === 'topup' ? 'walletin' : 'coins'} title={String(x.purpose || x.partner || x.staff_name || (x.kind === 'topup' ? tr('Приход') : tr('Выдача')))} sub={[dm(x.t), first(x.staff_name), pn(x.place_id)].filter(Boolean).join(' · ')} value={(x.kind === 'topup' ? '+ ' : '− ') + money(x.amount)} color={x.kind === 'topup' ? C.ok : C.bad} onPress={x.place_id ? () => ctx.openObj(x.place_id) : null} />) : <Empty t={tr('Записей пока нет.')} />;
   } else if (n === 2) {
     const L = m.accs;
@@ -158,16 +158,17 @@ function Requests({ ctx, onBack }) {
   );
 }
 
-export function DirMoney({ ctx }) {
+export function DirMoney({ ctx, shown = true }) {
   const [D, reload] = useMoney();
   const [firm, setFirm] = useState('');
   const [view, setView] = useState(null);       // null | 1..8 | 'reqs'
   const [busy, setBusy] = useState(false);
   useEffect(() => {
-    if (!view) return undefined;
-    const sub = BackHandler.addEventListener('hardwareBackPress', () => { setView(null); return true; });
-    return () => sub.remove();
-  }, [view]);
+    // «назад» из окна возвращает к восьми окнам; порядок решает корень приложения
+    if (!shown) return undefined;
+    ctx.inner.current = () => { if (!view) return false; setView(null); return true; };
+    return () => { ctx.inner.current = null; };
+  }, [view, shown]);
   const m = useMemo(() => (D && D.cash ? calc(D, firm) : null), [D, firm]);
   // верхний блок всегда по всей компании: остаток один и при смене фирмы не меняется
   const all = useMemo(() => (D && D.cash ? calc(D, '') : null), [D]);

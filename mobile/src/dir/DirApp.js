@@ -111,7 +111,15 @@ export default function DirApp() {
   const [lockMsg, setLockMsg] = useState('');
   const [d, setD] = useState(null);
   const [tab, setTab] = useState('obj');
-  const [open, setOpen] = useState(null);               // { id, focus }: открытый объект
+  // открытые поверх раздела экраны стопкой: «назад» снимает ровно один верхний.
+  // Экраны под ним не закрываются, а прячутся, поэтому их фильтры, вкладки и место в списке сохраняются.
+  const [stack, setStack] = useState([]);              // [{ k, id, focus, tab } | { k, lead }]
+  const [seen, setSeen] = useState({ obj: true });      // разделы, в которые уже заходили
+  const inner = useRef(null);                           // «назад» внутри раздела (например, закрыть окно денег)
+  const nk = useRef(0);
+  const push = (x) => setStack((s) => s.concat([{ ...x, k: 's' + (nk.current += 1) }]));
+  const pop = () => setStack((s) => s.slice(0, -1));
+  const goTab = (t) => { setSeen((o) => (o[t] ? o : { ...o, [t]: true })); setTab(t); };
   const [kbd, setKbd] = useState(false);
   const bgAt = useRef(0);
 
@@ -163,14 +171,15 @@ export default function DirApp() {
   }, []);
   useEffect(() => {
     const sub = BackHandler.addEventListener('hardwareBackPress', () => {
-      if (open) { setOpen(null); return true; }
+      if (stack.length) { pop(); return true; }
+      if (inner.current && inner.current()) return true;
       if (tab !== 'obj') { setTab('obj'); return true; }
       return false;
     });
     return () => sub.remove();
-  }, [open, tab]);
+  }, [stack.length, tab]);
 
-  const ctx = { uid, d: d || { places: [], leads: [], reqs: [], staff: [], defs: {}, late: [] }, load, openObj: (id, focus, tab) => setOpen({ id, focus: focus || null, tab: tab || null }), openLead: (l) => setOpen({ lead: l }), st: { open: true }, syncBox: null };
+  const ctx = { uid, d: d || { places: [], leads: [], reqs: [], staff: [], defs: {}, late: [] }, load, openObj: (id, focus, tab) => push({ id, focus: focus || null, tab: tab || null }), openLead: (l) => push({ lead: l }), inner, st: { open: true }, syncBox: null };
   const signOut = () => supabase.auth.signOut().catch(() => {});
 
   let body;
@@ -179,16 +188,21 @@ export default function DirApp() {
   else if (locked) body = <Gate title="Arev Service" text={lockMsg || tr('Подтвердите вход отпечатком или PIN телефона.')}><Btn title={tr('Войти')} kind="dark" big onPress={unlock} /></Gate>;
   else if (admin == null) body = <View style={{ padding: 16 }}><Skeleton rows={4} /></View>;
   else if (!admin) body = <Gate title={tr('Вход закрыт')} text={tr('Это приложение только для директора.')}><Btn title={tr('Выйти и войти под другой почтой')} kind="plain" onPress={signOut} /></Gate>;
-  else if (open && open.lead) body = <DirLead ctx={ctx} lead={open.lead} onBack={() => setOpen(null)} />;
-  else if (open) body = <DirObject key={open.id + ':' + (open.tab || '')} ctx={ctx} id={open.id} focus={open.focus} tab0={open.tab} onBack={() => setOpen(null)} />;
   else {
     const waitObj = new Set((ctx.d.reqs || []).filter((r) => r.place_id).map((r) => r.place_id)).size;
     body = (
       <View style={{ flex: 1 }}>
-        <View style={{ flex: 1 }}>
-          {tab === 'obj' ? <DirObjects ctx={ctx} loading={!d} onSignOut={signOut} /> : tab === 'money' ? <DirMoney ctx={ctx} /> : <DirSoon tab={tab} />}
+        <View style={{ flex: 1, display: stack.length ? 'none' : 'flex' }}>
+          <View style={{ flex: 1, display: tab === 'obj' ? 'flex' : 'none' }}><DirObjects ctx={ctx} loading={!d} onSignOut={signOut} /></View>
+          {seen.money ? <View style={{ flex: 1, display: tab === 'money' ? 'flex' : 'none' }}><DirMoney ctx={ctx} shown={tab === 'money' && !stack.length} /></View> : null}
+          {tab !== 'obj' && tab !== 'money' ? <DirSoon tab={tab} /> : null}
         </View>
-        {kbd ? null : <DirBar tab={tab} onTab={setTab} badges={{ obj: waitObj || 0, money: (ctx.d.reqs || []).length || 0 }} />}
+        {stack.map((x, i) => (
+          <View key={x.k} style={{ flex: 1, display: i === stack.length - 1 ? 'flex' : 'none' }}>
+            {x.lead ? <DirLead ctx={ctx} lead={x.lead} onBack={pop} /> : <DirObject ctx={ctx} id={x.id} focus={x.focus} tab0={x.tab} onBack={pop} top={i === stack.length - 1} />}
+          </View>
+        ))}
+        {kbd || stack.length ? null : <DirBar tab={tab} onTab={goTab} badges={{ obj: waitObj || 0, money: (ctx.d.reqs || []).length || 0 }} />}
       </View>
     );
   }
