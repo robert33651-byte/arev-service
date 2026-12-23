@@ -1,7 +1,7 @@
 // Главная директора: объекты и клиенты раздельно, свои фильтры, фирмы с логотипами, поиск.
 // Объекты, по которым ждут решения директора, стоят первыми и не прячутся фильтром по фирме.
-import React, { useEffect, useMemo, useState } from 'react';
-import { View, Text, TextInput, FlatList, Image, Alert, RefreshControl, Modal, Pressable, ScrollView, Linking, useWindowDimensions } from 'react-native';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { View, Text, TextInput, FlatList, Image, Alert, RefreshControl, Modal, Pressable, ScrollView, Linking, useWindowDimensions, Animated, PanResponder } from 'react-native';
 import { supabase } from '../supabase';
 import { Thumbs } from '../Thumbs';
 import { C, Tap, Icon, Muted, Skeleton } from '../ui';
@@ -66,7 +66,21 @@ function LeadSheet({ l, who, onClose, onOpenObj }) {
   const [v, setV] = useState(null);
   const [tab, setTab] = useState('notes');
   const W = useWindowDimensions().width;
+  // лист тянется вниз за шапку и закрывается; содержимое под шапкой листается пальцем
+  const ty = useRef(new Animated.Value(0)).current;
+  const closeRef = useRef(onClose); closeRef.current = onClose;
+  const pan = useRef(PanResponder.create({
+    onStartShouldSetPanResponder: () => true,
+    onMoveShouldSetPanResponder: (_e, g) => g.dy > 6 && Math.abs(g.dy) > Math.abs(g.dx),
+    onPanResponderMove: (_e, g) => { ty.setValue(Math.max(0, g.dy)); },
+    onPanResponderRelease: (_e, g) => {
+      if (g.dy > 90 || g.vy > 0.8) closeRef.current && closeRef.current();
+      else Animated.spring(ty, { toValue: 0, useNativeDriver: true, bounciness: 4 }).start();
+    },
+    onPanResponderTerminate: () => { Animated.spring(ty, { toValue: 0, useNativeDriver: true }).start(); },
+  })).current;
   useEffect(() => {
+    ty.setValue(0);
     setV(null); setTab('notes');
     if (!l) return;
     supabase.rpc('lead_view', { p_id: l.id }).then((r) => { if (r.data && !r.data.error) setV(r.data); }, () => {});
@@ -84,8 +98,9 @@ function LeadSheet({ l, who, onClose, onOpenObj }) {
   return (
     <Modal visible transparent animationType="slide" onRequestClose={onClose}>
       <Pressable style={{ flex: 1, backgroundColor: 'rgba(16,48,42,0.45)', justifyContent: 'flex-end' }} onPress={onClose}>
-        <Pressable onPress={() => {}} style={{ backgroundColor: '#fff', borderTopLeftRadius: 26, borderTopRightRadius: 26, paddingHorizontal: 16, paddingTop: 10, paddingBottom: 16, maxHeight: '88%' }}>
-          <View style={{ alignSelf: 'center', width: 44, height: 5, borderRadius: 3, backgroundColor: '#d5ddd9', marginBottom: 10 }} />
+        <Animated.View onStartShouldSetResponder={() => true} style={{ backgroundColor: '#fff', borderTopLeftRadius: 26, borderTopRightRadius: 26, paddingHorizontal: 16, paddingBottom: 16, height: '88%', transform: [{ translateY: ty }] }}>
+          <View {...pan.panHandlers}>
+          <View style={{ alignItems: 'center', paddingTop: 10, paddingBottom: 12 }}><View style={{ width: 48, height: 5, borderRadius: 3, backgroundColor: '#c3cdc9' }} /></View>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
             <Icon3 name={x.stage === 'new' ? 'o_newclient' : 'o_meas'} size={48} />
             <View style={{ flex: 1, minWidth: 0 }}>
@@ -102,8 +117,9 @@ function LeadSheet({ l, who, onClose, onOpenObj }) {
             {line('location-outline', x.address)}
             {line('call-outline', x.phone)}
           </View>
+          </View>
           <Seg on={tab} onPick={setTab} items={[['notes', tr('Заметки') + ' · ' + notes.length], ['files', tr('Файлы') + ' · ' + files.length]]} />
-          <ScrollView style={{ marginTop: 10 }} contentContainerStyle={{ gap: 8, paddingBottom: 4 }}>
+          <ScrollView style={{ flex: 1, marginTop: 10 }} contentContainerStyle={{ gap: 8, paddingBottom: 12 }} showsVerticalScrollIndicator nestedScrollEnabled>
             {!v ? <Skeleton rows={2} /> : tab === 'files' ? (
               files.length ? <Thumbs files={files} size={cell} gap={8} /> : <Muted style={{ textAlign: 'center', padding: 18 }}>{tr('Файлов пока нет.')}</Muted>
             ) : notes.length ? notes.map((e, i) => (
@@ -120,7 +136,7 @@ function LeadSheet({ l, who, onClose, onOpenObj }) {
               <Text style={{ color: '#fff', fontWeight: '800', fontSize: 15 }}>{tr('Открыть объект')}</Text>
             </Tap>
           ) : null}
-        </Pressable>
+        </Animated.View>
       </Pressable>
     </Modal>
   );
