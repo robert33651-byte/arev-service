@@ -1,0 +1,269 @@
+// Задания объекта у директора: список по группам, карточка задания перепиской, полоска «новое задание» над полем ввода ленты.
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { View, Text, TextInput, ScrollView, Modal, Pressable, Image, Alert, Animated, PanResponder, useWindowDimensions } from 'react-native';
+import * as DocumentPicker from 'expo-document-picker';
+import { supabase, errText } from '../supabase';
+import { C, Tap, Icon, Muted, Skeleton, flash } from '../ui';
+import { Icon3 } from '../icons3';
+import { CameraSheet, preparePhoto, uploadPrepared } from '../photo';
+import { Thumbs } from '../Thumbs';
+import { tr } from '../i18n';
+
+const p2 = (n) => String(n).padStart(2, '0');
+export const ymd = (ms) => { const d = new Date(ms); return d.getFullYear() + '-' + p2(d.getMonth() + 1) + '-' + p2(d.getDate()); };
+const first = (n) => String(n || '').split(' ')[0];
+const dm = (s) => { const a = String(s || '').slice(0, 10).split('-'); return a.length === 3 ? a[2] + '.' + a[1] : ''; };
+// срок словами и тон: просрочено — красным
+export function dueOf(t) {
+  if (t.status === 'done') return [dm(t.done_at || t.due || t.day), 'ok'];
+  if (!t.due) return [tr('без срока'), 'note'];
+  const d = String(t.due).slice(0, 10), today = ymd(Date.now());
+  if (d === today) return [tr('сегодня'), 'note'];
+  if (d === ymd(Date.now() + 864e5)) return [tr('завтра'), 'note'];
+  if (d < today && t.status === 'new') { const n = Math.round((new Date(today) - new Date(d)) / 864e5); return [tr('просрочено') + ' · ' + n + ' ' + tr('дн.'), 'bad']; }
+  return [dm(d), 'note'];
+}
+const TONE = { note: ['#eef2f0', C.muted], bad: [C.badSoft, C.bad], ok: [C.okSoft, C.ok], warn: [C.sunSoft, C.warn] };
+const Chip = ({ t, tone = 'note' }) => (
+  <View style={{ backgroundColor: TONE[tone][0], borderRadius: 9, paddingHorizontal: 9, paddingVertical: 4 }}><Text style={{ color: TONE[tone][1], fontWeight: '800', fontSize: 12 }}>{t}</Text></View>
+);
+
+// ---------- новое задание: полоска над полем ввода ----------
+// draft: { staff, when: 'today' | 'tom', photos: [{ uri, base64 }] }
+export function TaskBar({ ctx, draft, setDraft, onClose }) {
+  const [pick, setPick] = useState(false);
+  const [cam, setCam] = useState(false);
+  const who = (ctx.d.staff || []).find((s) => s.id === draft.staff);
+  const addImg = async (uri) => { try { const im = await preparePhoto(uri); setDraft((d) => (d ? { ...d, photos: (d.photos || []).concat([im]).slice(0, 6) } : d)); } catch (e) { Alert.alert(tr('Не получилось'), errText(e)); } };
+  const gallery = async () => {
+    try {
+      const r = await DocumentPicker.getDocumentAsync({ type: ['image/*'], multiple: true, copyToCacheDirectory: true });
+      if (r.canceled || !r.assets) return;
+      for (const a of r.assets.slice(0, 6)) await addImg(a.uri);
+    } catch (e) { Alert.alert(tr('Не получилось'), errText(e)); }
+  };
+  const box = { flex: 1, minHeight: 44, borderRadius: 14, backgroundColor: '#f3f6f5', paddingHorizontal: 10, justifyContent: 'center' };
+  const sm = { width: 44, height: 44, borderRadius: 14, backgroundColor: '#f3f6f5', alignItems: 'center', justifyContent: 'center' };
+  return (
+    <View style={{ backgroundColor: '#fff', borderTopWidth: 1, borderTopColor: C.line, paddingHorizontal: 12, paddingTop: 8, paddingBottom: 2, gap: 8 }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+        <View style={{ width: 4, height: 18, borderRadius: 2, backgroundColor: C.sun }} />
+        <Text style={{ flex: 1, color: '#8a5a00', fontWeight: '800', fontSize: 13 }}>{tr('Новое задание')}</Text>
+        <Tap onPress={onClose} hitSlop={10} accessibilityLabel={tr('Отмена')}><Icon name="close" size={22} color={C.muted} /></Tap>
+      </View>
+      <View style={{ flexDirection: 'row', gap: 6 }}>
+        <Tap onPress={() => setPick(true)} accessibilityRole="button" style={box}>
+          <Text style={{ color: C.muted, fontSize: 10.5, fontWeight: '700' }}>{tr('Кому')}</Text>
+          <Text numberOfLines={1} style={{ color: who ? C.ink : C.warn, fontSize: 13.5, fontWeight: '800' }}>{who ? first(who.name) : tr('выберите')} ▾</Text>
+        </Tap>
+        <Tap onPress={() => setDraft((d) => ({ ...d, when: d.when === 'today' ? 'tom' : 'today' }))} accessibilityRole="button" style={box}>
+          <Text style={{ color: C.muted, fontSize: 10.5, fontWeight: '700' }}>{tr('Когда')}</Text>
+          <Text numberOfLines={1} style={{ color: C.ink, fontSize: 13.5, fontWeight: '800' }}>{draft.when === 'tom' ? tr('Завтра') : tr('Сегодня')} ⇄</Text>
+        </Tap>
+        <Tap onPress={() => setCam(true)} accessibilityLabel={tr('Сфотографировать')} style={sm}><Icon name="camera" size={22} color={C.pine} /></Tap>
+        <Tap onPress={gallery} accessibilityLabel={tr('Из галереи')} style={sm}><Icon name="images" size={21} color={C.pine} /></Tap>
+      </View>
+      {draft.photos && draft.photos.length ? (
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, paddingTop: 2 }}>
+          {draft.photos.map((im, i) => (
+            <View key={i} style={{ width: 54, height: 54 }}>
+              <Image source={{ uri: im.uri }} style={{ width: 54, height: 54, borderRadius: 12 }} />
+              <Tap onPress={() => setDraft((d) => ({ ...d, photos: d.photos.filter((_x, k) => k !== i) }))} hitSlop={8} accessibilityLabel={tr('Убрать')} style={{ position: 'absolute', top: -6, right: -6, width: 20, height: 20, borderRadius: 10, backgroundColor: C.pine, alignItems: 'center', justifyContent: 'center' }}><Icon name="close" size={13} color="#fff" /></Tap>
+            </View>
+          ))}
+        </View>
+      ) : null}
+      <CameraSheet visible={cam} title={tr('Фото к заданию')} onClose={() => setCam(false)} onShot={async (uri) => { setCam(false); await addImg(uri); }} />
+      <Modal visible={pick} transparent animationType="slide" onRequestClose={() => setPick(false)}>
+        <Pressable style={{ flex: 1, backgroundColor: 'rgba(16,48,42,0.45)', justifyContent: 'flex-end' }} onPress={() => setPick(false)}>
+          <View onStartShouldSetResponder={() => true} style={{ backgroundColor: '#fff', borderTopLeftRadius: 26, borderTopRightRadius: 26, paddingHorizontal: 16, paddingTop: 12, paddingBottom: 18, maxHeight: '70%' }}>
+            <Text style={{ color: C.ink, fontSize: 17, fontWeight: '800', paddingBottom: 8 }}>{tr('Кому дать задание')}</Text>
+            <ScrollView contentContainerStyle={{ gap: 6 }}>
+              {(ctx.d.staff || []).map((s) => (
+                <Tap key={s.id} onPress={() => { setDraft((d) => ({ ...d, staff: s.id })); setPick(false); }} accessibilityRole="button" style={{ minHeight: 52, borderRadius: 16, backgroundColor: draft.staff === s.id ? C.okSoft : '#f3f6f5', flexDirection: 'row', alignItems: 'center', paddingHorizontal: 14, gap: 10 }}>
+                  <Text style={{ flex: 1, color: C.ink, fontSize: 15.5, fontWeight: '700' }}>{String(s.name || '—')}</Text>
+                  {draft.staff === s.id ? <Icon name="checkmark-circle" size={22} color={C.ok} /> : null}
+                </Tap>
+              ))}
+            </ScrollView>
+          </View>
+        </Pressable>
+      </Modal>
+    </View>
+  );
+}
+
+// Создать задание по объекту. Вложения — фото; загрузка каждого отдельно, неудачные считаем и говорим честно.
+export async function createTask({ uid, p, draft, title }) {
+  if (!draft.staff) throw new Error(tr('Выберите, кому дать задание.'));
+  const due = draft.when === 'tom' ? ymd(Date.now() + 864e5) : ymd(Date.now());
+  const c = [p.client_name, p.phone].filter(Boolean).join(' · ');
+  const note = [c ? '👤 ' + c : '', p.address ? '📍 ' + p.address : ''].filter(Boolean).join('\n') || null;
+  const row = { staff_id: draft.staff, staff2_id: null, day: ymd(Date.now()), due, priority: 'normal', created_by: uid, place_id: p.id, lead_id: null, title, note, lat: p.lat != null ? p.lat : null, lng: p.lat != null ? p.lng : null, ord: 0 };
+  const r = await supabase.from('tasks').insert(row).select('id').single();
+  if (r.error || !r.data) throw (r.error || new Error('insert'));
+  let bad = 0;
+  for (const im of draft.photos || []) {
+    try {
+      const up = await uploadPrepared(im, uid, 'task-photo-' + Math.floor(Math.random() * 1000));
+      const q = await supabase.rpc('task_reply', { p_id: r.data.id, p_kind: 'photo', p_body: null, p_path: up.path });
+      if (q.error || (q.data && q.data.error)) throw new Error('reply');
+    } catch (e) { bad += 1; }
+  }
+  return { id: r.data.id, bad };
+}
+
+// ---------- карточка задания: лист снизу, переписка, приём отчёта ----------
+function TaskSheet({ t, name, onClose, onChanged }) {
+  const [log, setLog] = useState(null);
+  const [text, setText] = useState('');
+  const [busy, setBusy] = useState(false);
+  const W = useWindowDimensions().width;
+  const ty = useRef(new Animated.Value(0)).current;
+  const closeRef = useRef(onClose); closeRef.current = onClose;
+  const pan = useRef(PanResponder.create({
+    onStartShouldSetPanResponder: () => true,
+    onMoveShouldSetPanResponder: (_e, g) => g.dy > 6 && Math.abs(g.dy) > Math.abs(g.dx),
+    onPanResponderMove: (_e, g) => { ty.setValue(Math.max(0, g.dy)); },
+    onPanResponderRelease: (_e, g) => { if (g.dy > 90 || g.vy > 0.8) closeRef.current && closeRef.current(); else Animated.spring(ty, { toValue: 0, useNativeDriver: true, bounciness: 4 }).start(); },
+    onPanResponderTerminate: () => { Animated.spring(ty, { toValue: 0, useNativeDriver: true }).start(); },
+  })).current;
+  const load = useCallback(async () => {
+    if (!t) return;
+    const r = await supabase.from('task_log').select('id,at,actor_name,actor_role,kind,code,body,path').eq('task_id', t.id).order('at', { ascending: true }).limit(200);
+    if (!r.error) setLog(r.data || []);
+  }, [t && t.id]);
+  useEffect(() => { ty.setValue(0); setLog(null); setText(''); load(); }, [load]);
+  if (!t) return null;
+  const act = async (fn, okText) => {
+    if (busy) return;
+    setBusy(true);
+    try { const x = await fn(); if (x.error) throw x.error; if (x.data && x.data.error) throw new Error(x.data.error); if (okText) flash(okText); await load(); onChanged && onChanged(); return true; } catch (e) { Alert.alert(tr('Не получилось'), errText(e)); return false; } finally { setBusy(false); }
+  };
+  const send = async () => { const b = text.trim(); if (!b) return; if (await act(() => supabase.rpc('task_reply', { p_id: t.id, p_kind: 'text', p_body: b, p_path: null }))) setText(''); };
+  const accept = () => Alert.alert(tr('Принять отчёт?'), String(t.title || ''), [{ text: tr('Отмена'), style: 'cancel' }, { text: tr('Принять'), onPress: async () => { if (await act(() => supabase.rpc('task_confirm', { p_id: t.id }), tr('Принято'))) onClose(); } }]);
+  const back = async () => { const n = text.trim(); if (!n) return flash(tr('Напишите, что переделать, и нажмите «Вернуть».')); if (await act(() => supabase.rpc('task_reopen', { p_id: t.id, p_note: n }), tr('Возвращено'))) { setText(''); onClose(); } };
+  const [d, tone] = dueOf(t);
+  const cell = Math.floor((W - 32 - 24 - 8) / 3);
+  const rows = (log || []).filter((e) => e.kind !== 'event' && (e.body || e.path));
+  const when = (at) => { const x = new Date(at); return p2(x.getDate()) + '.' + p2(x.getMonth() + 1) + ' · ' + p2(x.getHours()) + ':' + p2(x.getMinutes()); };
+  return (
+    <Modal visible transparent animationType="slide" onRequestClose={onClose}>
+      <Pressable style={{ flex: 1, backgroundColor: 'rgba(16,48,42,0.45)', justifyContent: 'flex-end' }} onPress={onClose}>
+        <Animated.View onStartShouldSetResponder={() => true} style={{ backgroundColor: '#fff', borderTopLeftRadius: 26, borderTopRightRadius: 26, paddingHorizontal: 16, paddingBottom: 12, height: '88%', transform: [{ translateY: ty }] }}>
+          <View {...pan.panHandlers}>
+            <View style={{ alignItems: 'center', paddingTop: 10, paddingBottom: 12 }}><View style={{ width: 48, height: 5, borderRadius: 3, backgroundColor: '#c3cdc9' }} /></View>
+            <Text style={{ color: C.ink, fontSize: 17, fontWeight: '800' }}>{String(t.title || '')}</Text>
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, paddingTop: 8, paddingBottom: 10 }}>
+              <Chip t={name || '—'} />
+              <Chip t={d} tone={tone} />
+              <Chip t={t.status === 'report' ? tr('Ждёт приёма') : t.status === 'done' ? tr('Сделано') : tr('В работе')} tone={t.status === 'report' ? 'warn' : t.status === 'done' ? 'ok' : 'note'} />
+            </View>
+          </View>
+          <ScrollView style={{ flex: 1 }} contentContainerStyle={{ gap: 8, paddingBottom: 10 }}>
+            {log == null ? <Skeleton rows={2} /> : !rows.length ? <Muted style={{ textAlign: 'center', padding: 18 }}>{tr('Переписки по заданию пока нет.')}</Muted> : rows.map((e) => {
+              const me = e.actor_role === 'admin';
+              return (
+                <View key={e.id} style={{ alignSelf: me ? 'flex-end' : 'flex-start', maxWidth: '100%', backgroundColor: me ? '#dcefd0' : '#f3f6f5', borderRadius: 18, padding: 10, gap: 6 }}>
+                  {me ? null : <Text style={{ color: C.info, fontSize: 12.5, fontWeight: '800' }}>{String(e.actor_name || '')}</Text>}
+                  {e.body ? <Text style={{ color: C.ink, fontSize: 14.5 }}>{String(e.body)}</Text> : null}
+                  {e.path && e.kind === 'photo' ? <Thumbs files={[{ path: e.path, kind: 'photo', by: e.actor_name, at: e.at }]} size={cell} /> : null}
+                  {e.path && e.kind === 'voice' ? <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}><Icon name="mic" size={16} color={C.muted} /><Text style={{ color: C.muted, fontSize: 13 }}>{tr('Голосовое')}</Text></View> : null}
+                  <Text style={{ color: C.muted, fontSize: 11, alignSelf: 'flex-end' }}>{when(e.at)}</Text>
+                </View>
+              );
+            })}
+          </ScrollView>
+          {t.status !== 'done' ? (
+            <View style={{ gap: 8, paddingTop: 8 }}>
+              <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 8 }}>
+                <View style={{ flex: 1, minHeight: 46, borderRadius: 23, backgroundColor: '#f3f6f5', justifyContent: 'center', paddingHorizontal: 14 }}>
+                  <TextInput value={text} onChangeText={setText} multiline placeholder={tr('Написать…')} placeholderTextColor={C.muted} style={{ color: C.ink, fontSize: 15, maxHeight: 96, paddingVertical: 8 }} />
+                </View>
+                <Tap disabled={busy || !text.trim()} onPress={send} accessibilityLabel={tr('Отправить')} style={{ width: 46, height: 46, borderRadius: 23, backgroundColor: C.pine, alignItems: 'center', justifyContent: 'center' }}><Icon name="send" size={20} color="#fff" /></Tap>
+              </View>
+              {t.status === 'report' ? (
+                <View style={{ flexDirection: 'row', gap: 8 }}>
+                  <Tap disabled={busy} onPress={back} accessibilityRole="button" style={{ flex: 1, minHeight: 46, borderRadius: 23, borderWidth: 1.5, borderColor: '#c9d4d0', alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: C.pine, fontWeight: '800', fontSize: 14 }}>{tr('Вернуть')}</Text></Tap>
+                  <Tap disabled={busy} onPress={accept} accessibilityRole="button" style={{ flex: 1.2, minHeight: 46, borderRadius: 23, backgroundColor: C.ok, alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: '#fff', fontWeight: '800', fontSize: 14 }}>{tr('Принять')}</Text></Tap>
+                </View>
+              ) : null}
+            </View>
+          ) : null}
+        </Animated.View>
+      </Pressable>
+    </Modal>
+  );
+}
+
+// ---------- вкладка «Задания» объекта ----------
+export function DirTasks({ ctx, p, onNew, sig, onCount }) {
+  const [list, setList] = useState(null);
+  const [open, setOpen] = useState(null);
+  const load = useCallback(async () => {
+    const r = await supabase.from('tasks').select('id,staff_id,title,status,due,day,done_at,created_at,archived_at').eq('place_id', p.id).order('created_at', { ascending: false }).limit(200);
+    if (!r.error) { setList(r.data || []); onCount && onCount((r.data || []).filter((t) => t.status === 'report' && !t.archived_at).length); }
+  }, [p.id]);
+  useEffect(() => { load(); const t = setInterval(load, 20000); return () => clearInterval(t); }, [load, sig]);
+  const nm = (id) => first(((ctx.d.staff || []).find((s) => s.id === id) || {}).name);
+  const L = (list || []).filter((t) => !t.archived_at && t.status !== 'cancelled');
+  const G = [['report', 'Ждут вашего приёма', C.warn], ['new', 'В работе', C.muted], ['done', 'Сделанные', C.muted]];
+  return (
+    <View style={{ flex: 1 }}>
+      <ScrollView contentContainerStyle={{ padding: 14, gap: 8 }}>
+        <Tap onPress={onNew} accessibilityRole="button" style={{ minHeight: 52, borderRadius: 26, backgroundColor: C.sun, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 }}>
+          <Icon name="add" size={24} color={C.sunInk} /><Text style={{ color: C.sunInk, fontWeight: '800', fontSize: 15.5 }}>{tr('Новое задание')}</Text>
+        </Tap>
+        {list == null ? <Skeleton rows={3} /> : !L.length ? (
+          <View style={{ alignItems: 'center', padding: 24, gap: 8 }}><Icon3 name="tasks" size={56} /><Muted style={{ textAlign: 'center' }}>{tr('По этому объекту заданий пока нет.')}</Muted></View>
+        ) : G.map(([st, title, col]) => {
+          const X = L.filter((t) => t.status === st).slice(0, st === 'done' ? 20 : 100);
+          if (!X.length) return null;
+          return (
+            <View key={st} style={{ gap: 8 }}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 4, paddingTop: 4 }}>
+                <Text style={{ color: col, fontWeight: '800', fontSize: 12 }}>{tr(title).toUpperCase()}</Text><Chip t={String(X.length)} />
+              </View>
+              {X.map((t) => { const [d, tone] = dueOf(t); return (
+                <Tap key={t.id} onPress={() => setOpen(t)} accessibilityRole="button" style={{ backgroundColor: '#fff', borderRadius: 22, paddingHorizontal: 13, paddingVertical: 12, gap: 7 }}>
+                  <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 8 }}>
+                    <Text style={{ flex: 1, color: C.ink, fontSize: 15, fontWeight: '800' }}>{String(t.title || '')}</Text>
+                    <Icon name="chevron-forward" size={18} color="#8a9893" />
+                  </View>
+                  <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}><Chip t={nm(t.staff_id) || '—'} /><Chip t={d} tone={st === 'report' ? 'warn' : tone} /></View>
+                </Tap>
+              ); })}
+            </View>
+          );
+        })}
+      </ScrollView>
+      <TaskSheet t={open} name={open ? nm(open.staff_id) : ''} onClose={() => setOpen(null)} onChanged={load} />
+    </View>
+  );
+}
+
+// ---------- вкладка «Файлы» объекта: всё, что присылали в ленту ----------
+export function DirFiles({ msgs }) {
+  const [tab, setTab] = useState('img');
+  const W = useWindowDimensions().width;
+  const F = (msgs || []).filter((m) => m.path && (m.kind === 'photo' || m.kind === 'file')).map((m) => ({ path: m.path, name: m.fname || '', kind: m.kind, by: m.by_name, at: m.at })).reverse();
+  const isImg = (f) => f.kind === 'photo' || /\.(jpe?g|png|webp|heic|gif)$/i.test(f.name || f.path);
+  const imgs = F.filter(isImg), docs = F.filter((f) => !isImg(f));
+  const cell = Math.floor((W - 28 - 16) / 3);
+  const seg = (k, t) => (
+    <Tap key={k} onPress={() => setTab(k)} accessibilityRole="button" accessibilityState={{ selected: tab === k }} style={{ flex: 1, minHeight: 40, borderRadius: 18, backgroundColor: tab === k ? C.pine : 'transparent', alignItems: 'center', justifyContent: 'center' }}>
+      <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} style={{ color: tab === k ? '#fff' : C.pine, fontWeight: '800', fontSize: 13 }}>{t}</Text>
+    </Tap>
+  );
+  const X = tab === 'img' ? imgs : docs;
+  return (
+    <ScrollView contentContainerStyle={{ padding: 14, gap: 10 }}>
+      <View style={{ flexDirection: 'row', gap: 4, padding: 4, borderRadius: 22, backgroundColor: 'rgba(18,58,51,0.09)' }}>
+        {seg('img', tr('Фотографии') + ' · ' + imgs.length)}{seg('doc', tr('Документы') + ' · ' + docs.length)}
+      </View>
+      {msgs == null ? <Skeleton rows={2} /> : X.length ? <Thumbs files={X} size={cell} gap={8} /> : (
+        <View style={{ alignItems: 'center', padding: 24, gap: 8 }}><Icon3 name="folders" size={56} /><Muted style={{ textAlign: 'center' }}>{tr('Файлов пока нет.')}</Muted></View>
+      )}
+    </ScrollView>
+  );
+}

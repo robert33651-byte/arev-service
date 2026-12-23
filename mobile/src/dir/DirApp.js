@@ -12,6 +12,7 @@ import { UpdateBar } from '../UpdateBar';
 import { tr, loadLang } from '../i18n';
 import { DirObjects } from './DirObjects';
 import { DirObject } from './DirObject';
+import { DirLead } from './DirLead';
 import { DirSoon } from './DirSoon';
 
 const PLACE_COLS = 'id,name,kind,lat,lng,client_name,phone,address,firm,hh,stage,stage_at,stage_done,holder_id,holder_name,dir_own,active';
@@ -161,7 +162,7 @@ export default function DirApp() {
     return () => sub.remove();
   }, [open, tab]);
 
-  const ctx = { uid, d: d || { places: [], leads: [], reqs: [], staff: [], defs: [] }, load, openObj: (id, focus) => setOpen({ id, focus: focus || null }), st: { open: true }, syncBox: null };
+  const ctx = { uid, d: d || { places: [], leads: [], reqs: [], staff: [], defs: [] }, load, openObj: (id, focus) => setOpen({ id, focus: focus || null }), openLead: (l) => setOpen({ lead: l }), st: { open: true }, syncBox: null };
   const signOut = () => supabase.auth.signOut().catch(() => {});
 
   let body;
@@ -170,6 +171,7 @@ export default function DirApp() {
   else if (locked) body = <Gate title="Arev Service" text={lockMsg || tr('Подтвердите вход отпечатком или PIN телефона.')}><Btn title={tr('Войти')} kind="dark" big onPress={unlock} /></Gate>;
   else if (admin == null) body = <View style={{ padding: 16 }}><Skeleton rows={4} /></View>;
   else if (!admin) body = <Gate title={tr('Вход закрыт')} text={tr('Это приложение только для директора.')}><Btn title={tr('Выйти и войти под другой почтой')} kind="plain" onPress={signOut} /></Gate>;
+  else if (open && open.lead) body = <DirLead ctx={ctx} lead={open.lead} onBack={() => setOpen(null)} />;
   else if (open) body = <DirObject ctx={ctx} id={open.id} focus={open.focus} onBack={() => setOpen(null)} />;
   else {
     const waitObj = new Set((ctx.d.reqs || []).filter((r) => r.place_id).map((r) => r.place_id)).size;

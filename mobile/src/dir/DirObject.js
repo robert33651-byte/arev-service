@@ -10,6 +10,10 @@ import { FIRM } from '../ui3';
 import { tr } from '../i18n';
 import { DirReqCard, money } from './DirReqCard';
 import { DirSoon } from './DirSoon';
+import { DirTasks, DirFiles, TaskBar, createTask } from './DirTasks';
+import { errText } from '../supabase';
+import { flash } from '../ui';
+import { Alert } from 'react-native';
 
 const TABS = [['notes', 'Заметки', 'chat'], ['tasks', 'Задания', 'tasks'], ['omoney', 'Деньги', 'coins'], ['files', 'Файлы', 'folders']];
 
@@ -53,6 +57,9 @@ export function DirObject({ ctx, id, focus, onBack }) {
   const [stk, setStk] = useState({});
   const [plus, setPlus] = useState(null);     // { id, asked, amount, task }
   const [ver, setVer] = useState(0);          // сбросить суммы в карточках после отмены
+  const [draft, setDraft] = useState(null);   // новое задание: { staff, when, photos }
+  const [tsig, setTsig] = useState(0);
+  const [treport, setTreport] = useState(0);
 
   const reload = useCallback(async () => {
     supabase.rpc('place_stickers', { p_place: id }).then((x) => { if (Array.isArray(x.data)) { const o = {}; x.data.forEach((z) => { o[z.msg] = { st: z.st, cat: z.cat }; }); setStk(o); } }, () => {});
@@ -77,6 +84,14 @@ export function DirObject({ ctx, id, focus, onBack }) {
     if (!r) return null;
     return <DirReqCard key={m.id + ':' + ver} r={r} plus={plus} onPlus={setPlus} onChanged={changed} hi={focus === r.id} />;
   };
+  const newTask = () => { setPlus(null); setDraft({ staff: p.holder_id || null, when: 'today', photos: [] }); setTab('notes'); };
+  const sendTask = async (title) => {
+    try {
+      const r = await createTask({ uid: ctx.uid, p, draft, title });
+      setDraft(null); setTsig((n) => n + 1);
+      flash(r.bad ? tr('Задание дано, но не все фото загрузились.') : tr('Задание дано'));
+    } catch (e) { Alert.alert(tr('Не получилось'), errText(e)); }
+  };
   const wait = Object.values(reqs).filter((r) => ['new', 'forwarded', 'waiting'].includes(r.status)).length;
   const call = () => Linking.openURL('tel:' + String(p.phone).replace(/[^\d+]/g, ''));
   const map = () => Linking.openURL(p.lat != null ? 'https://www.google.com/maps/dir/?api=1&destination=' + p.lat + ',' + p.lng : 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(p.address || p.name));
@@ -95,13 +110,16 @@ export function DirObject({ ctx, id, focus, onBack }) {
         {p.phone ? <Tap onPress={call} accessibilityLabel={tr('Позвонить')} style={ib}><Icon name="call-outline" size={23} color={C.pine} /></Tap> : null}
         <Tap onPress={map} accessibilityLabel={tr('Карта')} style={ib}><Icon name="location-outline" size={24} color={C.pine} /></Tap>
       </View>
-      <Tabs tab={tab} onTab={setTab} badges={{ notes: wait }} />
+      <Tabs tab={tab} onTab={setTab} badges={{ notes: wait, tasks: treport }} />
       {tab === 'notes' ? (
         <NotesFeed ctx={ctx} place={p} canWrite free msgs={msgs} reads={reads} reload={reload} onSeen={() => {}} stk={stk}
           renderSticker={renderSticker}
-          replyBar={plus ? <ReplyBar plus={plus} onClose={cancelPlus} /> : null}
-          onReplyText={plus && !plus.task ? (t) => setPlus((x) => (x ? { ...x, task: t } : x)) : null} />
-      ) : <DirSoon tab={tab} />}
+          extra={[{ i3: 'tasks', title: tr('Задание'), onPress: newTask }]}
+          replyBar={draft ? <TaskBar ctx={ctx} draft={draft} setDraft={setDraft} onClose={() => setDraft(null)} /> : plus ? <ReplyBar plus={plus} onClose={cancelPlus} /> : null}
+          onReplyText={draft ? sendTask : plus && !plus.task ? (t) => setPlus((x) => (x ? { ...x, task: t } : x)) : null} />
+      ) : tab === 'tasks' ? <DirTasks ctx={ctx} p={p} onNew={newTask} sig={tsig} onCount={setTreport} />
+        : tab === 'files' ? <DirFiles msgs={msgs} />
+        : <DirSoon tab={tab} />}
     </View>
   );
 }
