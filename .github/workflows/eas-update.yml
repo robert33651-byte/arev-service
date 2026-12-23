@@ -1,5 +1,5 @@
 # Обновление приложения работников «по воздуху» (EAS Update), без новой сборки и без ссылки.
-# Запуск: вручную (Actions → EAS Update → Run workflow) или пуш метки вида ota-…
+# Запуск: вручную (Actions → EAS Update → Run workflow) или пуш в ветку ota (git push origin main:ota)
 # Нужен секрет репозитория EXPO_TOKEN (Settings → Secrets and variables → Actions).
 # Получают обновление только сборки с тем же номером версии (mobile/app.json → version) и каналом preview.
 name: EAS Update
@@ -10,7 +10,7 @@ on:
         description: Что изменилось (одной строкой)
         required: true
   push:
-    tags: ['ota-*']
+    branches: ['ota']
 permissions:
   contents: read
 jobs:
@@ -33,5 +33,5 @@ jobs:
       - name: Опубликовать обновление
         env:
           EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
-          MSG: ${{ github.event.inputs.message || github.ref_name }}
+          MSG: ${{ github.event.inputs.message || github.event.head_commit.message }}
         run: npx eas-cli@latest update --channel preview --platform android --message "$MSG" --non-interactive
