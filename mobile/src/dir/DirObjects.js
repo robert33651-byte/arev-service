@@ -125,7 +125,7 @@ export function DirObjects({ ctx, loading, onSignOut }) {
       </View>
       <Big on={side} onPick={setSide} nObj={allP.length} nCl={leadsAll.length} />
       {side === 'obj'
-        ? <Seg small on={flt} onPick={setFlt} items={[['cur', tr('Текущие') + ' · ' + cur.length], ['wait', tr('Ждут') + ' · ' + waitL.length], ['done', tr('Готовые') + ' · ' + done.length], ['off', tr('Выключены') + ' · ' + off.length]]} />
+        ? <Seg small on={flt} onPick={setFlt} items={[['cur', tr('Текущие') + ' · ' + cur.length], ['wait', tr('Ждут') + ' · ' + waitL.length], ['done', tr('Готовые') + ' · ' + done.length], ['off', tr('Архив') + ' · ' + off.length]]} />
         : <Seg small on={clf} onPick={setClf} items={[['open', tr('В работе') + ' · ' + leads.length], ['new', tr('Новые') + ' · ' + leads.filter(isNew).length], ['meas', tr('Замер') + ' · ' + leads.filter((l) => !isNew(l)).length], ['closed', tr('Закрытые') + ' · ' + closedL.length]]} />}
       <FirmSwitch on={firm} onPick={setFirm} />
       {d.err ? <Text style={{ color: C.bad, fontWeight: '700' }}>{d.err}</Text> : null}
