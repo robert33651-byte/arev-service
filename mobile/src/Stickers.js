@@ -215,11 +215,11 @@ export function StickerSheet({ m, cat, onClose, onChanged }) {
   const box = (c) => <View style={{ backgroundColor: '#fff', borderRadius: 18, paddingHorizontal: 14, paddingVertical: 4 }}>{c}</View>;
   return (
     <Sheet open={!!m} onClose={onClose}>
-      {m ? <Head k={k} sub={d && d.kind === 'req' && CATN[d.cat] ? tr(CATN[d.cat]) : ''} /> : null}
+      {m ? <Head k={k} sub={d && d.kind === 'req' && CATN[d.cat] && tr(CATN[d.cat]) !== tr(PANEL_CAP[k]) ? tr(CATN[d.cat]) : ''} /> : null}
       {m && m.ref_kind !== 'hand' ? <Text numberOfLines={3} style={{ color: C.ink, fontWeight: '800', fontSize: 17 }}>{m.body}</Text> : null}
       {bad ? <Muted>{tr('Не удалось открыть. Проверьте связь и попробуйте ещё раз.')}</Muted> : !d ? <ActivityIndicator color={C.pine} style={{ paddingVertical: 24 }} /> : (
         <>
-          <Muted>{d.by}{' · '}{new Date(d.at).toLocaleDateString('ru-RU', { day: 'numeric', month: 'long' })}{', '}{hm(d.at)}</Muted>
+          <Muted>{d.by}{' · '}{String(new Date(d.at).getDate()).padStart(2, '0') + '.' + String(new Date(d.at).getMonth() + 1).padStart(2, '0')}{', '}{hm(d.at)}</Muted>
           {d.kind === 'extra' && d.can_edit ? (
             <View style={{ flexDirection: 'row', gap: 8 }}>
               {Object.keys(ST_EXTRA).map((s) => (
@@ -234,7 +234,7 @@ export function StickerSheet({ m, cat, onClose, onChanged }) {
               <Text style={{ color: C.ink, fontWeight: '800', fontSize: 16 }}>{tr(stOf(d.kind, d.st)[0])}</Text>
             </View>
           )}
-          {!d.can_money ? <Muted>{tr('Суммы видны только ответственному за объект, кассиру и директору.')}</Muted> : d.kind === 'hand' ? (
+          {!d.can_money ? null : d.kind === 'hand' ? (
             box(<>{line(tr('Сумма'), money(d.amount))}{line(tr('Способ'), d.how === 'bank' ? tr('Переводом на карту') : tr('Из рук в руки'))}{d.note ? line(tr('Комментарий'), d.note) : null}</>)
           ) : d.kind === 'req' && !d.can_edit ? (
             box(<>{line(tr('Запрошено'), money(d.asked))}{d.approved != null ? line(tr('Одобрено'), money(d.approved)) : null}{d.fact != null ? line(tr('Выдано'), money(d.fact)) : null}{d.how === 'transfer' ? line(tr('Способ'), tr('Переводом на карту')) : null}</>)

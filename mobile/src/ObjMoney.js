@@ -275,10 +275,10 @@ export function ObjMoney({ p, isMine, tick }) {
             return (
               <View key={r.id} style={{ paddingVertical: 10, gap: 4, borderTopWidth: i ? 1 : 0, borderTopColor: 'rgba(18,58,51,0.1)' }}>
                 <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 8 }}>
-                  <Text style={{ color: C.ink, fontWeight: '800', fontSize: 16 }}>{money(a)}</Text>
+                  <Text style={{ color: C.ink, fontWeight: '800', fontSize: 16 }}>{a == null ? (catName(r.cat) || r.purpose || tr('Запрос денег')) : money(a)}</Text>
                   <Text style={{ color: C.muted, fontSize: 12.5 }}>{dt(r.at)}</Text>
                 </View>
-                <Text style={{ color: C.muted, fontSize: 13.5 }}>{catName(r.cat) || r.purpose}{ASKS_HOW[r.cat] ? ' · ' + (r.pay_how === 'transfer' ? tr('Переводом на карту') : tr('Из рук в руки')) : ''}{r.mine ? '' : ' · ' + r.by}</Text>
+                <Text style={{ color: C.muted, fontSize: 13.5 }}>{[a == null ? '' : (catName(r.cat) || r.purpose), ASKS_HOW[r.cat] ? (r.pay_how === 'transfer' ? tr('Переводом на карту') : tr('Из рук в руки')) : '', r.mine ? '' : tr(r.by || '')].filter(Boolean).join(' · ')}</Text>
                 <Chip kind={s[1]}>{tr(s[0])}</Chip>
               </View>
             );
