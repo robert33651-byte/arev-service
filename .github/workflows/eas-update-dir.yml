@@ -1,0 +1,28 @@
+name: EAS Update (director)
+# Обновление «по воздуху» для приложения директора. Запуск: пуш в ветку ota-dir (git push origin main:ota-dir).
+# Публикуется с APP_VARIANT=director в канал director: приложение работников его не получает.
+on:
+  workflow_dispatch:
+  push:
+    branches: ['ota-dir']
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: mobile
+    env:
+      APP_VARIANT: director
+      EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Проверить, что ключ Expo задан
+        run: test -n "$EXPO_TOKEN"
+      - run: npm install --no-audit --no-fund
+      - name: Опубликовать обновление директору
+        env:
+          MSG: ${{ github.event.head_commit.message }}
+        run: npx eas-cli@latest update --channel director --platform android --message "${MSG:-director update}" --non-interactive

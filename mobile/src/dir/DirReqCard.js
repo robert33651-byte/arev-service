@@ -1,0 +1,125 @@
+// Запрос денег у директора: компактная карточка в ленте объекта.
+// Стикер слева; справа кто и когда, сумма с «−» и «+» (и ручным вводом по нажатию на цифру), «Отклонить» / «Одобрить».
+// Больше запрошенного можно одобрить только с заданием: его пишут в поле ввода ленты (полоска ответа у родителя).
+import React, { useEffect, useState } from 'react';
+import { View, Text, TextInput, Image, Alert } from 'react-native';
+import { supabase, errText } from '../supabase';
+import { C, Tap, flash } from '../ui';
+import { IMG, stickerKey } from '../Stickers';
+import { tr } from '../i18n';
+
+export const STEP = 1000;
+export const money = (n) => String(Math.round(+n || 0)).replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
+export const isWait = (r) => !!r && ['new', 'forwarded', 'waiting'].includes(r.status);
+const p2 = (n) => String(n).padStart(2, '0');
+const when = (at) => { const d = new Date(at), n = new Date(); return d.toDateString() === n.toDateString() ? p2(d.getHours()) + ':' + p2(d.getMinutes()) : p2(d.getDate()) + '.' + p2(d.getMonth() + 1); };
+const STATE = {
+  approved: ['Одобрено', C.ok], paid: ['Выдано', C.ok], rejected: ['Отклонено', C.bad], cancelled: ['Отменено', C.muted],
+};
+
+const Round = ({ t, on, onPress, label }) => (
+  <Tap onPress={onPress} accessibilityRole="button" accessibilityLabel={label} hitSlop={6} style={{ width: 38, height: 38, borderRadius: 19, backgroundColor: on ? C.pine : '#f3f6f5', alignItems: 'center', justifyContent: 'center' }}>
+    <Text style={{ color: on ? '#fff' : C.pine, fontSize: 22, fontWeight: '700', lineHeight: 26 }}>{t}</Text>
+  </Tap>
+);
+
+// r — строка cash_requests; plus — { id, task } если по этой карточке ждём или уже получили задание; onPlus(v) — сообщить родителю
+export function DirReqCard({ r, plus, onPlus, onChanged, hi }) {
+  const asked = +r.amount_asked || 0;
+  const [amt, setAmt] = useState(asked);
+  const [edit, setEdit] = useState(null);   // строка ручного ввода
+  const [busy, setBusy] = useState(false);
+  useEffect(() => { setAmt(asked); }, [asked, r.id]);
+  const wait = isWait(r);
+  const more = amt > asked;
+  const task = plus && plus.id === r.id ? plus.task : '';
+
+  const set = (v) => {
+    const n = Math.max(STEP, Math.min(100000000, Math.round(v) || 0));
+    setAmt(n);
+    if (n > asked) onPlus && onPlus({ id: r.id, asked, amount: n, task: (plus && plus.id === r.id && plus.task) || '' });
+    else if (plus && plus.id === r.id) onPlus && onPlus(null);
+  };
+  const endEdit = () => { if (edit != null) { const n = parseInt(String(edit).replace(/\D/g, ''), 10); if (n) set(n); setEdit(null); } };
+
+  const decide = async (decision) => {
+    if (busy) return;
+    const args = decision === 'reject'
+      ? { p_id: r.id, p_decision: 'reject', p_amount: null, p_note: null, p_extra: null, p_task: null }
+      : more
+        ? { p_id: r.id, p_decision: 'approve', p_amount: asked, p_note: null, p_extra: amt - asked, p_task: task }
+        : { p_id: r.id, p_decision: 'approve', p_amount: amt, p_note: null, p_extra: null, p_task: null };
+    setBusy(true);
+    try {
+      const x = await supabase.rpc('req_decide', args);
+      if (x.error) throw x.error;
+      if (x.data && x.data.error) throw new Error(x.data.error === 'NOT_FOUND' ? tr('Запрос уже решён. Обновите экран.') : x.data.error === 'NEED_TASK' ? tr('Напишите задание за доплату.') : x.data.error);
+      flash(decision === 'reject' ? tr('Отклонено') : tr('Одобрено') + ' · ' + money(amt) + ' ֏');
+      onPlus && onPlus(null);
+      onChanged && onChanged();
+    } catch (e) { Alert.alert(tr('Не получилось'), errText(e)); }
+    setBusy(false);
+  };
+  const ask = (decision) => {
+    if (decision === 'approve' && more && !String(task || '').trim()) return flash(tr('Напишите задание в поле внизу.'));
+    Alert.alert(
+      decision === 'reject' ? tr('Отклонить запрос?') : tr('Одобрить') + ' ' + money(amt) + ' ֏?',
+      String(r.requester_name || ''),
+      [{ text: tr('Отмена'), style: 'cancel' }, { text: decision === 'reject' ? tr('Отклонить') : tr('Одобрить'), onPress: () => decide(decision) }],
+    );
+  };
+
+  const key = stickerKey('req', r.cat);
+  const st = STATE[r.status];
+  const shown = wait ? amt : (+r.amount_approved || asked);
+  const was = wait ? (amt !== asked ? asked : 0) : (+r.amount_approved && +r.amount_approved !== asked ? asked : 0);
+  const sum = (
+    <View style={{ flex: 1, minWidth: 0, alignItems: wait ? 'center' : 'flex-start' }}>
+      {edit != null ? (
+        <TextInput autoFocus value={edit} onChangeText={setEdit} onBlur={endEdit} onSubmitEditing={endEdit} keyboardType="number-pad" maxLength={9}
+          style={{ minWidth: 96, textAlign: 'center', color: C.ink, fontSize: 20, fontWeight: '800', paddingVertical: 0, borderBottomWidth: 2, borderBottomColor: C.sun }} />
+      ) : (
+        <Tap quiet disabled={!wait} onPress={() => setEdit(String(amt))} accessibilityLabel={tr('Изменить сумму')}>
+          <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={{ color: C.ink, fontSize: 20, fontWeight: '800', borderBottomWidth: wait ? 1 : 0, borderBottomColor: 'rgba(18,58,51,0.25)' }}>{money(shown)} ֏</Text>
+        </Tap>
+      )}
+      {was ? <Text style={{ color: C.muted, fontSize: 12.5, textDecorationLine: 'line-through' }}>{money(was)}</Text> : null}
+    </View>
+  );
+  return (
+    <View style={{ alignSelf: 'flex-start', width: '92%', maxWidth: 330, borderRadius: 22, padding: hi ? 5 : 0, backgroundColor: hi ? 'rgba(233,161,27,0.28)' : 'transparent' }}>
+      <View style={{ backgroundColor: '#fff', borderRadius: 20, padding: 10, flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+        <Image source={IMG[key]} style={{ width: 70, height: 70 }} resizeMode="contain" />
+        <View style={{ flex: 1, minWidth: 0, gap: 6 }}>
+          <Text numberOfLines={1} style={{ color: C.info, fontSize: 12.5, fontWeight: '800' }}>{String(r.requester_name || '—')} · {when(r.created_at)}</Text>
+          {r.purpose ? <Text numberOfLines={2} style={{ color: C.muted, fontSize: 12.5 }}>{String(r.purpose)}</Text> : null}
+          {wait ? (
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+              <Round t="−" on={amt < asked} label={tr('Меньше')} onPress={() => set(amt - STEP)} />
+              {sum}
+              <Round t="+" on={more} label={tr('Больше')} onPress={() => set(amt + STEP)} />
+            </View>
+          ) : (
+            <View style={{ gap: 2 }}>
+              {sum}
+              {st ? <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}><View style={{ width: 9, height: 9, borderRadius: 5, backgroundColor: st[1] }} /><Text style={{ color: C.ink, fontSize: 12.5, fontWeight: '800' }}>{tr(st[0])}</Text></View> : null}
+            </View>
+          )}
+          {wait && more ? (
+            <Text style={{ color: task ? C.ink : C.warn, fontSize: 12.5, fontWeight: task ? '600' : '800' }}>{task ? tr('Задание') + '՝ ' + task : tr('Напишите задание в поле внизу.')}</Text>
+          ) : null}
+          {wait ? (
+            <View style={{ flexDirection: 'row', gap: 6 }}>
+              <Tap disabled={busy} onPress={() => ask('reject')} accessibilityRole="button" style={{ flex: 1, minHeight: 40, borderRadius: 20, borderWidth: 1.5, borderColor: '#c9d4d0', alignItems: 'center', justifyContent: 'center' }}>
+                <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} style={{ color: C.bad, fontWeight: '800', fontSize: 13.5 }}>{tr('Отклонить')}</Text>
+              </Tap>
+              <Tap disabled={busy} onPress={() => ask('approve')} accessibilityRole="button" style={{ flex: 1.3, minHeight: 40, borderRadius: 20, backgroundColor: C.ok, alignItems: 'center', justifyContent: 'center', opacity: more && !task ? 0.5 : 1 }}>
+                <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} style={{ color: '#fff', fontWeight: '800', fontSize: 13.5 }}>{tr('Одобрить')}</Text>
+              </Tap>
+            </View>
+          ) : null}
+        </View>
+      </View>
+    </View>
+  );
+}

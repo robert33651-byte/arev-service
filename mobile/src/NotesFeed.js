@@ -168,7 +168,8 @@ function SysRow({ m }) {
   return <View style={{ alignSelf: 'center', maxWidth: '92%', backgroundColor: 'rgba(18,58,51,0.09)', borderRadius: 14, paddingHorizontal: 12, paddingVertical: 4 }}><Text style={{ textAlign: 'center', color: C.ink, fontSize: 12.5, fontWeight: '600' }}>{t}{' · '}{hm(m.at)}</Text></View>;
 }
 
-export function NotesFeed({ ctx, place, canWrite, msgs, reads, reload, onSeen, extra, camSig, stk, onStickers }) {
+// renderSticker, replyBar, onReplyText, free — только для приложения директора; у работников не передаются
+export function NotesFeed({ ctx, place, canWrite, msgs, reads, reload, onSeen, extra, camSig, stk, onStickers, renderSticker, replyBar, onReplyText, free }) {
   const { uid, st } = ctx;
   const [pend, setPend] = useState([]);
   const [text, setText] = useState('');
@@ -190,7 +191,7 @@ export function NotesFeed({ ctx, place, canWrite, msgs, reads, reload, onSeen, e
     flush();
   };
 
-  const send = () => { const t = text.trim(); if (!t) return; setText(''); add({ kind: 'text', body: t }); };
+  const send = () => { const t = text.trim(); if (!t) return; setText(''); if (onReplyText) return onReplyText(t); add({ kind: 'text', body: t }); };
 
   const pickFile = async () => {
     try {
@@ -204,11 +205,12 @@ export function NotesFeed({ ctx, place, canWrite, msgs, reads, reload, onSeen, e
   };
 
   const openCam = () => {
-    if (!st.open) return Alert.alert(tr('Рабочий день'), tr('Сначала отметьте начало рабочего дня.'));
+    if (!free && !st.open) return Alert.alert(tr('Рабочий день'), tr('Сначала отметьте начало рабочего дня.'));
     setCam(true);
   };
   const onShot = async (uri) => {
     try {
+      if (free) { const im = await preparePhoto(uri); setCam(false); await add({ kind: 'file', uri: im.uri, fname: 'photo-' + Date.now() + '.jpg', mime: 'image/jpeg' }); return; }
       const fix = await getFix();
       let takenAt = Date.now();
       if (fix.t && fix.t > 1704067200000) takenAt = Math.round(fix.t); // время от GPS, а не от часов телефона
@@ -272,6 +274,7 @@ export function NotesFeed({ ctx, place, canWrite, msgs, reads, reload, onSeen, e
     const day = new Date(m.at).toDateString();
     if (day !== lastDay) { lastDay = day; rows.push(<Text key={'d' + day} style={{ alignSelf: 'center', color: C.muted, fontSize: 12.5, fontWeight: '700', paddingVertical: 4 }}>{new Date(m.at).toLocaleDateString(loc(), { day: 'numeric', month: 'long' })}</Text>); }
     if (m.kind === 'sys') { rows.push(<SysRow key={m.id} m={m} />); return; }
+    if (m.kind === 'sticker' && renderSticker) { const n = renderSticker(m); if (n) { rows.push(n); return; } }
     if (m.kind === 'sticker') { rows.push(<StickerCard key={m.id} m={m} me={m.staff_id === uid} st={stk && stk[m.id] && stk[m.id].st} cat={stk && stk[m.id] && stk[m.id].cat} onOpen={() => setSticker(m)} />); return; }
     const me = m.staff_id === uid;
     const state = it.kind === 'pend' ? (it.dead ? 'dead' : 'pending') : me && seenBy(m) ? 'seen' : 'sent';
@@ -289,6 +292,7 @@ export function NotesFeed({ ctx, place, canWrite, msgs, reads, reload, onSeen, e
           </View>
         ) : rows}
       </ScrollView>
+      {canWrite && replyBar ? replyBar : null}
       {canWrite ? (
         <View style={{ paddingHorizontal: 12, paddingTop: 8, paddingBottom: 10, backgroundColor: 'rgba(255,255,255,0.7)', flexDirection: 'row', alignItems: 'flex-end', gap: 8 }}>
           {rec ? (

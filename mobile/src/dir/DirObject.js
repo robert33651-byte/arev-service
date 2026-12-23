@@ -1,0 +1,107 @@
+// Объект у директора: шапка, четыре вкладки, лента-чат с запросами денег.
+import React, { useCallback, useEffect, useState } from 'react';
+import { View, Text, Linking } from 'react-native';
+import { supabase } from '../supabase';
+import { C, Tap, Icon, Muted } from '../ui';
+import { Icon3 } from '../icons3';
+import { NotesFeed } from '../NotesFeed';
+import { ObjAvatar, objWho, objSub } from '../ObjectsScreen';
+import { FIRM } from '../ui3';
+import { tr } from '../i18n';
+import { DirReqCard, money } from './DirReqCard';
+import { DirSoon } from './DirSoon';
+
+const TABS = [['notes', 'Заметки', 'chat'], ['tasks', 'Задания', 'tasks'], ['omoney', 'Деньги', 'coins'], ['files', 'Файлы', 'folders']];
+
+function Tabs({ tab, onTab, badges }) {
+  return (
+    <View style={{ flexDirection: 'row', gap: 8, backgroundColor: '#fff', paddingHorizontal: 12, paddingTop: 2, paddingBottom: 10, borderBottomWidth: 1, borderBottomColor: C.line }}>
+      {TABS.map(([k, l, ic]) => {
+        const on = tab === k, b = badges && badges[k];
+        return (
+          <Tap key={k} onPress={() => onTab(k)} accessibilityRole="tab" accessibilityState={{ selected: on }} style={{ flex: 1, minHeight: 60, borderRadius: 16, backgroundColor: on ? C.pine : 'rgba(18,58,51,0.06)', alignItems: 'center', justifyContent: 'center', gap: 3 }}>
+            <Icon3 name={ic} size={26} />
+            <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75} style={{ color: on ? '#fff' : C.pine, fontWeight: '700', fontSize: 11.5, alignSelf: 'stretch', textAlign: 'center', paddingHorizontal: 2 }}>{tr(l)}</Text>
+            {b ? <View style={{ position: 'absolute', top: 4, right: 6, minWidth: 18, height: 18, borderRadius: 9, backgroundColor: C.sun, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 4 }}><Text style={{ color: C.sunInk, fontSize: 11, fontWeight: '800' }}>{b}</Text></View> : null}
+          </Tap>
+        );
+      })}
+    </View>
+  );
+}
+
+// Полоска над полем ввода: «за доплату — что сделать?». Как ответ на сообщение в мессенджере.
+function ReplyBar({ plus, onClose }) {
+  return (
+    <View style={{ backgroundColor: '#fff', borderTopWidth: 1, borderTopColor: C.line, paddingHorizontal: 12, paddingTop: 8, paddingBottom: 2, flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+      <View style={{ width: 4, alignSelf: 'stretch', borderRadius: 2, backgroundColor: C.sun }} />
+      <View style={{ flex: 1, minWidth: 0 }}>
+        <Text style={{ color: '#8a5a00', fontWeight: '800', fontSize: 13 }}>+ {money(plus.amount - plus.asked)} ֏ · {tr('что сделать за это?')}</Text>
+        <Text style={{ color: C.muted, fontSize: 12 }}>{plus.task ? tr('Задание записано. Одобрите запрос в карточке.') : tr('Напишите задание и отправьте.')}</Text>
+      </View>
+      <Tap onPress={onClose} hitSlop={10} accessibilityLabel={tr('Отмена')}><Icon name="close" size={22} color={C.muted} /></Tap>
+    </View>
+  );
+}
+
+export function DirObject({ ctx, id, focus, onBack }) {
+  const p = (ctx.d.places || []).find((x) => x.id === id);
+  const [tab, setTab] = useState('notes');
+  const [msgs, setMsgs] = useState(null);
+  const [reads, setReads] = useState([]);
+  const [reqs, setReqs] = useState({});
+  const [stk, setStk] = useState({});
+  const [plus, setPlus] = useState(null);     // { id, asked, amount, task }
+  const [ver, setVer] = useState(0);          // сбросить суммы в карточках после отмены
+
+  const reload = useCallback(async () => {
+    supabase.rpc('place_stickers', { p_place: id }).then((x) => { if (Array.isArray(x.data)) { const o = {}; x.data.forEach((z) => { o[z.msg] = { st: z.st, cat: z.cat }; }); setStk(o); } }, () => {});
+    const [m, r, q] = await Promise.all([
+      supabase.from('place_msgs').select('*').eq('place_id', id).order('at', { ascending: true }).limit(300),
+      supabase.from('place_reads').select('staff_id,seen_at').eq('place_id', id),
+      supabase.from('cash_requests').select('id,requester_name,amount_asked,amount_approved,status,purpose,cat,created_at').eq('place_id', id).order('created_at', { ascending: false }).limit(100),
+    ]);
+    if (!m.error) setMsgs(m.data || []);
+    if (!r.error) setReads(r.data || []);
+    if (!q.error) { const o = {}; (q.data || []).forEach((x) => { o[x.id] = x; }); setReqs(o); }
+  }, [id]);
+  useEffect(() => { reload(); const t = setInterval(reload, 12000); return () => clearInterval(t); }, [reload]);
+
+  if (!p) return <View style={{ padding: 16, gap: 12 }}><Muted>{tr('Объект не найден.')}</Muted><Tap onPress={onBack}><Text style={{ color: C.pine, fontWeight: '800' }}>{tr('Назад')}</Text></Tap></View>;
+
+  const changed = () => { reload(); ctx.load(); };
+  const cancelPlus = () => { setPlus(null); setVer((n) => n + 1); };
+  const renderSticker = (m) => {
+    if (m.ref_kind !== 'req') return null;       // остальные стикеры рисуются как у работников
+    const r = reqs[m.ref_id];
+    if (!r) return null;
+    return <DirReqCard key={m.id + ':' + ver} r={r} plus={plus} onPlus={setPlus} onChanged={changed} hi={focus === r.id} />;
+  };
+  const wait = Object.values(reqs).filter((r) => ['new', 'forwarded', 'waiting'].includes(r.status)).length;
+  const call = () => Linking.openURL('tel:' + String(p.phone).replace(/[^\d+]/g, ''));
+  const map = () => Linking.openURL(p.lat != null ? 'https://www.google.com/maps/dir/?api=1&destination=' + p.lat + ',' + p.lng : 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(p.address || p.name));
+  const sub = [(FIRM[p.firm] || {}).name, p.holder_name].filter(Boolean).join(' · ') || objSub(p);
+  const ib = { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' };
+
+  return (
+    <View style={{ flex: 1 }}>
+      <View style={{ backgroundColor: '#fff', flexDirection: 'row', alignItems: 'center', paddingHorizontal: 6, paddingTop: 6, paddingBottom: 8, gap: 2 }}>
+        <Tap onPress={onBack} accessibilityLabel={tr('Назад')} style={ib}><Icon name="chevron-back" size={26} color={C.pine} /></Tap>
+        <ObjAvatar p={p} size={42} />
+        <View style={{ flex: 1, minWidth: 0, marginLeft: 8 }}>
+          <Text numberOfLines={1} style={{ color: C.ink, fontSize: 16.5, fontWeight: '800' }}>{objWho(p)}</Text>
+          <Text numberOfLines={1} style={{ color: C.muted, fontSize: 12.5 }}>{sub}</Text>
+        </View>
+        {p.phone ? <Tap onPress={call} accessibilityLabel={tr('Позвонить')} style={ib}><Icon name="call-outline" size={23} color={C.pine} /></Tap> : null}
+        <Tap onPress={map} accessibilityLabel={tr('Карта')} style={ib}><Icon name="location-outline" size={24} color={C.pine} /></Tap>
+      </View>
+      <Tabs tab={tab} onTab={setTab} badges={{ notes: wait }} />
+      {tab === 'notes' ? (
+        <NotesFeed ctx={ctx} place={p} canWrite free msgs={msgs} reads={reads} reload={reload} onSeen={() => {}} stk={stk}
+          renderSticker={renderSticker}
+          replyBar={plus ? <ReplyBar plus={plus} onClose={cancelPlus} /> : null}
+          onReplyText={plus && !plus.task ? (t) => setPlus((x) => (x ? { ...x, task: t } : x)) : null} />
+      ) : <DirSoon tab={tab} />}
+    </View>
+  );
+}

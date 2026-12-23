@@ -1,0 +1,195 @@
+// Приложение директора: настоящие экраны вместо «рамки» вокруг сайта.
+// Устройство согласовано 23.12.2026, см. docs/direktor-app.md. Всё строится вокруг объекта.
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { SafeAreaView, View, Text, TextInput, Keyboard, AppState, BackHandler, StatusBar as RNStatusBar } from 'react-native';
+import { StatusBar } from 'expo-status-bar';
+import * as LocalAuthentication from 'expo-local-authentication';
+import { supabase, errText } from '../supabase';
+import { C, Bg, Tap, Icon, Btn, Muted, FlashHost, Skeleton } from '../ui';
+import { Icon3 } from '../icons3';
+import { FileViewHost } from '../FileView';
+import { UpdateBar } from '../UpdateBar';
+import { tr, loadLang } from '../i18n';
+import { DirObjects } from './DirObjects';
+import { DirObject } from './DirObject';
+import { DirSoon } from './DirSoon';
+
+const PLACE_COLS = 'id,name,kind,lat,lng,client_name,phone,address,firm,hh,stage,stage_at,stage_done,holder_id,holder_name,dir_own,active';
+const LEAD_COLS = 'id,client_name,address,phone,firm,stage,need_meas,holder_id,staff_id,created_at,place_id';
+const REQ_WAIT = ['new', 'forwarded', 'waiting'];   // запрос ждёт решения директора
+
+// Все данные главного экрана одним заходом. Ошибка любой части не роняет остальные.
+async function loadAll() {
+  const [pl, ld, rq, sf, df] = await Promise.all([
+    supabase.from('places').select(PLACE_COLS).order('name'),
+    supabase.from('leads').select(LEAD_COLS).in('stage', ['new', 'fix', 'confirm', 'bank']).order('created_at', { ascending: false }).limit(300),
+    supabase.from('cash_requests').select('id,place_id,requester_id,requester_name,amount_asked,amount_approved,status,purpose,cat,created_at').in('status', REQ_WAIT).order('created_at', { ascending: false }).limit(300),
+    supabase.from('staff').select('id,name,kind,status').eq('status', 'approved').order('name'),
+    supabase.from('stage_defs').select('firm,idx,name').order('idx'),
+  ]);
+  return {
+    places: pl.data || [], leads: ld.data || [], reqs: rq.data || [], staff: sf.data || [], defs: df.data || [],
+    err: pl.error ? errText(pl.error) : '',
+  };
+}
+
+const TABS = [['obj', 'Объекты', 'home'], ['team', 'Команда', 'people'], ['money', 'Деньги', 'wallet'], ['alerts', 'Нарушения', 'warning']];
+
+function DirBar({ tab, onTab, badges }) {
+  return (
+    <View style={{ paddingHorizontal: 14, paddingTop: 4, paddingBottom: 12 }}>
+      <View style={{ minHeight: 64, borderRadius: 32, backgroundColor: C.pine, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 6 }}>
+        {TABS.map(([k, l, ic]) => {
+          const on = tab === k, b = badges[k];
+          return (
+            <Tap key={k} onPress={() => onTab(k)} accessibilityRole="tab" accessibilityState={{ selected: on }} accessibilityLabel={tr(l)} style={{ flex: 1, minHeight: 56, alignItems: 'center', justifyContent: 'center', gap: 2 }}>
+              <View>
+                <Icon name={on ? ic : ic + '-outline'} size={24} color={on ? '#fff' : 'rgba(232,241,237,0.72)'} />
+                {b ? <View style={{ position: 'absolute', top: -5, right: -11, minWidth: 18, height: 18, borderRadius: 9, backgroundColor: C.bad, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 4 }}><Text style={{ color: '#fff', fontSize: 10.5, fontWeight: '800' }}>{b}</Text></View> : null}
+              </View>
+              <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} style={{ fontSize: 11, fontWeight: on ? '800' : '600', color: on ? '#fff' : 'rgba(232,241,237,0.72)', alignSelf: 'stretch', textAlign: 'center' }}>{tr(l)}</Text>
+            </Tap>
+          );
+        })}
+      </View>
+    </View>
+  );
+}
+
+function Gate({ title, text, children }) {
+  return (
+    <View style={{ flex: 1, justifyContent: 'center', padding: 24, gap: 14 }}>
+      <View style={{ alignItems: 'center', gap: 8 }}>
+        <Icon3 name="o_solar" size={72} />
+        <Text style={{ color: C.ink, fontSize: 24, fontWeight: '800', textAlign: 'center' }}>{title}</Text>
+        {text ? <Muted style={{ textAlign: 'center' }}>{text}</Muted> : null}
+      </View>
+      {children}
+    </View>
+  );
+}
+
+function Login() {
+  const [em, setEm] = useState('');
+  const [pw, setPw] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState('');
+  const go = async () => {
+    if (!em.trim() || !pw) return setErr(tr('Введите почту и пароль.'));
+    setBusy(true); setErr('');
+    try {
+      const r = await supabase.auth.signInWithPassword({ email: em.trim(), password: pw });
+      if (r.error) setErr(tr('Не удалось войти. Проверьте почту и пароль.'));
+    } catch (e) { setErr(errText(e)); }
+    setBusy(false);
+  };
+  const inp = { minHeight: 52, borderRadius: 18, backgroundColor: '#fff', paddingHorizontal: 16, fontSize: 16, color: C.ink };
+  return (
+    <Gate title="Arev Service" text={tr('Вход для директора')}>
+      <TextInput value={em} onChangeText={setEm} placeholder={tr('Почта')} placeholderTextColor={C.muted} autoCapitalize="none" autoCorrect={false} keyboardType="email-address" style={inp} />
+      <TextInput value={pw} onChangeText={setPw} placeholder={tr('Пароль')} placeholderTextColor={C.muted} secureTextEntry style={inp} onSubmitEditing={go} />
+      {err ? <Text style={{ color: C.bad, fontWeight: '700', textAlign: 'center' }}>{err}</Text> : null}
+      <Btn title={tr('Войти')} kind="dark" big busy={busy} onPress={go} />
+    </Gate>
+  );
+}
+
+export default function DirApp() {
+  const [lang, setLang] = useState(null);
+  const [session, setSession] = useState(undefined);   // undefined — ещё узнаём
+  const [admin, setAdmin] = useState(null);             // null — проверяем
+  const [locked, setLocked] = useState(true);
+  const [lockMsg, setLockMsg] = useState('');
+  const [d, setD] = useState(null);
+  const [tab, setTab] = useState('obj');
+  const [open, setOpen] = useState(null);               // { id, focus }: открытый объект
+  const [kbd, setKbd] = useState(false);
+  const bgAt = useRef(0);
+
+  useEffect(() => { loadLang().then((l) => setLang(l || 'hy')); }, []);
+  useEffect(() => {
+    supabase.auth.getSession().then((r) => setSession((r.data && r.data.session) || null), () => setSession(null));
+    const sub = supabase.auth.onAuthStateChange((_e, s) => setSession(s || null));
+    return () => { try { sub.data.subscription.unsubscribe(); } catch (e) {} };
+  }, []);
+  const uid = session && session.user ? session.user.id : null;
+
+  useEffect(() => {
+    if (!uid) { setAdmin(null); setD(null); return; }
+    supabase.rpc('is_admin').then((r) => setAdmin(r.error ? false : !!r.data), () => setAdmin(false));
+  }, [uid]);
+
+  // Защита экрана: отпечаток или PIN телефона при запуске и после 5 минут в фоне
+  const unlock = useCallback(async () => {
+    setLockMsg('');
+    try {
+      const level = await LocalAuthentication.getEnrolledLevelAsync();
+      if (level === LocalAuthentication.SecurityLevel.NONE) { setLocked(false); return; }
+      const r = await LocalAuthentication.authenticateAsync({ promptMessage: 'Arev Service', cancelLabel: tr('Отмена'), disableDeviceFallback: false });
+      if (r.success) setLocked(false); else setLockMsg(tr('Не удалось подтвердить личность. Нажмите «Войти» и повторите.'));
+    } catch (e) { setLocked(false); }
+  }, []);
+  useEffect(() => { unlock(); }, [unlock]);
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', (s) => {
+      if (s !== 'active') { if (!bgAt.current) bgAt.current = Date.now(); return; }
+      if (bgAt.current && Date.now() - bgAt.current > 5 * 60 * 1000) { setLocked(true); unlock(); }
+      bgAt.current = 0;
+    });
+    return () => sub.remove();
+  }, [unlock]);
+
+  const load = useCallback(async () => { try { setD(await loadAll()); } catch (e) { setD((x) => x || { places: [], leads: [], reqs: [], staff: [], defs: [], err: errText(e) }); } }, []);
+  useEffect(() => {
+    if (!admin) return undefined;
+    load();
+    const t = setInterval(load, 30000);
+    return () => clearInterval(t);
+  }, [admin, load]);
+
+  useEffect(() => {
+    const a = Keyboard.addListener('keyboardDidShow', () => setKbd(true));
+    const b = Keyboard.addListener('keyboardDidHide', () => setKbd(false));
+    return () => { a.remove(); b.remove(); };
+  }, []);
+  useEffect(() => {
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+      if (open) { setOpen(null); return true; }
+      if (tab !== 'obj') { setTab('obj'); return true; }
+      return false;
+    });
+    return () => sub.remove();
+  }, [open, tab]);
+
+  const ctx = { uid, d: d || { places: [], leads: [], reqs: [], staff: [], defs: [] }, load, openObj: (id, focus) => setOpen({ id, focus: focus || null }), st: { open: true }, syncBox: null };
+  const signOut = () => supabase.auth.signOut().catch(() => {});
+
+  let body;
+  if (session === undefined || lang == null) body = <View style={{ padding: 16 }}><Skeleton rows={4} /></View>;
+  else if (!session) body = <Login />;
+  else if (locked) body = <Gate title="Arev Service" text={lockMsg || tr('Подтвердите вход отпечатком или PIN телефона.')}><Btn title={tr('Войти')} kind="dark" big onPress={unlock} /></Gate>;
+  else if (admin == null) body = <View style={{ padding: 16 }}><Skeleton rows={4} /></View>;
+  else if (!admin) body = <Gate title={tr('Вход закрыт')} text={tr('Это приложение только для директора.')}><Btn title={tr('Выйти и войти под другой почтой')} kind="plain" onPress={signOut} /></Gate>;
+  else if (open) body = <DirObject ctx={ctx} id={open.id} focus={open.focus} onBack={() => setOpen(null)} />;
+  else {
+    const waitObj = new Set((ctx.d.reqs || []).filter((r) => r.place_id).map((r) => r.place_id)).size;
+    body = (
+      <View style={{ flex: 1 }}>
+        <View style={{ flex: 1 }}>
+          {tab === 'obj' ? <DirObjects ctx={ctx} loading={!d} onSignOut={signOut} /> : <DirSoon tab={tab} />}
+        </View>
+        {kbd ? null : <DirBar tab={tab} onTab={setTab} badges={{ obj: waitObj || 0, money: (ctx.d.reqs || []).length || 0 }} />}
+      </View>
+    );
+  }
+  return (
+    <SafeAreaView key={lang || 'x'} style={{ flex: 1, backgroundColor: '#c2d2ca', paddingTop: RNStatusBar.currentHeight || 0 }}>
+      <Bg />
+      <StatusBar style="dark" />
+      <UpdateBar />
+      {body}
+      <FlashHost />
+      <FileViewHost />
+    </SafeAreaView>
+  );
+}

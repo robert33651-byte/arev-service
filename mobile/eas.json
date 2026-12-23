@@ -39,6 +39,13 @@
         "APP_VARIANT": "admin"
       },
       "channel": "admin"
+    },
+    "director": {
+      "extends": "preview",
+      "env": {
+        "APP_VARIANT": "director"
+      },
+      "channel": "director"
     }
   }
 }
