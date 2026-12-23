@@ -14,6 +14,7 @@ import { DirObjects } from './DirObjects';
 import { DirObject } from './DirObject';
 import { DirLead } from './DirLead';
 import { DirSoon } from './DirSoon';
+import { DirMoney } from './DirMoney';
 
 const PLACE_COLS = 'id,name,kind,lat,lng,client_name,phone,address,firm,hh,stage,stage_at,stage_done,holder_id,holder_name,dir_own,active';
 const today = () => { const d = new Date(), p = (n) => String(n).padStart(2, '0'); return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()); };
@@ -166,7 +167,7 @@ export default function DirApp() {
     return () => sub.remove();
   }, [open, tab]);
 
-  const ctx = { uid, d: d || { places: [], leads: [], reqs: [], staff: [], defs: {}, late: [] }, load, openObj: (id, focus) => setOpen({ id, focus: focus || null }), openLead: (l) => setOpen({ lead: l }), st: { open: true }, syncBox: null };
+  const ctx = { uid, d: d || { places: [], leads: [], reqs: [], staff: [], defs: {}, late: [] }, load, openObj: (id, focus, tab) => setOpen({ id, focus: focus || null, tab: tab || null }), openLead: (l) => setOpen({ lead: l }), st: { open: true }, syncBox: null };
   const signOut = () => supabase.auth.signOut().catch(() => {});
 
   let body;
@@ -176,13 +177,13 @@ export default function DirApp() {
   else if (admin == null) body = <View style={{ padding: 16 }}><Skeleton rows={4} /></View>;
   else if (!admin) body = <Gate title={tr('Вход закрыт')} text={tr('Это приложение только для директора.')}><Btn title={tr('Выйти и войти под другой почтой')} kind="plain" onPress={signOut} /></Gate>;
   else if (open && open.lead) body = <DirLead ctx={ctx} lead={open.lead} onBack={() => setOpen(null)} />;
-  else if (open) body = <DirObject ctx={ctx} id={open.id} focus={open.focus} onBack={() => setOpen(null)} />;
+  else if (open) body = <DirObject key={open.id + ':' + (open.tab || '')} ctx={ctx} id={open.id} focus={open.focus} tab0={open.tab} onBack={() => setOpen(null)} />;
   else {
     const waitObj = new Set((ctx.d.reqs || []).filter((r) => r.place_id).map((r) => r.place_id)).size;
     body = (
       <View style={{ flex: 1 }}>
         <View style={{ flex: 1 }}>
-          {tab === 'obj' ? <DirObjects ctx={ctx} loading={!d} onSignOut={signOut} /> : <DirSoon tab={tab} />}
+          {tab === 'obj' ? <DirObjects ctx={ctx} loading={!d} onSignOut={signOut} /> : tab === 'money' ? <DirMoney ctx={ctx} /> : <DirSoon tab={tab} />}
         </View>
         {kbd ? null : <DirBar tab={tab} onTab={setTab} badges={{ obj: waitObj || 0, money: (ctx.d.reqs || []).length || 0 }} />}
       </View>

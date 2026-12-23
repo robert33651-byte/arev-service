@@ -1,0 +1,109 @@
+// Деньги фирмы для приложения директора. Загрузка и расчёт повторяют сайт (admin/v2: load() и M()),
+// чтобы цифры на телефоне и на компьютере совпадали. Менять формулы — только вместе с сайтом.
+import { supabase } from '../supabase';
+
+const ms = (v) => (v ? new Date(v).getTime() : 0);
+export const sum = (a, f) => (a || []).reduce((s, x) => s + (f ? f(x) : (+x.amount || 0)), 0);
+const p2 = (n) => String(n).padStart(2, '0');
+const ymd = (t) => { const d = new Date(t); return d.getFullYear() + '-' + p2(d.getMonth() + 1) + '-' + p2(d.getDate()); };
+
+// постраничная загрузка: Supabase отдаёт не больше 1000 строк за раз
+async function pages(make, max = 3000) {
+  const out = [];
+  for (let from = 0; from < max; from += 1000) {
+    const r = await make().range(from, from + 999);
+    if (r.error) return { error: r.error, data: out };
+    out.push(...(r.data || []));
+    if (!r.data || r.data.length < 1000) break;
+  }
+  return { data: out };
+}
+async function inChunks(table, col, ids, cols, order) {
+  const out = [];
+  for (let i = 0; i < ids.length; i += 150) {
+    const r = await supabase.from(table).select(cols).in(col, ids.slice(i, i + 150)).order(order, { ascending: true }).limit(5000);
+    if (!r.error) out.push(...(r.data || []));
+  }
+  return out;
+}
+
+export async function loadMoney() {
+  const now = Date.now(), iso = (t) => new Date(t).toISOString();
+  const q = await Promise.all([
+    pages(() => supabase.from('cash_ledger').select('id,at,kind,amount,staff_name,by_name,purpose,note,voided_at,partner,firm,place_id').gte('at', iso(now - 400 * 864e5)).order('at', { ascending: false }), 6000),
+    pages(() => supabase.from('cash_requests').select('id,place_id,requester_id,requester_name,amount_asked,amount_approved,status,purpose,cat,pay_how,firm,created_at,decided_at,decided_by,paid_at').order('created_at', { ascending: false }), 3000),
+    pages(() => supabase.from('cash_expected').select('id,created_at,kind,amount,amount_total,source,due,by_name,status,place_id,partner,firm').neq('status', 'cancelled').order('created_at', { ascending: false }), 6000),
+    pages(() => supabase.from('places').select('id,name,client_name,kind,firm,active,lat,stage_done,dir_own,forecast,forecast_mat,forecast_work,forecast_mech').order('name')),
+    supabase.rpc('cash_balance'),
+    supabase.from('debt_uploads').select('id,as_of,uploaded_at').order('uploaded_at', { ascending: false }).limit(300),
+    supabase.from('debt_pays').select('firm,name,amount,paid_on,created_at').order('paid_on', { ascending: false }).range(0, 19999),
+    supabase.from('bank_accounts').select('id,name,firm,balance,active,updated_at,grp').order('created_at', { ascending: true }).limit(100),
+    supabase.from('fixed_costs').select('id,name,amount,firm,active,skip_month').order('created_at', { ascending: true }).limit(300),
+    supabase.from('unplanned_costs').select('id,name,amount,firm,created_at,by_name').eq('state', 'open').order('created_at', { ascending: false }).limit(300),
+  ]);
+  const bad = q.slice(0, 4).find((r) => r && r.error);
+  const D = { err: bad ? String(bad.error.message || 'error') : '' };
+  D.cash = (q[0].data || []).filter((x) => !x.voided_at).map((x) => ({ ...x, t: ms(x.at) }));
+  D.reqs = (q[1].data || []).map((x) => ({ ...x, t: ms(x.created_at) }));
+  D.exp = (q[2].data || []).map((x) => ({ ...x, t: ms(x.created_at) }));
+  D.places = (q[3].data || []).filter((x) => x.active !== false || x.lat == null);
+  // «наш объект»: ожидаемый приход в 1 ֏ служит только заполнителем и в суммы не входит
+  const own = new Set(D.places.filter((x) => x.dir_own).map((x) => x.id));
+  const ph = new Set(D.exp.filter((e) => e.status === 'open' && own.has(e.place_id) && +e.amount <= 1).map((e) => e.id));
+  if (ph.size) D.exp = D.exp.filter((e) => !ph.has(e.id));
+  D.bal = !q[4].error && q[4].data != null ? Number(q[4].data) : null;
+  D.bank = q[7] && !q[7].error ? (q[7].data || []).filter((x) => x.active !== false).map((x) => ({ ...x, amount: +x.balance || 0, t: ms(x.updated_at) })) : null;
+  D.fix = q[8] && !q[8].error ? (q[8].data || []).filter((x) => x.active !== false).map((x) => { const sk = !!x.skip_month && x.skip_month === ymd(now).slice(0, 7); return { ...x, full: +x.amount || 0, skip: sk, amount: sk ? 0 : +x.amount || 0 }; }) : null;
+  D.unpl = q[9] && !q[9].error ? (q[9].data || []).map((x) => ({ ...x, amount: +x.amount || 0, t: ms(x.created_at) })) : null;
+  // приходы по ожидаемым платежам
+  const ef = {}; D.exp.forEach((e) => { ef[e.id] = e; });
+  D.log = (await inChunks('cash_expected_log', 'exp_id', D.exp.map((x) => x.id), 'id,exp_id,at,amount,by_name,how,note', 'at')).filter((l) => l.how !== 'edit')
+    .map((l) => { const e = ef[l.exp_id] || {}; return { ...l, t: ms(l.at), firm: e.firm || null, place_id: e.place_id || null, source: e.source || '' }; });
+  // остаток по партнёрам: последний загруженный файл минус платежи, записанные после него
+  D.debts = []; D.debtAsOf = '';
+  if (!q[5].error && (q[5].data || []).length) {
+    const U = q[5].data.slice().sort((a, b) => (a.as_of < b.as_of ? -1 : a.as_of > b.as_of ? 1 : (a.uploaded_at < b.uploaded_at ? -1 : 1))), td = ymd(now);
+    let last = null; U.forEach((u) => { if (u.as_of <= td) last = u; });
+    if (last) {
+      const r = await supabase.from('debt_rows').select('firm,name,amount,plan,gone').eq('upload_id', last.id).order('id').range(0, 9999);
+      const M = {}, key = (x) => x.firm + '|' + String(x.name || '').trim();
+      (r.data || []).forEach((x) => { if (x.gone) return; const k = key(x), m = M[k] || (M[k] = { g: x.firm, name: String(x.name || '').trim(), debt: 0, plan: 0 }); m.debt += +x.amount || 0; m.plan += +x.plan || 0; });
+      (q[6].error ? [] : (q[6].data || [])).forEach((p) => { const m = M[key(p)]; if (m && p.paid_on <= td && p.created_at > last.uploaded_at) m.debt -= +p.amount || 0; });
+      D.debts = Object.values(M).filter((m) => Math.round(m.debt) !== 0).sort((a, b) => b.debt - a.debt); D.debtAsOf = last.as_of;
+    }
+  }
+  D.at = now;
+  return D;
+}
+
+const sg1 = (x) => (x.kind === 'topup' ? +x.amount || 0 : -(+x.amount || 0));
+const reqResv = (L) => sum(L.filter((r) => r.status === 'approved'), (r) => +r.amount_approved || +r.amount_asked || 0);
+export const spent = (D, id) => sum(D.reqs.filter((r) => r.place_id === id && r.status === 'paid'), (r) => +r.amount_approved || +r.amount_asked || 0);
+export const objsAll = (D) => D.places.filter((p) => p.kind === 'client' || !p.kind);
+// прогноз расхода по объекту: запланировано минус уже потрачено (завершённые объекты не считаются)
+export const fcRows = (D) => objsAll(D).filter((p) => p.forecast != null && !p.stage_done).map((p) => { const sp = spent(D, p.id); return { p, firm: p.firm, plan: +p.forecast, sp, amount: Math.max(0, +p.forecast - sp) }; });
+
+// то же, что M() на сайте; firm — '' | 'ae' | 'eb'
+export function calc(D, firm) {
+  const fok = (x) => !firm || x.firm === firm;
+  const cashAll = D.bal != null ? D.bal : sum(D.cash, sg1) - reqResv(D.reqs);
+  const cash = firm ? sum(D.cash.filter(fok), sg1) - reqResv(D.reqs.filter(fok)) : cashAll;
+  const accs = D.bank || [], bank = sum(accs);
+  const open = D.exp.filter((e) => e.status === 'open'), E = (k) => open.filter((e) => e.kind === k && fok(e));
+  const ec = E('cash'), eb = E('bank'), ea = E('any');
+  const pa = sum(D.debts.filter((x) => x.g !== 'Սոլար'), (x) => x.debt), ps = sum(D.debts.filter((x) => x.g === 'Սոլար'), (x) => x.debt);
+  const un = (D.unpl || []).filter(fok), unpl = sum(un);
+  const fx = (D.fix || []).filter(fok), fc = fcRows(D).filter(fok), fixed = sum(fx), fore = sum(fc);
+  const s3 = sum(ec), s4 = sum(eb);
+  return { fok, cash, cashAll, accs, bank, have: cash + bank, ec, eb, ea, s3, s4, s34: s3 + s4, pa, ps, part: pa + ps, fx, fc, fixed, fore, un, unpl,
+    exp: pa + ps + fixed + fore + unpl, left: cash + bank + s3 + s4 - (pa + ps) - fore - fixed - unpl };
+}
+
+// деньги одного объекта: ожидается, получено, потрачено, план
+export function objMoney(D, p) {
+  const E = D.exp.filter((e) => e.place_id === p.id), open = E.filter((e) => e.status === 'open');
+  const ins = D.log.filter((l) => l.place_id === p.id).sort((a, b) => b.t - a.t);
+  const got = sum(ins), wait = sum(open), sp = spent(D, p.id);
+  const outs = D.reqs.filter((r) => r.place_id === p.id && r.status === 'paid').sort((a, b) => b.t - a.t);
+  return { open, wait, got, total: got + wait, spent: sp, plan: p.forecast != null ? +p.forecast : null, ins, outs };
+}

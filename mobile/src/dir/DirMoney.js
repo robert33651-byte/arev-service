@@ -1,0 +1,264 @@
+// «Деньги» у директора: состояние фирмы, восемь окон как на сайте, запросы денег по всем объектам, деньги одного объекта.
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { View, Text, ScrollView, Image, RefreshControl, BackHandler } from 'react-native';
+import { supabase } from '../supabase';
+import { C, Tap, Icon, Muted, Skeleton } from '../ui';
+import { Icon3 } from '../icons3';
+import { FIRM } from '../ui3';
+import { tr } from '../i18n';
+import { DirReqCard, money, isWait } from './DirReqCard';
+import { loadMoney, calc, objMoney, sum } from './money';
+
+const FIRM_LOGO = { ae: require('../../assets/firm-ae.png'), eb: require('../../assets/firm-eb.png') };
+const p2 = (n) => String(n).padStart(2, '0');
+const dm = (t) => { const d = new Date(t); return p2(d.getDate()) + '.' + p2(d.getMonth() + 1); };
+const dmStr = (s) => { const a = String(s || '').slice(0, 10).split('-'); return a.length === 3 ? a[2] + '.' + a[1] : ''; };
+const sg = (n) => (n < 0 ? '− ' : '') + money(Math.abs(n));
+const first = (n) => String(n || '').split(' ')[0];
+const card = { backgroundColor: '#fff', borderRadius: 22, paddingHorizontal: 13, paddingVertical: 12 };
+
+// один общий кэш на приложение: деньги грузятся долго, перечитываем по кнопке и раз в минуту
+let CACHE = null, BUSY = null;
+export function useMoney() {
+  const [D, setD] = useState(CACHE);
+  const reload = useCallback(async () => {
+    if (!BUSY) BUSY = loadMoney().then((x) => { CACHE = x; BUSY = null; return x; }, (e) => { BUSY = null; throw e; });
+    try { setD(await BUSY); } catch (e) { setD((x) => x || { err: String((e && e.message) || e), cash: [], reqs: [], exp: [], places: [], log: [], debts: [], bank: [], fix: [], unpl: [] }); }
+  }, []);
+  useEffect(() => { if (!CACHE || Date.now() - CACHE.at > 60000) reload(); }, [reload]);
+  return [D, reload];
+}
+
+function FirmSwitch({ on, onPick }) {
+  const b = (k, inner) => (
+    <Tap key={k || 'all'} onPress={() => onPick(k)} accessibilityRole="button" accessibilityState={{ selected: on === k }} accessibilityLabel={k ? FIRM[k].name : tr('Все')}
+      style={{ flex: 1, height: 44, borderRadius: 19, backgroundColor: '#fff', alignItems: 'center', justifyContent: 'center', borderWidth: 2.5, borderColor: on === k ? C.sun : 'transparent', opacity: on === k ? 1 : 0.75 }}>{inner}</Tap>
+  );
+  return (
+    <View style={{ flexDirection: 'row', gap: 6, padding: 5, borderRadius: 24, backgroundColor: 'rgba(18,58,51,0.09)' }}>
+      {b('', <Text style={{ color: C.pine, fontWeight: '800', fontSize: 13.5 }}>{tr('Все')}</Text>)}
+      {b('ae', <Image source={FIRM_LOGO.ae} style={{ height: 26, width: 78 }} resizeMode="contain" />)}
+      {b('eb', <Image source={FIRM_LOGO.eb} style={{ height: 26, width: 78 }} resizeMode="contain" />)}
+    </View>
+  );
+}
+
+const Head = ({ title, sub, onBack }) => (
+  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingBottom: 2 }}>
+    {onBack ? <Tap onPress={onBack} accessibilityLabel={tr('Назад')} style={{ width: 42, height: 42, borderRadius: 21, backgroundColor: '#fff', alignItems: 'center', justifyContent: 'center' }}><Icon name="arrow-back" size={21} color={C.pine} /></Tap> : <Icon3 name="coins" size={44} />}
+    <View style={{ flex: 1, minWidth: 0 }}>
+      <Text style={{ color: C.ink, fontSize: onBack ? 18 : 20, fontWeight: '800' }}>{title}</Text>
+      {sub ? <Text style={{ color: C.muted, fontSize: 12.5 }}>{sub}</Text> : null}
+    </View>
+  </View>
+);
+const Total = ({ label, value, color = C.ink }) => (
+  <View style={[card, { flexDirection: 'row', alignItems: 'baseline', gap: 8 }]}>
+    <Text style={{ flex: 1, color: C.muted, fontWeight: '700', fontSize: 12.5 }}>{label}</Text>
+    <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={{ color, fontSize: 22, fontWeight: '800' }}>{value} ֏</Text>
+  </View>
+);
+// строка списка: значок, название, подпись, сумма справа
+function Line({ icon, title, sub, value, color = C.ink, onPress, last, bar, over }) {
+  const inner = (
+    <View style={{ paddingVertical: 9, borderBottomWidth: last ? 0 : 1, borderBottomColor: '#edf1ef', gap: 6 }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+        {icon ? <Icon3 name={icon} size={34} /> : null}
+        <View style={{ flex: 1, minWidth: 0 }}>
+          <Text style={{ color: C.ink, fontSize: 14.5, fontWeight: '700' }}>{title}</Text>
+          {sub ? <Text style={{ color: C.muted, fontSize: 12 }}>{sub}</Text> : null}
+        </View>
+        <Text style={{ color, fontSize: 14.5, fontWeight: '800' }}>{value}</Text>
+        {onPress ? <Icon name="chevron-forward" size={16} color="#8a9893" /> : null}
+      </View>
+      {bar != null ? <View style={{ height: 8, borderRadius: 4, backgroundColor: '#eef2f0', overflow: 'hidden' }}><View style={{ width: Math.max(2, Math.min(100, bar)) + '%', height: 8, backgroundColor: over ? C.bad : C.sun }} /></View> : null}
+    </View>
+  );
+  return onPress ? <Tap onPress={onPress} accessibilityRole="button">{inner}</Tap> : inner;
+}
+const Empty = ({ t }) => <Muted style={{ textAlign: 'center', padding: 18 }}>{t}</Muted>;
+
+// восемь окон: номер, название (как на сайте), откуда берётся сумма
+const WIN = [
+  [1, 'Касса', (m) => m.cash, 'ink'], [2, 'В банке', (m) => m.bank, 'ink'],
+  [3, 'Ожидаемая оплата', (m) => m.s3, 'ok'], [4, 'Ожидаемый перевод', (m) => m.s4, 'ok'],
+  [5, 'Остатки партнёров', (m) => m.part, 'bad'], [6, 'Расход по объектам', (m) => m.fore, 'bad'],
+  [7, 'Ежемесячные постоянные', (m) => m.fixed, 'bad'], [8, 'Непредвиденные', (m) => m.unpl, 'bad'],
+];
+const COL = { ink: C.ink, ok: C.ok, bad: C.bad };
+
+function Window({ n, D, m, firm, ctx, onBack }) {
+  const w = WIN[n - 1], pn = (id) => { const p = (D.places || []).find((x) => x.id === id); return p ? String(p.client_name || '').trim() || p.name : ''; };
+  let total = w[2](m), body;
+  if (n === 1) {
+    const L = D.cash.filter(m.fok).slice(0, 120);
+    body = L.length ? L.map((x, i) => <Line key={x.id} last={i === L.length - 1} icon={x.kind === 'topup' ? 'walletin' : 'coins'} title={String(x.purpose || x.partner || x.staff_name || (x.kind === 'topup' ? tr('Приход') : tr('Выдача')))} sub={[dm(x.t), first(x.staff_name), pn(x.place_id)].filter(Boolean).join(' · ')} value={(x.kind === 'topup' ? '+ ' : '− ') + money(x.amount)} color={x.kind === 'topup' ? C.ok : C.bad} onPress={x.place_id ? () => ctx.openObj(x.place_id) : null} />) : <Empty t={tr('Записей пока нет.')} />;
+  } else if (n === 2) {
+    const L = m.accs;
+    body = L.length ? L.map((x, i) => <Line key={x.id} last={i === L.length - 1} icon="wallet" title={String(x.name || '')} sub={x.t ? tr('обновлено') + ' ' + dm(x.t) : ''} value={money(x.amount)} />) : <Empty t={tr('Банковские счета ещё не добавлены.')} />;
+  } else if (n === 3 || n === 4) {
+    const L = (n === 3 ? m.ec : m.eb).slice().sort((a, b) => String(a.due || '9').localeCompare(String(b.due || '9')));
+    const td = new Date().toISOString().slice(0, 10);
+    body = L.length ? L.map((e, i) => <Line key={e.id} last={i === L.length - 1} icon="house" title={pn(e.place_id) || String(e.source || '')} sub={[pn(e.place_id) ? String(e.source || '') : '', e.due ? (e.due < td ? tr('просрочено') + ' · ' : tr('до') + ' ') + dmStr(e.due) : ''].filter(Boolean).join(' · ')} value={money(e.amount)} color={e.due && e.due < td ? C.bad : C.ink} onPress={e.place_id ? () => ctx.openObj(e.place_id) : null} />) : <Empty t={tr('Ожидаемых поступлений нет.')} />;
+  } else if (n === 5) {
+    const L = D.debts;
+    body = L.length ? L.map((x, i) => <Line key={x.g + x.name} last={i === L.length - 1} icon="handshake" title={x.name} sub={String(x.g || '')} value={sg(x.debt)} color={x.debt > 0 ? C.bad : C.ok} />) : <Empty t={tr('Остатков по партнёрам нет.')} />;
+  } else if (n === 6) {
+    const L = m.fc.slice().sort((a, b) => b.amount - a.amount);
+    body = L.length ? L.map((x, i) => <Line key={x.p.id} last={i === L.length - 1} title={String(x.p.client_name || '').trim() || x.p.name} sub={tr('план') + ' ' + money(x.plan) + ' · ' + tr('потрачено') + ' ' + money(x.sp)} value={money(x.amount)} bar={x.plan ? (x.sp / x.plan) * 100 : 0} over={x.sp > x.plan} color={x.sp > x.plan ? C.bad : C.ink} onPress={() => ctx.openObj(x.p.id, null, 'omoney')} />) : <Empty t={tr('Прогноз расхода по объектам не задан.')} />;
+  } else if (n === 7) {
+    const L = m.fx;
+    body = L.length ? L.map((x, i) => <Line key={x.id} last={i === L.length - 1} icon="calendar" title={String(x.name || '')} sub={x.skip ? tr('в этом месяце уже оплачено') : ''} value={money(x.amount)} />) : <Empty t={tr('Постоянных расходов нет.')} />;
+  } else {
+    const L = m.un;
+    body = L.length ? L.map((x, i) => <Line key={x.id} last={i === L.length - 1} icon="warn" title={String(x.name || '')} sub={[dm(x.t), first(x.by_name)].filter(Boolean).join(' · ')} value={money(x.amount)} />) : <Empty t={tr('Непредвиденных расходов нет.')} />;
+  }
+  return (
+    <ScrollView contentContainerStyle={{ padding: 14, gap: 8 }}>
+      <Head title={n + '. ' + tr(w[1])} sub={firm ? FIRM[firm].name : tr('Все фирмы')} onBack={onBack} />
+      <Total label={tr('Всего')} value={n === 5 ? sg(total) : money(total)} color={COL[w[3]]} />
+      <View style={[card, { paddingVertical: 4 }]}>{body}</View>
+      {n === 6 ? <Muted style={{ paddingHorizontal: 4, fontSize: 12 }}>{tr('Красным — где потрачено больше запланированного.')}</Muted> : null}
+    </ScrollView>
+  );
+}
+
+// все запросы, ждущие решения, по всем объектам
+function Requests({ ctx, onBack }) {
+  const [rows, setRows] = useState(null);
+  const [plus, setPlus] = useState(null);
+  const load = useCallback(async () => {
+    const q = await supabase.from('cash_requests').select('id,place_id,requester_name,amount_asked,amount_approved,status,purpose,cat,created_at').in('status', ['new', 'forwarded', 'waiting']).order('created_at', { ascending: true }).limit(200);
+    if (q.error) return setRows([]);
+    const o = {}; (q.data || []).forEach((x) => { o[x.id] = { ...x, notes: [], photos: [], voice: 0 }; });
+    const ids = Object.keys(o);
+    if (ids.length) {
+      const lg = await supabase.from('cash_request_log').select('request_id,kind,body,path,actor_role,actor_name,at').in('request_id', ids).in('kind', ['text', 'photo', 'voice']).order('at', { ascending: true }).limit(500);
+      (lg.data || []).forEach((e) => { const r = o[e.request_id]; if (!r) return; if (e.kind === 'text' && e.body) r.notes.push({ t: String(e.body), by: e.actor_name || '', role: e.actor_role }); else if (e.kind === 'photo' && e.path) r.photos.push({ path: e.path, kind: 'photo', by: e.actor_name, at: e.at }); else if (e.kind === 'voice' && e.path) r.voice += 1; });
+    }
+    setRows(Object.values(o));
+  }, []);
+  useEffect(() => { load(); }, [load]);
+  const pn = (id) => { const p = (ctx.d.places || []).find((x) => x.id === id); return p ? String(p.client_name || '').trim() || p.name : ''; };
+  return (
+    <ScrollView contentContainerStyle={{ padding: 14, gap: 10 }} keyboardShouldPersistTaps="handled">
+      <Head title={tr('Запросы денег')} sub={tr('все объекты')} onBack={onBack} />
+      {rows == null ? <Skeleton rows={3} /> : !rows.length ? <Empty t={tr('Запросов, ждущих решения, нет.')} /> : rows.map((r) => (
+        <View key={r.id} style={{ gap: 4 }}>
+          {r.place_id ? (
+            <Tap onPress={() => ctx.openObj(r.place_id, r.id)} accessibilityRole="button" style={{ flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 4, minHeight: 30 }}>
+              <Icon3 name="house" size={22} /><Text style={{ flex: 1, color: C.ink, fontWeight: '800', fontSize: 13 }}>{pn(r.place_id) || tr('Объект')}</Text><Icon name="chevron-forward" size={15} color="#8a9893" />
+            </Tap>
+          ) : <Text style={{ color: C.muted, fontWeight: '700', fontSize: 12.5, paddingHorizontal: 4 }}>{tr('Без объекта')}</Text>}
+          {/* больше запрошенного одобряется в ленте объекта: там есть поле для задания */}
+          <DirReqCard r={r} plus={plus} onPlus={(v) => { if (v && r.place_id) ctx.openObj(r.place_id, r.id); else setPlus(null); }} onChanged={() => { load(); ctx.load(); }} />
+        </View>
+      ))}
+    </ScrollView>
+  );
+}
+
+export function DirMoney({ ctx }) {
+  const [D, reload] = useMoney();
+  const [firm, setFirm] = useState('');
+  const [view, setView] = useState(null);       // null | 1..8 | 'reqs'
+  const [busy, setBusy] = useState(false);
+  useEffect(() => {
+    if (!view) return undefined;
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => { setView(null); return true; });
+    return () => sub.remove();
+  }, [view]);
+  const m = useMemo(() => (D && D.cash ? calc(D, firm) : null), [D, firm]);
+  if (view === 'reqs') return <Requests ctx={ctx} onBack={() => setView(null)} />;
+  if (!D || !m) return <View style={{ padding: 14, gap: 10 }}><Head title={tr('Деньги')} sub={tr('Состояние фирмы')} /><Skeleton rows={5} /></View>;
+  if (view) return <Window n={view} D={D} m={m} firm={firm} ctx={ctx} onBack={() => setView(null)} />;
+  const wait = (ctx.d.reqs || []).length;
+  const cell = (l, v, c) => (
+    <View style={{ flex: 1, backgroundColor: '#f3f6f5', borderRadius: 14, paddingVertical: 7, paddingHorizontal: 4, alignItems: 'center' }}>
+      <Text style={{ color: C.muted, fontSize: 10.5, fontWeight: '700' }}>{l}</Text>
+      <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6} style={{ color: c, fontSize: 13, fontWeight: '800' }}>{v}</Text>
+    </View>
+  );
+  return (
+    <ScrollView contentContainerStyle={{ padding: 14, gap: 8 }} refreshControl={<RefreshControl refreshing={busy} onRefresh={async () => { setBusy(true); await reload(); await ctx.load(); setBusy(false); }} />}>
+      <Head title={tr('Деньги')} sub={tr('Состояние фирмы')} />
+      <FirmSwitch on={firm} onPick={setFirm} />
+      {D.err ? <Text style={{ color: C.bad, fontWeight: '700' }}>{D.err}</Text> : null}
+      <View style={[card, { gap: 8 }]}>
+        <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 8 }}>
+          <Text style={{ flex: 1, color: C.muted, fontWeight: '700', fontSize: 12.5 }}>{tr('Касса и банк')}</Text>
+          <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={{ color: C.ink, fontSize: 24, fontWeight: '800' }}>{money(m.have)} ֏</Text>
+        </View>
+        <View style={{ flexDirection: 'row', gap: 6 }}>
+          {cell(tr('Придёт'), '+ ' + money(m.s34), C.ok)}{cell(tr('Уйдёт'), '− ' + money(m.exp), C.bad)}{cell(tr('Останется'), sg(m.left), m.left < 0 ? C.bad : C.ink)}
+        </View>
+      </View>
+      <Tap onPress={() => setView('reqs')} accessibilityRole="button" style={[card, { flexDirection: 'row', alignItems: 'center', gap: 10 }]}>
+        <Icon3 name="coins" size={36} />
+        <View style={{ flex: 1, minWidth: 0 }}>
+          <Text style={{ color: C.ink, fontSize: 14.5, fontWeight: '800' }}>{tr('Запросы денег')}</Text>
+          <Text style={{ color: C.muted, fontSize: 12 }}>{wait ? tr('ждут вашего решения') + ' · ' + wait : tr('ждущих нет')}</Text>
+        </View>
+        {wait ? <View style={{ minWidth: 26, height: 26, borderRadius: 13, backgroundColor: C.bad, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 7 }}><Text style={{ color: '#fff', fontWeight: '800', fontSize: 13 }}>{wait}</Text></View> : null}
+        <Icon name="chevron-forward" size={17} color="#8a9893" />
+      </Tap>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 7 }}>
+        {WIN.map(([n, t, f, c]) => (
+          <Tap key={n} onPress={() => setView(n)} accessibilityRole="button" style={{ width: '48.9%', backgroundColor: '#fff', borderRadius: 18, paddingHorizontal: 11, paddingVertical: 10, gap: 2, minHeight: 78 }}>
+            <Text style={{ color: C.muted, fontSize: 11.5, fontWeight: '700', minHeight: 30 }}><Text style={{ color: C.ink, fontWeight: '800' }}>{n} · </Text>{tr(t)}</Text>
+            <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={{ color: COL[c], fontSize: 16, fontWeight: '800' }}>{n === 5 ? sg(f(m)) : money(f(m))} ֏</Text>
+          </Tap>
+        ))}
+      </View>
+      {D.debtAsOf ? <Muted style={{ paddingHorizontal: 4, fontSize: 12 }}>{tr('Остатки партнёров на') + ' ' + dmStr(D.debtAsOf)}</Muted> : null}
+    </ScrollView>
+  );
+}
+
+// ---------- деньги одного объекта (вкладка в объекте) ----------
+export function DirObjMoney({ ctx, p, reqs, plus, onPlus, onChanged }) {
+  const [D] = useMoney();
+  const [flt, setFlt] = useState('all');   // all | in | out | req
+  const o = useMemo(() => (D && D.cash ? objMoney(D, p) : null), [D, p]);
+  const R = Object.values(reqs || {}).sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
+  const waitR = R.filter(isWait);
+  const seg = (k, t) => (
+    <Tap key={k} onPress={() => setFlt(k)} accessibilityRole="button" accessibilityState={{ selected: flt === k }} style={{ flex: 1, minHeight: 40, borderRadius: 18, backgroundColor: flt === k ? C.pine : 'transparent', alignItems: 'center', justifyContent: 'center', paddingHorizontal: 2 }}>
+      <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} style={{ color: flt === k ? '#fff' : C.pine, fontWeight: '800', fontSize: 12.5 }}>{t}</Text>
+    </Tap>
+  );
+  const cell = (l, v, c) => (
+    <View style={{ flex: 1, backgroundColor: '#f3f6f5', borderRadius: 14, paddingVertical: 8, paddingHorizontal: 4, alignItems: 'center' }}>
+      <Text style={{ color: C.muted, fontSize: 10.5, fontWeight: '700' }}>{l}</Text>
+      <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6} style={{ color: c, fontSize: 14, fontWeight: '800' }}>{v}</Text>
+    </View>
+  );
+  if (!o) return <View style={{ padding: 14 }}><Skeleton rows={4} /></View>;
+  const moves = [];
+  if (flt !== 'out' && flt !== 'req') o.ins.forEach((l) => moves.push({ k: 'i' + l.id, t: l.t, icon: 'walletin', title: tr('Оплата клиента'), sub: [dm(l.t), l.how === 'bank' ? tr('перевод') : tr('оплата'), first(l.by_name)].filter(Boolean).join(' · '), value: '+ ' + money(l.amount), color: C.ok }));
+  if (flt !== 'in' && flt !== 'req') o.outs.forEach((r) => moves.push({ k: 'o' + r.id, t: r.t, icon: r.cat === 'fuel' ? 'fuel' : r.cat === 'tool' ? 'wrench' : 'cart', title: String(r.purpose || '').split(' · ')[0] || tr('Расход'), sub: [dm(r.t), first(r.requester_name)].filter(Boolean).join(' · '), value: '− ' + money(+r.amount_approved || +r.amount_asked || 0), color: C.bad }));
+  moves.sort((a, b) => b.t - a.t);
+  const pct = o.total > 0 ? Math.round((o.got / o.total) * 100) : 0;
+  return (
+    <ScrollView contentContainerStyle={{ padding: 14, gap: 8 }} keyboardShouldPersistTaps="handled">
+      <View style={[card, { gap: 8 }]}>
+        <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 8 }}>
+          <Text style={{ flex: 1, color: C.muted, fontWeight: '700', fontSize: 12.5 }}>{tr('Получено и ожидается')}</Text>
+          <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={{ color: C.ink, fontSize: 20, fontWeight: '800' }}>{money(o.total)} ֏</Text>
+        </View>
+        <View style={{ height: 10, borderRadius: 5, backgroundColor: '#eef2f0', overflow: 'hidden' }}><View style={{ width: pct + '%', height: 10, backgroundColor: C.ok }} /></View>
+        <View style={{ flexDirection: 'row', gap: 6 }}>{cell(tr('Получено'), money(o.got), C.ok)}{cell(tr('Ожидается'), money(o.wait), C.warn)}{cell(tr('Потрачено'), money(o.spent), C.bad)}</View>
+        {o.plan != null ? <Text style={{ color: o.spent > o.plan ? C.bad : C.muted, fontSize: 12.5, fontWeight: o.spent > o.plan ? '800' : '500' }}>{tr('План расхода') + ' ' + money(o.plan) + ' ֏ · ' + (o.spent > o.plan ? tr('превышен на') + ' ' + money(o.spent - o.plan) : tr('осталось') + ' ' + money(o.plan - o.spent))}</Text> : null}
+      </View>
+      <View style={{ flexDirection: 'row', gap: 4, padding: 4, borderRadius: 22, backgroundColor: 'rgba(18,58,51,0.09)' }}>
+        {seg('all', tr('Все'))}{seg('in', tr('Приход'))}{seg('out', tr('Расход'))}{seg('req', tr('Запросы') + (waitR.length ? ' · ' + waitR.length : ''))}
+      </View>
+      {(flt === 'all' ? waitR : flt === 'req' ? R : []).map((r) => <DirReqCard key={r.id} r={r} plus={plus} onPlus={onPlus} onChanged={onChanged} />)}
+      {flt === 'req' ? (R.length ? null : <Empty t={tr('Запросов по объекту нет.')} />) : (
+        <View style={[card, { paddingVertical: 4 }]}>
+          {moves.length ? moves.slice(0, 150).map((x, i) => <Line key={x.k} last={i === Math.min(moves.length, 150) - 1} icon={x.icon} title={x.title} sub={x.sub} value={x.value} color={x.color} />) : <Empty t={tr('Движений денег пока нет.')} />}
+        </View>
+      )}
+    </ScrollView>
+  );
+}

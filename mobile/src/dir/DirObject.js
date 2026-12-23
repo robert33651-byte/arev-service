@@ -11,6 +11,7 @@ import { FIRM } from '../ui3';
 import { tr } from '../i18n';
 import { DirReqCard, money } from './DirReqCard';
 import { DirSoon } from './DirSoon';
+import { DirObjMoney } from './DirMoney';
 import { DirTasks, DirFiles, TaskBar, createTask, ymd } from './DirTasks';
 import { errText } from '../supabase';
 import { flash } from '../ui';
@@ -70,9 +71,9 @@ function ReplyBar({ plus, onClose }) {
   );
 }
 
-export function DirObject({ ctx, id, focus, onBack }) {
+export function DirObject({ ctx, id, focus, tab0, onBack }) {
   const p = (ctx.d.places || []).find((x) => x.id === id);
-  const [tab, setTab] = useState('notes');
+  const [tab, setTab] = useState(tab0 || 'notes');
   const [msgs, setMsgs] = useState(null);
   const [reads, setReads] = useState([]);
   const [reqs, setReqs] = useState({});
@@ -176,6 +177,7 @@ export function DirObject({ ctx, id, focus, onBack }) {
           onReplyText={draft ? sendTask : plus && !plus.task ? (t) => setPlus((x) => (x ? { ...x, task: t } : x)) : null} />
       ) : tab === 'tasks' ? <DirTasks ctx={ctx} p={p} sig={tsig} onCount={setTreport} />
         : tab === 'files' ? <DirFiles msgs={feed} />
+        : tab === 'omoney' ? <DirObjMoney ctx={ctx} p={p} reqs={reqs} plus={plus} onPlus={(v) => { setPlus(v); if (v) setTab('notes'); }} onChanged={changed} />
         : <DirSoon tab={tab} />}
     </View>
   );

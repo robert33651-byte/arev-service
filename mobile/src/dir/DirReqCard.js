@@ -29,10 +29,10 @@ const Round = ({ t, on, onPress, label }) => (
 // r — строка cash_requests; plus — { id, task } если по этой карточке ждём или уже получили задание; onPlus(v) — сообщить родителю
 export function DirReqCard({ r, plus, onPlus, onChanged, hi }) {
   const asked = +r.amount_asked || 0;
-  const [amt, setAmt] = useState(asked);
+  const [amt, setAmt] = useState(plus && plus.id === r.id && plus.amount > asked ? plus.amount : asked);
   const [edit, setEdit] = useState(null);   // строка ручного ввода
   const [busy, setBusy] = useState(false);
-  useEffect(() => { setAmt(asked); }, [asked, r.id]);
+  useEffect(() => { setAmt(plus && plus.id === r.id && plus.amount > asked ? plus.amount : asked); }, [asked, r.id]); // eslint-disable-line react-hooks/exhaustive-deps
   const wait = isWait(r);
   const more = amt > asked;
   const task = plus && plus.id === r.id ? plus.task : '';
