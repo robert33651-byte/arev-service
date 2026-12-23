@@ -202,6 +202,19 @@ export default function TasksScreen({ userId, embedded, openTaskId, onOpenedTask
     setOpenId(null); openRef.current = null; load(true);
   }
 
+  // просьба продлить срок: обычное сообщение в чате задания с новой датой; решает директор
+  function askMore() {
+    if (!task) return;
+    const p = (n) => String(n).padStart(2, '0'), t0 = new Date(); t0.setHours(12, 0, 0, 0);
+    const base = task.due && new Date(task.due + 'T12:00:00') > t0 ? new Date(task.due + 'T12:00:00') : t0;
+    const ask = async (n) => {
+      const d = new Date(base.getTime() + n * 864e5), label = p(d.getDate()) + '.' + p(d.getMonth() + 1) + '.' + d.getFullYear();
+      setBusy(true);
+      try { await taskPost(openId, 'text', tr('Прошу продлить срок до') + ' ' + label + '.', null); await loadLog(openId); load(true); Alert.alert(tr('Просьба отправлена'), tr('Напишите ниже причину — так решение придёт быстрее.')); }
+      catch (e) { fail(e); } finally { setBusy(false); }
+    };
+    Alert.alert(tr('На сколько продлить?'), String(task.title || ''), [{ text: '+ 1 ' + tr('день'), onPress: () => ask(1) }, { text: '+ 3 ' + tr('дня'), onPress: () => ask(3) }, { text: '+ 7 ' + tr('дней'), onPress: () => ask(7) }], { cancelable: true });
+  }
   async function sendText() {
     const body = text.trim(); if (!body || busy) return;
     setBusy(true);
@@ -480,6 +493,7 @@ export default function TasksScreen({ userId, embedded, openTaskId, onOpenedTask
                   <View style={{ alignSelf: 'center', width: 40, height: 4, borderRadius: 2, backgroundColor: 'rgba(18,58,51,0.2)' }} />
                   <View style={{ flexDirection: 'row', gap: 8 }}>
                     {[['folders', tr('Файл, фото'), () => { setPlusOpen(false); pickFile(); }],
+                      task.status === 'new' ? ['calendar', tr('Продлить срок'), () => { setPlusOpen(false); askMore(); }] : null,
                       onPurchase ? ['cart', L.buy, () => { const id = task.id; setPlusOpen(false); closeTask(); onPurchase(id); }] : null,
                       ['pin', task.place_id || task.lat != null ? L.changePlace : L.addPlace, () => { setPlusOpen(false); setPlaceOpen(true); }]].filter(Boolean).map(([ic3, t, fn]) => (
                       <Tap key={ic3} onPress={fn} accessibilityRole="button" accessibilityLabel={emoIcon(t).title} style={{ flex: 1, minHeight: 96, borderRadius: 20, backgroundColor: '#f3f6f5', alignItems: 'center', justifyContent: 'center', gap: 5, padding: 6 }}>

@@ -62,6 +62,14 @@ export function stopsOf(T, p, dayEnd, now) {
   }
   return out;
 }
+// поездки дня: от начала дня или от конца остановки до следующей остановки; в конце — путь после последней остановки
+export function tripsOf(pts, st) {
+  const out = []; let a = pts.length ? pts[0].t : 0;
+  const add = (t0, t1, from, to, before) => { const P = pts.filter((p) => p.t >= t0 && p.t <= t1), km = kmOf(P); if (P.length > 1 && km >= 0.3) out.push({ t0: P[0].t, t1: P[P.length - 1].t, km, from, to, before }); };
+  st.forEach((s, i) => { add(a, s.t, i ? st[i - 1].place : null, s.place, i); a = s.end; });
+  if (pts.length) add(a, pts[pts.length - 1].t + 1, st.length ? st[st.length - 1].place : null, null, st.length);
+  return out;
+}
 export function kmOf(pts) { let m = 0; for (let i = 1; i < pts.length; i += 1) { const d = distM(pts[i - 1], pts[i]); if (d >= 15) m += d; } return Math.round(m / 100) / 10; }
 // день работника по точкам: километры и остановки; если день закрыт, последняя остановка не тянется до «сейчас»
 export function daySum(T, pts, day, staffId, now = Date.now()) {
@@ -114,7 +122,9 @@ export async function loadTeam() {
     supabase.from('places').select('id,name,client_name,lat,lng,radius,firm,kind,stage_done').not('lat', 'is', null).limit(1000),
     supabase.from('leads').select('id,client_name,lat,lng,stage').not('lat', 'is', null).neq('stage', 'object').neq('stage', 'closed').limit(500),
     supabase.from('tasks').select('id,staff_id,title,status,due,day,done_at,created_at,place_id,lead_id').is('archived_at', null).gte('created_at', from.toISOString()).order('created_at', { ascending: false }).limit(2000),
+    supabase.rpc('fuel_bal_all'),   // запас по топливу: то же число, что работник видит у себя
   ]);
+  const fuel = {}; (Array.isArray(q[7].data) ? q[7].data : []).forEach((x) => { fuel[x.staff_id] = x; });
   const bad = [q[1], q[2]].find((r) => r.error);
   return {
     err: bad ? String(bad.error.message || 'error') : '', at: Date.now(),
@@ -122,6 +132,7 @@ export async function loadTeam() {
     shifts: (q[2].data || []).map((x) => ({ ...x, s: ms(x.start_at), e: ms(x.end_at) })),
     pos: Array.isArray(q[3].data) ? q[3].data.map((x) => ({ ...x, lat: +x.lat, lng: +x.lng, t: ms(x.at) })) : [],
     places: q[4].error ? [] : (q[4].data || []), tasks: q[6].error ? [] : (q[6].data || []),
+    fuel,
     leads: q[5].error ? [] : (q[5].data || []).map((x) => ({ ...x, lat: +x.lat, lng: +x.lng })).filter((x) => isFinite(x.lat) && isFinite(x.lng)),
   };
 }

@@ -137,7 +137,7 @@ export async function createTask({ uid, p, lead, draft, title }) {
 }
 
 // ---------- карточка задания: лист снизу, переписка, приём отчёта ----------
-function TaskSheet({ t, name, onClose, onChanged }) {
+export function TaskSheet({ t, name, onClose, onChanged }) {
   const [log, setLog] = useState(null);
   const [text, setText] = useState('');
   const [busy, setBusy] = useState(false);
@@ -169,6 +169,19 @@ function TaskSheet({ t, name, onClose, onChanged }) {
   const [d, tone] = dueOf(t);
   const cell = Math.floor((W - 32 - 24 - 8) / 3);
   const rows = (log || []).filter((e) => e.kind !== 'event' && (e.body || e.path));
+  // просьба работника продлить срок: последнее его сообщение со словом «продлить» и датой
+  const ext = (() => {
+    if (t.status !== 'new') return null;
+    for (let i = rows.length - 1; i >= 0; i -= 1) {
+      const e = rows[i]; if (e.actor_role === 'admin') return null;
+      const m = /(?:երկարաձգ|продлить)[^\d]*(\d{2})\.(\d{2})\.(\d{4})/i.exec(String(e.body || ''));
+      if (m) { const d2 = m[3] + '-' + m[2] + '-' + m[1]; return !t.due || d2 > String(t.due) ? { due: d2, label: m[1] + '.' + m[2] } : null; }
+    }
+    return null;
+  })();
+  const extend = () => Alert.alert(tr('Продлить срок до') + ' ' + ext.label + '?', String(t.title || ''), [{ text: tr('Отмена'), style: 'cancel' }, { text: tr('Продлить'), onPress: async () => {
+    if (await act(() => supabase.from('tasks').update({ due: ext.due }).eq('id', t.id), tr('Срок продлён'))) { await supabase.rpc('task_reply', { p_id: t.id, p_kind: 'text', p_body: tr('Срок продлён до') + ' ' + ext.label + '.', p_path: null }); t.due = ext.due; load(); }
+  } }]);
   const when = (at) => { const x = new Date(at); return p2(x.getDate()) + '.' + p2(x.getMonth() + 1) + ' · ' + p2(x.getHours()) + ':' + p2(x.getMinutes()); };
   return (
     <Modal visible transparent animationType="slide" onRequestClose={onClose}>
@@ -190,7 +203,7 @@ function TaskSheet({ t, name, onClose, onChanged }) {
                 <View key={e.id} style={{ alignSelf: me ? 'flex-end' : 'flex-start', maxWidth: '100%', backgroundColor: me ? '#dcefd0' : '#f3f6f5', borderRadius: 18, padding: 10, gap: 6 }}>
                   {me ? null : <Text style={{ color: C.info, fontSize: 12.5, fontWeight: '800' }}>{String(e.actor_name || '')}</Text>}
                   {e.body ? <Text style={{ color: C.ink, fontSize: 14.5 }}>{String(e.body)}</Text> : null}
-                  {e.path && e.kind === 'photo' ? <Thumbs files={[{ path: e.path, kind: 'photo', by: e.actor_name, at: e.at }]} size={cell} /> : null}
+                  {e.path && e.kind !== 'voice' ? <Thumbs files={[{ path: e.path, kind: e.kind === 'photo' ? 'photo' : 'file', name: e.kind === 'photo' ? '' : String(e.body || ''), fname: e.kind === 'photo' ? '' : String(e.body || ''), by: e.actor_name, at: e.at }]} size={cell} /> : null}
                   {e.path && e.kind === 'voice' ? <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}><Icon name="mic" size={16} color={C.muted} /><Text style={{ color: C.muted, fontSize: 13 }}>{tr('Голосовое')}</Text></View> : null}
                   <Text style={{ color: C.muted, fontSize: 11, alignSelf: 'flex-end' }}>{when(e.at)}</Text>
                 </View>
@@ -205,6 +218,7 @@ function TaskSheet({ t, name, onClose, onChanged }) {
                 </View>
                 <Tap disabled={busy || !text.trim()} onPress={send} accessibilityLabel={tr('Отправить')} style={{ width: 46, height: 46, borderRadius: 23, backgroundColor: C.pine, alignItems: 'center', justifyContent: 'center' }}><Icon name="send" size={20} color="#fff" /></Tap>
               </View>
+              {ext ? <Tap disabled={busy} onPress={extend} accessibilityRole="button" style={{ minHeight: 46, borderRadius: 23, backgroundColor: C.sunSoft, alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: C.warn, fontWeight: '800', fontSize: 14 }}>{tr('Продлить срок до') + ' ' + ext.label}</Text></Tap> : null}
               {t.status === 'report' ? (
                 <View style={{ flexDirection: 'row', gap: 8 }}>
                   <Tap disabled={busy} onPress={back} accessibilityRole="button" style={{ flex: 1, minHeight: 46, borderRadius: 23, borderWidth: 1.5, borderColor: '#c9d4d0', alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: C.pine, fontWeight: '800', fontSize: 14 }}>{tr('Вернуть')}</Text></Tap>

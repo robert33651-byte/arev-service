@@ -5,7 +5,9 @@ import { WebView } from 'react-native-webview';
 import { C, Tap, Icon, Muted, Skeleton } from '../ui';
 import { Icon3 } from '../icons3';
 import { tr } from '../i18n';
-import { loadTeam, loadTrack, daySum, statOf, whereIs, monthRows, lateMin, durT, ymd, hm, monOf, d0 } from './team';
+import { loadTeam, loadTrack, daySum, tripsOf, statOf, whereIs, monthRows, lateMin, durT, ymd, hm, monOf, d0 } from './team';
+import { TaskSheet } from './DirTasks';
+import { money } from './DirReqCard';
 
 const card = { backgroundColor: '#fff', borderRadius: 22, paddingHorizontal: 13, paddingVertical: 12 };
 const first = (n) => String(n || '').split(' ')[0];
@@ -124,21 +126,30 @@ else{
   G.forEach(function(g){L.marker([g.p[0],g.p[1]],{interactive:false,zIndexOffset:300,icon:L.divIcon({className:'',html:'<div class="sp">'+g.n.join(',')+'</div>',iconSize:[22,22],iconAnchor:[11,11]})}).addTo(m);B.push([g.p[0],g.p[1]])});
   // проиграть день: красная точка едет по маршруту, сверху слева время
   var car=null,tm=null;
-  window.play=function(){if(R.length<2)return;if(tm){clearInterval(tm);tm=null}var ck=document.getElementById('ck');ck.style.display='block';
+  var P0=0,P1=0,PI=0,PN=0,PJ=0,hl=null;
+  function tick(){var t=P0+(P1-P0)*PI/PN;while(PJ<R.length-2&&R[PJ+1][2]<t)PJ++;var a=R[PJ],b=R[PJ+1],f=b[2]>a[2]?Math.min(1,Math.max(0,(t-a[2])/(b[2]-a[2]))):1,q=[a[0]+(b[0]-a[0])*f,a[1]+(b[1]-a[1])*f];
+    car.setLatLng(q);if(PI%6===0)m.panTo(q,{animate:true,duration:.25});var d=new Date(t);document.getElementById('ck').textContent=('0'+d.getHours()).slice(-2)+':'+('0'+d.getMinutes()).slice(-2);
+    if(++PI>PN){clearInterval(tm);tm=null;send({play:'end'})}}
+  // t0,t1 — проиграть только этот отрезок (поездку); без них — весь день
+  window.play=function(t0,t1){if(R.length<2)return;if(tm){clearInterval(tm);tm=null}document.getElementById('ck').style.display='block';
     if(!car)car=L.marker([R[0][0],R[0][1]],{interactive:false,zIndexOffset:900,icon:L.divIcon({className:'',html:'<div class="car"></div>',iconSize:[18,18],iconAnchor:[9,9]})}).addTo(m);
-    var t0=R[0][2],t1=R[R.length-1][2],steps=400,i=0,j=0;
-    tm=setInterval(function(){var t=t0+(t1-t0)*i/steps;while(j<R.length-2&&R[j+1][2]<t)j++;var a=R[j],b=R[j+1],f=b[2]>a[2]?Math.min(1,Math.max(0,(t-a[2])/(b[2]-a[2]))):1;
-      car.setLatLng([a[0]+(b[0]-a[0])*f,a[1]+(b[1]-a[1])*f]);var d=new Date(t);ck.textContent=('0'+d.getHours()).slice(-2)+':'+('0'+d.getMinutes()).slice(-2);
-      if(++i>steps){clearInterval(tm);tm=null;send({played:1})}},45)};
+    P0=t0||R[0][2];P1=t1||R[R.length-1][2];PI=0;PJ=0;PN=t0?170:420;
+    if(hl){m.removeLayer(hl);hl=null}
+    var S=R.filter(function(p){return p[2]>=P0&&p[2]<=P1}).map(function(p){return [p[0],p[1]]});
+    if(t0&&S.length>1){hl=L.polyline(S,{color:'#e9a11b',weight:8,opacity:.95}).addTo(m);m.fitBounds(S,{padding:[40,40],maxZoom:16})}
+    else if(m.getZoom()<14)m.setZoom(14,{animate:false});
+    tm=setInterval(tick,45);send({play:'run'})};
+  window.pause=function(){if(tm){clearInterval(tm);tm=null;send({play:'pause'})}};
+  window.resume=function(){if(!tm&&car&&PI<=PN){tm=setInterval(tick,45);send({play:'run'})}};
   (D.people||[]).forEach(function(p){var k=L.marker([p.lat,p.lng],{icon:L.divIcon({className:'',html:'<div class="pp" style="background:'+p.c+'"><b>'+p.l+'</b></div>',iconSize:[30,30],iconAnchor:[15,30]})}).addTo(m);k.on('click',function(){send({id:p.id})});B.push([p.lat,p.lng])});
   if(B.length>1)m.fitBounds(B,{padding:[34,34],maxZoom:16});else if(B.length===1)m.setView(B[0],15);
 }
 </script></body></html>`;
-function MapBox({ data, onPick, height, webRef }) {
+function MapBox({ data, onPick, height, webRef, onMsg }) {
   const html = useMemo(() => mapPage({ data, fail: tr('Карта не загрузилась. Проверьте интернет.') }), [JSON.stringify(data)]);
   return (
     <View style={{ height, flex: height ? undefined : 1, borderRadius: 22, overflow: 'hidden', backgroundColor: '#e6ece9' }}>
-      <WebView ref={webRef} source={{ html }} originWhitelist={['*']} javaScriptEnabled domStorageEnabled style={{ flex: 1 }} onMessage={(e) => { try { const x = JSON.parse(e.nativeEvent.data); if (x && x.id && onPick) onPick(x.id); } catch (er) { /* не наше сообщение */ } }} />
+      <WebView ref={webRef} source={{ html }} originWhitelist={['*']} javaScriptEnabled domStorageEnabled style={{ flex: 1 }} onMessage={(e) => { try { const x = JSON.parse(e.nativeEvent.data); if (x && x.id && onPick) onPick(x.id); if (x && x.play && onMsg) onMsg(x.play); } catch (er) { /* не наше сообщение */ } }} />
     </View>
   );
 }
@@ -160,7 +171,7 @@ export function DirTeam({ ctx, shown = true }) {
           <Text style={{ color: C.muted, fontSize: 12.5 }}>{T ? T.staff.filter((m) => statOf(T, m.id, now).k === 'work').length + ' / ' + T.staff.length + ' ' + tr('сейчас работают') : ' '}</Text>
         </View>
       </View>
-      <Seg on={tab} onPick={setTab} items={[['now', tr('Сейчас')], ['map', tr('Карта')], ['stats', tr('Анализ')]]} />
+      <Seg on={tab} onPick={setTab} items={[['now', tr('Сейчас')], ['map', tr('Карта')], ['stats', tr('Анализ')], ['fuel', tr('Топливо')]]} />
     </View>
   );
   if (!T) return <View style={{ padding: 14, gap: 10 }}>{head}<Skeleton rows={4} /></View>;
@@ -190,6 +201,33 @@ export function DirTeam({ ctx, shown = true }) {
   }
 
   const refresh = <RefreshControl refreshing={busy} onRefresh={async () => { setBusy(true); await reload(); setBusy(false); }} />;
+  if (tab === 'fuel') {
+    const F = T.staff.filter((m) => m.kind !== 'office').map((m) => ({ m, b: (T.fuel || {})[m.id] || null })).sort((a, b) => (a.b && a.b.from ? +a.b.left || 0 : 1e12) - (b.b && b.b.from ? +b.b.left || 0 : 1e12));
+    const need = F.filter((x) => x.b && x.b.from && (+x.b.left || 0) < 0), sg = (n) => (n < 0 ? '− ' : '+ ') + money(Math.abs(n));
+    return (
+      <ScrollView contentContainerStyle={{ padding: 14, gap: 8 }} refreshControl={refresh}>
+        {head}
+        <View style={{ flexDirection: 'row', gap: 6 }}>
+          <Cell v={String(need.length)} l={tr('нужно дать')} color={need.length ? C.bad : C.ink} /><Cell v={need.length ? money(need.reduce((a, x) => a - (+x.b.left || 0), 0)) + ' ֏' : '—'} l={tr('на сумму')} color={need.length ? C.bad : C.ink} />
+        </View>
+        {F.map(({ m, b }) => {
+          const has = b && b.from, l = has ? +b.left || 0 : 0;
+          return (
+            <Tap key={m.id} onPress={() => ctx.openPerson(m.id, 'sheet')} accessibilityRole="button" style={[card, { flexDirection: 'row', alignItems: 'center', gap: 11 }]}>
+              <Ava name={m.name} />
+              <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
+                <Text style={{ color: C.ink, fontSize: 15.5, fontWeight: '800' }}>{first(m.name)}</Text>
+                {has ? <Text style={{ color: C.muted, fontSize: 12.5 }}>{dmOf(ymd(b.from)) + '-' + tr('с этого дня') + ': ' + tr('получил') + ' ' + money(+b.got || 0) + ' · ' + tr('израсходовал') + ' ' + money(+b.due || 0) + ' (' + (Math.round((+b.km || 0) * 10) / 10) + ' ' + tr('км') + ')'}</Text> : <Text style={{ color: C.muted, fontSize: 12.5 }}>{tr('Деньги на топливо ещё не выдавались')}</Text>}
+              </View>
+              {has ? <View style={{ alignItems: 'flex-end' }}><Text style={{ color: C.muted, fontSize: 11 }}>{tr('запас сейчас')}</Text><Text style={{ color: l < 0 ? C.bad : C.ok, fontSize: 15.5, fontWeight: '800' }}>{sg(l)}</Text></View> : null}
+            </Tap>
+          );
+        })}
+        {!F.length ? <Muted style={{ textAlign: 'center', padding: 18 }}>{tr('Выездных работников нет.')}</Muted> : null}
+        <Muted style={{ fontSize: 12, paddingHorizontal: 4 }}>{tr('Запас считается от последней выдачи денег на топливо до этой минуты: выдано минус пробег по ставке машины. То же число работник видит у себя.')}</Muted>
+      </ScrollView>
+    );
+  }
   if (tab === 'stats') {
     const rows = T.staff.map((m) => ({ m, r: monthRows(T, m.id, mon, now), tk: T.tasks.filter((t) => t.staff_id === m.id && monOf(t.created_at) === mon) }));
     const td = ymd(now), overAll = T.tasks.filter((t) => t.status === 'new' && t.due && t.due < td).length, repAll = T.tasks.filter((t) => t.status === 'report').length;
@@ -258,7 +296,7 @@ function NowCard({ T, m, s, p, now, onOpen }) {
       <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 6 }}>
           <Text style={{ color: C.ink, fontSize: 16, fontWeight: '800' }}>{first(m.name)}</Text>
-          {late ? <View style={{ backgroundColor: C.badSoft, borderRadius: 8, paddingHorizontal: 7, paddingVertical: 1 }}><Text style={{ color: C.bad, fontWeight: '800', fontSize: 11.5 }}>{tr('опоздал') + ' ' + late + ' ' + tr('мин')}</Text></View> : null}
+          {late ? <View style={{ backgroundColor: C.badSoft, borderRadius: 8, paddingHorizontal: 7, paddingVertical: 1 }}><Text style={{ color: C.bad, fontWeight: '800', fontSize: 11.5 }}>{tr('опоздал') + ' ' + dur(late * 60000)}</Text></View> : null}
         </View>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
           <View style={{ width: 9, height: 9, borderRadius: 5, backgroundColor: ST[s.k] }} />
@@ -282,7 +320,11 @@ export function DirPerson({ ctx, id, tab0, onBack, top = true }) {
   const [mon, setMon] = useState(monOf(Date.now()));
   const now = Date.now(), today = ymd(now);
   const trk = useTrack(tab === 'day' ? id : null, day, top);
-  const web = useRef(null);
+  const web = useRef(null), scr = useRef(null);
+  const [play, setPlay] = useState('');        // '' | run | pause | end
+  const [openT, setOpenT] = useState(null);     // открытое задание
+  useEffect(() => { setPlay(''); }, [day, tab]);
+  const js = (code) => web.current && web.current.injectJavaScript(code + ';true;');
   const m = T ? T.staff.find((x) => x.id === id) : null;
   const ib = { width: 42, height: 42, borderRadius: 21, backgroundColor: '#fff', alignItems: 'center', justifyContent: 'center' };
   const s = T && m ? statOf(T, id, now) : null, pos = T ? T.pos.find((x) => x.staff_id === id) : null, w = T ? whereText(T, pos) : null;
@@ -313,10 +355,10 @@ export function DirPerson({ ctx, id, tab0, onBack, top = true }) {
             <Text style={{ color: C.ink, fontSize: 14.5, fontWeight: '700' }}>{String(t.title || '').split('\n')[0]}</Text>
             <Text style={{ color: late ? C.bad : C.muted, fontSize: 12, fontWeight: late ? '800' : '500' }}>{[pn(t), t.status === 'done' && t.done_at ? tr('сделано') + ' ' + dmOf(ymd(t.done_at)) : t.due ? (late ? tr('просрочено') + ' · ' : tr('до') + ' ') + dmOf(String(t.due)) : tr('без срока')].filter(Boolean).join(' · ')}</Text>
           </View>
-          {can ? <Icon name="chevron-forward" size={16} color="#8a9893" /> : null}
+          <Icon name="chevron-forward" size={16} color="#8a9893" />
         </View>
       );
-      return can ? <Tap key={t.id} onPress={() => go(t)} accessibilityRole="button">{inner}</Tap> : <View key={t.id}>{inner}</View>;
+      return <Tap key={t.id} onPress={() => setOpenT(t)} accessibilityRole="button">{inner}</Tap>;
     };
     const block = (title, A, color) => (A.length ? (
       <View key={title} style={{ gap: 6 }}>
@@ -329,6 +371,7 @@ export function DirPerson({ ctx, id, tab0, onBack, top = true }) {
         {head}{tabs}
         {block(tr('Ждут вашей проверки'), rep, C.warn)}{block(tr('В работе'), open)}{block(tr('Сделаны'), done)}
         {!L.length ? <Muted style={{ textAlign: 'center', padding: 18 }}>{tr('Заданий за последние месяцы нет.')}</Muted> : null}
+        <TaskSheet t={openT} name={first(m.name)} onClose={() => setOpenT(null)} onChanged={reload} />
       </ScrollView>
     );
   }
@@ -363,9 +406,22 @@ export function DirPerson({ ctx, id, tab0, onBack, top = true }) {
   const ds = trk && trk.pts ? daySum(T, trk.pts, day, id, now) : null;
   const sh = T.shifts.filter((x) => x.staff_id === id && ymd(x.s) === day), dayMs = sh.reduce((a, x) => a + ((x.e || (day === today ? now : x.s)) - x.s), 0);
   const objs = ds ? new Set(ds.st.filter((x) => x.place.id).map((x) => x.place.id)).size : 0;
+  const trips = ds ? tripsOf(trk.pts, ds.st) : [];
+  const plName = (pl, edge) => (!pl ? edge : pl.office ? tr('Офис') : pl.known ? pl.t : tr('Неизвестное место'));
+  // поездка между остановками: откуда → куда, время и километры; нажатие проигрывает только её
+  const tripRow = (tp) => (
+    <Tap key={'t' + tp.t0} onPress={() => { if (scr.current) scr.current.scrollTo({ y: 0, animated: true }); js('window.play&&window.play(' + tp.t0 + ',' + tp.t1 + ')'); }} accessibilityRole="button" style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 8, paddingLeft: 4, borderBottomWidth: 1, borderBottomColor: '#edf1ef' }}>
+      <View style={{ width: 20, alignItems: 'center' }}><Icon name="car-outline" size={18} color={C.info} /></View>
+      <View style={{ flex: 1, minWidth: 0 }}>
+        <Text style={{ color: C.info, fontSize: 13, fontWeight: '700' }}>{plName(tp.from, tr('Начало дня')) + ' → ' + plName(tp.to, tr('Последняя точка'))}</Text>
+        <Text style={{ color: C.muted, fontSize: 12 }}>{hm(tp.t0) + ' – ' + hm(tp.t1) + ' · ' + tr('в пути') + ' ' + dur(tp.t1 - tp.t0) + ' · ' + kmT(tp.km)}</Text>
+      </View>
+      <Icon name="play-circle-outline" size={22} color={C.info} />
+    </Tap>
+  );
   const dLabel = (day === today ? tr('Сегодня') + ' · ' : '') + day.slice(8, 10) + '.' + day.slice(5, 7) + '.' + day.slice(0, 4);
   return (
-    <ScrollView contentContainerStyle={{ padding: 14, gap: 8 }}>
+    <ScrollView ref={scr} contentContainerStyle={{ padding: 14, gap: 8 }}>
       {head}{tabs}
       <Step label={dLabel} onPrev={() => setDay(shiftDay(day, -1))} onNext={() => setDay(shiftDay(day, 1))} canNext={day < today} />
       <View style={{ flexDirection: 'row', gap: 6 }}>
@@ -376,16 +432,20 @@ export function DirPerson({ ctx, id, tab0, onBack, top = true }) {
         <View style={card}><Muted style={{ textAlign: 'center', padding: 10 }}>{sh.length ? tr('Точек маршрута за этот день нет.') : tr('В этот день не работал.')}</Muted></View>
       ) : (
         <>
-          <MapBox webRef={web} height={300} data={{ tStart: hm(trk.pts[0].t), tEnd: hm(trk.pts[trk.pts.length - 1].t), route: trk.pts.filter((_, i) => i === trk.pts.length - 1 || i % Math.max(1, Math.ceil(trk.pts.length / 600)) === 0).map((p) => [p.lat, p.lng, p.t]), stops: ds.st.map((x) => [x.lat, x.lng]), objs: T.places.filter((p) => !p.stage_done).map((p) => [+p.lat, +p.lng]), leads: (T.leads || []).map((l) => [l.lat, l.lng]) }} />
-          <Tap onPress={() => web.current && web.current.injectJavaScript('window.play&&window.play();true;')} accessibilityRole="button" style={{ minHeight: 46, borderRadius: 23, backgroundColor: C.pine, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 }}>
-            <Icon name="play" size={18} color="#fff" /><Text style={{ color: '#fff', fontWeight: '800', fontSize: 14 }}>{tr('Проиграть маршрут')}</Text>
-          </Tap>
+          <MapBox webRef={web} onMsg={setPlay} height={300} data={{ tStart: hm(trk.pts[0].t), tEnd: hm(trk.pts[trk.pts.length - 1].t), route: trk.pts.filter((_, i) => i === trk.pts.length - 1 || i % Math.max(1, Math.ceil(trk.pts.length / 600)) === 0).map((p) => [p.lat, p.lng, p.t]), stops: ds.st.map((x) => [x.lat, x.lng]), objs: T.places.filter((p) => !p.stage_done).map((p) => [+p.lat, +p.lng]), leads: (T.leads || []).map((l) => [l.lat, l.lng]) }} />
+          <View style={{ flexDirection: 'row', gap: 8 }}>
+            <Tap onPress={() => js(play === 'run' ? 'window.pause&&window.pause()' : play === 'pause' ? 'window.resume&&window.resume()' : 'window.play&&window.play()')} accessibilityRole="button" style={{ flex: 1, minHeight: 46, borderRadius: 23, backgroundColor: C.pine, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 }}>
+              <Icon name={play === 'run' ? 'pause' : 'play'} size={18} color="#fff" /><Text style={{ color: '#fff', fontWeight: '800', fontSize: 14 }}>{play === 'run' ? tr('Пауза') : play === 'pause' ? tr('Продолжить') : tr('Проиграть маршрут')}</Text>
+            </Tap>
+            {play === 'run' || play === 'pause' ? <Tap onPress={() => js('window.play&&window.play()')} accessibilityRole="button" accessibilityLabel={tr('Сначала')} style={{ width: 46, height: 46, borderRadius: 23, backgroundColor: '#fff', alignItems: 'center', justifyContent: 'center' }}><Icon name="refresh" size={20} color={C.pine} /></Tap> : null}
+          </View>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10, paddingHorizontal: 4 }}>
             {[[{ width: 11, height: 11, borderRadius: 3, backgroundColor: C.pine }, tr('объект')], [{ width: 11, height: 11, borderRadius: 6, backgroundColor: C.sun }, tr('клиент')], [{ width: 13, height: 13, borderRadius: 7, borderWidth: 2.5, borderColor: C.pine }, tr('остановка по номеру')], [{ width: 11, height: 11, borderRadius: 3, backgroundColor: C.ok }, tr('начало')], [{ width: 11, height: 11, borderRadius: 3, backgroundColor: C.bad }, tr('конец')]].map(([st, t]) => (
               <View key={t} style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}><View style={st} /><Text style={{ color: C.muted, fontSize: 11.5 }}>{t}</Text></View>
             ))}
           </View>
           <View style={[card, { paddingVertical: 4 }]}>
+            {trips.filter((tp) => tp.before === 0).map((tp) => tripRow(tp))}
             {ds.st.length ? ds.st.map((x, i) => {
               const inner = (
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 9, borderBottomWidth: i === ds.st.length - 1 ? 0 : 1, borderBottomColor: '#edf1ef' }}>
@@ -399,10 +459,11 @@ export function DirPerson({ ctx, id, tab0, onBack, top = true }) {
                 </View>
               );
               const ld = x.place.lead ? (ctx.d.leads || []).find((l) => l.id === x.place.lead) : null;
-              return x.place.id ? <Tap key={x.t} onPress={() => ctx.openObj(x.place.id)} accessibilityRole="button">{inner}</Tap> : ld ? <Tap key={x.t} onPress={() => ctx.openLead(ld)} accessibilityRole="button">{inner}</Tap> : <View key={x.t}>{inner}</View>;
-            }) : <Muted style={{ textAlign: 'center', padding: 14 }}>{tr('Остановок дольше положенного нет.')}</Muted>}
+              const row = x.place.id ? <Tap key={x.t} onPress={() => ctx.openObj(x.place.id)} accessibilityRole="button">{inner}</Tap> : ld ? <Tap key={x.t} onPress={() => ctx.openLead(ld)} accessibilityRole="button">{inner}</Tap> : <View key={x.t}>{inner}</View>;
+              return <React.Fragment key={'s' + x.t}>{row}{trips.filter((tp) => tp.before === i + 1).map((tp) => tripRow(tp))}</React.Fragment>;
+            }) : (trips.length ? null : <Muted style={{ textAlign: 'center', padding: 14 }}>{tr('Остановок дольше положенного нет.')}</Muted>)}
           </View>
-          <Muted style={{ fontSize: 12, paddingHorizontal: 4 }}>{tr('Остановка — стоял на одном месте не меньше') + ' ' + (+T.cfg.stop_min || 20) + ' ' + tr('мин') + '. ' + tr('Красным — место, где нет ни объекта, ни клиента, ни офиса.')}</Muted>
+          <Muted style={{ fontSize: 12, paddingHorizontal: 4 }}>{tr('Остановка — стоял на одном месте не меньше') + ' ' + (+T.cfg.stop_min || 20) + ' ' + tr('мин') + '. ' + tr('Красным — место, где нет ни объекта, ни клиента, ни офиса.') + ' ' + tr('Нажмите на поездку, чтобы проиграть только её.')}</Muted>
         </>
       )}
     </ScrollView>
