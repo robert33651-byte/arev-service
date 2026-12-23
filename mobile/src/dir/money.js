@@ -102,6 +102,14 @@ export function calc(D, firm) {
     exp: pa + ps + fixed + fore + unpl, left: cash + bank + s3 + s4 - (pa + ps) - fore - fixed - unpl };
 }
 
+// результат фирмы: только её собственные деньги — получено от клиентов и потрачено по её запросам.
+// Общие расходы, касса, банк и долги партнёрам сюда не входят: они считаются только в общем виде.
+export function firmResult(D, firm) {
+  const got = sum(D.log.filter((l) => l.firm === firm));
+  const sp = sum(D.reqs.filter((r) => r.firm === firm && r.status === 'paid'), (r) => +r.amount_approved || +r.amount_asked || 0);
+  return { got, spent: sp, res: got - sp };
+}
+
 // деньги одного объекта: ожидается, получено, потрачено, план
 export function objMoney(D, p) {
   const E = D.exp.filter((e) => e.place_id === p.id), open = E.filter((e) => e.status === 'open');

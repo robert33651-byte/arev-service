@@ -7,7 +7,7 @@ import { Icon3 } from '../icons3';
 import { FIRM } from '../ui3';
 import { tr } from '../i18n';
 import { DirReqCard, money, isWait } from './DirReqCard';
-import { loadMoney, calc, objMoney, sum } from './money';
+import { loadMoney, calc, objMoney, sum, firmResult } from './money';
 
 const FIRM_LOGO = { ae: require('../../assets/firm-ae.png'), eb: require('../../assets/firm-eb.png') };
 const p2 = (n) => String(n).padStart(2, '0');
@@ -170,7 +170,9 @@ export function DirMoney({ ctx, shown = true }) {
     return () => { ctx.inner.current = null; };
   }, [view, shown]);
   const m = useMemo(() => (D && D.cash ? calc(D, firm) : null), [D, firm]);
-  // верхний блок всегда по всей компании: остаток один и при смене фирмы не меняется
+  // общий вид: настоящие деньги компании (касса, банк, долги партнёрам, общие расходы).
+  // Фирма: только её собственный результат — без кассы, банка, партнёров и общих расходов.
+  const fr = useMemo(() => (D && D.cash && firm ? firmResult(D, firm) : null), [D, firm]);
   const all = useMemo(() => (D && D.cash ? calc(D, '') : null), [D]);
   if (view === 'reqs') return <Requests ctx={ctx} onBack={() => setView(null)} />;
   if (!D || !m || !all) return <View style={{ padding: 14, gap: 10 }}><Head title={tr('Деньги')} sub={tr('Все фирмы')} /><Skeleton rows={5} /></View>;
@@ -184,8 +186,24 @@ export function DirMoney({ ctx, shown = true }) {
   );
   return (
     <ScrollView contentContainerStyle={{ padding: 14, gap: 8 }} refreshControl={<RefreshControl refreshing={busy} onRefresh={async () => { setBusy(true); await reload(); await ctx.load(); setBusy(false); }} />}>
-      <Head title={tr('Деньги')} sub={tr('Вся компания')} />
+      <Head title={tr('Деньги')} sub={firm ? FIRM[firm].name : tr('Вся компания')} />
       {D.err ? <Text style={{ color: C.bad, fontWeight: '700' }}>{D.err}</Text> : null}
+      <FirmSwitch on={firm} onPick={setFirm} />
+      {fr ? (
+      <View style={[card, { gap: 8 }]}>
+        <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 8 }}>
+          <Text style={{ flex: 1, color: C.muted, fontWeight: '700', fontSize: 12.5 }}>{tr('Результат фирмы')}</Text>
+          <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={{ color: fr.res < 0 ? C.bad : C.ok, fontSize: 24, fontWeight: '800' }}>{sg(fr.res)} ֏</Text>
+        </View>
+        <View style={{ flexDirection: 'row', gap: 6 }}>
+          {cell(tr('Получено'), '+ ' + money(fr.got), C.ok)}{cell(tr('Потрачено'), '− ' + money(fr.spent), C.bad)}
+        </View>
+        <View style={{ flexDirection: 'row', gap: 6 }}>
+          {cell(tr('Придёт'), '+ ' + money(m.s34), C.ok)}{cell(tr('Уйдёт'), '− ' + money(m.exp), C.bad)}
+        </View>
+        <Text style={{ color: C.muted, fontSize: 11.5 }}>{tr('Только деньги этой фирмы. Касса, банк, партнёры и общие расходы — в общем виде.')}</Text>
+      </View>
+      ) : (
       <View style={[card, { gap: 8 }]}>
         <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 8 }}>
           <Text style={{ flex: 1, color: C.muted, fontWeight: '700', fontSize: 12.5 }}>{tr('Касса и банк')}</Text>
@@ -195,6 +213,7 @@ export function DirMoney({ ctx, shown = true }) {
           {cell(tr('Придёт'), '+ ' + money(all.s34), C.ok)}{cell(tr('Уйдёт'), '− ' + money(all.exp), C.bad)}{cell(tr('Останется'), sg(all.left), all.left < 0 ? C.bad : C.ink)}
         </View>
       </View>
+      )}
       <Tap onPress={() => setView('reqs')} accessibilityRole="button" style={[card, { flexDirection: 'row', alignItems: 'center', gap: 10 }]}>
         <Icon3 name="coins" size={36} />
         <View style={{ flex: 1, minWidth: 0 }}>
@@ -204,13 +223,11 @@ export function DirMoney({ ctx, shown = true }) {
         {wait ? <View style={{ minWidth: 26, height: 26, borderRadius: 13, backgroundColor: C.bad, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 7 }}><Text style={{ color: '#fff', fontWeight: '800', fontSize: 13 }}>{wait}</Text></View> : null}
         <Icon name="chevron-forward" size={17} color="#8a9893" />
       </Tap>
-      <Text style={{ color: C.muted, fontWeight: '800', fontSize: 12, paddingHorizontal: 4, paddingTop: 6 }}>{tr('Восемь окон — по фирме').toUpperCase()}</Text>
-      <FirmSwitch on={firm} onPick={setFirm} />
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 7 }}>
         {WIN.map(([n, t, f, c]) => (
           <Tap key={n} onPress={() => setView(n)} accessibilityRole="button" style={{ width: '48.9%', backgroundColor: '#fff', borderRadius: 18, paddingHorizontal: 11, paddingVertical: 10, gap: 2, minHeight: 78 }}>
             <Text style={{ color: C.muted, fontSize: 11.5, fontWeight: '700', minHeight: 30 }}><Text style={{ color: C.ink, fontWeight: '800' }}>{n} · </Text>{tr(t)}</Text>
-            <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={{ color: n === 5 && firm ? C.muted : COL[c], fontSize: 16, fontWeight: '800' }}>{n === 5 ? (firm ? '—' : sg(f(m)) + ' ֏') : money(f(m)) + ' ֏'}</Text>
+            <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={{ color: firm && (n === 1 || n === 2 || n === 5) ? C.muted : COL[c], fontSize: 16, fontWeight: '800' }}>{firm && (n === 1 || n === 2 || n === 5) ? '—' : n === 5 ? sg(f(m)) + ' ֏' : money(f(m)) + ' ֏'}</Text>
           </Tap>
         ))}
       </View>
