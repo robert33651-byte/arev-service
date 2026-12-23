@@ -5,7 +5,7 @@ import * as DocumentPicker from 'expo-document-picker';
 import { WebView } from 'react-native-webview';
 import { Audio } from 'expo-av';
 import { supabase, errText } from './supabase';
-import { openFile } from './FileView';
+import { openFile, PhotoGallery, fileKind } from './FileView';
 import { StickerCard, StickerSheet } from './Stickers';
 import { getFix } from './device';
 import { CameraSheet, preparePhoto } from './photo';
@@ -83,31 +83,8 @@ function VoiceBubble({ m, local, me }) {
 }
 
 // галерея фото: страница в WebView — пальцами увеличивать, влево/вправо листать между фото
-const galHtml = (urls, i0) => `<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1,minimum-scale=1,maximum-scale=6,user-scalable=yes">
-<style>html,body{margin:0;height:100%;background:#000;overflow:hidden}#g{display:flex;overflow-x:auto;overflow-y:hidden;scroll-snap-type:x mandatory;height:100%;width:100%;scrollbar-width:none}
-#g::-webkit-scrollbar{display:none}.s{flex:0 0 100%;width:100%;height:100%;scroll-snap-align:center;display:flex;align-items:center;justify-content:center}img{max-width:100%;max-height:100%;object-fit:contain}</style></head>
-<body><div id="g"></div><script>(function(){var U=${JSON.stringify(urls).replace(/</g, '\\u003c')},g=document.getElementById('g'),last=-1;
-U.forEach(function(u){var d=document.createElement('div');d.className='s';var im=document.createElement('img');im.src=u;d.appendChild(im);g.appendChild(d)});
-function send(i){if(i!==last){last=i;window.ReactNativeWebView&&window.ReactNativeWebView.postMessage(String(i))}}
-function go(){g.scrollLeft=${i0}*g.clientWidth;send(${i0})}
-setTimeout(go,60);var t;g.addEventListener('scroll',function(){clearTimeout(t);t=setTimeout(function(){send(Math.round(g.scrollLeft/g.clientWidth))},80)})})();</script></body></html>`;
-
-function PhotoGallery({ view, onClose }) {
-  const [i, setI] = useState(view.index || 0);
-  const cur = view.list[Math.min(i, view.list.length - 1)] || view.list[0];
-  return (
-    <View style={{ flex: 1, backgroundColor: '#000' }}>
-      <WebView source={{ html: galHtml(view.list.map((x) => x.url), view.index || 0), baseUrl: 'https://localhost/' }} originWhitelist={['*']} javaScriptEnabled setBuiltInZoomControls setDisplayZoomControls={false}
-        style={{ flex: 1, backgroundColor: '#000' }} onMessage={(e) => { const n = parseInt(e.nativeEvent.data, 10); if (n >= 0) setI(n); }} />
-      <View pointerEvents="none" style={{ position: 'absolute', left: 0, right: 0, bottom: 0, paddingVertical: 14, backgroundColor: 'rgba(0,0,0,0.5)', alignItems: 'center' }}>
-        <Text style={{ color: '#fff', fontWeight: '700' }}>{cur ? cur.by + ' · ' + hm(cur.at) : ''}</Text>
-        {view.list.length > 1 ? <Text style={{ color: '#cfe0d9', fontSize: 12.5 }}>{Math.min(i, view.list.length - 1) + 1} / {view.list.length}</Text> : null}
-      </View>
-      <Tap onPress={onClose} accessibilityRole="button" accessibilityLabel={tr('Закрыть')} style={{ position: 'absolute', top: 36, right: 14, width: 46, height: 46, borderRadius: 23, backgroundColor: 'rgba(255,255,255,0.22)', alignItems: 'center', justifyContent: 'center' }}><Icon name="close" size={26} color="#fff" /></Tap>
-    </View>
-  );
-}
-
+// картинка: и фото с камеры, и изображение, присланное «файлом»
+export const isImgMsg = (m) => !!m && (m.kind === 'photo' || (m.kind === 'file' && fileKind(m.fname || m.path) === 'image'));
 export function PhotoThumb({ m, local, onOpen }) {
   const url = useSigned(m.path, !!local);
   const src = local || url;
@@ -145,9 +122,9 @@ function Bubble({ m, me, state, local, onOpen, onRetry, onDelete, onLong }) {
   return (
     <Pressable onLongPress={onLong} delayLongPress={350} disabled={!onLong} accessibilityHint={onLong ? tr('Удерживайте, чтобы удалить у всех') : undefined} style={{ alignSelf: me ? 'flex-end' : 'flex-start', maxWidth: '86%', backgroundColor: dead ? C.badSoft : me ? '#dcefd0' : '#fff', borderRadius: 18, padding: 10, gap: 6 }}>
       {!me ? <Text style={{ color: C.info, fontWeight: '800', fontSize: 12.5 }}>{m.by_name}{ROLE[m.role] ? ' · ' + tr(ROLE[m.role]) : ''}</Text> : null}
-      {m.kind === 'photo' ? <PhotoThumb m={m} local={local} onOpen={(u) => onOpen({ url: u, by: m.by_name, at: m.at, id: m.id, remote: !local })} /> : null}
+      {isImgMsg(m) ? <PhotoThumb m={m} local={local} onOpen={(u) => onOpen({ url: u, by: m.by_name, at: m.at, id: m.id, remote: !local })} /> : null}
       {m.kind === 'voice' ? <VoiceBubble m={m} local={local} me={me} /> : null}
-      {m.kind === 'file' ? <FileRow m={m} local={local} /> : null}
+      {m.kind === 'file' && !isImgMsg(m) ? <FileRow m={m} local={local} /> : null}
       {m.body ? <Text style={{ color: C.ink, fontSize: 15 }}>{m.body}</Text> : null}
       {dead ? (
         <View style={{ gap: 6 }}>
@@ -280,7 +257,7 @@ export function NotesFeed({ ctx, place, canWrite, msgs, reads, reload, onSeen, e
   // открыть фото: с сервера — галереей (листать и увеличивать), ещё не отправленное — просто картинкой
   const openPhoto = async (v) => {
     if (!v.remote) return setView(v);
-    const ph = items.filter((it) => it.kind === 'srv' && it.m.kind === 'photo' && it.m.path);
+    const ph = items.filter((it) => it.kind === 'srv' && isImgMsg(it.m) && it.m.path);
     const list = [];
     await Promise.all(ph.map(async (it, k) => { try { const u = await signed(it.m.path); if (u) list[k] = { url: u, by: it.m.by_name, at: it.m.at, id: it.m.id }; } catch (e) {} }));
     const ok = list.filter(Boolean);

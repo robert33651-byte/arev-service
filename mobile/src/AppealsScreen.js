@@ -9,7 +9,7 @@ import * as FileSystem from 'expo-file-system';
 import { decode } from 'base64-arraybuffer';
 import { supabase, rpc, errText } from './supabase';
 import { C, Tap, Icon } from './ui';
-import { openFile } from './FileView';
+import { openFile, openGallery, fileKind } from './FileView';
 import { tr, loc } from './i18n';
 import { CameraSheet, uploadPhoto } from './photo';
 import { startVoice, stopVoice, uploadVoice, signedUrls, playVoice } from './tasks';
@@ -118,6 +118,13 @@ export default function AppealsScreen({ ctx }) {
     if (!urls[path]) return;
     try { const stop = await playVoice(urls[path], () => setPlaying(null)); setPlaying({ stop }); } catch (e) { Alert.alert(tr('Не удалось воспроизвести')); }
   };
+  // все картинки переписки одной галереей: листать и увеличивать
+  const openPics = (path) => {
+    const all = [];
+    (rows || []).forEach((r) => (logs[r.id] || []).forEach((m) => { if (m.path && urls[m.path] && (m.kind === 'photo' || (m.kind === 'file' && fileKind(m.code || m.path) === 'image'))) all.push({ url: urls[m.path], path: m.path, by: m.actor_role === 'admin' ? tr('Директор') : '', at: m.at }); }));
+    const i = all.findIndex((x) => x.path === path);
+    if (i >= 0) openGallery(all, i);
+  };
   const part = (m) => {
     const mine = m.actor_role === 'worker';
     if (m.kind === 'event') { const t = EV[m.code]; return t && m.code !== 'created' && m.code !== 'seen' ? <Text key={m.id} style={pill}>{tr(t)}{' · '}{hm(m.at)}</Text> : null; }
@@ -125,8 +132,8 @@ export default function AppealsScreen({ ctx }) {
       <View key={m.id} style={bub(mine)}>
         {mine ? null : <Text style={{ color: C.pine, fontWeight: '800', fontSize: 12.5 }}>{tr('Директор')}</Text>}
         {m.kind === 'text' ? <Text style={{ color: C.ink, fontSize: 15 }}>{m.body}</Text>
-          : m.kind === 'photo' ? (
-            <Tap onPress={() => urls[m.path] && openFile({ url: urls[m.path], name: 'photo.jpg', title: tr('Фото') })} accessibilityRole="imagebutton" accessibilityLabel={tr('Фото')} style={{ width: 190, height: 150, borderRadius: 14, overflow: 'hidden', backgroundColor: 'rgba(18,58,51,0.1)', alignItems: 'center', justifyContent: 'center' }}>
+          : m.kind === 'photo' || (m.kind === 'file' && fileKind(m.code || m.path) === 'image') ? (
+            <Tap onPress={() => urls[m.path] && openPics(m.path)} accessibilityRole="imagebutton" accessibilityLabel={tr('Фото')} style={{ width: 190, height: 150, borderRadius: 14, overflow: 'hidden', backgroundColor: 'rgba(18,58,51,0.1)', alignItems: 'center', justifyContent: 'center' }}>
               {urls[m.path] ? <Image source={{ uri: urls[m.path] }} style={{ width: 190, height: 150 }} resizeMode="cover" /> : <Icon name="image-outline" size={26} color={C.muted} />}
             </Tap>)
           : m.kind === 'file' ? (

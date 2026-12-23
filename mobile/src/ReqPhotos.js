@@ -8,7 +8,7 @@ import { uploadPhoto, CameraSheet } from './photo';
 import { Icon3 } from './icons3';
 import { C, Tap, Icon } from './ui';
 import { tr } from './i18n';
-import { openFile } from './FileView';
+import { openGallery } from './FileView';
 import { deviceId } from './device';
 
 const MAX = 6;
@@ -111,7 +111,7 @@ export function ReqPhotos({ reqId, canAdd, ownerId, onChanged }) {
       {list && list.length ? (
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
           {list.map((m) => (
-            <Tap key={m.id} onPress={() => urls[m.path] && openFile({ url: urls[m.path], name: 'photo.jpg', title: tr('Фото') })} accessibilityRole="imagebutton" accessibilityLabel={tr('Фото')} style={box}>
+            <Tap key={m.id} onPress={() => { const L = list.filter((x) => urls[x.path]).map((x) => ({ url: urls[x.path], at: x.at, path: x.path })); const i = L.findIndex((x) => x.path === m.path); if (i >= 0) openGallery(L, i); }} accessibilityRole="imagebutton" accessibilityLabel={tr('Фото')} style={box}>
               {urls[m.path] ? <Image source={{ uri: urls[m.path] }} style={{ width: 64, height: 64 }} resizeMode="cover" /> : <Icon name="image-outline" size={24} color={C.muted} />}
             </Tap>))}
         </View>

@@ -10,6 +10,7 @@ import { supabase, rpc, errText } from './supabase';
 import { C, Btn, Card, H2, Label, Muted, T, Field, Chip, Tap, Icon, flash, s as US } from './ui';
 import { Icon3 } from './icons3';
 import { openFile as openDoc } from './FileView';
+import { Thumbs } from './Thumbs';
 const I3MAP = { camera: 'camera', 'camera-outline': 'camera', attach: 'doc', 'document-attach': 'doc', 'document-text': 'doc', mic: 'mic', 'mic-outline': 'mic', location: 'pin' };
 import { tr, loc } from './i18n';
 import { CameraSheet, uploadPhoto } from './photo';
@@ -573,23 +574,8 @@ const IMG_RE = /\.(jpe?g|png|webp|gif|heic)$/i;
 function LeadFiles({ r, startOpen }) {
   const F = (Array.isArray(r.photos) ? r.photos : []).filter((f) => f && f.path);
   const [open, setOpen] = useState(!!startOpen);
-  const [urls, setUrls] = useState(null);
-  const [view, setView] = useState(null);
-  const key = F.map((f) => f.path).join('|');
-  useEffect(() => {
-    if (!open || !F.length) return undefined;
-    let on = true;
-    (async () => {
-      try {
-        const u = await supabase.storage.from('photos').createSignedUrls(F.map((f) => f.path), 3600);
-        const m = {}; (u.data || []).forEach((x) => { if (x && x.signedUrl && !x.error) m[x.path] = x.signedUrl; });
-        if (on) setUrls(m);
-      } catch (e) { if (on) setUrls({}); }
-    })();
-    return () => { on = false; };
-  }, [open, key]);
   if (!F.length) return null;
-  const openFile = (f) => { const u = urls && urls[f.path]; if (!u) return Alert.alert(tr('Не получилось'), tr('Файл не открылся. Потяните список вниз и попробуйте ещё раз.')); if (IMG_RE.test(f.path)) setView(u); else openDoc({ url: u, name: f.name || f.path, title: f.name }); };
+  if (startOpen) return <Thumbs files={F} size={100} />;   // вкладка «Ֆայլեր»: сразу сетка миниатюр
   return (
     <View style={{ gap: 8 }}>
       <Tap onPress={() => setOpen(!open)} accessibilityRole="button" accessibilityState={{ expanded: open }} style={{ minHeight: 46, borderRadius: 18, backgroundColor: 'rgba(18,58,51,0.06)', paddingHorizontal: 14, flexDirection: 'row', alignItems: 'center', gap: 10 }}>
@@ -598,23 +584,7 @@ function LeadFiles({ r, startOpen }) {
         <View style={{ minWidth: 24, height: 24, borderRadius: 12, backgroundColor: C.pine, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 7 }}><Text style={{ color: '#fff', fontWeight: '800', fontSize: 12.5 }}>{F.length}</Text></View>
         <Icon name={open ? 'chevron-up' : 'chevron-down'} size={18} color={C.muted} />
       </Tap>
-      {open ? (urls == null ? <Muted>{tr('Загружаю…')}</Muted> : (
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-          {F.map((f, i) => { const img = IMG_RE.test(f.path), u = urls[f.path]; return img ? (
-            <Tap key={f.path} onPress={() => openFile(f)} accessibilityRole="imagebutton" accessibilityLabel={tr('Открыть фото') + ' ' + (i + 1)} style={{ width: 92, height: 92, borderRadius: 16, overflow: 'hidden', backgroundColor: 'rgba(18,58,51,0.08)', alignItems: 'center', justifyContent: 'center' }}>
-              {u ? <Image source={{ uri: u }} style={{ width: 92, height: 92 }} resizeMode="cover" /> : <Icon name="image-outline" size={28} color={C.muted} />}
-            </Tap>) : (
-            <Tap key={f.path} onPress={() => openFile(f)} accessibilityRole="button" style={{ flexBasis: '100%', minHeight: 48, borderRadius: 16, backgroundColor: '#fff', borderWidth: 1, borderColor: C.line, paddingHorizontal: 12, paddingVertical: 8, flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-              <Icon name="document-text" size={22} color={C.info} />
-              <View style={{ flex: 1, minWidth: 0 }}><Text numberOfLines={1} style={{ color: C.ink, fontWeight: '700', fontSize: 14 }}>{f.name || tr('Файл') + ' ' + (i + 1)}</Text>{f.by ? <Text numberOfLines={1} style={{ color: C.muted, fontSize: 12 }}>{f.by}</Text> : null}</View>
-              <Icon name="open-outline" size={18} color={C.muted} />
-            </Tap>); })}
-        </View>)) : null}
-      <Modal visible={!!view} transparent animationType="fade" onRequestClose={() => setView(null)}>
-        <Pressable style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.92)', alignItems: 'center', justifyContent: 'center' }} onPress={() => setView(null)} accessibilityRole="button" accessibilityLabel={tr('Закрыть')}>
-          {view ? <Image source={{ uri: view }} style={{ width: '100%', height: '82%' }} resizeMode="contain" /> : null}
-        </Pressable>
-      </Modal>
+      {open ? <Thumbs files={F} /> : null}
     </View>
   );
 }
@@ -635,7 +605,7 @@ function LeadChat({ r, uid, open, onToggle, msg, setMsg, busy, onSend, page }) {
             <View key={i} style={{ alignSelf: me ? 'flex-end' : 'flex-start', maxWidth: '86%', backgroundColor: me ? '#dcefd0' : '#fff', borderRadius: 18, padding: 10, gap: 3 }}>
               {me ? null : <Text style={{ color: C.info, fontWeight: '800', fontSize: 12.5 }}>{e.by}{ROLE_RU[e.role] ? ' · ' + tr(ROLE_RU[e.role]) : ''}</Text>}
               {e.body ? <Text style={{ color: C.ink, fontSize: 15 }}>{e.body}</Text> : null}
-              {nf ? <Text style={{ color: C.pine, fontWeight: '700', fontSize: 13.5 }}>{tr('Файлов')}{': '}{nf}</Text> : null}
+              {nf ? (e.files[0] && e.files[0].path ? <Thumbs files={e.files.map((f) => ({ ...f, by: e.by, at: e.at }))} size={76} gap={6} /> : <Text style={{ color: C.pine, fontWeight: '700', fontSize: 13.5 }}>{tr('Файлов')}{': '}{nf}</Text>) : null}
               <Text style={{ color: C.muted, fontSize: 11, alignSelf: 'flex-end' }}>{tm(e.at)}</Text>
             </View>);
         }) : <Muted style={{ textAlign: 'center' }}>{tr('Записей пока нет.')}</Muted>}
@@ -659,7 +629,7 @@ function LeadChat({ r, uid, open, onToggle, msg, setMsg, busy, onSend, page }) {
               <View key={i} style={{ alignSelf: me ? 'flex-end' : 'flex-start', maxWidth: '88%', backgroundColor: me ? '#dcf5e6' : '#fff', borderRadius: 18, borderBottomRightRadius: me ? 6 : 18, borderBottomLeftRadius: me ? 18 : 6, paddingHorizontal: 12, paddingVertical: 8, borderWidth: me ? 0 : 1, borderColor: C.line }}>
                 <Text style={{ color: C.muted, fontSize: 12 }}>{e.by}{ROLE_RU[e.role] ? ' · ' + tr(ROLE_RU[e.role]) : ''}</Text>
                 {e.body ? <Text style={{ color: C.ink, fontSize: 15 }}>{e.body}</Text> : null}
-                {nf ? <Text style={{ color: C.pine, fontWeight: '700', fontSize: 13.5 }}>{'📎 '}{tr('Файлов')}{': '}{nf}</Text> : null}
+                {nf ? (e.files[0] && e.files[0].path ? <Thumbs files={e.files.map((f) => ({ ...f, by: e.by, at: e.at }))} size={76} gap={6} /> : <Text style={{ color: C.pine, fontWeight: '700', fontSize: 13.5 }}>{tr('Файлов')}{': '}{nf}</Text>) : null}
                 <Text style={{ color: C.muted, fontSize: 11.5, alignSelf: 'flex-end' }}>{tm(e.at)}</Text>
               </View>);
           }) : <Muted>{tr('Записей пока нет.')}</Muted>}

@@ -12,7 +12,7 @@ import { getFix, distM } from './device';
 import { C, Bg, Tap, buzz, Icon, emoIcon } from './ui';
 import { tr, getLang } from './i18n';
 import { Icon3 } from './icons3';
-import { openFile } from './FileView';
+import { openFile, openGallery, fileKind } from './FileView';
 import * as DocumentPicker from 'expo-document-picker';
 import * as FileSystem from 'expo-file-system';
 import { decode } from 'base64-arraybuffer';
@@ -429,7 +429,7 @@ export default function TasksScreen({ userId, embedded, openTaskId, onOpenedTask
             </View>
             <ScrollView style={{ flex: 1 }} contentContainerStyle={{ padding: 12, gap: 8, flexGrow: 1, justifyContent: 'flex-end' }} ref={feedRef} onContentSizeChange={() => { try { feedRef.current && feedRef.current.scrollToEnd({ animated: false }); } catch (e) {} }}>
               {!!task.note && <View style={[st.bubble, st.bubbleOther]}><Text style={st.ink}>{task.note}</Text></View>}
-              {log.filter((l) => l.kind !== 'event').map((l) => <LogRow key={l.id} l={l} mine={uid && l.actor_id === uid} urls={urls} playing={playing} onPlay={play} onZoom={setZoom} />)}
+              {log.filter((l) => l.kind !== 'event').map((l) => <LogRow key={l.id} l={l} mine={uid && l.actor_id === uid} urls={urls} playing={playing} onPlay={play} onZoom={(u) => { const list = log.filter((x) => x.path && (x.kind === 'photo' || (x.kind === 'file' && fileKind(x.code || x.path) === 'image')) && urls[x.path]).map((x) => ({ url: urls[x.path], by: x.actor_name, at: x.at })); const i = list.findIndex((x) => x.url === u); if (i >= 0) openGallery(list, i); else setZoom(u); }} />)}
               {busy && <ActivityIndicator color={P.pine} />}
             </ScrollView>
             <View style={{ paddingHorizontal: 12, paddingTop: 8, paddingBottom: 10, backgroundColor: 'rgba(255,255,255,0.7)', flexDirection: 'row', alignItems: 'flex-end', gap: 8 }}>
@@ -646,7 +646,10 @@ function LogRow({ l, mine, urls, playing, onPlay, onZoom }) {
       {l.kind === 'photo' && (url
         ? <Pressable onPress={() => onZoom(url)} accessibilityRole="imagebutton" accessibilityLabel={L.photo}><Image source={{ uri: url }} style={st.photo} /></Pressable>
         : <ActivityIndicator color={P.pine} />)}
-      {l.kind === 'file' && (
+      {l.kind === 'file' && fileKind(l.code || l.path) === 'image' && (url
+        ? <Pressable onPress={() => onZoom(url)} accessibilityRole="imagebutton" accessibilityLabel={L.photo}><Image source={{ uri: url }} style={st.photo} /></Pressable>
+        : <ActivityIndicator color={P.pine} />)}
+      {l.kind === 'file' && fileKind(l.code || l.path) !== 'image' && (
         <Pressable onPress={() => url && openFile({ url, name: l.code || l.path, title: l.code })} disabled={!url} accessibilityRole="button" style={st.play}>
           <Text style={st.playT} numberOfLines={2}>{'📎 ' + (l.code || tr('Файл'))}</Text>
         </Pressable>

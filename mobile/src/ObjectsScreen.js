@@ -5,8 +5,8 @@ import { View, Text, Image, ScrollView, RefreshControl, Linking, Modal, Pressabl
 const FIRM_LOGO = { ae: require('../assets/firm-ae.png'), eb: require('../assets/firm-eb.png') };
 import { supabase, rpc, errText } from './supabase';
 import { deviceId } from './device';
-import { NotesFeed, PhotoThumb, FileRow } from './NotesFeed';
-import { openFile } from './FileView';
+import { NotesFeed, FileRow, isImgMsg } from './NotesFeed';
+import { Thumbs } from './Thumbs';
 import { ObjMoney, QcCard, ExtraSheet, HandSheet } from './ObjMoney';
 import { StickerPanel, StickerForm } from './Stickers';
 import * as DocumentPicker from 'expo-document-picker';
@@ -449,7 +449,8 @@ export function ObjectPage({ ctx, id, onBack }) {
   ];
   const myTasks = (st.tasks || []).filter((t) => t.place_id === p.id);
   const openN = myTasks.filter((t) => t.status === 'new').length;
-  const files = (msgs || []).filter((m) => m.kind === 'photo' || m.kind === 'file').slice().reverse();
+  const files = (msgs || []).filter((m) => (m.kind === 'photo' || m.kind === 'file') && m.path).slice().reverse();
+  const fImgs = files.filter(isImgMsg), fDocs = files.filter((m) => !isImgMsg(m));
   const TABS = [['notes', 'chatbubbles', tr('Заметки'), 0], ['tasks', 'clipboard', tr('Задачи'), openN], ['money', 'wallet', tr('Деньги'), 0], ['files', 'folder', tr('Файлы'), 0]];
   return (
     <View style={{ flex: 1 }}>
@@ -495,10 +496,9 @@ export function ObjectPage({ ctx, id, onBack }) {
       ) : (
         <ScrollView style={{ flex: 1 }} contentContainerStyle={{ padding: 14, gap: 10, paddingBottom: 24 }}>
           {files.length ? (
-            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
-              {files.map((m) => m.kind === 'photo'
-                ? <View key={m.id} style={{ gap: 3 }}><PhotoThumb m={m} onOpen={(u) => openFile({ url: u, name: 'photo.jpg', title: m.by_name })} /><Text style={{ color: C.muted, fontSize: 11.5 }}>{m.by_name}</Text></View>
-                : <View key={m.id} style={{ width: '100%', borderRadius: 16, backgroundColor: '#fff', borderWidth: 1, borderColor: C.glassLine, padding: 10 }}><FileRow m={m} /><Text style={{ color: C.muted, fontSize: 11.5 }}>{m.by_name}</Text></View>)}
+            <View style={{ gap: 10 }}>
+              <Thumbs files={fImgs.map((m) => ({ path: m.path, name: m.fname, kind: 'photo', by: m.by_name, at: m.at }))} size={100} />
+              {fDocs.map((m) => <View key={m.id} style={{ borderRadius: 16, backgroundColor: '#fff', borderWidth: 1, borderColor: C.glassLine, padding: 10 }}><FileRow m={m} /><Text style={{ color: C.muted, fontSize: 11.5 }}>{m.by_name}</Text></View>)}
             </View>
           ) : <Card><T style={{ fontWeight: '700' }}>{msgs ? tr('Файлов и фото пока нет') : tr('Загрузка…')}</T></Card>}
         </ScrollView>
