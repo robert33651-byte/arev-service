@@ -219,7 +219,7 @@ const digitsOf = (t) => String(t || '').replace(/\D/g, '');
 export function ObjectsList({ ctx }) {
   const { uid, st } = ctx;
   const d = deriveObjects(st, uid);
-  const [flt, setFlt] = useState('mine');
+  const [flt, setFlt] = useState('all');     // all | own | fin; свои объекты всегда вверху любого списка
   const [side, setSide] = useState('obj');   // obj — объекты, cl — клиенты: списки раздельные
   const [clf, setClf] = useState('new');     // группы клиентов не пересекаются: new | meas | hold | closed
   const [q, setQ] = useState('');
@@ -257,7 +257,7 @@ export function ObjectsList({ ctx }) {
   const isClosed = (l) => l.stage === 'closed', isHold = (l) => !isClosed(l) && !!l.hold_until, isOpen = (l) => !isClosed(l) && !l.hold_until;
   const meas = leads.filter((l) => isOpen(l) && l.need_meas && okL(l)).sort(sortL), fresh = leads.filter((l) => isOpen(l) && !l.need_meas && okL(l)).sort(sortL);
   const heldL = leads.filter((l) => isHold(l) && okL(l)).sort(sortL), closedL = leads.filter((l) => isClosed(l) && okL(l)).sort(sortL);
-  const mineP = d.mine.filter(okP), othP = d.other.filter(okP), liveP = d.live.filter(okP).sort((a, b) => (a.holder_id === uid ? 0 : 1) - (b.holder_id === uid ? 0 : 1)), finP = d.fin.filter(okP);
+  const mineP = d.mine.filter(okP), othP = d.other.filter(okP), liveP = d.live.filter(okP).sort((a, b) => (a.holder_id === uid ? 0 : 1) - (b.holder_id === uid ? 0 : 1)), finP = d.fin.filter(okP).sort((a, b) => (a.holder_id === uid ? 0 : 1) - (b.holder_id === uid ? 0 : 1));
   const liveN = d.live.filter(inFirm).length, ownN = d.live.filter((p) => inFirm(p) && p.dir_own).length;
   const cnt = { mine: d.mine.filter(inFirm).length, oth: d.other.length, all: liveN, lead: leadsF.filter((l) => isOpen(l) && !l.need_meas).length, meas: leadsF.filter((l) => isOpen(l) && l.need_meas).length, hold: leadsF.filter(isHold).length, closed: leadsF.filter(isClosed).length, srv: tickets.length, fin: d.fin.filter(inFirm).length };
   // «наши объекты» — отдельным списком: по ним нет стадий, только траты
@@ -302,7 +302,7 @@ export function ObjectsList({ ctx }) {
           </Tap>); })}
       </View>
       <View style={{ flexDirection: 'row', gap: 6 }}>
-        {(isObj ? [['mine', tr('Мои'), cnt.mine], ['all', tr('Все'), liveN - ownN], ['own', tr('Наши'), ownN], ['fin', tr('Завершённые'), cnt.fin]] : [['new', tr('Новые'), cnt.lead], ['meas', tr('Замеры'), cnt.meas], ['hold', tr('Отложены'), cnt.hold], ['closed', tr('Отклонены'), cnt.closed]]).map(([k, l, n]) => { const on = (isObj ? (flt === 'mine' || flt === 'fin' || flt === 'own' ? flt : 'all') : clf) === k; return (
+        {(isObj ? [['all', tr('Все'), liveN - ownN], ['own', tr('Наши'), ownN], ['fin', tr('Завершённые'), cnt.fin]] : [['new', tr('Новые'), cnt.lead], ['meas', tr('Замеры'), cnt.meas], ['hold', tr('Отложены'), cnt.hold], ['closed', tr('Отклонены'), cnt.closed]]).map(([k, l, n]) => { const on = (isObj ? (flt === 'mine' || flt === 'fin' || flt === 'own' ? flt : 'all') : clf) === k; return (
           <Tap key={k} onPress={() => (isObj ? setFlt(k) : setClf(k))} accessibilityRole="radio" accessibilityState={{ selected: on }} accessibilityLabel={l + ' ' + n} style={{ flex: 1, minHeight: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 6, backgroundColor: on ? C.sun : 'rgba(18,58,51,0.08)' }}>
             <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.65} style={{ color: on ? C.sunInk : C.pine, fontWeight: '800', fontSize: 12.5, alignSelf: 'stretch', textAlign: 'center' }}>{l}{' · '}{n}</Text>
           </Tap>); })}
