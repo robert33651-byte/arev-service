@@ -1,6 +1,7 @@
 // «Взял заказ»: работник договорился с клиентом о цене → сумма сразу попадает кассиру и директору в ожидаемые приходы.
 // Работник видит только свои заказы: сумму, сколько уже получено и статус.
 // По желанию — фото и место: сразу при создании или позже, из списка «Мои заказы».
+import { openGallery } from './FileView';
 import React, { useCallback, useEffect, useState } from 'react';
 import { ScrollView, View, Text, Pressable, RefreshControl, Alert } from 'react-native';
 import { supabase, rpc, errText } from './supabase';
@@ -226,7 +227,7 @@ export default function OrdersScreen({ ctx }) {
                 {l.ack_status === 'wait' ? <Chip kind="warn">{tr('ждёт вас')}</Chip> : l.ack_status === 'ok' ? <Chip kind="ok">{tr('Вы подтвердили')}</Chip> : l.ack_status === 'dispute' ? <Chip kind="bad">{tr('Вы оспорили')}</Chip> : null}
               </View>
             ))}
-            {r.photo && urls[r.photo] ? <Image source={{ uri: urls[r.photo] }} style={{ width: '100%', height: 160, borderRadius: 12 }} resizeMode="cover" /> : null}
+            {r.photo && urls[r.photo] ? <Pressable onPress={() => openGallery([{ url: urls[r.photo] }], 0)} accessibilityRole="imagebutton"><Image source={{ uri: urls[r.photo] }} style={{ width: 120, height: 120, borderRadius: 16 }} resizeMode="cover" /></Pressable> : null}
             {r.status !== 'cancelled' ? (
               <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>
                 {r.photo ? null : <Btn title={'📷 ' + tr('Добавить фото')} kind="ghost" onPress={() => setCam(r.id)} />}

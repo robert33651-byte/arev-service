@@ -30,7 +30,7 @@ import { FuelCard } from './src/FuelCard';
 import { tr, loc, getLang, setLang, loadLang, onLang } from './src/i18n';
 import { startTalk, stopTalk, uploadTalk, requestTalkAi, talkRecording, TALK_MAX_MS, saveTalkPending, loadTalkPending, clearTalkPending } from './src/talk';
 import { registerPush, onTap, lastTap } from './src/tasks';
-import { FileViewHost } from './src/FileView';
+import { FileViewHost, openGallery } from './src/FileView';
 
 const CATS = { inverter: 'Не работает инвертор', output: 'Упала выработка', panel: 'Повреждена панель', wiring: 'Проводка и разъёмы', battery: 'Аккумулятор', cleaning: 'Чистка панелей', checkup: 'Плановый техосмотр', expand: 'Расширение или чужая станция', other: 'Другое' };
 const ST = { new: ['Новый', 'info'], assigned: ['Взят', 'info'], enroute: ['В пути', 'warn'], onsite: ['На месте', 'warn'], done: ['Выполнен', 'ok'], closed: ['Закрыт', 'note'], cancelled: ['Отменён', 'note'] };
@@ -1343,7 +1343,7 @@ function TicketScreen({ ctx, id, pooled }) {
   const shots = (kind, title) => { const L = photos.filter((x) => x.kind === kind); if (!L.length) return null; return (
     <View key={kind} style={{ alignSelf: 'flex-end', maxWidth: '86%', backgroundColor: '#dcefd0', borderRadius: 18, padding: 10, gap: 6 }}>
       <Text style={{ color: C.ink, fontWeight: '800', fontSize: 13 }}>{title}{' · '}{L.length}</Text>
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>{L.map((x, i) => (purl[x.path] ? <Pressable key={i} onPress={() => setZoom(purl[x.path])} accessibilityRole="imagebutton" accessibilityLabel={title}><Image source={{ uri: purl[x.path] }} style={{ width: 92, height: 92, borderRadius: 12, backgroundColor: '#cfe0d9' }} /></Pressable> : <View key={i} style={{ width: 92, height: 92, borderRadius: 12, backgroundColor: '#cfe0d9' }} />))}</View>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>{L.map((x, i) => (purl[x.path] ? <Pressable key={i} onPress={() => { const G = L.filter((y) => purl[y.path]).map((y) => ({ url: purl[y.path], path: y.path })); openGallery(G, Math.max(0, G.findIndex((y) => y.path === x.path))); }} accessibilityRole="imagebutton" accessibilityLabel={title}><Image source={{ uri: purl[x.path] }} style={{ width: 92, height: 92, borderRadius: 12, backgroundColor: '#cfe0d9' }} /></Pressable> : <View key={i} style={{ width: 92, height: 92, borderRadius: 12, backgroundColor: '#cfe0d9' }} />))}</View>
       <Text style={{ color: C.muted, fontSize: 11, alignSelf: 'flex-end' }}>{hm(L[L.length - 1].at)}</Text>
     </View>); };
   return (
@@ -1943,7 +1943,7 @@ function MyDay({ ctx }) {
               <Text style={{ fontSize: 15, fontWeight: '700', color: C.ink }}>{e.title}</Text>
               {e.sub ? <Text style={{ fontSize: 13, color: C.muted }}>{e.sub}</Text> : null}
               {e.photo && urls[e.photo] ? (
-                <Pressable onPress={() => setBig(urls[e.photo])}>
+                <Pressable onPress={() => openGallery([{ url: urls[e.photo], by: e.title || '' }], 0)} accessibilityRole="imagebutton">
                   <Image source={{ uri: urls[e.photo] }} style={{ width: 120, height: 90, borderRadius: 8, backgroundColor: C.surface2 }} />
                 </Pressable>
               ) : null}

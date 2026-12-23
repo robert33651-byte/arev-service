@@ -61,6 +61,7 @@ export function openFile(f) {
   if (!f || !f.url) return;
   const kind = fileKind(f.name || f.url.split('?')[0], f.mime);
   if (kind === 'other') return openOutside(f);
+  if (kind === 'image' && setter) return setter({ kind: 'gallery', list: [{ url: f.url, by: f.title || '' }], index: 0 });
   if (setter) setter({ ...f, kind }); else Linking.openURL(f.url).catch(() => {});
 }
 
