@@ -64,7 +64,7 @@ function Big({ on, onPick, nObj, nCl }) {
 export function DirObjects({ ctx, loading, onSignOut }) {
   const { d } = ctx;
   const [side, setSide] = useState('obj');
-  const [flt, setFlt] = useState('cur');     // cur | wait | done
+  const [flt, setFlt] = useState('cur');     // cur | wait | done | own
   const [clf, setClf] = useState('new');     // new | meas | hold | closed
   const [firm, setFirm] = useState('');
   const [who, setWho] = useState('');         // фильтр по работнику: у кого объект на руках, кто ведёт клиента
@@ -77,7 +77,8 @@ export function DirObjects({ ctx, loading, onSignOut }) {
     (d.reqs || []).forEach((r) => { if (r.place_id) { const x = o[r.place_id] || (o[r.place_id] = { n: 0, sum: 0 }); x.n += 1; x.sum += +r.amount_asked || 0; } });
     return o;
   }, [d.reqs]);
-  const scOf = (p) => (p.stage == null ? null : stageScope(d.defs, p));
+  // у «нашего объекта» стадий нет: это объект фирмы, по нему только траты
+  const scOf = (p) => (p.stage == null || p.dir_own ? null : stageScope(d.defs, p));
   const lateTasks = useMemo(() => { const o = {}; (d.late || []).forEach((t) => { o[t.place_id] = (o[t.place_id] || 0) + 1; }); return o; }, [d.late]);
   const blink = useBlink(true);
   const staffName = (id) => { const s = (d.staff || []).find((x) => x.id === id); return s ? String(s.name || '').split(' ')[0] : ''; };
@@ -92,8 +93,10 @@ export function DirObjects({ ctx, loading, onSignOut }) {
   // то, что ждёт решения директора в другой фирме, не прячется: о нём говорит строка над списком
   const otherWait = firm ? allP0.filter((p) => !p.stage_done && p.firm !== firm && byPlace[p.id]).reduce((n, p) => n + byPlace[p.id].n, 0) : 0;
   const live = allP;   // объекты без точки на карте — тоже в работе: идут в общие списки с красной меткой
-  const cur = live.filter((p) => !p.stage_done), done = live.filter((p) => p.stage_done);
-  const waitL = cur.filter((p) => byPlace[p.id]);
+  // «наши объекты» — отдельной группой; ждущий запрос денег по ним всё равно виден в «Ждут»
+  const ownL = live.filter((p) => p.dir_own), work = live.filter((p) => !p.dir_own);
+  const cur = work.filter((p) => !p.stage_done), done = work.filter((p) => p.stage_done);
+  const waitL = live.filter((p) => !p.stage_done && byPlace[p.id]);
   const leadsAll = (d.leads || []).filter(inFirm);
   // четыре непересекающиеся группы: новые, на замере, отложенные, отклонённые
   const isNew = (l) => l.stage === 'new' || l.stage === 'fix';
@@ -107,7 +110,7 @@ export function DirObjects({ ctx, loading, onSignOut }) {
 
   let rows;
   if (side === 'obj') {
-    const base = flt === 'done' ? done : flt === 'wait' ? waitL : cur;
+    const base = flt === 'done' ? done : flt === 'own' ? ownL : flt === 'wait' ? waitL : cur;
     rows = base.filter((p) => hit(p.name, p.client_name, p.address, p.phone, p.holder_name))
       .sort((a, b) => (byPlace[b.id] ? 1 : 0) - (byPlace[a.id] ? 1 : 0) || String(objWho(a)).localeCompare(String(objWho(b))))
       .map((p) => ({ k: 'p' + p.id, p }));
@@ -137,7 +140,7 @@ export function DirObjects({ ctx, loading, onSignOut }) {
       </View>
       <Big on={side} onPick={setSide} nObj={allP.length} nCl={leadsAll.length} />
       {side === 'obj'
-        ? <Seg small on={flt} onPick={setFlt} items={[['cur', tr('Текущие') + ' · ' + cur.length], ['wait', tr('Ждут') + ' · ' + waitL.length], ['done', tr('Готовые') + ' · ' + done.length]]} />
+        ? <Seg small on={flt} onPick={setFlt} items={[['cur', tr('Текущие') + ' · ' + cur.length], ['wait', tr('Ждут') + ' · ' + waitL.length], ['done', tr('Готовые') + ' · ' + done.length], ['own', tr('Наши') + ' · ' + ownL.length]]} />
         : <Seg small on={clf} onPick={setClf} items={[['new', tr('Новые') + ' · ' + newL.length], ['meas', tr('Замер') + ' · ' + measL.length], ['hold', tr('Отложены') + ' · ' + holdL.length], ['closed', tr('Отклонены') + ' · ' + closedL.length]]} />}
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
         <View style={{ flex: 1 }}><FirmSwitch on={firm} onPick={setFirm} /></View>
@@ -162,6 +165,7 @@ export function DirObjects({ ctx, loading, onSignOut }) {
               <View style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 5 }}>
                 <Text style={{ color: C.muted, fontSize: 12.5 }}>{(FIRM[p.firm] || {}).name || ''}</Text>
                 {p.holder_name ? <Text style={{ color: C.muted, fontSize: 12.5 }}>· {String(p.holder_name).split(' ')[0]}</Text> : null}
+                {p.dir_own ? <View style={{ backgroundColor: '#ece8ff', borderRadius: 7, paddingHorizontal: 7, paddingVertical: 1 }}><Text style={{ color: '#5b43d6', fontWeight: '800', fontSize: 11.5 }}>{tr('Наш объект')}</Text></View> : null}
               </View>
             </View>
             <Badge n={w ? w.n : 0} />

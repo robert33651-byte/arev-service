@@ -141,7 +141,7 @@ export function DirObject({ ctx, id, focus, tab0, onBack, top = true }) {
   };
   const call = () => Linking.openURL('tel:' + String(p.phone).replace(/[^\d+]/g, ''));
   const map = () => Linking.openURL(p.lat != null ? 'https://www.google.com/maps/dir/?api=1&destination=' + p.lat + ',' + p.lng : 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(p.address || p.name));
-  const sc = p.stage == null ? null : stageScope(ctx.d.defs, p);
+  const sc = p.stage == null || p.dir_own ? null : stageScope(ctx.d.defs, p);   // у «нашего объекта» стадий нет
 
   const ib = { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' };
 

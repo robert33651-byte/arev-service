@@ -102,7 +102,7 @@ const lastWhen = (m) => {
 };
 
 export function ObjectCard({ p, defs, mine, unread, last, uid, onOpen }) {
-  const sc = p.stage == null ? null : stageScope(defs, p);
+  const sc = p.stage == null || p.dir_own ? null : stageScope(defs, p);   // у «нашего объекта» стадий нет
   if (!sc && !p.dir_own) return null;
   const num = !sc ? '' : sc.done ? sc.total + '/' + sc.total : (sc.at + 1) + '/' + sc.total;
   const sub = objSub(p);
@@ -258,8 +258,10 @@ export function ObjectsList({ ctx }) {
   const meas = leads.filter((l) => isOpen(l) && l.need_meas && okL(l)).sort(sortL), fresh = leads.filter((l) => isOpen(l) && !l.need_meas && okL(l)).sort(sortL);
   const heldL = leads.filter((l) => isHold(l) && okL(l)).sort(sortL), closedL = leads.filter((l) => isClosed(l) && okL(l)).sort(sortL);
   const mineP = d.mine.filter(okP), othP = d.other.filter(okP), liveP = d.live.filter(okP).sort((a, b) => (a.holder_id === uid ? 0 : 1) - (b.holder_id === uid ? 0 : 1)), finP = d.fin.filter(okP);
-  const liveN = d.live.filter(inFirm).length;
+  const liveN = d.live.filter(inFirm).length, ownN = d.live.filter((p) => inFirm(p) && p.dir_own).length;
   const cnt = { mine: d.mine.filter(inFirm).length, oth: d.other.length, all: liveN, lead: leadsF.filter((l) => isOpen(l) && !l.need_meas).length, meas: leadsF.filter((l) => isOpen(l) && l.need_meas).length, hold: leadsF.filter(isHold).length, closed: leadsF.filter(isClosed).length, srv: tickets.length, fin: d.fin.filter(inFirm).length };
+  // «наши объекты» — отдельным списком: по ним нет стадий, только траты
+  const ownP = liveP.filter((p) => p.dir_own), workP = liveP.filter((p) => !p.dir_own);
   const searching = !!q.trim();
   const isObj = side === 'obj';
   // при поиске показываем всё найденное; иначе объекты и клиенты — отдельными списками
@@ -276,7 +278,7 @@ export function ObjectsList({ ctx }) {
   const card = (p) => <ObjectCard key={p.id} p={p} defs={d.defs} mine={p.holder_id === uid} unread={d.unread[p.id]} last={d.last[p.id]} uid={uid} onOpen={() => ctx.nav('obj', { id: p.id })} />;
   const cap = (arr) => arr.slice(0, more);
   const moreBtn = (n) => (n > more ? <Tap onPress={() => setMore((x) => x + LIM)} accessibilityRole="button" style={{ borderRadius: 22, backgroundColor: '#fff', borderWidth: 1, borderColor: C.glassLine, minHeight: 48, justifyContent: 'center', paddingHorizontal: 16 }}><Text style={{ color: C.ink, fontWeight: '800' }}>{tr('Показать ещё')} · {n - more}</Text></Tap> : null);
-  const total = searching ? liveP.length + finP.length + fresh.length + meas.length + heldL.length + closedL.length + tickets.length : !isObj ? (clf === 'meas' ? meas.length : clf === 'hold' ? heldL.length : clf === 'closed' ? closedL.length : fresh.length) : flt === 'mine' ? mineP.length : flt === 'fin' ? finP.length : liveP.length + tickets.length;
+  const total = searching ? liveP.length + finP.length + fresh.length + meas.length + heldL.length + closedL.length + tickets.length : !isObj ? (clf === 'meas' ? meas.length : clf === 'hold' ? heldL.length : clf === 'closed' ? closedL.length : fresh.length) : flt === 'mine' ? mineP.length : flt === 'fin' ? finP.length : flt === 'own' ? ownP.length : workP.length + tickets.length;
   const chip = (on, label, onPress) => (
     <Tap onPress={onPress} accessibilityRole="button" accessibilityState={{ selected: on }} style={{ minHeight: 40, paddingHorizontal: 14, borderRadius: 20, justifyContent: 'center', backgroundColor: on ? C.pine : '#fff', borderWidth: 1, borderColor: on ? C.pine : C.glassLine }}>
       <Text style={{ color: on ? '#fff' : C.pine, fontWeight: '700', fontSize: 13.5 }}>{label}</Text>
@@ -293,14 +295,14 @@ export function ObjectsList({ ctx }) {
       {searching || qFocus ? null : (<>
       <View style={{ flexDirection: 'row', gap: 8 }}>
         {[['obj', 'house', tr('Объекты'), liveN], ['cl', 'client', tr('Клиенты'), leadsF.length]].map(([k, ic3, l, n]) => { const on = side === k; return (
-          <Tap key={k} onPress={() => { setSide(k); if (k === 'obj' && flt !== 'mine' && flt !== 'fin') setFlt('all'); }} accessibilityRole="tab" accessibilityState={{ selected: on }} accessibilityLabel={l + ' ' + n} style={{ flex: 1, minHeight: 96, borderRadius: 22, backgroundColor: on ? C.pine : '#fff', borderWidth: 1, borderColor: on ? C.pine : C.glassLine, alignItems: 'center', justifyContent: 'center', gap: 2, paddingHorizontal: 6, paddingVertical: 8 }}>
+          <Tap key={k} onPress={() => { setSide(k); if (k === 'obj' && flt !== 'mine' && flt !== 'fin' && flt !== 'own') setFlt('all'); }} accessibilityRole="tab" accessibilityState={{ selected: on }} accessibilityLabel={l + ' ' + n} style={{ flex: 1, minHeight: 96, borderRadius: 22, backgroundColor: on ? C.pine : '#fff', borderWidth: 1, borderColor: on ? C.pine : C.glassLine, alignItems: 'center', justifyContent: 'center', gap: 2, paddingHorizontal: 6, paddingVertical: 8 }}>
             <Icon3 name={ic3} size={38} />
             <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={{ color: on ? '#fff' : C.pine, fontWeight: '800', fontSize: 14.5, textAlign: 'center', alignSelf: 'stretch' }}>{l}</Text>
             <Text style={{ color: on ? '#fff' : C.muted, fontWeight: '700', fontSize: 12.5 }}>{n}</Text>
           </Tap>); })}
       </View>
       <View style={{ flexDirection: 'row', gap: 6 }}>
-        {(isObj ? [['mine', tr('Мои'), cnt.mine], ['all', tr('Все'), liveN], ['fin', tr('Завершённые'), cnt.fin]] : [['new', tr('Новые'), cnt.lead], ['meas', tr('Замеры'), cnt.meas], ['hold', tr('Отложены'), cnt.hold], ['closed', tr('Отклонены'), cnt.closed]]).map(([k, l, n]) => { const on = (isObj ? (flt === 'mine' || flt === 'fin' ? flt : 'all') : clf) === k; return (
+        {(isObj ? [['mine', tr('Мои'), cnt.mine], ['all', tr('Все'), liveN - ownN], ['own', tr('Наши'), ownN], ['fin', tr('Завершённые'), cnt.fin]] : [['new', tr('Новые'), cnt.lead], ['meas', tr('Замеры'), cnt.meas], ['hold', tr('Отложены'), cnt.hold], ['closed', tr('Отклонены'), cnt.closed]]).map(([k, l, n]) => { const on = (isObj ? (flt === 'mine' || flt === 'fin' || flt === 'own' ? flt : 'all') : clf) === k; return (
           <Tap key={k} onPress={() => (isObj ? setFlt(k) : setClf(k))} accessibilityRole="radio" accessibilityState={{ selected: on }} accessibilityLabel={l + ' ' + n} style={{ flex: 1, minHeight: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 6, backgroundColor: on ? C.sun : 'rgba(18,58,51,0.08)' }}>
             <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.65} style={{ color: on ? C.sunInk : C.pine, fontWeight: '800', fontSize: 12.5, alignSelf: 'stretch', textAlign: 'center' }}>{l}{' · '}{n}</Text>
           </Tap>); })}
@@ -327,7 +329,7 @@ export function ObjectsList({ ctx }) {
           {cap(othP).map(card)}{moreBtn(othP.length)}
         </>
       ) : null}
-      {searching || (isObj && flt !== 'mine' && flt !== 'fin') ? <>{cap(liveP).map(card)}{moreBtn(liveP.length)}</> : null}
+      {searching ? <>{cap(liveP).map(card)}{moreBtn(liveP.length)}</> : isObj && flt === 'own' ? <>{cap(ownP).map(card)}{moreBtn(ownP.length)}</> : isObj && flt !== 'mine' && flt !== 'fin' ? <>{cap(workP).map(card)}{moreBtn(workP.length)}</> : null}
       {(!searching && isObj && flt === 'fin') || (searching && finP.length) ? <>{searching ? <Title n={finP.length}>{tr('Завершённые')}</Title> : null}{cap(finP).map(card)}{moreBtn(finP.length)}</> : null}
       {!total ? <Card><T style={{ fontWeight: '700' }}>{q || firm ? tr('Ничего не найдено') : isObj && flt === 'mine' ? tr('Сейчас объектов в ваших руках нет') : tr('Здесь пока пусто')}</T></Card> : null}
       <LeadInfo l={lead} onClose={() => setLead(null)} />
@@ -443,7 +445,7 @@ export function ObjectPage({ ctx, id, onBack }) {
     try { await rpc('place_seen', { p_place: id }); const r = await supabase.from('place_reads').select('staff_id,seen_at').eq('place_id', id); if (!r.error) setReads(r.data || []); ctx.load(); } catch (e) {}
   }, [id]);
   if (!p) return <View style={{ padding: 16 }}><Muted>{tr('Объект не найден.')}</Muted></View>;
-  const sc = p.stage == null ? null : stageScope((st.obj || {}).defs, p);   // у объекта без этапа (например, «наш объект») этапных дел нет
+  const sc = p.stage == null || p.dir_own ? null : stageScope((st.obj || {}).defs, p);   // у объекта без этапа (например, «наш объект») этапных дел нет
   const isMine = p.holder_id === uid;
   const call = () => Linking.openURL('tel:' + String(p.phone).replace(/[^\d+]/g, ''));
   const map = () => Linking.openURL(p.lat != null ? 'https://www.google.com/maps/dir/?api=1&destination=' + p.lat + ',' + p.lng : 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(p.address || p.name));
