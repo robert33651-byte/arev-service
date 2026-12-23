@@ -215,7 +215,7 @@ export function StickerSheet({ m, cat, onClose, onChanged }) {
   const box = (c) => <View style={{ backgroundColor: '#fff', borderRadius: 18, paddingHorizontal: 14, paddingVertical: 4 }}>{c}</View>;
   return (
     <Sheet open={!!m} onClose={onClose}>
-      {m ? <Head k={k} sub={d && d.kind === 'req' && CATN[d.cat] ? tr(CATN[d.cat]) : ''} /> : null}
+      {m ? <Head k={k} sub={d && d.kind === 'req' && CATN[d.cat] && tr(CATN[d.cat]) !== tr(PANEL_CAP[k]) ? tr(CATN[d.cat]) : ''} /> : null}
       {m && m.ref_kind !== 'hand' ? <Text numberOfLines={3} style={{ color: C.ink, fontWeight: '800', fontSize: 17 }}>{m.body}</Text> : null}
       {bad ? <Muted>{tr('Не удалось открыть. Проверьте связь и попробуйте ещё раз.')}</Muted> : !d ? <ActivityIndicator color={C.pine} style={{ paddingVertical: 24 }} /> : (
         <>
