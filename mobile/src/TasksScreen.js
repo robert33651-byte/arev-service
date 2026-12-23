@@ -432,6 +432,7 @@ export default function TasksScreen({ userId, embedded, openTaskId, onOpenedTask
               <View style={[st.row, { alignItems: 'center' }]}>
                 {PRI[task.priority] && <Chip text={PRI[task.priority][0]} fg={PRI[task.priority][1]} bg={PRI[task.priority][2]} />}
                 <Chip text={task.due ? L.due + ' ' + fday(task.due).slice(0, 5) : L.noDue} fg={isOver(task) ? P.bad : P.ink} bg={isOver(task) ? P.badSoft : P.line} />
+                {task.status === 'new' ? <Tap onPress={askMore} accessibilityRole="button" accessibilityLabel={tr('Продлить срок')} style={{ minHeight: 30, justifyContent: 'center' }}><Chip text={tr('Продлить срок')} fg="#2c67a6" bg="#e3edf7" /></Tap> : null}
                 {!!task.project && <Chip text={task.project} fg={P.ink} bg={P.line} />}
                 {task.money ? <Chip text={Math.round(task.money).toLocaleString('ru-RU') + ' ֏'} fg={P.ok} bg={P.okSoft} /> : null}
               </View>

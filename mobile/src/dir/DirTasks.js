@@ -8,6 +8,7 @@ import { Icon3 } from '../icons3';
 import { CameraSheet, preparePhoto, uploadPrepared } from '../photo';
 import { Thumbs } from '../Thumbs';
 import { tr } from '../i18n';
+import { StaffPick } from './StaffPick';
 
 const p2 = (n) => String(n).padStart(2, '0');
 export const ymd = (ms) => { const d = new Date(ms); return d.getFullYear() + '-' + p2(d.getMonth() + 1) + '-' + p2(d.getDate()); };
@@ -243,28 +244,41 @@ export function DirTasks({ ctx, p, lead, sig, onCount }) {
     if (!r.error) { setList(r.data || []); onCount && onCount((r.data || []).filter((t) => t.status === 'report' && !t.archived_at).length); }
   }, [col, key]);
   useEffect(() => { load(); const t = setInterval(load, 20000); return () => clearInterval(t); }, [load, sig]);
+  return <TaskGroups ctx={ctx} list={list} onChanged={load} empty={lead ? tr('По этому клиенту заданий пока нет.') : tr('По этому объекту заданий пока нет.')} />;
+}
+
+// Список заданий группами (ждут приёма, в работе, сделанные) с фильтром по работнику; задание открывается листом-перепиской.
+// pn(t) — название объекта или клиента на карточке (для общего списка по всем объектам).
+export function TaskGroups({ ctx, list, onChanged, empty, pn, head }) {
+  const [open, setOpen] = useState(null);
+  const [who, setWho] = useState('');
   const nm = (id) => first(((ctx.d.staff || []).find((s) => s.id === id) || {}).name);
-  const L = (list || []).filter((t) => !t.archived_at && t.status !== 'cancelled');
+  const td = ymd(new Date());
+  const L = (list || []).filter((t) => !t.archived_at && t.status !== 'cancelled' && (!who || t.staff_id === who));
+  const late = (t) => t.status === 'new' && t.due && String(t.due) < td;
   const G = [['report', 'Ждут вашего приёма', C.warn], ['new', 'В работе', C.muted], ['done', 'Сделанные', C.muted]];
   return (
     <View style={{ flex: 1 }}>
       <ScrollView contentContainerStyle={{ padding: 14, gap: 8 }}>
+        {head || null}
+        {list && list.length ? <StaffPick wide staff={ctx.d.staff} value={who} onPick={setWho} /> : null}
         {list == null ? <Skeleton rows={3} /> : !L.length ? (
-          <View style={{ alignItems: 'center', padding: 24, gap: 8 }}><Icon3 name="tasks" size={56} /><Muted style={{ textAlign: 'center' }}>{lead ? tr('По этому клиенту заданий пока нет.') : tr('По этому объекту заданий пока нет.')}</Muted><Muted style={{ textAlign: 'center' }}>{tr('Новое задание даётся через «+» в переписке.')}</Muted></View>
+          <View style={{ alignItems: 'center', padding: 24, gap: 8 }}><Icon3 name="tasks" size={56} /><Muted style={{ textAlign: 'center' }}>{who ? tr('У этого работника заданий здесь нет.') : empty}</Muted></View>
         ) : G.map(([st, title, col]) => {
-          const X = L.filter((t) => t.status === st).slice(0, st === 'done' ? 20 : 100);
+          const X = L.filter((t) => t.status === st).sort((a, b) => (late(b) ? 1 : 0) - (late(a) ? 1 : 0)).slice(0, st === 'done' ? 20 : 100);
           if (!X.length) return null;
           return (
             <View key={st} style={{ gap: 8 }}>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 4, paddingTop: 4 }}>
                 <Text style={{ color: col, fontWeight: '800', fontSize: 12 }}>{tr(title).toUpperCase()}</Text><Chip t={String(X.length)} />
               </View>
-              {X.map((t) => { const [d, tone] = dueOf(t); return (
+              {X.map((t) => { const [d, tone] = dueOf(t), place = pn ? pn(t) : ''; return (
                 <Tap key={t.id} onPress={() => setOpen(t)} accessibilityRole="button" style={{ backgroundColor: '#fff', borderRadius: 22, paddingHorizontal: 13, paddingVertical: 12, gap: 7 }}>
                   <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 8 }}>
-                    <Text style={{ flex: 1, color: C.ink, fontSize: 15, fontWeight: '800' }}>{String(t.title || '')}</Text>
+                    <Text style={{ flex: 1, color: C.ink, fontSize: 15, fontWeight: '800' }}>{String(t.title || '').split('\n')[0]}</Text>
                     <Icon name="chevron-forward" size={18} color="#8a9893" />
                   </View>
+                  {place ? <Text style={{ color: C.muted, fontSize: 12.5 }}>{place}</Text> : null}
                   <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}><Chip t={nm(t.staff_id) || '—'} /><Chip t={d} tone={st === 'report' ? 'warn' : tone} /></View>
                 </Tap>
               ); })}
@@ -272,7 +286,7 @@ export function DirTasks({ ctx, p, lead, sig, onCount }) {
           );
         })}
       </ScrollView>
-      <TaskSheet t={open} name={open ? nm(open.staff_id) : ''} onClose={() => setOpen(null)} onChanged={load} />
+      <TaskSheet t={open} name={open ? nm(open.staff_id) : ''} onClose={() => setOpen(null)} onChanged={onChanged} />
     </View>
   );
 }

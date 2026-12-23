@@ -6,7 +6,7 @@ import { C, Tap, Icon, Muted, Skeleton } from '../ui';
 import { Icon3 } from '../icons3';
 import { tr } from '../i18n';
 import { loadTeam, loadTrack, daySum, tripsOf, statOf, whereIs, monthRows, lateMin, durT, ymd, hm, monOf, d0 } from './team';
-import { TaskSheet } from './DirTasks';
+import { TaskSheet, TaskGroups } from './DirTasks';
 import { money } from './DirReqCard';
 
 const card = { backgroundColor: '#fff', borderRadius: 22, paddingHorizontal: 13, paddingVertical: 12 };
@@ -97,7 +97,7 @@ const mapPage = (o) => `<!doctype html><html><head><meta charset="utf-8"><meta n
 .ar{width:0;height:0;border-left:6px solid transparent;border-right:6px solid transparent;border-bottom:11px solid #123a33}
 .se{position:absolute;left:12px;padding:2px 7px;border-radius:9px;color:#fff;font:800 11px sans-serif;white-space:nowrap;box-shadow:0 1px 4px rgba(0,0,0,.4)}
 .car{width:18px;height:18px;border-radius:50%;background:#c23d2c;border:3px solid #fff;box-shadow:0 2px 6px rgba(0,0,0,.5)}
-#ck{display:none;position:absolute;left:10px;top:10px;z-index:999;background:#123a33;color:#fff;font:800 15px sans-serif;border-radius:12px;padding:5px 11px}</style></head>
+#ck{display:none;position:absolute;right:10px;top:10px;z-index:999;background:#123a33;color:#fff;font:800 15px sans-serif;border-radius:12px;padding:5px 11px}</style></head>
 <body><div id="m"></div><div id="ck"></div><div id="e">${esc(o.fail)}</div>
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script>
@@ -105,30 +105,31 @@ function send(x){try{window.ReactNativeWebView.postMessage(JSON.stringify(x))}ca
 if(!window.L){document.getElementById('e').style.display='flex'}
 else{
   var D=${JSON.stringify(o.data)},B=[];
-  var m=L.map('m',{zoomControl:false,attributionControl:true}).setView([40.1811,44.5136],11);
+  var m=L.map('m',{zoomControl:true,attributionControl:true,zoomSnap:.5,bounceAtZoomLimits:false}).setView([40.1811,44.5136],11);
+  var base=L.layerGroup().addTo(m);   // весь день: линия, стрелки, остановки, начало и конец
   L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© OpenStreetMap'}).addTo(m);
   (D.objs||[]).forEach(function(p){L.marker([p[0],p[1]],{interactive:false,icon:L.divIcon({className:'',html:'<div class="ob"></div>',iconSize:[16,16],iconAnchor:[8,8]})}).addTo(m)});
   (D.leads||[]).forEach(function(p){L.marker([p[0],p[1]],{interactive:false,icon:L.divIcon({className:'',html:'<div class="cl"></div>',iconSize:[15,15],iconAnchor:[7,7]})}).addTo(m)});
   function dm(a,b){var t=Math.PI/180,x=(b[1]-a[1])*t*Math.cos(a[0]*t),y=(b[0]-a[0])*t;return Math.sqrt(x*x+y*y)*6371000}
   var R=D.route||[];
   if(R.length>1){
-    L.polyline(R.map(function(p){return [p[0],p[1]]}),{color:'#2c67a6',weight:5,opacity:.9}).addTo(m);R.forEach(function(p){B.push([p[0],p[1]])});
+    L.polyline(R.map(function(p){return [p[0],p[1]]}),{color:'#2c67a6',weight:5,opacity:.9}).addTo(base);R.forEach(function(p){B.push([p[0],p[1]])});
     // стрелки по ходу движения
     var cum=[0];for(var j=1;j<R.length;j++)cum.push(cum[j-1]+dm(R[j-1],R[j]));var tot=cum[cum.length-1];
     if(tot>300){var n=Math.max(3,Math.min(26,Math.round(tot/900)));for(var k=0;k<n;k++){var at=tot*(k+.5)/n,j2=1;while(j2<R.length-1&&cum[j2]<at)j2++;var a=R[j2-1],b=R[j2];
       var dx=(b[1]-a[1])*Math.cos(a[0]*Math.PI/180),dy=b[0]-a[0];if(!dx&&!dy)continue;var deg=Math.atan2(dx,dy)*180/Math.PI,f=cum[j2]>cum[j2-1]?(at-cum[j2-1])/(cum[j2]-cum[j2-1]):0;
-      L.marker([a[0]+(b[0]-a[0])*f,a[1]+(b[1]-a[1])*f],{interactive:false,icon:L.divIcon({className:'',html:'<div class="ar" style="transform:rotate('+deg+'deg)"></div>',iconSize:[12,11],iconAnchor:[6,5]})}).addTo(m)}}
-    L.marker([R[0][0],R[0][1]],{interactive:false,zIndexOffset:500,icon:L.divIcon({className:'',html:'<div class="se" style="background:#2c8a57;top:-24px">'+D.tStart+'</div>',iconSize:[2,2],iconAnchor:[1,1]})}).addTo(m);
-    L.marker([R[R.length-1][0],R[R.length-1][1]],{interactive:false,zIndexOffset:500,icon:L.divIcon({className:'',html:'<div class="se" style="background:#c23d2c;top:8px">'+D.tEnd+'</div>',iconSize:[2,2],iconAnchor:[1,1]})}).addTo(m);
+      L.marker([a[0]+(b[0]-a[0])*f,a[1]+(b[1]-a[1])*f],{interactive:false,icon:L.divIcon({className:'',html:'<div class="ar" style="transform:rotate('+deg+'deg)"></div>',iconSize:[12,11],iconAnchor:[6,5]})}).addTo(base)}}
+    L.marker([R[0][0],R[0][1]],{interactive:false,zIndexOffset:500,icon:L.divIcon({className:'',html:'<div class="se" style="background:#2c8a57;top:-24px">'+D.tStart+'</div>',iconSize:[2,2],iconAnchor:[1,1]})}).addTo(base);
+    L.marker([R[R.length-1][0],R[R.length-1][1]],{interactive:false,zIndexOffset:500,icon:L.divIcon({className:'',html:'<div class="se" style="background:#c23d2c;top:8px">'+D.tEnd+'</div>',iconSize:[2,2],iconAnchor:[1,1]})}).addTo(base);
   }
   // остановки в одном месте — одной меткой с номерами через запятую
   var G=[];(D.stops||[]).forEach(function(s,i){var g=null;for(var q=0;q<G.length;q++)if(dm(G[q].p,s)<=120){g=G[q];break}if(g)g.n.push(i+1);else G.push({p:s,n:[i+1]})});
-  G.forEach(function(g){L.marker([g.p[0],g.p[1]],{interactive:false,zIndexOffset:300,icon:L.divIcon({className:'',html:'<div class="sp">'+g.n.join(',')+'</div>',iconSize:[22,22],iconAnchor:[11,11]})}).addTo(m);B.push([g.p[0],g.p[1]])});
+  G.forEach(function(g){L.marker([g.p[0],g.p[1]],{interactive:false,zIndexOffset:300,icon:L.divIcon({className:'',html:'<div class="sp">'+g.n.join(',')+'</div>',iconSize:[22,22],iconAnchor:[11,11]})}).addTo(base);B.push([g.p[0],g.p[1]])});
   // проиграть день: красная точка едет по маршруту, сверху слева время
   var car=null,tm=null;
   var P0=0,P1=0,PI=0,PN=0,PJ=0,hl=null;
   function tick(){var t=P0+(P1-P0)*PI/PN;while(PJ<R.length-2&&R[PJ+1][2]<t)PJ++;var a=R[PJ],b=R[PJ+1],f=b[2]>a[2]?Math.min(1,Math.max(0,(t-a[2])/(b[2]-a[2]))):1,q=[a[0]+(b[0]-a[0])*f,a[1]+(b[1]-a[1])*f];
-    car.setLatLng(q);if(PI%6===0)m.panTo(q,{animate:true,duration:.25});var d=new Date(t);document.getElementById('ck').textContent=('0'+d.getHours()).slice(-2)+':'+('0'+d.getMinutes()).slice(-2);
+    car.setLatLng(q);if(PI%8===0&&!m.getBounds().pad(-0.12).contains(q))m.panTo(q,{animate:true,duration:.4});var d=new Date(t);document.getElementById('ck').textContent=('0'+d.getHours()).slice(-2)+':'+('0'+d.getMinutes()).slice(-2);
     if(++PI>PN){clearInterval(tm);tm=null;send({play:'end'})}}
   // t0,t1 — проиграть только этот отрезок (поездку); без них — весь день
   window.play=function(t0,t1){if(R.length<2)return;if(tm){clearInterval(tm);tm=null}document.getElementById('ck').style.display='block';
@@ -136,20 +137,28 @@ else{
     P0=t0||R[0][2];P1=t1||R[R.length-1][2];PI=0;PJ=0;PN=t0?170:420;
     if(hl){m.removeLayer(hl);hl=null}
     var S=R.filter(function(p){return p[2]>=P0&&p[2]<=P1}).map(function(p){return [p[0],p[1]]});
-    if(t0&&S.length>1){hl=L.polyline(S,{color:'#e9a11b',weight:8,opacity:.95}).addTo(m);m.fitBounds(S,{padding:[40,40],maxZoom:16})}
-    else if(m.getZoom()<14)m.setZoom(14,{animate:false});
+    if(t0&&S.length>1){
+      // одна поездка: остальной день с карты убирается, остаётся только этот путь с началом и концом
+      if(m.hasLayer(base))m.removeLayer(base);
+      hl=L.layerGroup().addTo(m);L.polyline(S,{color:'#2c67a6',weight:6,opacity:.95}).addTo(hl);
+      var hh=function(t){var d=new Date(t);return ('0'+d.getHours()).slice(-2)+':'+('0'+d.getMinutes()).slice(-2)};
+      L.marker(S[0],{interactive:false,icon:L.divIcon({className:'',html:'<div class="se" style="background:#2c8a57;top:-24px">'+hh(P0)+'</div>',iconSize:[2,2],iconAnchor:[1,1]})}).addTo(hl);
+      L.marker(S[S.length-1],{interactive:false,icon:L.divIcon({className:'',html:'<div class="se" style="background:#c23d2c;top:8px">'+hh(P1)+'</div>',iconSize:[2,2],iconAnchor:[1,1]})}).addTo(hl);
+      m.fitBounds(S,{padding:[36,36],maxZoom:16,animate:false});
+    }else{if(!m.hasLayer(base))m.addLayer(base);if(B.length>1)m.fitBounds(B,{padding:[34,34],maxZoom:16,animate:false})}
     tm=setInterval(tick,45);send({play:'run'})};
+  window.showAll=function(){if(tm){clearInterval(tm);tm=null}if(hl){m.removeLayer(hl);hl=null}if(car){m.removeLayer(car);car=null}document.getElementById('ck').style.display='none';if(!m.hasLayer(base))m.addLayer(base);if(B.length>1)m.fitBounds(B,{padding:[34,34],maxZoom:16});send({play:'all'})};
   window.pause=function(){if(tm){clearInterval(tm);tm=null;send({play:'pause'})}};
   window.resume=function(){if(!tm&&car&&PI<=PN){tm=setInterval(tick,45);send({play:'run'})}};
   (D.people||[]).forEach(function(p){var k=L.marker([p.lat,p.lng],{icon:L.divIcon({className:'',html:'<div class="pp" style="background:'+p.c+'"><b>'+p.l+'</b></div>',iconSize:[30,30],iconAnchor:[15,30]})}).addTo(m);k.on('click',function(){send({id:p.id})});B.push([p.lat,p.lng])});
   if(B.length>1)m.fitBounds(B,{padding:[34,34],maxZoom:16});else if(B.length===1)m.setView(B[0],15);
 }
 </script></body></html>`;
-function MapBox({ data, onPick, height, webRef, onMsg }) {
+function MapBox({ data, onPick, height, webRef, onMsg, onTouch }) {
   const html = useMemo(() => mapPage({ data, fail: tr('Карта не загрузилась. Проверьте интернет.') }), [JSON.stringify(data)]);
   return (
-    <View style={{ height, flex: height ? undefined : 1, borderRadius: 22, overflow: 'hidden', backgroundColor: '#e6ece9' }}>
-      <WebView ref={webRef} source={{ html }} originWhitelist={['*']} javaScriptEnabled domStorageEnabled style={{ flex: 1 }} onMessage={(e) => { try { const x = JSON.parse(e.nativeEvent.data); if (x && x.id && onPick) onPick(x.id); if (x && x.play && onMsg) onMsg(x.play); } catch (er) { /* не наше сообщение */ } }} />
+    <View onTouchStart={() => onTouch && onTouch(true)} onTouchEnd={() => onTouch && onTouch(false)} onTouchCancel={() => onTouch && onTouch(false)} style={{ height, flex: height ? undefined : 1, borderRadius: 22, overflow: 'hidden', backgroundColor: '#e6ece9' }}>
+      <WebView ref={webRef} nestedScrollEnabled overScrollMode="never" source={{ html }} originWhitelist={['*']} javaScriptEnabled domStorageEnabled style={{ flex: 1 }} onMessage={(e) => { try { const x = JSON.parse(e.nativeEvent.data); if (x && x.id && onPick) onPick(x.id); if (x && x.play && onMsg) onMsg(x.play); } catch (er) { /* не наше сообщение */ } }} />
     </View>
   );
 }
@@ -157,12 +166,24 @@ function MapBox({ data, onPick, height, webRef, onMsg }) {
 // ---------- раздел «Թիմ» ----------
 export function DirTeam({ ctx, shown = true }) {
   const [T, reload] = useTeam(shown);
-  const [tab, setTab] = useState('now');       // now | map | stats
+  const [tab, setTab] = useState('now');       // now — главная раздела; map | tasks | stats | fuel — открываются плитками
   const [pick, setPick] = useState(null);      // выбранный на карте
   const [mon, setMon] = useState(monOf(Date.now()));
   const [busy, setBusy] = useState(false);
   const now = Date.now(), curMon = monOf(now);
-  const head = (
+  // «назад» из открытой плитки возвращает на главную раздела
+  useEffect(() => {
+    if (!shown || !ctx.inner) return undefined;
+    ctx.inner.current = () => { if (tab === 'now') return false; setTab('now'); return true; };
+    return () => { ctx.inner.current = null; };
+  }, [tab, shown]);
+  const TITLE = { map: 'Карта', tasks: 'Задания', stats: 'Анализ', fuel: 'Топливо' };
+  const head = tab !== 'now' ? (
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+      <Tap onPress={() => setTab('now')} accessibilityLabel={tr('Назад')} style={{ width: 42, height: 42, borderRadius: 21, backgroundColor: '#fff', alignItems: 'center', justifyContent: 'center' }}><Icon name="chevron-back" size={26} color={C.pine} /></Tap>
+      <Text style={{ flex: 1, color: C.ink, fontSize: 18, fontWeight: '800' }}>{tr(TITLE[tab])}</Text>
+    </View>
+  ) : (
     <View style={{ gap: 8 }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
         <Icon3 name="helmet" size={44} />
@@ -171,7 +192,21 @@ export function DirTeam({ ctx, shown = true }) {
           <Text style={{ color: C.muted, fontSize: 12.5 }}>{T ? T.staff.filter((m) => statOf(T, m.id, now).k === 'work').length + ' / ' + T.staff.length + ' ' + tr('сейчас работают') : ' '}</Text>
         </View>
       </View>
-      <Seg on={tab} onPick={setTab} items={[['now', tr('Сейчас')], ['map', tr('Карта')], ['stats', tr('Анализ')], ['fuel', tr('Топливо')]]} />
+      {T ? (() => {
+        const td = ymd(now), rep = T.tasks.filter((t) => t.status === 'report').length, over = T.tasks.filter((t) => t.status === 'new' && t.due && String(t.due) < td).length;
+        const lateM = T.staff.reduce((a, m) => a + monthRows(T, m.id, curMon, now).late, 0), need = T.staff.filter((m) => { const b = (T.fuel || {})[m.id]; return b && b.from && (+b.left || 0) < 0; }).length;
+        return (
+          <View style={{ flexDirection: 'row', gap: 6 }}>
+            {[['map', 'pin', 'Карта', '', C.ink], ['tasks', 'tasks', 'Задания', rep + over ? String(rep + over) : '', C.bad], ['stats', 'clock', 'Анализ', lateM ? String(lateM) : '', C.bad], ['fuel', 'fuel', 'Топливо', need ? String(need) : '', C.bad]].map(([k, ic, t, n, c]) => (
+              <Tap key={k} onPress={() => setTab(k)} accessibilityRole="button" accessibilityLabel={tr(t)} style={{ flex: 1, minHeight: 84, borderRadius: 20, backgroundColor: '#fff', alignItems: 'center', justifyContent: 'center', gap: 3, paddingHorizontal: 3, paddingVertical: 8 }}>
+                <Icon3 name={ic} size={34} />
+                <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={{ color: C.pine, fontWeight: '800', fontSize: 12, alignSelf: 'stretch', textAlign: 'center' }}>{tr(t)}</Text>
+                {n ? <View style={{ position: 'absolute', top: 6, right: 6, minWidth: 20, height: 20, borderRadius: 10, backgroundColor: c, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 5 }}><Text style={{ color: '#fff', fontWeight: '800', fontSize: 11 }}>{n}</Text></View> : null}
+              </Tap>
+            ))}
+          </View>
+        );
+      })() : null}
     </View>
   );
   if (!T) return <View style={{ padding: 14, gap: 10 }}>{head}<Skeleton rows={4} /></View>;
@@ -200,6 +235,10 @@ export function DirTeam({ ctx, shown = true }) {
     );
   }
 
+  if (tab === 'tasks') {
+    const pn = (t) => { const p = t.place_id ? (ctx.d.places || []).find((x) => x.id === t.place_id) : null, l = !p && t.lead_id ? (ctx.d.leads || []).find((x) => x.id === t.lead_id) : null; return p ? String(p.client_name || '').trim() || p.name : l ? String(l.client_name || '') : ''; };
+    return <TaskGroups ctx={ctx} list={T.tasks} onChanged={reload} empty={tr('Заданий за последние месяцы нет.')} pn={pn} head={head} />;
+  }
   const refresh = <RefreshControl refreshing={busy} onRefresh={async () => { setBusy(true); await reload(); setBusy(false); }} />;
   if (tab === 'fuel') {
     const F = T.staff.filter((m) => m.kind !== 'office').map((m) => ({ m, b: (T.fuel || {})[m.id] || null })).sort((a, b) => (a.b && a.b.from ? +a.b.left || 0 : 1e12) - (b.b && b.b.from ? +b.b.left || 0 : 1e12));
@@ -321,9 +360,11 @@ export function DirPerson({ ctx, id, tab0, onBack, top = true }) {
   const now = Date.now(), today = ymd(now);
   const trk = useTrack(tab === 'day' ? id : null, day, top);
   const web = useRef(null), scr = useRef(null);
-  const [play, setPlay] = useState('');        // '' | run | pause | end
+  const [play, setPlay] = useState('');        // '' | run | pause | end | all
+  const [part, setPart] = useState(false);     // на карте одна поездка, а не весь день
+  const [lock, setLock] = useState(false);     // палец на карте: страница не прокручивается, чтобы работали сдвиг и масштаб
   const [openT, setOpenT] = useState(null);     // открытое задание
-  useEffect(() => { setPlay(''); }, [day, tab]);
+  useEffect(() => { setPlay(''); setPart(false); }, [day, tab]);
   const js = (code) => web.current && web.current.injectJavaScript(code + ';true;');
   const m = T ? T.staff.find((x) => x.id === id) : null;
   const ib = { width: 42, height: 42, borderRadius: 21, backgroundColor: '#fff', alignItems: 'center', justifyContent: 'center' };
@@ -410,7 +451,7 @@ export function DirPerson({ ctx, id, tab0, onBack, top = true }) {
   const plName = (pl, edge) => (!pl ? edge : pl.office ? tr('Офис') : pl.known ? pl.t : tr('Неизвестное место'));
   // поездка между остановками: откуда → куда, время и километры; нажатие проигрывает только её
   const tripRow = (tp) => (
-    <Tap key={'t' + tp.t0} onPress={() => { if (scr.current) scr.current.scrollTo({ y: 0, animated: true }); js('window.play&&window.play(' + tp.t0 + ',' + tp.t1 + ')'); }} accessibilityRole="button" style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 8, paddingLeft: 4, borderBottomWidth: 1, borderBottomColor: '#edf1ef' }}>
+    <Tap key={'t' + tp.t0} onPress={() => { if (scr.current) scr.current.scrollTo({ y: 0, animated: true }); setPart(true); js('window.play&&window.play(' + tp.t0 + ',' + tp.t1 + ')'); }} accessibilityRole="button" style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 8, paddingLeft: 4, borderBottomWidth: 1, borderBottomColor: '#edf1ef' }}>
       <View style={{ width: 20, alignItems: 'center' }}><Icon name="car-outline" size={18} color={C.info} /></View>
       <View style={{ flex: 1, minWidth: 0 }}>
         <Text style={{ color: C.info, fontSize: 13, fontWeight: '700' }}>{plName(tp.from, tr('Начало дня')) + ' → ' + plName(tp.to, tr('Последняя точка'))}</Text>
@@ -421,7 +462,7 @@ export function DirPerson({ ctx, id, tab0, onBack, top = true }) {
   );
   const dLabel = (day === today ? tr('Сегодня') + ' · ' : '') + day.slice(8, 10) + '.' + day.slice(5, 7) + '.' + day.slice(0, 4);
   return (
-    <ScrollView ref={scr} contentContainerStyle={{ padding: 14, gap: 8 }}>
+    <ScrollView ref={scr} scrollEnabled={!lock} contentContainerStyle={{ padding: 14, gap: 8 }}>
       {head}{tabs}
       <Step label={dLabel} onPrev={() => setDay(shiftDay(day, -1))} onNext={() => setDay(shiftDay(day, 1))} canNext={day < today} />
       <View style={{ flexDirection: 'row', gap: 6 }}>
@@ -432,12 +473,12 @@ export function DirPerson({ ctx, id, tab0, onBack, top = true }) {
         <View style={card}><Muted style={{ textAlign: 'center', padding: 10 }}>{sh.length ? tr('Точек маршрута за этот день нет.') : tr('В этот день не работал.')}</Muted></View>
       ) : (
         <>
-          <MapBox webRef={web} onMsg={setPlay} height={300} data={{ tStart: hm(trk.pts[0].t), tEnd: hm(trk.pts[trk.pts.length - 1].t), route: trk.pts.filter((_, i) => i === trk.pts.length - 1 || i % Math.max(1, Math.ceil(trk.pts.length / 600)) === 0).map((p) => [p.lat, p.lng, p.t]), stops: ds.st.map((x) => [x.lat, x.lng]), objs: T.places.filter((p) => !p.stage_done).map((p) => [+p.lat, +p.lng]), leads: (T.leads || []).map((l) => [l.lat, l.lng]) }} />
+          <MapBox webRef={web} onMsg={(x) => { setPlay(x === 'all' ? '' : x); if (x === 'all') setPart(false); }} onTouch={setLock} height={340} data={{ tStart: hm(trk.pts[0].t), tEnd: hm(trk.pts[trk.pts.length - 1].t), route: trk.pts.filter((_, i) => i === trk.pts.length - 1 || i % Math.max(1, Math.ceil(trk.pts.length / 600)) === 0).map((p) => [p.lat, p.lng, p.t]), stops: ds.st.map((x) => [x.lat, x.lng]), objs: T.places.filter((p) => !p.stage_done).map((p) => [+p.lat, +p.lng]), leads: (T.leads || []).map((l) => [l.lat, l.lng]) }} />
           <View style={{ flexDirection: 'row', gap: 8 }}>
             <Tap onPress={() => js(play === 'run' ? 'window.pause&&window.pause()' : play === 'pause' ? 'window.resume&&window.resume()' : 'window.play&&window.play()')} accessibilityRole="button" style={{ flex: 1, minHeight: 46, borderRadius: 23, backgroundColor: C.pine, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 }}>
-              <Icon name={play === 'run' ? 'pause' : 'play'} size={18} color="#fff" /><Text style={{ color: '#fff', fontWeight: '800', fontSize: 14 }}>{play === 'run' ? tr('Пауза') : play === 'pause' ? tr('Продолжить') : tr('Проиграть маршрут')}</Text>
+              <Icon name={play === 'run' ? 'pause' : 'play'} size={18} color="#fff" /><Text style={{ color: '#fff', fontWeight: '800', fontSize: 14 }}>{play === 'run' ? tr('Пауза') : play === 'pause' ? tr('Продолжить') : part ? tr('Проиграть поездку') : tr('Проиграть маршрут')}</Text>
             </Tap>
-            {play === 'run' || play === 'pause' ? <Tap onPress={() => js('window.play&&window.play()')} accessibilityRole="button" accessibilityLabel={tr('Сначала')} style={{ width: 46, height: 46, borderRadius: 23, backgroundColor: '#fff', alignItems: 'center', justifyContent: 'center' }}><Icon name="refresh" size={20} color={C.pine} /></Tap> : null}
+            {part ? <Tap onPress={() => js('window.showAll&&window.showAll()')} accessibilityRole="button" style={{ minHeight: 46, borderRadius: 23, backgroundColor: '#fff', paddingHorizontal: 16, alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: C.pine, fontWeight: '800', fontSize: 13.5 }}>{tr('Весь день')}</Text></Tap> : null}
           </View>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10, paddingHorizontal: 4 }}>
             {[[{ width: 11, height: 11, borderRadius: 3, backgroundColor: C.pine }, tr('объект')], [{ width: 11, height: 11, borderRadius: 6, backgroundColor: C.sun }, tr('клиент')], [{ width: 13, height: 13, borderRadius: 7, borderWidth: 2.5, borderColor: C.pine }, tr('остановка по номеру')], [{ width: 11, height: 11, borderRadius: 3, backgroundColor: C.ok }, tr('начало')], [{ width: 11, height: 11, borderRadius: 3, backgroundColor: C.bad }, tr('конец')]].map(([st, t]) => (
