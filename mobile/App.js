@@ -1,6 +1,6 @@
 import * as ScreenCapture from 'expo-screen-capture';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { SafeAreaView, ScrollView, View, Text, Pressable, RefreshControl, Image, Alert, Linking, StatusBar as RNStatusBar, AppState, BackHandler, Modal, useWindowDimensions } from 'react-native';
+import { SafeAreaView, ScrollView, View, Text, Pressable, Keyboard, RefreshControl, Image, Alert, Linking, StatusBar as RNStatusBar, AppState, BackHandler, Modal, useWindowDimensions } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import NetInfo from '@react-native-community/netinfo';
 import * as Application from 'expo-application';
@@ -197,6 +197,9 @@ function Main({ session }) {
   const [refreshing, setRefreshing] = useState(false);
   const [boxN, setBoxN] = useState(0);
   const [openTask, setOpenTask] = useState(null);
+  // пока открыта клавиатура, нижнее меню убираем: оно закрывало список и поле ввода
+  const [kbd, setKbd] = useState(false);
+  useEffect(() => { const a = Keyboard.addListener('keyboardDidShow', () => setKbd(true)), b = Keyboard.addListener('keyboardDidHide', () => setKbd(false)); return () => { a.remove(); b.remove(); }; }, []);
   const [newTaskLead, setNewTaskLead] = useState(null);     // «Առաջադրանք» из карточки клиента: { id, client_name }
   const [newTaskPlace, setNewTaskPlace] = useState(null);   // «Առաջադրանք» из объекта: объект уже выбран
   const [plus, setPlus] = useState(false);
@@ -409,7 +412,7 @@ function Main({ session }) {
         <RoundBtn icon="call" onPress={() => callOffice(st.cfg)} label={tr('Позвонить в офис')} />
       ) : null} />
       <Fade k={tab}>{body}</Fade>
-      <BottomBar tab={tab} onTab={goTab} onPlus={() => setPlus(true)} badges={{ objects: deriveObjects(st, uid).mine.length || null, tasks: st.nTasks || null }} />
+      {kbd ? null : <BottomBar tab={tab} onTab={goTab} onPlus={() => setPlus(true)} badges={{ objects: deriveObjects(st, uid).mine.length || null, tasks: st.nTasks || null }} />}
       <PlusSheet open={plus} onClose={() => setPlus(false)} items={plusItems(st, nav)} />
     </>
   );
