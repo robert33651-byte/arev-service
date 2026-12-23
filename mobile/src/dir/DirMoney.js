@@ -170,7 +170,7 @@ export function DirMoney({ ctx }) {
   }, [view]);
   const m = useMemo(() => (D && D.cash ? calc(D, firm) : null), [D, firm]);
   if (view === 'reqs') return <Requests ctx={ctx} onBack={() => setView(null)} />;
-  if (!D || !m) return <View style={{ padding: 14, gap: 10 }}><Head title={tr('Деньги')} sub={tr('Состояние фирмы')} /><Skeleton rows={5} /></View>;
+  if (!D || !m) return <View style={{ padding: 14, gap: 10 }}><Head title={tr('Деньги')} sub={tr('Все фирмы')} /><Skeleton rows={5} /></View>;
   if (view) return <Window n={view} D={D} m={m} firm={firm} ctx={ctx} onBack={() => setView(null)} />;
   const wait = (ctx.d.reqs || []).length;
   const cell = (l, v, c) => (
@@ -181,7 +181,7 @@ export function DirMoney({ ctx }) {
   );
   return (
     <ScrollView contentContainerStyle={{ padding: 14, gap: 8 }} refreshControl={<RefreshControl refreshing={busy} onRefresh={async () => { setBusy(true); await reload(); await ctx.load(); setBusy(false); }} />}>
-      <Head title={tr('Деньги')} sub={tr('Состояние фирмы')} />
+      <Head title={tr('Деньги')} sub={firm ? FIRM[firm].name : tr('Все фирмы')} />
       <FirmSwitch on={firm} onPick={setFirm} />
       {D.err ? <Text style={{ color: C.bad, fontWeight: '700' }}>{D.err}</Text> : null}
       <View style={[card, { gap: 8 }]}>
