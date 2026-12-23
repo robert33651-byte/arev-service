@@ -7,7 +7,7 @@ import { Icon3 } from '../icons3';
 import { FIRM } from '../ui3';
 import { tr } from '../i18n';
 import { DirReqCard, money, isWait } from './DirReqCard';
-import { loadMoney, calc, objMoney, sum, firmResult } from './money';
+import { loadMoney, calc, objMoney, sum, firmResult, monOf } from './money';
 
 const FIRM_LOGO = { ae: require('../../assets/firm-ae.png'), eb: require('../../assets/firm-eb.png') };
 const p2 = (n) => String(n).padStart(2, '0');
@@ -158,10 +158,16 @@ function Requests({ ctx, onBack }) {
   );
 }
 
+const RU_MON = ['Январь', 'Февраль', 'Март', 'Апрель', 'Май', 'Июнь', 'Июль', 'Август', 'Сентябрь', 'Октябрь', 'Ноябрь', 'Декабрь'];
+const monLabel = (m) => tr(RU_MON[+m.slice(5) - 1]) + ' ' + m.slice(0, 4);
+const shiftMon = (m, k) => { const d = new Date(+m.slice(0, 4), +m.slice(5) - 1 + k, 1); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0'); };
+
 export function DirMoney({ ctx, shown = true }) {
+  const curMon = monOf(Date.now());
   const [D, reload] = useMoney();
   const [firm, setFirm] = useState('');
   const [view, setView] = useState(null);       // null | 1..8 | 'reqs'
+  const [mon, setMon] = useState(null);         // null — на данный момент; 'ГГГГ-ММ' — выбранный месяц
   const [busy, setBusy] = useState(false);
   useEffect(() => {
     // «назад» из окна возвращает к восьми окнам; порядок решает корень приложения
@@ -172,7 +178,7 @@ export function DirMoney({ ctx, shown = true }) {
   const m = useMemo(() => (D && D.cash ? calc(D, firm) : null), [D, firm]);
   // общий вид: настоящие деньги компании (касса, банк, долги партнёрам, общие расходы).
   // Фирма: только её собственный результат — без кассы, банка, партнёров и общих расходов.
-  const fr = useMemo(() => (D && D.cash && firm ? firmResult(D, firm) : null), [D, firm]);
+  const fr = useMemo(() => (D && D.cash && firm ? firmResult(D, firm, mon) : null), [D, firm, mon]);
   const all = useMemo(() => (D && D.cash ? calc(D, '') : null), [D]);
   if (view === 'reqs') return <Requests ctx={ctx} onBack={() => setView(null)} />;
   if (!D || !m || !all) return <View style={{ padding: 14, gap: 10 }}><Head title={tr('Деньги')} sub={tr('Все фирмы')} /><Skeleton rows={5} /></View>;
@@ -195,12 +201,22 @@ export function DirMoney({ ctx, shown = true }) {
           <Text style={{ flex: 1, color: C.muted, fontWeight: '700', fontSize: 12.5 }}>{tr('Результат фирмы')}</Text>
           <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={{ color: fr.res < 0 ? C.bad : C.ok, fontSize: 24, fontWeight: '800' }}>{sg(fr.res)} ֏</Text>
         </View>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+          <Tap onPress={() => setMon(null)} accessibilityRole="button" accessibilityState={{ selected: !mon }} style={{ minHeight: 40, borderRadius: 20, paddingHorizontal: 14, justifyContent: 'center', backgroundColor: !mon ? C.pine : '#f3f6f5' }}><Text style={{ color: !mon ? '#fff' : C.pine, fontWeight: '800', fontSize: 12.5 }}>{tr('На сегодня')}</Text></Tap>
+          <View style={{ flex: 1, minHeight: 40, borderRadius: 20, flexDirection: 'row', alignItems: 'center', backgroundColor: mon ? C.pine : '#f3f6f5' }}>
+            <Tap onPress={() => setMon(shiftMon(mon || curMon, -1))} accessibilityLabel={tr('Предыдущий месяц')} style={{ width: 40, height: 40, alignItems: 'center', justifyContent: 'center' }}><Icon name="chevron-back" size={18} color={mon ? '#fff' : C.pine} /></Tap>
+            <Tap onPress={() => setMon(mon || curMon)} accessibilityRole="button" accessibilityState={{ selected: !!mon }} style={{ flex: 1, minHeight: 40, alignItems: 'center', justifyContent: 'center' }}><Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75} style={{ color: mon ? '#fff' : C.pine, fontWeight: '800', fontSize: 12.5 }}>{monLabel(mon || curMon)}</Text></Tap>
+            <Tap disabled={(mon || curMon) >= curMon} onPress={() => setMon(shiftMon(mon || curMon, 1))} accessibilityLabel={tr('Следующий месяц')} style={{ width: 40, height: 40, alignItems: 'center', justifyContent: 'center', opacity: (mon || curMon) >= curMon ? 0.3 : 1 }}><Icon name="chevron-forward" size={18} color={mon ? '#fff' : C.pine} /></Tap>
+          </View>
+        </View>
         <View style={{ flexDirection: 'row', gap: 6 }}>
           {cell(tr('Получено'), '+ ' + money(fr.got), C.ok)}{cell(tr('Потрачено'), '− ' + money(fr.spent), C.bad)}
         </View>
+        {mon ? null : (
         <View style={{ flexDirection: 'row', gap: 6 }}>
           {cell(tr('Придёт'), '+ ' + money(m.s34), C.ok)}{cell(tr('Уйдёт'), '− ' + money(m.exp), C.bad)}
         </View>
+        )}
         <Text style={{ color: C.muted, fontSize: 11.5 }}>{tr('Только деньги этой фирмы. Касса, банк, партнёры и общие расходы — в общем виде.')}</Text>
       </View>
       ) : (

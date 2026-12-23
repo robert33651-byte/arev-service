@@ -104,9 +104,12 @@ export function calc(D, firm) {
 
 // результат фирмы: только её собственные деньги — получено от клиентов и потрачено по её запросам.
 // Общие расходы, касса, банк и долги партнёрам сюда не входят: они считаются только в общем виде.
-export function firmResult(D, firm) {
-  const got = sum(D.log.filter((l) => l.firm === firm));
-  const sp = sum(D.reqs.filter((r) => r.firm === firm && r.status === 'paid'), (r) => +r.amount_approved || +r.amount_asked || 0);
+// mon — null (всё на данный момент) или 'ГГГГ-ММ' (только этот месяц: оплаты клиентов по дате прихода, расходы по дате выдачи).
+export const monOf = (t) => { const d = new Date(t); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0'); };
+export function firmResult(D, firm, mon) {
+  const inM = (t) => !mon || (t && monOf(t) === mon);
+  const got = sum(D.log.filter((l) => l.firm === firm && inM(l.t)));
+  const sp = sum(D.reqs.filter((r) => r.firm === firm && r.status === 'paid' && inM(ms(r.paid_at || r.decided_at || r.created_at))), (r) => +r.amount_approved || +r.amount_asked || 0);
   return { got, spent: sp, res: got - sp };
 }
 
