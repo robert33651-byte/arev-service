@@ -106,10 +106,15 @@ export function calc(D, firm) {
 // Общие расходы, касса, банк и долги партнёрам сюда не входят: они считаются только в общем виде.
 // mon — null (всё на данный момент) или 'ГГГГ-ММ' (только этот месяц: оплаты клиентов по дате прихода, расходы по дате выдачи).
 export const monOf = (t) => { const d = new Date(t); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0'); };
-export function firmResult(D, firm, mon) {
+// записи, из которых складывается результат: what = 'got' (оплаты клиентов) | 'sp' (оплаченные запросы), новые сверху
+export function firmRows(D, firm, mon, what) {
   const inM = (t) => !mon || (t && monOf(t) === mon);
-  const got = sum(D.log.filter((l) => l.firm === firm && inM(l.t)));
-  const sp = sum(D.reqs.filter((r) => r.firm === firm && r.status === 'paid' && inM(ms(r.paid_at || r.decided_at || r.created_at))), (r) => +r.amount_approved || +r.amount_asked || 0);
+  if (what === 'got') return D.log.filter((l) => l.firm === firm && inM(l.t)).sort((a, b) => b.t - a.t);
+  return D.reqs.filter((r) => r.firm === firm && r.status === 'paid').map((r) => ({ ...r, pt: ms(r.paid_at || r.decided_at || r.created_at) })).filter((r) => inM(r.pt)).sort((a, b) => b.pt - a.pt);
+}
+export function firmResult(D, firm, mon) {
+  const got = sum(firmRows(D, firm, mon, 'got'));
+  const sp = sum(firmRows(D, firm, mon, 'sp'), (r) => +r.amount_approved || +r.amount_asked || 0);
   return { got, spent: sp, res: got - sp };
 }
 

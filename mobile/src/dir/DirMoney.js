@@ -7,7 +7,8 @@ import { Icon3 } from '../icons3';
 import { FIRM } from '../ui3';
 import { tr } from '../i18n';
 import { DirReqCard, money, isWait } from './DirReqCard';
-import { loadMoney, calc, objMoney, sum, firmResult, monOf } from './money';
+import { loadMoney, calc, objMoney, sum, firmResult, firmRows, monOf } from './money';
+import { RecSheet, recOut, recIn, recCash } from './DirRec';
 
 const FIRM_LOGO = { ae: require('../../assets/firm-ae.png'), eb: require('../../assets/firm-eb.png') };
 const p2 = (n) => String(n).padStart(2, '0');
@@ -88,11 +89,12 @@ const WIN = [
 const COL = { ink: C.ink, ok: C.ok, bad: C.bad };
 
 function Window({ n, D, m, firm, ctx, onBack }) {
+  const [rec, setRec] = useState(null);
   const w = WIN[n - 1], pn = (id) => { const p = (D.places || []).find((x) => x.id === id); return p ? String(p.client_name || '').trim() || p.name : ''; };
   let total = w[2](m), body;
   if (n === 1) {
     const L = D.cash.slice(0, 120);   // касса общая: записи всех фирм
-    body = L.length ? L.map((x, i) => <Line key={x.id} last={i === L.length - 1} icon={x.kind === 'topup' ? 'walletin' : 'coins'} title={String(x.purpose || x.partner || x.staff_name || (x.kind === 'topup' ? tr('Приход') : tr('Выдача')))} sub={[dm(x.t), first(x.staff_name), pn(x.place_id)].filter(Boolean).join(' · ')} value={(x.kind === 'topup' ? '+ ' : '− ') + money(x.amount)} color={x.kind === 'topup' ? C.ok : C.bad} onPress={x.place_id ? () => ctx.openObj(x.place_id) : null} />) : <Empty t={tr('Записей пока нет.')} />;
+    body = L.length ? L.map((x, i) => <Line key={x.id} last={i === L.length - 1} icon={x.kind === 'topup' ? 'walletin' : 'coins'} title={String(x.purpose || x.partner || x.staff_name || (x.kind === 'topup' ? tr('Приход') : tr('Выдача')))} sub={[dm(x.t), first(x.staff_name), pn(x.place_id)].filter(Boolean).join(' · ')} value={(x.kind === 'topup' ? '+ ' : '− ') + money(x.amount)} color={x.kind === 'topup' ? C.ok : C.bad} onPress={() => setRec(recCash(x, pn))} />) : <Empty t={tr('Записей пока нет.')} />;
   } else if (n === 2) {
     const L = m.accs;
     body = L.length ? L.map((x, i) => <Line key={x.id} last={i === L.length - 1} icon="wallet" title={String(x.name || '')} sub={x.t ? tr('обновлено') + ' ' + dm(x.t) : ''} value={money(x.amount)} />) : <Empty t={tr('Банковские счета ещё не добавлены.')} />;
@@ -115,10 +117,32 @@ function Window({ n, D, m, firm, ctx, onBack }) {
   }
   return (
     <ScrollView contentContainerStyle={{ padding: 14, gap: 8 }}>
+      <RecSheet rec={rec} onClose={() => setRec(null)} onObj={(id) => ctx.openObj(id)} />
       <Head title={n + '. ' + tr(w[1])} sub={firm ? FIRM[firm].name : tr('Все фирмы')} onBack={onBack} />
       {n === 5 && firm ? <View style={[card, { backgroundColor: C.sunSoft }]}><Text style={{ color: C.warn, fontWeight: '700', fontSize: 13 }}>{tr('Остатки партнёров не делятся по фирмам. Они вычитаются только в общем виде; ниже — все партнёры.')}</Text></View> : <Total label={tr('Всего')} value={n === 5 ? sg(total) : money(total)} color={COL[w[3]]} />}
       <View style={[card, { paddingVertical: 4 }]}>{body}</View>
       {n === 6 ? <Muted style={{ paddingHorizontal: 4, fontSize: 12 }}>{tr('Красным — где потрачено больше запланированного.')}</Muted> : null}
+    </ScrollView>
+  );
+}
+
+// записи, из которых сложился результат фирмы: оплаты клиентов или расходы; каждая открывается
+function FirmList({ D, firm, mon, what, ctx, onBack }) {
+  const [rec, setRec] = useState(null);
+  const pn = (id) => { const p = (D.places || []).find((x) => x.id === id); return p ? String(p.client_name || '').trim() || p.name : ''; };
+  const L = firmRows(D, firm, mon, what), out = what === 'sp';
+  const total = sum(L, (x) => (out ? +x.amount_approved || +x.amount_asked || 0 : +x.amount || 0));
+  return (
+    <ScrollView contentContainerStyle={{ padding: 14, gap: 8 }}>
+      <RecSheet rec={rec} onClose={() => setRec(null)} onObj={(id) => ctx.openObj(id)} />
+      <Head title={tr(out ? 'Потрачено' : 'Получено')} sub={FIRM[firm].name + ' · ' + (mon ? monLabel(mon) : tr('На сегодня'))} onBack={onBack} />
+      <Total label={tr('Всего')} value={money(total)} color={out ? C.bad : C.ok} />
+      <View style={[card, { paddingVertical: 4 }]}>
+        {L.length ? L.slice(0, 300).map((x, i) => (out
+          ? <Line key={x.id} last={i === Math.min(L.length, 300) - 1} icon={x.cat === 'fuel' ? 'fuel' : x.cat === 'tool' ? 'wrench' : 'cart'} title={String(x.purpose || '').split(' · ')[0] || tr('Расход')} sub={[dm(x.pt), first(x.requester_name), pn(x.place_id)].filter(Boolean).join(' · ')} value={'− ' + money(+x.amount_approved || +x.amount_asked || 0)} color={C.bad} onPress={() => setRec(recOut(x, pn))} />
+          : <Line key={x.id} last={i === Math.min(L.length, 300) - 1} icon="walletin" title={pn(x.place_id) || String(x.source || '') || tr('Оплата клиента')} sub={[dm(x.t), x.how === 'bank' ? tr('перевод') : tr('оплата'), first(x.by_name)].filter(Boolean).join(' · ')} value={'+ ' + money(x.amount)} color={C.ok} onPress={() => setRec(recIn(x, pn))} />
+        )) : <Empty t={tr('Записей нет.')} />}
+      </View>
     </ScrollView>
   );
 }
@@ -181,15 +205,18 @@ export function DirMoney({ ctx, shown = true }) {
   const fr = useMemo(() => (D && D.cash && firm ? firmResult(D, firm, mon) : null), [D, firm, mon]);
   const all = useMemo(() => (D && D.cash ? calc(D, '') : null), [D]);
   if (view === 'reqs') return <Requests ctx={ctx} onBack={() => setView(null)} />;
+  if ((view === 'got' || view === 'sp') && D && firm) return <FirmList D={D} firm={firm} mon={mon} what={view} ctx={ctx} onBack={() => setView(null)} />;
   if (!D || !m || !all) return <View style={{ padding: 14, gap: 10 }}><Head title={tr('Деньги')} sub={tr('Все фирмы')} /><Skeleton rows={5} /></View>;
   if (view) return <Window n={view} D={D} m={m} firm={firm} ctx={ctx} onBack={() => setView(null)} />;
   const wait = (ctx.d.reqs || []).length;
-  const cell = (l, v, c) => (
-    <View style={{ flex: 1, backgroundColor: '#f3f6f5', borderRadius: 14, paddingVertical: 7, paddingHorizontal: 4, alignItems: 'center' }}>
-      <Text style={{ color: C.muted, fontSize: 10.5, fontWeight: '700' }}>{l}</Text>
+  const cell = (l, v, c, go) => {
+    const box = { flex: 1, backgroundColor: '#f3f6f5', borderRadius: 14, paddingVertical: 7, paddingHorizontal: 4, alignItems: 'center', minHeight: go ? 48 : 0, justifyContent: 'center' };
+    const inner = (<>
+      <Text style={{ color: C.muted, fontSize: 10.5, fontWeight: '700' }}>{l}{go ? '  ›' : ''}</Text>
       <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6} style={{ color: c, fontSize: 13, fontWeight: '800' }}>{v}</Text>
-    </View>
-  );
+    </>);
+    return go ? <Tap key={l} onPress={go} accessibilityRole="button" style={box}>{inner}</Tap> : <View key={l} style={box}>{inner}</View>;
+  };
   return (
     <ScrollView contentContainerStyle={{ padding: 14, gap: 8 }} refreshControl={<RefreshControl refreshing={busy} onRefresh={async () => { setBusy(true); await reload(); await ctx.load(); setBusy(false); }} />}>
       <Head title={tr('Деньги')} sub={firm ? FIRM[firm].name : tr('Вся компания')} />
@@ -210,7 +237,7 @@ export function DirMoney({ ctx, shown = true }) {
           </View>
         </View>
         <View style={{ flexDirection: 'row', gap: 6 }}>
-          {cell(tr('Получено'), '+ ' + money(fr.got), C.ok)}{cell(tr('Потрачено'), '− ' + money(fr.spent), C.bad)}
+          {cell(tr('Получено'), '+ ' + money(fr.got), C.ok, () => setView('got'))}{cell(tr('Потрачено'), '− ' + money(fr.spent), C.bad, () => setView('sp'))}
         </View>
         {mon ? null : (
         <View style={{ flexDirection: 'row', gap: 6 }}>
@@ -256,6 +283,8 @@ export function DirMoney({ ctx, shown = true }) {
 export function DirObjMoney({ ctx, p, reqs, plus, onPlus, onChanged }) {
   const [D] = useMoney();
   const [flt, setFlt] = useState('all');   // all | in | out | req
+  const [rec, setRec] = useState(null);
+  const pn1 = () => String(p.client_name || '').trim() || p.name;
   const o = useMemo(() => (D && D.cash ? objMoney(D, p) : null), [D, p]);
   const R = Object.values(reqs || {}).sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
   const waitR = R.filter(isWait);
@@ -272,12 +301,13 @@ export function DirObjMoney({ ctx, p, reqs, plus, onPlus, onChanged }) {
   );
   if (!o) return <View style={{ padding: 14 }}><Skeleton rows={4} /></View>;
   const moves = [];
-  if (flt !== 'out' && flt !== 'req') o.ins.forEach((l) => moves.push({ k: 'i' + l.id, t: l.t, icon: 'walletin', title: tr('Оплата клиента'), sub: [dm(l.t), l.how === 'bank' ? tr('перевод') : tr('оплата'), first(l.by_name)].filter(Boolean).join(' · '), value: '+ ' + money(l.amount), color: C.ok }));
-  if (flt !== 'in' && flt !== 'req') o.outs.forEach((r) => moves.push({ k: 'o' + r.id, t: r.t, icon: r.cat === 'fuel' ? 'fuel' : r.cat === 'tool' ? 'wrench' : 'cart', title: String(r.purpose || '').split(' · ')[0] || tr('Расход'), sub: [dm(r.t), first(r.requester_name)].filter(Boolean).join(' · '), value: '− ' + money(+r.amount_approved || +r.amount_asked || 0), color: C.bad }));
+  if (flt !== 'out' && flt !== 'req') o.ins.forEach((l) => moves.push({ k: 'i' + l.id, t: l.t, icon: 'walletin', title: tr('Оплата клиента'), sub: [dm(l.t), l.how === 'bank' ? tr('перевод') : tr('оплата'), first(l.by_name)].filter(Boolean).join(' · '), value: '+ ' + money(l.amount), color: C.ok, rec: () => ({ ...recIn(l, pn1), placeId: null }) }));
+  if (flt !== 'in' && flt !== 'req') o.outs.forEach((r) => moves.push({ k: 'o' + r.id, t: r.t, icon: r.cat === 'fuel' ? 'fuel' : r.cat === 'tool' ? 'wrench' : 'cart', title: String(r.purpose || '').split(' · ')[0] || tr('Расход'), sub: [dm(r.t), first(r.requester_name)].filter(Boolean).join(' · '), value: '− ' + money(+r.amount_approved || +r.amount_asked || 0), color: C.bad, rec: () => ({ ...recOut(r, pn1), placeId: null }) }));
   moves.sort((a, b) => b.t - a.t);
   const pct = o.total > 0 ? Math.round((o.got / o.total) * 100) : 0;
   return (
     <ScrollView contentContainerStyle={{ padding: 14, gap: 8 }} keyboardShouldPersistTaps="handled">
+      <RecSheet rec={rec} onClose={() => setRec(null)} />
       <View style={[card, { gap: 8 }]}>
         <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 8 }}>
           <Text style={{ flex: 1, color: C.muted, fontWeight: '700', fontSize: 12.5 }}>{tr('Получено и ожидается')}</Text>
@@ -293,7 +323,7 @@ export function DirObjMoney({ ctx, p, reqs, plus, onPlus, onChanged }) {
       {(flt === 'all' ? waitR : flt === 'req' ? R : []).map((r) => <DirReqCard key={r.id} r={r} plus={plus} onPlus={onPlus} onChanged={onChanged} />)}
       {flt === 'req' ? (R.length ? null : <Empty t={tr('Запросов по объекту нет.')} />) : (
         <View style={[card, { paddingVertical: 4 }]}>
-          {moves.length ? moves.slice(0, 150).map((x, i) => <Line key={x.k} last={i === Math.min(moves.length, 150) - 1} icon={x.icon} title={x.title} sub={x.sub} value={x.value} color={x.color} />) : <Empty t={tr('Движений денег пока нет.')} />}
+          {moves.length ? moves.slice(0, 150).map((x, i) => <Line key={x.k} last={i === Math.min(moves.length, 150) - 1} icon={x.icon} title={x.title} sub={x.sub} value={x.value} color={x.color} onPress={() => setRec(x.rec())} />) : <Empty t={tr('Движений денег пока нет.')} />}
         </View>
       )}
     </ScrollView>
