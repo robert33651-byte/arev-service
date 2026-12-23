@@ -10,7 +10,7 @@ import { Thumbs } from '../Thumbs';
 import { FIRM } from '../ui3';
 import { tr } from '../i18n';
 import { flash } from '../ui';
-import { DirTasks, TaskBar, createTask } from './DirTasks';
+import { DirTasks, TaskBar, createTask, ymd } from './DirTasks';
 
 const p2 = (n) => String(n).padStart(2, '0');
 const hm = (at) => { const d = new Date(at); return p2(d.getHours()) + ':' + p2(d.getMinutes()); };
@@ -47,7 +47,7 @@ export function DirLead({ ctx, lead, onBack }) {
       await load(); return true;
     } catch (e) { Alert.alert(tr('Не получилось'), errText(e)); return false; } finally { setBusy(false); }
   };
-  const newTask = () => { setDraft({ staff: x.holder_id || x.staff_id || null, when: 'today', photos: [] }); setTab('notes'); };
+  const newTask = () => { setDraft({ staff: x.holder_id || x.staff_id || null, due: ymd(Date.now()), photos: [] }); setTab('notes'); };
   const send = async () => {
     const t = text.trim(); if (!t) return;
     if (draft) {
@@ -93,7 +93,7 @@ export function DirLead({ ctx, lead, onBack }) {
       <View style={{ flexDirection: 'row', gap: 8, backgroundColor: '#fff', paddingHorizontal: 12, paddingBottom: 10, borderBottomWidth: 1, borderBottomColor: C.line }}>
         {seg('notes', tr('Заметки') + ' · ' + notes.length)}{seg('tasks', tr('Задания') + (treport ? ' · ' + treport : ''))}{seg('files', tr('Файлы') + ' · ' + files.length)}
       </View>
-      {tab === 'tasks' ? <DirTasks ctx={ctx} lead={x} onNew={newTask} sig={tsig} onCount={setTreport} /> : tab === 'files' ? (
+      {tab === 'tasks' ? <DirTasks ctx={ctx} lead={x} sig={tsig} onCount={setTreport} /> : tab === 'files' ? (
         <ScrollView contentContainerStyle={{ padding: 14 }}>
           {!v ? <Skeleton rows={2} /> : files.length ? <Thumbs files={files} size={cell} gap={8} /> : <Muted style={{ textAlign: 'center', padding: 24 }}>{tr('Файлов пока нет.')}</Muted>}
         </ScrollView>

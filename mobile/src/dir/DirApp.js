@@ -16,20 +16,24 @@ import { DirLead } from './DirLead';
 import { DirSoon } from './DirSoon';
 
 const PLACE_COLS = 'id,name,kind,lat,lng,client_name,phone,address,firm,hh,stage,stage_at,stage_done,holder_id,holder_name,dir_own,active';
+const today = () => { const d = new Date(), p = (n) => String(n).padStart(2, '0'); return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()); };
 const LEAD_COLS = 'id,client_name,address,phone,firm,stage,need_meas,holder_id,staff_id,created_at,place_id';
 const REQ_WAIT = ['new', 'forwarded', 'waiting'];   // запрос ждёт решения директора
 
 // Все данные главного экрана одним заходом. Ошибка любой части не роняет остальные.
 async function loadAll() {
-  const [pl, ld, rq, sf, df] = await Promise.all([
+  const [pl, ld, rq, sf, df, tk] = await Promise.all([
     supabase.from('places').select(PLACE_COLS).order('name'),
-    supabase.from('leads').select(LEAD_COLS).in('stage', ['new', 'fix', 'confirm', 'bank']).order('created_at', { ascending: false }).limit(300),
+    supabase.from('leads').select(LEAD_COLS).neq('stage', 'object').order('created_at', { ascending: false }).limit(500),
     supabase.from('cash_requests').select('id,place_id,requester_id,requester_name,amount_asked,amount_approved,status,purpose,cat,created_at').in('status', REQ_WAIT).order('created_at', { ascending: false }).limit(300),
     supabase.from('staff').select('id,name,kind,status').eq('status', 'approved').order('name'),
-    supabase.from('stage_defs').select('firm,idx,name').order('idx'),
+    supabase.from('stage_defs').select('firm,idx,name,grp,lim_days,role,kind').order('idx'),
+    supabase.from('tasks').select('id,place_id,staff_id,due').eq('status', 'new').is('archived_at', null).lt('due', today()).not('place_id', 'is', null).limit(500),
   ]);
+  const defs = { ae: [], eb: [], hh: [] };
+  (df.data || []).forEach((x) => { if (defs[x.firm]) defs[x.firm].push(x); });
   return {
-    places: pl.data || [], leads: ld.data || [], reqs: rq.data || [], staff: sf.data || [], defs: df.data || [],
+    places: pl.data || [], leads: ld.data || [], reqs: rq.data || [], staff: sf.data || [], defs, late: tk.data || [],
     err: pl.error ? errText(pl.error) : '',
   };
 }
@@ -140,7 +144,7 @@ export default function DirApp() {
     return () => sub.remove();
   }, [unlock]);
 
-  const load = useCallback(async () => { try { setD(await loadAll()); } catch (e) { setD((x) => x || { places: [], leads: [], reqs: [], staff: [], defs: [], err: errText(e) }); } }, []);
+  const load = useCallback(async () => { try { setD(await loadAll()); } catch (e) { setD((x) => x || { places: [], leads: [], reqs: [], staff: [], defs: {}, late: [], err: errText(e) }); } }, []);
   useEffect(() => {
     if (!admin) return undefined;
     load();
@@ -162,7 +166,7 @@ export default function DirApp() {
     return () => sub.remove();
   }, [open, tab]);
 
-  const ctx = { uid, d: d || { places: [], leads: [], reqs: [], staff: [], defs: [] }, load, openObj: (id, focus) => setOpen({ id, focus: focus || null }), openLead: (l) => setOpen({ lead: l }), st: { open: true }, syncBox: null };
+  const ctx = { uid, d: d || { places: [], leads: [], reqs: [], staff: [], defs: {}, late: [] }, load, openObj: (id, focus) => setOpen({ id, focus: focus || null }), openLead: (l) => setOpen({ lead: l }), st: { open: true }, syncBox: null };
   const signOut = () => supabase.auth.signOut().catch(() => {});
 
   let body;

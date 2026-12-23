@@ -29,10 +29,14 @@ const Chip = ({ t, tone = 'note' }) => (
 );
 
 // ---------- новое задание: полоска над полем ввода ----------
-// draft: { staff, when: 'today' | 'tom', photos: [{ uri, base64 }] }
+// draft: { staff, due: 'ГГГГ-ММ-ДД' | null (без срока), photos: [{ uri, base64 }] }
+const WD = ['Вс', 'Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб'];
+export const dueLabel = (due) => (!due ? tr('Без срока') : due === ymd(Date.now()) ? tr('Сегодня') : due === ymd(Date.now() + 864e5) ? tr('Завтра') : dm(due));
 export function TaskBar({ ctx, draft, setDraft, onClose }) {
   const [pick, setPick] = useState(false);
   const [cam, setCam] = useState(false);
+  const [whenOpen, setWhenOpen] = useState(false);
+  const days = Array.from({ length: 14 }, (_x, i) => { const ms = Date.now() + i * 864e5, d = new Date(ms); return { v: ymd(ms), t: i === 0 ? tr('Сегодня') : i === 1 ? tr('Завтра') : tr(WD[d.getDay()]) + ' · ' + p2(d.getDate()) + '.' + p2(d.getMonth() + 1) }; });
   const who = (ctx.d.staff || []).find((s) => s.id === draft.staff);
   const addImg = async (uri) => { try { const im = await preparePhoto(uri); setDraft((d) => (d ? { ...d, photos: (d.photos || []).concat([im]).slice(0, 6) } : d)); } catch (e) { Alert.alert(tr('Не получилось'), errText(e)); } };
   const gallery = async () => {
@@ -56,9 +60,9 @@ export function TaskBar({ ctx, draft, setDraft, onClose }) {
           <Text style={{ color: C.muted, fontSize: 10.5, fontWeight: '700' }}>{tr('Кому')}</Text>
           <Text numberOfLines={1} style={{ color: who ? C.ink : C.warn, fontSize: 13.5, fontWeight: '800' }}>{who ? first(who.name) : tr('выберите')} ▾</Text>
         </Tap>
-        <Tap onPress={() => setDraft((d) => ({ ...d, when: d.when === 'today' ? 'tom' : 'today' }))} accessibilityRole="button" style={box}>
+        <Tap onPress={() => setWhenOpen(true)} accessibilityRole="button" style={box}>
           <Text style={{ color: C.muted, fontSize: 10.5, fontWeight: '700' }}>{tr('Когда')}</Text>
-          <Text numberOfLines={1} style={{ color: C.ink, fontSize: 13.5, fontWeight: '800' }}>{draft.when === 'tom' ? tr('Завтра') : tr('Сегодня')} ⇄</Text>
+          <Text numberOfLines={1} style={{ color: C.ink, fontSize: 13.5, fontWeight: '800' }}>{dueLabel(draft.due)} ▾</Text>
         </Tap>
         <Tap onPress={() => setCam(true)} accessibilityLabel={tr('Сфотографировать')} style={sm}><Icon name="camera" size={22} color={C.pine} /></Tap>
         <Tap onPress={gallery} accessibilityLabel={tr('Из галереи')} style={sm}><Icon name="images" size={21} color={C.pine} /></Tap>
@@ -74,6 +78,23 @@ export function TaskBar({ ctx, draft, setDraft, onClose }) {
         </View>
       ) : null}
       <CameraSheet visible={cam} title={tr('Фото к заданию')} onClose={() => setCam(false)} onShot={async (uri) => { setCam(false); await addImg(uri); }} />
+      <Modal visible={whenOpen} transparent animationType="slide" onRequestClose={() => setWhenOpen(false)}>
+        <Pressable style={{ flex: 1, backgroundColor: 'rgba(16,48,42,0.45)', justifyContent: 'flex-end' }} onPress={() => setWhenOpen(false)}>
+          <View onStartShouldSetResponder={() => true} style={{ backgroundColor: '#fff', borderTopLeftRadius: 26, borderTopRightRadius: 26, paddingHorizontal: 16, paddingTop: 12, paddingBottom: 18, maxHeight: '75%' }}>
+            <Text style={{ color: C.ink, fontSize: 17, fontWeight: '800', paddingBottom: 8 }}>{tr('Срок задания')}</Text>
+            <ScrollView contentContainerStyle={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+              {days.concat([{ v: null, t: tr('Без срока') }]).map((x) => {
+                const on = (draft.due || null) === x.v;
+                return (
+                  <Tap key={String(x.v)} onPress={() => { setDraft((d) => ({ ...d, due: x.v })); setWhenOpen(false); }} accessibilityRole="button" style={{ width: '31.5%', minHeight: 50, borderRadius: 16, backgroundColor: on ? C.pine : '#f3f6f5', alignItems: 'center', justifyContent: 'center', paddingHorizontal: 4 }}>
+                    <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} style={{ color: on ? '#fff' : C.ink, fontSize: 13.5, fontWeight: '800' }}>{x.t}</Text>
+                  </Tap>
+                );
+              })}
+            </ScrollView>
+          </View>
+        </Pressable>
+      </Modal>
       <Modal visible={pick} transparent animationType="slide" onRequestClose={() => setPick(false)}>
         <Pressable style={{ flex: 1, backgroundColor: 'rgba(16,48,42,0.45)', justifyContent: 'flex-end' }} onPress={() => setPick(false)}>
           <View onStartShouldSetResponder={() => true} style={{ backgroundColor: '#fff', borderTopLeftRadius: 26, borderTopRightRadius: 26, paddingHorizontal: 16, paddingTop: 12, paddingBottom: 18, maxHeight: '70%' }}>
@@ -98,7 +119,7 @@ export function TaskBar({ ctx, draft, setDraft, onClose }) {
 export async function createTask({ uid, p, lead, draft, title }) {
   const src = p || lead || {};
   if (!draft.staff) throw new Error(tr('Выберите, кому дать задание.'));
-  const due = draft.when === 'tom' ? ymd(Date.now() + 864e5) : ymd(Date.now());
+  const due = draft.due || null;
   const c = [src.client_name, src.phone].filter(Boolean).join(' · ');
   const note = [c ? '👤 ' + c : '', src.address ? '📍 ' + src.address : ''].filter(Boolean).join('\n') || null;
   const row = { staff_id: draft.staff, staff2_id: null, day: ymd(Date.now()), due, priority: 'normal', created_by: uid, place_id: p ? p.id : (lead && lead.place_id) || null, lead_id: lead ? lead.id : null, title, note, lat: src.lat != null ? src.lat : null, lng: src.lat != null ? src.lng : null, ord: 0 };
@@ -199,7 +220,7 @@ function TaskSheet({ t, name, onClose, onChanged }) {
 }
 
 // ---------- вкладка «Задания» объекта ----------
-export function DirTasks({ ctx, p, lead, onNew, sig, onCount }) {
+export function DirTasks({ ctx, p, lead, sig, onCount }) {
   const col = lead ? 'lead_id' : 'place_id', key = lead ? lead.id : p.id;
   const [list, setList] = useState(null);
   const [open, setOpen] = useState(null);
@@ -214,11 +235,8 @@ export function DirTasks({ ctx, p, lead, onNew, sig, onCount }) {
   return (
     <View style={{ flex: 1 }}>
       <ScrollView contentContainerStyle={{ padding: 14, gap: 8 }}>
-        <Tap onPress={onNew} accessibilityRole="button" style={{ minHeight: 52, borderRadius: 26, backgroundColor: C.sun, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 }}>
-          <Icon name="add" size={24} color={C.sunInk} /><Text style={{ color: C.sunInk, fontWeight: '800', fontSize: 15.5 }}>{tr('Новое задание')}</Text>
-        </Tap>
         {list == null ? <Skeleton rows={3} /> : !L.length ? (
-          <View style={{ alignItems: 'center', padding: 24, gap: 8 }}><Icon3 name="tasks" size={56} /><Muted style={{ textAlign: 'center' }}>{lead ? tr('По этому клиенту заданий пока нет.') : tr('По этому объекту заданий пока нет.')}</Muted></View>
+          <View style={{ alignItems: 'center', padding: 24, gap: 8 }}><Icon3 name="tasks" size={56} /><Muted style={{ textAlign: 'center' }}>{lead ? tr('По этому клиенту заданий пока нет.') : tr('По этому объекту заданий пока нет.')}</Muted><Muted style={{ textAlign: 'center' }}>{tr('Новое задание даётся через «+» в переписке.')}</Muted></View>
         ) : G.map(([st, title, col]) => {
           const X = L.filter((t) => t.status === st).slice(0, st === 'done' ? 20 : 100);
           if (!X.length) return null;

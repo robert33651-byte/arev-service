@@ -1,16 +1,17 @@
 // Объект у директора: шапка, четыре вкладки, лента-чат с запросами денег.
 import React, { useCallback, useEffect, useState } from 'react';
-import { View, Text, Linking } from 'react-native';
+import { View, Text, Linking, BackHandler } from 'react-native';
 import { supabase } from '../supabase';
 import { C, Tap, Icon, Muted } from '../ui';
 import { Icon3 } from '../icons3';
 import { NotesFeed } from '../NotesFeed';
-import { ObjAvatar, objWho, objSub } from '../ObjectsScreen';
+import { ObjAvatar, objWho, objSub, stageScope } from '../ObjectsScreen';
+import { DirDots, LateName, stageLine, useBlink } from './DirStage';
 import { FIRM } from '../ui3';
 import { tr } from '../i18n';
 import { DirReqCard, money } from './DirReqCard';
 import { DirSoon } from './DirSoon';
-import { DirTasks, DirFiles, TaskBar, createTask } from './DirTasks';
+import { DirTasks, DirFiles, TaskBar, createTask, ymd } from './DirTasks';
 import { errText } from '../supabase';
 import { flash } from '../ui';
 import { Alert } from 'react-native';
@@ -35,7 +36,8 @@ export function leadHistory(leads) {
   return out;
 }
 
-const TABS = [['notes', 'Заметки', 'chat'], ['tasks', 'Задания', 'tasks'], ['omoney', 'Деньги', 'coins'], ['files', 'Файлы', 'folders']];
+// Лента — основной экран объекта, отдельной вкладки у неё нет. Нажатие на открытую вкладку возвращает в ленту.
+const TABS = [['tasks', 'Задания', 'tasks'], ['omoney', 'Деньги', 'coins'], ['files', 'Файлы', 'folders']];
 
 function Tabs({ tab, onTab, badges }) {
   return (
@@ -43,7 +45,7 @@ function Tabs({ tab, onTab, badges }) {
       {TABS.map(([k, l, ic]) => {
         const on = tab === k, b = badges && badges[k];
         return (
-          <Tap key={k} onPress={() => onTab(k)} accessibilityRole="tab" accessibilityState={{ selected: on }} style={{ flex: 1, minHeight: 60, borderRadius: 16, backgroundColor: on ? C.pine : 'rgba(18,58,51,0.06)', alignItems: 'center', justifyContent: 'center', gap: 3 }}>
+          <Tap key={k} onPress={() => onTab(on ? 'notes' : k)} accessibilityRole="tab" accessibilityState={{ selected: on }} style={{ flex: 1, minHeight: 60, borderRadius: 16, backgroundColor: on ? C.pine : 'rgba(18,58,51,0.06)', alignItems: 'center', justifyContent: 'center', gap: 3 }}>
             <Icon3 name={ic} size={26} />
             <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75} style={{ color: on ? '#fff' : C.pine, fontWeight: '700', fontSize: 11.5, alignSelf: 'stretch', textAlign: 'center', paddingHorizontal: 2 }}>{tr(l)}</Text>
             {b ? <View style={{ position: 'absolute', top: 4, right: 6, minWidth: 18, height: 18, borderRadius: 9, backgroundColor: C.sun, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 4 }}><Text style={{ color: C.sunInk, fontSize: 11, fontWeight: '800' }}>{b}</Text></View> : null}
@@ -95,6 +97,13 @@ export function DirObject({ ctx, id, focus, onBack }) {
     if (!q.error) { const o = {}; (q.data || []).forEach((x) => { o[x.id] = x; }); setReqs(o); }
   }, [id]);
   useEffect(() => { reload(); const t = setInterval(reload, 12000); return () => clearInterval(t); }, [reload]);
+  // «назад» из вкладки сначала возвращает в ленту
+  useEffect(() => {
+    if (tab === 'notes') return undefined;
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => { setTab('notes'); return true; });
+    return () => sub.remove();
+  }, [tab]);
+  const blink = useBlink(true);
 
   if (!p) return <View style={{ padding: 16, gap: 12 }}><Muted>{tr('Объект не найден.')}</Muted><Tap onPress={onBack}><Text style={{ color: C.pine, fontWeight: '800' }}>{tr('Назад')}</Text></Tap></View>;
 
@@ -107,7 +116,7 @@ export function DirObject({ ctx, id, focus, onBack }) {
     if (!r) return null;
     return <DirReqCard key={m.id + ':' + ver} r={r} plus={plus} onPlus={setPlus} onChanged={changed} hi={focus === r.id} />;
   };
-  const newTask = () => { setPlus(null); setDraft({ staff: p.holder_id || null, when: 'today', photos: [] }); setTab('notes'); };
+  const newTask = () => { setPlus(null); setDraft({ staff: p.holder_id || null, due: ymd(Date.now()), photos: [] }); setTab('notes'); };
   const sendTask = async (title) => {
     try {
       const r = await createTask({ uid: ctx.uid, p, draft, title });
@@ -115,10 +124,11 @@ export function DirObject({ ctx, id, focus, onBack }) {
       flash(r.bad ? tr('Задание дано, но не все фото загрузились.') : tr('Задание дано'));
     } catch (e) { Alert.alert(tr('Не получилось'), errText(e)); }
   };
-  const wait = Object.values(reqs).filter((r) => ['new', 'forwarded', 'waiting'].includes(r.status)).length;
   const call = () => Linking.openURL('tel:' + String(p.phone).replace(/[^\d+]/g, ''));
   const map = () => Linking.openURL(p.lat != null ? 'https://www.google.com/maps/dir/?api=1&destination=' + p.lat + ',' + p.lng : 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(p.address || p.name));
-  const sub = [(FIRM[p.firm] || {}).name, p.holder_name].filter(Boolean).join(' · ') || objSub(p);
+  const sc = p.stage == null ? null : stageScope(ctx.d.defs, p);
+  const lateT = (ctx.d.late || []).filter((t) => t.place_id === p.id).length;
+  const late = !!(sc && sc.late) || lateT > 0;
   const ib = { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' };
 
   return (
@@ -128,19 +138,29 @@ export function DirObject({ ctx, id, focus, onBack }) {
         <ObjAvatar p={p} size={42} />
         <View style={{ flex: 1, minWidth: 0, marginLeft: 8 }}>
           <Text numberOfLines={1} style={{ color: C.ink, fontSize: 16.5, fontWeight: '800' }}>{objWho(p)}</Text>
-          <Text numberOfLines={1} style={{ color: C.muted, fontSize: 12.5 }}>{sub}</Text>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
+            <Text numberOfLines={1} style={{ color: C.muted, fontSize: 12.5, flexShrink: 1 }}>{(FIRM[p.firm] || {}).name || objSub(p)}</Text>
+            {p.holder_name ? <Text style={{ color: C.muted, fontSize: 12.5 }}>·</Text> : null}
+            <LateName name={p.holder_name ? String(p.holder_name).split(' ')[0] : ''} late={late} blink={blink} />
+          </View>
         </View>
         {p.phone ? <Tap onPress={call} accessibilityLabel={tr('Позвонить')} style={ib}><Icon name="call-outline" size={23} color={C.pine} /></Tap> : null}
         <Tap onPress={map} accessibilityLabel={tr('Карта')} style={ib}><Icon name="location-outline" size={24} color={C.pine} /></Tap>
       </View>
-      <Tabs tab={tab} onTab={setTab} badges={{ notes: wait, tasks: treport }} />
+      {sc ? (
+        <View style={{ backgroundColor: '#fff', paddingHorizontal: 14, paddingBottom: 8, gap: 4 }}>
+          <DirDots sc={sc} blink={blink} />
+          <Text style={{ color: sc.late ? C.bad : C.muted, fontSize: 12.5, fontWeight: sc.late ? '800' : '500' }}>{stageLine(sc)}</Text>
+        </View>
+      ) : null}
+      <Tabs tab={tab} onTab={setTab} badges={{ tasks: treport }} />
       {tab === 'notes' ? (
         <NotesFeed ctx={ctx} place={p} canWrite free msgs={feed} reads={reads} reload={reload} onSeen={() => {}} stk={stk}
           renderSticker={renderSticker}
           extra={[{ i3: 'tasks', title: tr('Задание'), onPress: newTask }]}
           replyBar={draft ? <TaskBar ctx={ctx} draft={draft} setDraft={setDraft} onClose={() => setDraft(null)} /> : plus ? <ReplyBar plus={plus} onClose={cancelPlus} /> : null}
           onReplyText={draft ? sendTask : plus && !plus.task ? (t) => setPlus((x) => (x ? { ...x, task: t } : x)) : null} />
-      ) : tab === 'tasks' ? <DirTasks ctx={ctx} p={p} onNew={newTask} sig={tsig} onCount={setTreport} />
+      ) : tab === 'tasks' ? <DirTasks ctx={ctx} p={p} sig={tsig} onCount={setTreport} />
         : tab === 'files' ? <DirFiles msgs={feed} />
         : <DirSoon tab={tab} />}
     </View>

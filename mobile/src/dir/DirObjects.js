@@ -4,7 +4,8 @@ import React, { useMemo, useState } from 'react';
 import { View, Text, TextInput, FlatList, Image, Alert, RefreshControl } from 'react-native';
 import { C, Tap, Icon, Muted, Skeleton } from '../ui';
 import { Icon3 } from '../icons3';
-import { ObjAvatar, objWho } from '../ObjectsScreen';
+import { ObjAvatar, objWho, stageScope } from '../ObjectsScreen';
+import { DirDots, LateName, stageLine, useBlink } from './DirStage';
 import { FIRM } from '../ui3';
 import { tr } from '../i18n';
 import { money } from './DirReqCard';
@@ -61,8 +62,8 @@ function Big({ on, onPick, nObj, nCl }) {
 export function DirObjects({ ctx, loading, onSignOut }) {
   const { d } = ctx;
   const [side, setSide] = useState('obj');
-  const [flt, setFlt] = useState('all');     // all | wait | done
-  const [clf, setClf] = useState('all');     // all | new | meas
+  const [flt, setFlt] = useState('cur');     // cur | wait | done | off
+  const [clf, setClf] = useState('open');    // open | new | meas | closed
   const [firm, setFirm] = useState('');
   const [q, setQ] = useState('');
   const [busy, setBusy] = useState(false);
@@ -72,31 +73,33 @@ export function DirObjects({ ctx, loading, onSignOut }) {
     (d.reqs || []).forEach((r) => { if (r.place_id) { const x = o[r.place_id] || (o[r.place_id] = { n: 0, sum: 0 }); x.n += 1; x.sum += +r.amount_asked || 0; } });
     return o;
   }, [d.reqs]);
-  const stageOf = (p) => {
-    if (p.stage == null) return '';
-    const L = (d.defs || []).filter((x) => x.firm === (p.hh || p.stage >= 100 ? 'hh' : p.firm));
-    const i = L.findIndex((x) => x.idx === p.stage);
-    return i < 0 ? '' : String(L[i].name || '') + ' · ' + (i + 1) + '/' + L.length;
-  };
+  const scOf = (p) => (p.stage == null ? null : stageScope(d.defs, p));
+  const lateTasks = useMemo(() => { const o = {}; (d.late || []).forEach((t) => { o[t.place_id] = (o[t.place_id] || 0) + 1; }); return o; }, [d.late]);
+  const blink = useBlink(true);
   const staffName = (id) => { const s = (d.staff || []).find((x) => x.id === id); return s ? String(s.name || '').split(' ')[0] : ''; };
 
-  const live = (d.places || []).filter((p) => p.active !== false && (p.kind === 'client' || !p.kind));
+  // Числа считаются так же, как на сайте: «все объекты» = текущие + завершённые + выключенные
+  const allP = (d.places || []).filter((p) => p.kind === 'client' || !p.kind);
+  const live = allP.filter((p) => p.active !== false), off = allP.filter((p) => p.active === false);
   const cur = live.filter((p) => !p.stage_done), done = live.filter((p) => p.stage_done);
   const waitL = cur.filter((p) => byPlace[p.id]);
-  const leads = d.leads || [];
+  const leadsAll = d.leads || [];
+  const isOpen = (l) => l.stage !== 'closed';
+  const leads = leadsAll.filter(isOpen), closedL = leadsAll.filter((l) => !isOpen(l));
+  const isNew = (l) => l.stage === 'new' || l.stage === 'fix';
   const s = low(q.trim());
   const hit = (...a) => !s || a.some((v) => low(v).includes(s));
 
   let rows;
   if (side === 'obj') {
-    const base = flt === 'done' ? done : flt === 'wait' ? waitL : cur;
+    const base = flt === 'done' ? done : flt === 'off' ? off : flt === 'wait' ? waitL : cur;
     rows = base.filter((p) => hit(p.name, p.client_name, p.address, p.phone, p.holder_name))
       // фирма не прячет то, что ждёт решения директора
       .filter((p) => !firm || p.firm === firm || byPlace[p.id])
       .sort((a, b) => (byPlace[b.id] ? 1 : 0) - (byPlace[a.id] ? 1 : 0) || String(objWho(a)).localeCompare(String(objWho(b))))
       .map((p) => ({ k: 'p' + p.id, p }));
   } else {
-    rows = leads.filter((l) => (clf === 'new' ? l.stage === 'new' : clf === 'meas' ? l.stage !== 'new' : true))
+    rows = (clf === 'closed' ? closedL : leads).filter((l) => (clf === 'new' ? isNew(l) : clf === 'meas' ? !isNew(l) : true))
       .filter((l) => !firm || l.firm === firm).filter((l) => hit(l.client_name, l.address, l.phone))
       .map((l) => ({ k: 'l' + l.id, l }));
   }
@@ -119,10 +122,10 @@ export function DirObjects({ ctx, loading, onSignOut }) {
         <TextInput value={q} onChangeText={setQ} placeholder={tr('Имя, адрес или телефон')} placeholderTextColor={C.muted} style={{ flex: 1, color: C.ink, fontSize: 15, paddingVertical: 8 }} />
         {q ? <Tap onPress={() => setQ('')} hitSlop={10} accessibilityLabel={tr('Очистить')}><Icon name="close-circle" size={20} color={C.muted} /></Tap> : null}
       </View>
-      <Big on={side} onPick={setSide} nObj={cur.length} nCl={leads.length} />
+      <Big on={side} onPick={setSide} nObj={allP.length} nCl={leadsAll.length} />
       {side === 'obj'
-        ? <Seg small on={flt} onPick={setFlt} items={[['all', tr('Все') + ' · ' + cur.length], ['wait', tr('Ждут') + ' · ' + waitL.length], ['done', tr('Завершённые') + ' · ' + done.length]]} />
-        : <Seg small on={clf} onPick={setClf} items={[['all', tr('Все') + ' · ' + leads.length], ['new', tr('Новые') + ' · ' + leads.filter((l) => l.stage === 'new').length], ['meas', tr('Замер') + ' · ' + leads.filter((l) => l.stage !== 'new').length]]} />}
+        ? <Seg small on={flt} onPick={setFlt} items={[['cur', tr('Текущие') + ' · ' + cur.length], ['wait', tr('Ждут') + ' · ' + waitL.length], ['done', tr('Готовые') + ' · ' + done.length], ['off', tr('Выключены') + ' · ' + off.length]]} />
+        : <Seg small on={clf} onPick={setClf} items={[['open', tr('В работе') + ' · ' + leads.length], ['new', tr('Новые') + ' · ' + leads.filter(isNew).length], ['meas', tr('Замер') + ' · ' + leads.filter((l) => !isNew(l)).length], ['closed', tr('Закрытые') + ' · ' + closedL.length]]} />}
       <FirmSwitch on={firm} onPick={setFirm} />
       {d.err ? <Text style={{ color: C.bad, fontWeight: '700' }}>{d.err}</Text> : null}
     </View>
@@ -131,21 +134,31 @@ export function DirObjects({ ctx, loading, onSignOut }) {
   const card = { backgroundColor: '#fff', borderRadius: 22, paddingHorizontal: 13, paddingVertical: 12, gap: 7 };
   const item = ({ item: it }) => {
     if (it.p) {
-      const p = it.p, w = byPlace[p.id], st = stageOf(p);
+      const p = it.p, w = byPlace[p.id], sc = scOf(p), lt = lateTasks[p.id] || 0, late = !!(sc && sc.late) || lt > 0;
       return (
         <Tap onPress={() => ctx.openObj(p.id)} accessibilityRole="button" style={card}>
           <View style={{ flexDirection: 'row', gap: 11, alignItems: 'flex-start' }}>
             <ObjAvatar p={p} size={44} />
             <View style={{ flex: 1, minWidth: 0 }}>
               <Text style={{ color: C.ink, fontSize: 16, fontWeight: '800' }}>{objWho(p)}</Text>
-              <Text style={{ color: C.muted, fontSize: 12.5 }}>{[(FIRM[p.firm] || {}).name, p.holder_name ? String(p.holder_name).split(' ')[0] : ''].filter(Boolean).join(' · ')}</Text>
+              <View style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 5 }}>
+                <Text style={{ color: C.muted, fontSize: 12.5 }}>{(FIRM[p.firm] || {}).name || ''}</Text>
+                {p.holder_name ? <Text style={{ color: C.muted, fontSize: 12.5 }}>·</Text> : null}
+                <LateName name={p.holder_name ? String(p.holder_name).split(' ')[0] : ''} late={late} blink={blink} />
+              </View>
             </View>
             <Badge n={w ? w.n : 0} />
           </View>
-          {st || w ? (
+          {sc ? (
+            <View style={{ gap: 4 }}>
+              <DirDots sc={sc} blink={blink} />
+              <Text style={{ color: sc.late ? C.bad : C.muted, fontSize: 12.5, fontWeight: sc.late ? '800' : '500' }}>{stageLine(sc)}</Text>
+            </View>
+          ) : null}
+          {w || lt ? (
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
-              {st ? <Chip t={st} /> : null}
               {w ? <Chip t={tr('Запрос денег') + ' · ' + money(w.sum) + ' ֏'} bg={C.badSoft} fg={C.bad} /> : null}
+              {lt ? <Chip t={tr('Просрочено заданий') + ' · ' + lt} bg={C.badSoft} fg={C.bad} /> : null}
             </View>
           ) : null}
         </Tap>
@@ -155,14 +168,14 @@ export function DirObjects({ ctx, loading, onSignOut }) {
     return (
       <Tap onPress={() => ctx.openLead(l)} accessibilityRole="button" style={card}>
         <View style={{ flexDirection: 'row', gap: 11, alignItems: 'flex-start' }}>
-          <Icon3 name={l.stage === 'new' ? 'o_newclient' : 'o_meas'} size={44} />
+          <Icon3 name={isNew(l) ? 'o_newclient' : 'o_meas'} size={44} />
           <View style={{ flex: 1, minWidth: 0 }}>
             <Text style={{ color: C.ink, fontSize: 16, fontWeight: '800' }}>{String(l.client_name || '—')}</Text>
             {l.address ? <Text style={{ color: C.muted, fontSize: 12.5 }}>{String(l.address)}</Text> : null}
           </View>
         </View>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
-          <Chip t={l.stage === 'new' ? tr('Новая заявка') : tr('Замер')} bg={C.sunSoft} fg={C.warn} />
+          <Chip t={l.stage === 'closed' ? tr('Закрыт') : isNew(l) ? tr('Новая заявка') : tr('Замер')} bg={l.stage === 'closed' ? '#eef2f0' : C.sunSoft} fg={l.stage === 'closed' ? C.muted : C.warn} />
           <Chip t={who || tr('Не назначен')} />
         </View>
       </Tap>

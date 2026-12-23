@@ -1,0 +1,48 @@
+// Точки стадии объекта у директора. Если стадия просрочена, текущая точка и имя ответственного мигают.
+import React, { useEffect, useRef } from 'react';
+import { View, Text, Animated } from 'react-native';
+import { C } from '../ui';
+import { GREEN } from '../ui3';
+import { tr } from '../i18n';
+
+// одно общее мигание на весь экран: все просроченные мигают в такт
+export function useBlink(on) {
+  const v = useRef(new Animated.Value(1)).current;
+  useEffect(() => {
+    if (!on) { v.setValue(1); return undefined; }
+    const a = Animated.loop(Animated.sequence([
+      Animated.timing(v, { toValue: 0.25, duration: 550, useNativeDriver: true }),
+      Animated.timing(v, { toValue: 1, duration: 550, useNativeDriver: true }),
+    ]));
+    a.start();
+    return () => a.stop();
+  }, [on, v]);
+  return v;
+}
+
+export function DirDots({ sc, blink }) {
+  if (!sc) return null;
+  const { total, at, late, done } = sc;
+  const col = late ? C.bad : GREEN;
+  const out = [];
+  const n = Math.min(total, 30);
+  for (let i = 0; i < n; i++) {
+    const past = done || i < at, cur = !done && i === at;
+    const dot = <View style={{ width: cur ? 12 : 7, height: cur ? 12 : 7, borderRadius: 6, backgroundColor: cur ? col : past ? col : 'rgba(18,58,51,0.18)', opacity: past && !cur ? 0.75 : 1 }} />;
+    out.push(cur && late && blink ? <Animated.View key={i} style={{ opacity: blink }}>{dot}</Animated.View> : <View key={i}>{dot}</View>);
+  }
+  return <View style={{ flexDirection: 'row', alignItems: 'center', gap: 3, flexWrap: 'wrap' }}>{out}</View>;
+}
+
+// подпись под точками: «6/26 · Монтаж · 10 дн.» и срок, если он задан
+export function stageLine(sc) {
+  if (!sc) return '';
+  if (sc.done) return tr('Работа завершена');
+  return (sc.at + 1) + '/' + sc.total + ' · ' + String(sc.cur.name || '') + ' · ' + sc.daysIn + ' ' + tr('дн.') + (sc.lim ? ' / ' + sc.lim : '');
+}
+
+export function LateName({ name, late, blink, style }) {
+  if (!name) return null;
+  const t = <Text style={[{ color: late ? C.bad : C.muted, fontWeight: late ? '800' : '500', fontSize: 12.5 }, style]}>{name}</Text>;
+  return late && blink ? <Animated.View style={{ opacity: blink }}>{t}</Animated.View> : t;
+}
