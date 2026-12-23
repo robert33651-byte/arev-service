@@ -1,5 +1,5 @@
 // «Թիմ» у директора: кто где сейчас, карта, работа за месяц; экран работника — день (маршрут и остановки), задания, табель и км.
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { View, Text, ScrollView, RefreshControl, Linking } from 'react-native';
 import { WebView } from 'react-native-webview';
 import { C, Tap, Icon, Muted, Skeleton } from '../ui';
@@ -91,8 +91,12 @@ const mapPage = (o) => `<!doctype html><html><head><meta charset="utf-8"><meta n
 .pp b{transform:rotate(45deg);color:#fff;font:800 13px sans-serif}
 .ob{width:12px;height:12px;border-radius:4px;background:#123a33;border:2px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.4)}
 .cl{width:11px;height:11px;border-radius:50%;background:#e9a11b;border:2px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.4)}
-.sp{width:22px;height:22px;border-radius:11px;background:#fff;border:3px solid #123a33;color:#123a33;font:800 11px sans-serif;display:flex;align-items:center;justify-content:center}</style></head>
-<body><div id="m"></div><div id="e">${esc(o.fail)}</div>
+.sp{position:absolute;left:11px;top:11px;transform:translate(-50%,-50%);min-width:22px;height:22px;padding:0 4px;box-sizing:border-box;border-radius:11px;background:#fff;border:3px solid #123a33;color:#123a33;font:800 11px sans-serif;display:flex;align-items:center;justify-content:center;white-space:nowrap}
+.ar{width:0;height:0;border-left:6px solid transparent;border-right:6px solid transparent;border-bottom:11px solid #123a33}
+.se{position:absolute;left:12px;padding:2px 7px;border-radius:9px;color:#fff;font:800 11px sans-serif;white-space:nowrap;box-shadow:0 1px 4px rgba(0,0,0,.4)}
+.car{width:18px;height:18px;border-radius:50%;background:#c23d2c;border:3px solid #fff;box-shadow:0 2px 6px rgba(0,0,0,.5)}
+#ck{display:none;position:absolute;left:10px;top:10px;z-index:999;background:#123a33;color:#fff;font:800 15px sans-serif;border-radius:12px;padding:5px 11px}</style></head>
+<body><div id="m"></div><div id="ck"></div><div id="e">${esc(o.fail)}</div>
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script>
 function send(x){try{window.ReactNativeWebView.postMessage(JSON.stringify(x))}catch(e){}}
@@ -103,17 +107,38 @@ else{
   L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© OpenStreetMap'}).addTo(m);
   (D.objs||[]).forEach(function(p){L.marker([p[0],p[1]],{interactive:false,icon:L.divIcon({className:'',html:'<div class="ob"></div>',iconSize:[16,16],iconAnchor:[8,8]})}).addTo(m)});
   (D.leads||[]).forEach(function(p){L.marker([p[0],p[1]],{interactive:false,icon:L.divIcon({className:'',html:'<div class="cl"></div>',iconSize:[15,15],iconAnchor:[7,7]})}).addTo(m)});
-  if(D.route&&D.route.length>1){L.polyline(D.route,{color:'#2c67a6',weight:5,opacity:.9}).addTo(m);D.route.forEach(function(p){B.push(p)})}
-  (D.stops||[]).forEach(function(s,i){L.marker([s[0],s[1]],{interactive:false,icon:L.divIcon({className:'',html:'<div class="sp">'+(i+1)+'</div>',iconSize:[22,22],iconAnchor:[11,11]})}).addTo(m);B.push([s[0],s[1]])});
+  function dm(a,b){var t=Math.PI/180,x=(b[1]-a[1])*t*Math.cos(a[0]*t),y=(b[0]-a[0])*t;return Math.sqrt(x*x+y*y)*6371000}
+  var R=D.route||[];
+  if(R.length>1){
+    L.polyline(R.map(function(p){return [p[0],p[1]]}),{color:'#2c67a6',weight:5,opacity:.9}).addTo(m);R.forEach(function(p){B.push([p[0],p[1]])});
+    // стрелки по ходу движения
+    var cum=[0];for(var j=1;j<R.length;j++)cum.push(cum[j-1]+dm(R[j-1],R[j]));var tot=cum[cum.length-1];
+    if(tot>300){var n=Math.max(3,Math.min(26,Math.round(tot/900)));for(var k=0;k<n;k++){var at=tot*(k+.5)/n,j2=1;while(j2<R.length-1&&cum[j2]<at)j2++;var a=R[j2-1],b=R[j2];
+      var dx=(b[1]-a[1])*Math.cos(a[0]*Math.PI/180),dy=b[0]-a[0];if(!dx&&!dy)continue;var deg=Math.atan2(dx,dy)*180/Math.PI,f=cum[j2]>cum[j2-1]?(at-cum[j2-1])/(cum[j2]-cum[j2-1]):0;
+      L.marker([a[0]+(b[0]-a[0])*f,a[1]+(b[1]-a[1])*f],{interactive:false,icon:L.divIcon({className:'',html:'<div class="ar" style="transform:rotate('+deg+'deg)"></div>',iconSize:[12,11],iconAnchor:[6,5]})}).addTo(m)}}
+    L.marker([R[0][0],R[0][1]],{interactive:false,zIndexOffset:500,icon:L.divIcon({className:'',html:'<div class="se" style="background:#2c8a57;top:-24px">'+D.tStart+'</div>',iconSize:[2,2],iconAnchor:[1,1]})}).addTo(m);
+    L.marker([R[R.length-1][0],R[R.length-1][1]],{interactive:false,zIndexOffset:500,icon:L.divIcon({className:'',html:'<div class="se" style="background:#c23d2c;top:8px">'+D.tEnd+'</div>',iconSize:[2,2],iconAnchor:[1,1]})}).addTo(m);
+  }
+  // остановки в одном месте — одной меткой с номерами через запятую
+  var G=[];(D.stops||[]).forEach(function(s,i){var g=null;for(var q=0;q<G.length;q++)if(dm(G[q].p,s)<=120){g=G[q];break}if(g)g.n.push(i+1);else G.push({p:s,n:[i+1]})});
+  G.forEach(function(g){L.marker([g.p[0],g.p[1]],{interactive:false,zIndexOffset:300,icon:L.divIcon({className:'',html:'<div class="sp">'+g.n.join(',')+'</div>',iconSize:[22,22],iconAnchor:[11,11]})}).addTo(m);B.push([g.p[0],g.p[1]])});
+  // проиграть день: красная точка едет по маршруту, сверху слева время
+  var car=null,tm=null;
+  window.play=function(){if(R.length<2)return;if(tm){clearInterval(tm);tm=null}var ck=document.getElementById('ck');ck.style.display='block';
+    if(!car)car=L.marker([R[0][0],R[0][1]],{interactive:false,zIndexOffset:900,icon:L.divIcon({className:'',html:'<div class="car"></div>',iconSize:[18,18],iconAnchor:[9,9]})}).addTo(m);
+    var t0=R[0][2],t1=R[R.length-1][2],steps=400,i=0,j=0;
+    tm=setInterval(function(){var t=t0+(t1-t0)*i/steps;while(j<R.length-2&&R[j+1][2]<t)j++;var a=R[j],b=R[j+1],f=b[2]>a[2]?Math.min(1,Math.max(0,(t-a[2])/(b[2]-a[2]))):1;
+      car.setLatLng([a[0]+(b[0]-a[0])*f,a[1]+(b[1]-a[1])*f]);var d=new Date(t);ck.textContent=('0'+d.getHours()).slice(-2)+':'+('0'+d.getMinutes()).slice(-2);
+      if(++i>steps){clearInterval(tm);tm=null;send({played:1})}},45)};
   (D.people||[]).forEach(function(p){var k=L.marker([p.lat,p.lng],{icon:L.divIcon({className:'',html:'<div class="pp" style="background:'+p.c+'"><b>'+p.l+'</b></div>',iconSize:[30,30],iconAnchor:[15,30]})}).addTo(m);k.on('click',function(){send({id:p.id})});B.push([p.lat,p.lng])});
   if(B.length>1)m.fitBounds(B,{padding:[34,34],maxZoom:16});else if(B.length===1)m.setView(B[0],15);
 }
 </script></body></html>`;
-function MapBox({ data, onPick, height }) {
+function MapBox({ data, onPick, height, webRef }) {
   const html = useMemo(() => mapPage({ data, fail: tr('Карта не загрузилась. Проверьте интернет.') }), [JSON.stringify(data)]);
   return (
     <View style={{ height, flex: height ? undefined : 1, borderRadius: 22, overflow: 'hidden', backgroundColor: '#e6ece9' }}>
-      <WebView source={{ html }} originWhitelist={['*']} javaScriptEnabled domStorageEnabled style={{ flex: 1 }} onMessage={(e) => { try { const x = JSON.parse(e.nativeEvent.data); if (x && x.id && onPick) onPick(x.id); } catch (er) { /* не наше сообщение */ } }} />
+      <WebView ref={webRef} source={{ html }} originWhitelist={['*']} javaScriptEnabled domStorageEnabled style={{ flex: 1 }} onMessage={(e) => { try { const x = JSON.parse(e.nativeEvent.data); if (x && x.id && onPick) onPick(x.id); } catch (er) { /* не наше сообщение */ } }} />
     </View>
   );
 }
@@ -167,13 +192,14 @@ export function DirTeam({ ctx, shown = true }) {
   const refresh = <RefreshControl refreshing={busy} onRefresh={async () => { setBusy(true); await reload(); setBusy(false); }} />;
   if (tab === 'stats') {
     const rows = T.staff.map((m) => ({ m, r: monthRows(T, m.id, mon, now), tk: T.tasks.filter((t) => t.staff_id === m.id && monOf(t.created_at) === mon) }));
-    const sumH = rows.reduce((a, x) => a + x.r.ms, 0), sumK = rows.reduce((a, x) => a + x.r.km, 0), td = ymd(now);
+    const td = ymd(now), overAll = T.tasks.filter((t) => t.status === 'new' && t.due && t.due < td).length, repAll = T.tasks.filter((t) => t.status === 'report').length;
+    const hmMin = (v) => p2(Math.floor(v / 60)) + ':' + p2(Math.round(v % 60));
     return (
       <ScrollView contentContainerStyle={{ padding: 14, gap: 8 }} refreshControl={refresh}>
         {head}
         <Step label={monLabel(mon)} onPrev={() => setMon(shiftMon(mon, -1))} onNext={() => setMon(shiftMon(mon, 1))} canNext={mon < curMon} />
         <View style={{ flexDirection: 'row', gap: 6 }}>
-          <Cell v={dur(sumH)} l={tr('часов всего')} /><Cell v={kmT(sumK)} l={tr('км всего')} /><Cell v={String(rows.reduce((a, x) => a + x.r.late, 0))} l={tr('опозданий')} color={C.bad} />
+          <Cell v={String(overAll)} l={tr('заданий просрочено')} color={overAll ? C.bad : C.ink} /><Cell v={String(repAll)} l={tr('ждут проверки')} color={repAll ? C.warn : C.ink} /><Cell v={String(rows.reduce((a, x) => a + x.r.late, 0))} l={tr('опозданий')} color={C.bad} />
         </View>
         {rows.map(({ m, r, tk }) => {
           const done = tk.filter((t) => t.status === 'done').length, over = tk.filter((t) => t.status === 'new' && t.due && t.due < td).length;
@@ -185,18 +211,19 @@ export function DirTeam({ ctx, shown = true }) {
                 <Icon name="chevron-forward" size={16} color="#8a9893" />
               </View>
               <View style={{ flexDirection: 'row', gap: 5 }}>
-                {[[String(r.days), tr('дней'), C.ink], [dur(r.ms), tr('часов'), C.ink], [kmT(r.km), tr('по одометру'), C.ink], [String(r.late), tr('опозданий'), r.late ? C.bad : C.ink]].map(([v, l, c]) => (
+                {[[String(r.days), tr('дней'), C.ink], [r.days ? hmMin(r.avgStart) : '—', tr('приходит в среднем'), C.ink], [r.days ? dur(r.ms / r.days) : '—', tr('в день'), C.ink], [r.days ? r.late + ' / ' + r.days : '—', tr('опозданий'), r.late ? C.bad : C.ink]].map(([v, l, c]) => (
                   <View key={l} style={{ flex: 1, backgroundColor: '#f3f6f5', borderRadius: 12, paddingVertical: 6, paddingHorizontal: 2, alignItems: 'center' }}>
                     <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6} style={{ color: c, fontSize: 13, fontWeight: '800' }}>{v}</Text>
                     <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={{ color: C.muted, fontSize: 10 }}>{l}</Text>
                   </View>
                 ))}
               </View>
+              {r.kmDays ? <Text style={{ color: C.muted, fontSize: 12.5 }}>{tr('По одометру') + ': ' + kmT(r.km) + ' · ' + tr('в день') + ' ' + kmT(r.km / r.kmDays)}</Text> : null}
               <Text style={{ color: over ? C.bad : C.muted, fontSize: 12.5, fontWeight: over ? '800' : '500' }}>{tr('Задания') + ': ' + tr('дано') + ' ' + tk.length + ' · ' + tr('сделано') + ' ' + done + (over ? ' · ' + tr('просрочено') + ' ' + over : '')}</Text>
             </Tap>
           );
         })}
-        <Muted style={{ fontSize: 12, paddingHorizontal: 4 }}>{tr('Часы — по отметкам начала и конца дня, километры — по одометру. Опоздание — начало позже положенного с допуском.')}</Muted>
+        <Muted style={{ fontSize: 12, paddingHorizontal: 4 }}>{tr('Опоздание — день начат позже положенного времени с допуском. Нажмите на работника, чтобы увидеть дни.')}</Muted>
       </ScrollView>
     );
   }
@@ -255,6 +282,7 @@ export function DirPerson({ ctx, id, tab0, onBack, top = true }) {
   const [mon, setMon] = useState(monOf(Date.now()));
   const now = Date.now(), today = ymd(now);
   const trk = useTrack(tab === 'day' ? id : null, day, top);
+  const web = useRef(null);
   const m = T ? T.staff.find((x) => x.id === id) : null;
   const ib = { width: 42, height: 42, borderRadius: 21, backgroundColor: '#fff', alignItems: 'center', justifyContent: 'center' };
   const s = T && m ? statOf(T, id, now) : null, pos = T ? T.pos.find((x) => x.staff_id === id) : null, w = T ? whereText(T, pos) : null;
@@ -348,7 +376,15 @@ export function DirPerson({ ctx, id, tab0, onBack, top = true }) {
         <View style={card}><Muted style={{ textAlign: 'center', padding: 10 }}>{sh.length ? tr('Точек маршрута за этот день нет.') : tr('В этот день не работал.')}</Muted></View>
       ) : (
         <>
-          <MapBox height={230} data={{ route: trk.pts.filter((_, i) => i % Math.max(1, Math.ceil(trk.pts.length / 600)) === 0).map((p) => [p.lat, p.lng]), stops: ds.st.map((x) => [x.lat, x.lng]), objs: T.places.filter((p) => !p.stage_done).map((p) => [+p.lat, +p.lng]), leads: (T.leads || []).map((l) => [l.lat, l.lng]) }} />
+          <MapBox webRef={web} height={300} data={{ tStart: hm(trk.pts[0].t), tEnd: hm(trk.pts[trk.pts.length - 1].t), route: trk.pts.filter((_, i) => i === trk.pts.length - 1 || i % Math.max(1, Math.ceil(trk.pts.length / 600)) === 0).map((p) => [p.lat, p.lng, p.t]), stops: ds.st.map((x) => [x.lat, x.lng]), objs: T.places.filter((p) => !p.stage_done).map((p) => [+p.lat, +p.lng]), leads: (T.leads || []).map((l) => [l.lat, l.lng]) }} />
+          <Tap onPress={() => web.current && web.current.injectJavaScript('window.play&&window.play();true;')} accessibilityRole="button" style={{ minHeight: 46, borderRadius: 23, backgroundColor: C.pine, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 }}>
+            <Icon name="play" size={18} color="#fff" /><Text style={{ color: '#fff', fontWeight: '800', fontSize: 14 }}>{tr('Проиграть маршрут')}</Text>
+          </Tap>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10, paddingHorizontal: 4 }}>
+            {[[{ width: 11, height: 11, borderRadius: 3, backgroundColor: C.pine }, tr('объект')], [{ width: 11, height: 11, borderRadius: 6, backgroundColor: C.sun }, tr('клиент')], [{ width: 13, height: 13, borderRadius: 7, borderWidth: 2.5, borderColor: C.pine }, tr('остановка по номеру')], [{ width: 11, height: 11, borderRadius: 3, backgroundColor: C.ok }, tr('начало')], [{ width: 11, height: 11, borderRadius: 3, backgroundColor: C.bad }, tr('конец')]].map(([st, t]) => (
+              <View key={t} style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}><View style={st} /><Text style={{ color: C.muted, fontSize: 11.5 }}>{t}</Text></View>
+            ))}
+          </View>
           <View style={[card, { paddingVertical: 4 }]}>
             {ds.st.length ? ds.st.map((x, i) => {
               const inner = (

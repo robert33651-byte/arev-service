@@ -97,7 +97,9 @@ export function monthRows(T, id, mon, now = Date.now()) {
   });
   const rows = Object.values(days).sort((a, b) => b.s - a.s);
   rows.forEach((r) => { r.late = lateMin(T, { s: r.s }); });
-  return { rows, days: rows.length, ms: rows.reduce((a, r) => a + r.ms, 0), km: rows.reduce((a, r) => a + (r.km || 0), 0), late: rows.filter((r) => r.late > 0).length };
+  // среднее время прихода (минуты от полуночи) и в скольких днях есть показания одометра
+  const avgStart = rows.length ? rows.reduce((a, r) => { const d = new Date(r.s); return a + d.getHours() * 60 + d.getMinutes(); }, 0) / rows.length : 0;
+  return { rows, days: rows.length, ms: rows.reduce((a, r) => a + r.ms, 0), km: rows.reduce((a, r) => a + (r.km || 0), 0), kmDays: rows.filter((r) => r.km != null && r.km > 0).length, late: rows.filter((r) => r.late > 0).length, avgStart };
 }
 export const durT = (v, tr) => { const m = Math.max(0, Math.round(v / 60000)); return m >= 60 ? Math.floor(m / 60) + ' ' + tr('ч') + (m % 60 ? ' ' + p2(m % 60) + ' ' + tr('мин.') : '') : m + ' ' + tr('мин.'); };
 
