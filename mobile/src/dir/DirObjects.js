@@ -1,7 +1,9 @@
 // Главная директора: объекты и клиенты раздельно, свои фильтры, фирмы с логотипами, поиск.
 // Объекты, по которым ждут решения директора, стоят первыми и не прячутся фильтром по фирме.
-import React, { useMemo, useState } from 'react';
-import { View, Text, TextInput, FlatList, Image, Alert, RefreshControl } from 'react-native';
+import React, { useEffect, useMemo, useState } from 'react';
+import { View, Text, TextInput, FlatList, Image, Alert, RefreshControl, Modal, Pressable, ScrollView, Linking } from 'react-native';
+import { supabase } from '../supabase';
+import { Thumbs } from '../Thumbs';
 import { C, Tap, Icon, Muted, Skeleton } from '../ui';
 import { Icon3 } from '../icons3';
 import { ObjAvatar, objWho } from '../ObjectsScreen';
@@ -58,6 +60,59 @@ function Big({ on, onPick, nObj, nCl }) {
   return <View style={{ flexDirection: 'row', gap: 8 }}>{f('obj', 'house', tr('Объекты'), nObj)}{f('cl', 'handshake', tr('Клиенты'), nCl)}</View>;
 }
 
+// Карточка клиента: лист снизу. Кто, где, телефон, кому поручен, заметки и файлы; если уже есть объект — переход в него.
+function LeadSheet({ l, who, onClose, onOpenObj }) {
+  const [v, setV] = useState(null);
+  useEffect(() => {
+    setV(null);
+    if (!l) return;
+    supabase.rpc('lead_view', { p_id: l.id }).then((r) => { if (r.data && !r.data.error) setV(r.data); }, () => {});
+  }, [l && l.id]);
+  if (!l) return null;
+  const x = v || l;
+  const row = (k, t) => (t ? <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 12, paddingVertical: 8, borderBottomWidth: 1, borderBottomColor: '#edf1ef' }}><Text style={{ color: C.muted, fontSize: 13.5 }}>{k}</Text><Text style={{ color: C.ink, fontSize: 14, fontWeight: '700', flex: 1, textAlign: 'right' }}>{t}</Text></View> : null);
+  const notes = ((v && v.log) || []).filter((e) => e.body || e.text || (e.files && e.files.length));
+  const p2 = (n) => String(n).padStart(2, '0');
+  const when = (at) => { const d = new Date(at); return p2(d.getDate()) + '.' + p2(d.getMonth() + 1) + ' ' + p2(d.getHours()) + ':' + p2(d.getMinutes()); };
+  return (
+    <Modal visible transparent animationType="slide" onRequestClose={onClose}>
+      <Pressable style={{ flex: 1, backgroundColor: 'rgba(16,48,42,0.45)', justifyContent: 'flex-end' }} onPress={onClose}>
+        <Pressable onPress={() => {}} style={{ backgroundColor: '#fff', borderTopLeftRadius: 26, borderTopRightRadius: 26, paddingHorizontal: 16, paddingTop: 10, paddingBottom: 18, maxHeight: '86%' }}>
+          <View style={{ alignSelf: 'center', width: 44, height: 5, borderRadius: 3, backgroundColor: '#d5ddd9', marginBottom: 10 }} />
+          <ScrollView contentContainerStyle={{ gap: 4 }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingBottom: 6 }}>
+              <Icon3 name={x.stage === 'new' ? 'o_newclient' : 'o_meas'} size={48} />
+              <View style={{ flex: 1, minWidth: 0 }}>
+                <Text style={{ color: C.ink, fontSize: 18, fontWeight: '800' }}>{String(x.client_name || '—')}</Text>
+                <Text style={{ color: C.muted, fontSize: 13 }}>{(FIRM[x.firm] || {}).name || ''}</Text>
+              </View>
+              {x.phone ? <Tap onPress={() => Linking.openURL('tel:' + String(x.phone).replace(/[^\d+]/g, ''))} accessibilityLabel={tr('Позвонить')} style={{ width: 46, height: 46, borderRadius: 23, backgroundColor: C.pine, alignItems: 'center', justifyContent: 'center' }}><Icon name="call" size={21} color="#fff" /></Tap> : null}
+            </View>
+            {row(tr('Состояние'), x.stage === 'new' ? tr('Новая заявка') : tr('Замер'))}
+            {row(tr('Кому поручен'), who || tr('Не назначен'))}
+            {row(tr('Адрес'), x.address)}
+            {row(tr('Телефон'), x.phone)}
+            {v && v.photos && v.photos.length ? <View style={{ paddingTop: 10 }}><Thumbs files={v.photos} size={78} /></View> : null}
+            {notes.length ? <Text style={{ color: C.muted, fontWeight: '800', fontSize: 12, paddingTop: 12 }}>{tr('Заметки')}</Text> : null}
+            {notes.map((e, i) => (
+              <View key={i} style={{ backgroundColor: '#f3f6f5', borderRadius: 16, padding: 10, gap: 6 }}>
+                {e.body || e.text ? <Text style={{ color: C.ink, fontSize: 14.5 }}>{String(e.body || e.text)}</Text> : null}
+                {e.files && e.files.length ? <Thumbs files={e.files} size={72} /> : null}
+                <Text style={{ color: C.muted, fontSize: 11.5, textAlign: 'right' }}>{String(e.by || '')} · {when(e.at)}</Text>
+              </View>
+            ))}
+            {x.place_id ? (
+              <Tap onPress={() => { onClose(); onOpenObj(x.place_id); }} accessibilityRole="button" style={{ minHeight: 50, borderRadius: 25, backgroundColor: C.pine, alignItems: 'center', justifyContent: 'center', marginTop: 12 }}>
+                <Text style={{ color: '#fff', fontWeight: '800', fontSize: 15 }}>{tr('Открыть объект')}</Text>
+              </Tap>
+            ) : null}
+          </ScrollView>
+        </Pressable>
+      </Pressable>
+    </Modal>
+  );
+}
+
 export function DirObjects({ ctx, loading, onSignOut }) {
   const { d } = ctx;
   const [side, setSide] = useState('obj');
@@ -66,6 +121,7 @@ export function DirObjects({ ctx, loading, onSignOut }) {
   const [firm, setFirm] = useState('');
   const [q, setQ] = useState('');
   const [busy, setBusy] = useState(false);
+  const [lead, setLead] = useState(null);
 
   const byPlace = useMemo(() => {
     const o = {};
@@ -153,7 +209,7 @@ export function DirObjects({ ctx, loading, onSignOut }) {
     }
     const l = it.l, who = staffName(l.holder_id || l.staff_id);
     return (
-      <Tap onPress={() => (l.place_id ? ctx.openObj(l.place_id) : null)} disabled={!l.place_id} accessibilityRole="button" style={card}>
+      <Tap onPress={() => setLead(l)} accessibilityRole="button" style={card}>
         <View style={{ flexDirection: 'row', gap: 11, alignItems: 'flex-start' }}>
           <Icon3 name={l.stage === 'new' ? 'o_newclient' : 'o_meas'} size={44} />
           <View style={{ flex: 1, minWidth: 0 }}>
@@ -170,6 +226,8 @@ export function DirObjects({ ctx, loading, onSignOut }) {
   };
 
   return (
+    <View style={{ flex: 1 }}>
+    <LeadSheet l={lead} who={lead ? staffName(lead.holder_id || lead.staff_id) : ''} onClose={() => setLead(null)} onOpenObj={ctx.openObj} />
     <FlatList
       data={loading ? [] : rows} keyExtractor={(x) => x.k} renderItem={item}
       ListHeaderComponent={head}
@@ -178,5 +236,6 @@ export function DirObjects({ ctx, loading, onSignOut }) {
       keyboardShouldPersistTaps="handled"
       refreshControl={<RefreshControl refreshing={busy} onRefresh={refresh} />}
     />
+    </View>
   );
 }
