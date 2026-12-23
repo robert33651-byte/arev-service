@@ -8,6 +8,7 @@ import { ObjAvatar, objWho, stageScope } from '../ObjectsScreen';
 import { DirDots, LateName, stageLine, stageWho, useBlink } from './DirStage';
 import { FIRM } from '../ui3';
 import { tr } from '../i18n';
+import { useToTop } from './ToTop';
 import { money } from './DirReqCard';
 
 const FIRM_LOGO = { ae: require('../../assets/firm-ae.png'), eb: require('../../assets/firm-eb.png') };
@@ -67,6 +68,7 @@ export function DirObjects({ ctx, loading, onSignOut }) {
   const [firm, setFirm] = useState('');
   const [q, setQ] = useState('');
   const [busy, setBusy] = useState(false);
+  const tt = useToTop();
 
   const byPlace = useMemo(() => {
     const o = {};
@@ -196,7 +198,7 @@ export function DirObjects({ ctx, loading, onSignOut }) {
 
   return (
     <View style={{ flex: 1 }}>
-    <FlatList
+    <FlatList {...tt.props}
       data={loading ? [] : rows} keyExtractor={(x) => x.k} renderItem={item}
       ListHeaderComponent={head}
       ListEmptyComponent={loading ? <Skeleton rows={4} /> : <Muted style={{ textAlign: 'center', padding: 24 }}>{s ? tr('Ничего не найдено.') : tr('Здесь пока пусто.')}</Muted>}
@@ -204,6 +206,7 @@ export function DirObjects({ ctx, loading, onSignOut }) {
       keyboardShouldPersistTaps="handled"
       refreshControl={<RefreshControl refreshing={busy} onRefresh={refresh} />}
     />
+    {tt.btn}
     </View>
   );
 }

@@ -9,13 +9,15 @@ import { tr } from '../i18n';
 import { DirReqCard, money, isWait } from './DirReqCard';
 import { loadMoney, calc, objMoney, sum, firmResult, firmRows, monOf } from './money';
 import { RecSheet, recOut, recIn, recCash } from './DirRec';
+import { sv, who1 } from './sv';
+import { useToTop } from './ToTop';
 
 const FIRM_LOGO = { ae: require('../../assets/firm-ae.png'), eb: require('../../assets/firm-eb.png') };
 const p2 = (n) => String(n).padStart(2, '0');
 const dm = (t) => { const d = new Date(t); return p2(d.getDate()) + '.' + p2(d.getMonth() + 1); };
 const dmStr = (s) => { const a = String(s || '').slice(0, 10).split('-'); return a.length === 3 ? a[2] + '.' + a[1] : ''; };
 const sg = (n) => (n < 0 ? '− ' : '') + money(Math.abs(n));
-const first = (n) => String(n || '').split(' ')[0];
+const first = who1;   // имя — первым словом; служебное «кто» (офис, бригада) — целиком
 const card = { backgroundColor: '#fff', borderRadius: 22, paddingHorizontal: 13, paddingVertical: 12 };
 
 // один общий кэш на приложение: деньги грузятся долго, перечитываем по кнопке и раз в минуту
@@ -89,6 +91,7 @@ const WIN = [
 const COL = { ink: C.ink, ok: C.ok, bad: C.bad };
 
 function Window({ n, D, m, firm, ctx, onBack }) {
+  const tt = useToTop();
   const [rec, setRec] = useState(null);
   const w = WIN[n - 1], pn = (id) => { const p = (D.places || []).find((x) => x.id === id); return p ? String(p.client_name || '').trim() || p.name : ''; };
   let total = w[2](m), body;
@@ -116,24 +119,29 @@ function Window({ n, D, m, firm, ctx, onBack }) {
     body = L.length ? L.map((x, i) => <Line key={x.id} last={i === L.length - 1} icon="warn" title={String(x.name || '')} sub={[dm(x.t), first(x.by_name)].filter(Boolean).join(' · ')} value={money(x.amount)} />) : <Empty t={tr('Непредвиденных расходов нет.')} />;
   }
   return (
-    <ScrollView contentContainerStyle={{ padding: 14, gap: 8 }}>
+    <View style={{ flex: 1 }}>
+    <ScrollView {...tt.props} contentContainerStyle={{ padding: 14, gap: 8 }}>
       <RecSheet rec={rec} onClose={() => setRec(null)} onObj={(id) => ctx.openObj(id)} />
       <Head title={n + '. ' + tr(w[1])} sub={firm ? FIRM[firm].name : tr('Все фирмы')} onBack={onBack} />
       {n === 5 && firm ? <View style={[card, { backgroundColor: C.sunSoft }]}><Text style={{ color: C.warn, fontWeight: '700', fontSize: 13 }}>{tr('Остатки партнёров не делятся по фирмам. Они вычитаются только в общем виде; ниже — все партнёры.')}</Text></View> : <Total label={tr('Всего')} value={n === 5 ? sg(total) : money(total)} color={COL[w[3]]} />}
       <View style={[card, { paddingVertical: 4 }]}>{body}</View>
       {n === 6 ? <Muted style={{ paddingHorizontal: 4, fontSize: 12 }}>{tr('Красным — где потрачено больше запланированного.')}</Muted> : null}
     </ScrollView>
+    {tt.btn}
+    </View>
   );
 }
 
 // записи, из которых сложился результат фирмы: оплаты клиентов или расходы; каждая открывается
 function FirmList({ D, firm, mon, what, ctx, onBack }) {
+  const tt = useToTop();
   const [rec, setRec] = useState(null);
   const pn = (id) => { const p = (D.places || []).find((x) => x.id === id); return p ? String(p.client_name || '').trim() || p.name : ''; };
   const L = firmRows(D, firm, mon, what), out = what === 'sp';
   const total = sum(L, (x) => (out ? +x.amount_approved || +x.amount_asked || 0 : +x.amount || 0));
   return (
-    <ScrollView contentContainerStyle={{ padding: 14, gap: 8 }}>
+    <View style={{ flex: 1 }}>
+    <ScrollView {...tt.props} contentContainerStyle={{ padding: 14, gap: 8 }}>
       <RecSheet rec={rec} onClose={() => setRec(null)} onObj={(id) => ctx.openObj(id)} />
       <Head title={tr(out ? 'Потрачено' : 'Получено')} sub={FIRM[firm].name + ' · ' + (mon ? monLabel(mon) : tr('На сегодня'))} onBack={onBack} />
       <Total label={tr('Всего')} value={money(total)} color={out ? C.bad : C.ok} />
@@ -144,17 +152,20 @@ function FirmList({ D, firm, mon, what, ctx, onBack }) {
         )) : <Empty t={tr('Записей нет.')} />}
       </View>
     </ScrollView>
+    {tt.btn}
+    </View>
   );
 }
 
 // все запросы, ждущие решения, по всем объектам
 function Requests({ ctx, onBack }) {
+  const tt = useToTop();
   const [rows, setRows] = useState(null);
   const [plus, setPlus] = useState(null);
   const load = useCallback(async () => {
     const q = await supabase.from('cash_requests').select('id,place_id,requester_name,amount_asked,amount_approved,status,purpose,cat,created_at').in('status', ['new', 'forwarded', 'waiting']).order('created_at', { ascending: true }).limit(200);
     if (q.error) return setRows([]);
-    const o = {}; (q.data || []).forEach((x) => { o[x.id] = { ...x, notes: [], photos: [], voice: 0 }; });
+    const o = {}; (q.data || []).forEach((x) => { o[x.id] = { ...x, requester_name: sv(x.requester_name), purpose: sv(x.purpose), notes: [], photos: [], voice: 0 }; });
     const ids = Object.keys(o);
     if (ids.length) {
       const lg = await supabase.from('cash_request_log').select('request_id,kind,body,path,actor_role,actor_name,at').in('request_id', ids).in('kind', ['text', 'photo', 'voice']).order('at', { ascending: true }).limit(500);
@@ -165,7 +176,8 @@ function Requests({ ctx, onBack }) {
   useEffect(() => { load(); }, [load]);
   const pn = (id) => { const p = (ctx.d.places || []).find((x) => x.id === id); return p ? String(p.client_name || '').trim() || p.name : ''; };
   return (
-    <ScrollView contentContainerStyle={{ padding: 14, gap: 10 }} keyboardShouldPersistTaps="handled">
+    <View style={{ flex: 1 }}>
+    <ScrollView {...tt.props} contentContainerStyle={{ padding: 14, gap: 10 }} keyboardShouldPersistTaps="handled">
       <Head title={tr('Запросы денег')} sub={tr('все объекты')} onBack={onBack} />
       {rows == null ? <Skeleton rows={3} /> : !rows.length ? <Empty t={tr('Запросов, ждущих решения, нет.')} /> : rows.map((r) => (
         <View key={r.id} style={{ gap: 4 }}>
@@ -179,6 +191,8 @@ function Requests({ ctx, onBack }) {
         </View>
       ))}
     </ScrollView>
+    {tt.btn}
+    </View>
   );
 }
 
@@ -187,6 +201,7 @@ const monLabel = (m) => tr(RU_MON[+m.slice(5) - 1]) + ' ' + m.slice(0, 4);
 const shiftMon = (m, k) => { const d = new Date(+m.slice(0, 4), +m.slice(5) - 1 + k, 1); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0'); };
 
 export function DirMoney({ ctx, shown = true }) {
+  const tt = useToTop();
   const curMon = monOf(Date.now());
   const [D, reload] = useMoney();
   const [firm, setFirm] = useState('');
@@ -218,7 +233,8 @@ export function DirMoney({ ctx, shown = true }) {
     return go ? <Tap key={l} onPress={go} accessibilityRole="button" style={box}>{inner}</Tap> : <View key={l} style={box}>{inner}</View>;
   };
   return (
-    <ScrollView contentContainerStyle={{ padding: 14, gap: 8 }} refreshControl={<RefreshControl refreshing={busy} onRefresh={async () => { setBusy(true); await reload(); await ctx.load(); setBusy(false); }} />}>
+    <View style={{ flex: 1 }}>
+    <ScrollView {...tt.props} contentContainerStyle={{ padding: 14, gap: 8 }} refreshControl={<RefreshControl refreshing={busy} onRefresh={async () => { setBusy(true); await reload(); await ctx.load(); setBusy(false); }} />}>
       <Head title={tr('Деньги')} sub={firm ? FIRM[firm].name : tr('Вся компания')} />
       {D.err ? <Text style={{ color: C.bad, fontWeight: '700' }}>{D.err}</Text> : null}
       <FirmSwitch on={firm} onPick={setFirm} />
@@ -276,11 +292,14 @@ export function DirMoney({ ctx, shown = true }) {
       </View>
       {D.debtAsOf ? <Muted style={{ paddingHorizontal: 4, fontSize: 12 }}>{tr('Остатки партнёров на') + ' ' + dmStr(D.debtAsOf)}</Muted> : null}
     </ScrollView>
+    {tt.btn}
+    </View>
   );
 }
 
 // ---------- деньги одного объекта (вкладка в объекте) ----------
 export function DirObjMoney({ ctx, p, reqs, plus, onPlus, onChanged }) {
+  const tt = useToTop();
   const [D] = useMoney();
   const [flt, setFlt] = useState('all');   // all | in | out | req
   const [rec, setRec] = useState(null);
@@ -306,7 +325,8 @@ export function DirObjMoney({ ctx, p, reqs, plus, onPlus, onChanged }) {
   moves.sort((a, b) => b.t - a.t);
   const pct = o.total > 0 ? Math.round((o.got / o.total) * 100) : 0;
   return (
-    <ScrollView contentContainerStyle={{ padding: 14, gap: 8 }} keyboardShouldPersistTaps="handled">
+    <View style={{ flex: 1 }}>
+    <ScrollView {...tt.props} contentContainerStyle={{ padding: 14, gap: 8 }} keyboardShouldPersistTaps="handled">
       <RecSheet rec={rec} onClose={() => setRec(null)} />
       <View style={[card, { gap: 8 }]}>
         <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 8 }}>
@@ -327,5 +347,7 @@ export function DirObjMoney({ ctx, p, reqs, plus, onPlus, onChanged }) {
         </View>
       )}
     </ScrollView>
+    {tt.btn}
+    </View>
   );
 }

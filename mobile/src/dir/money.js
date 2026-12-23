@@ -1,6 +1,7 @@
 // Деньги фирмы для приложения директора. Загрузка и расчёт повторяют сайт (admin/v2: load() и M()),
 // чтобы цифры на телефоне и на компьютере совпадали. Менять формулы — только вместе с сайтом.
 import { supabase } from '../supabase';
+import { sv } from './sv';
 
 const ms = (v) => (v ? new Date(v).getTime() : 0);
 export const sum = (a, f) => (a || []).reduce((s, x) => s + (f ? f(x) : (+x.amount || 0)), 0);
@@ -44,8 +45,9 @@ export async function loadMoney() {
   const bad = q.slice(0, 4).find((r) => r && r.error);
   const D = { err: bad ? String(bad.error.message || 'error') : '' };
   D.cash = (q[0].data || []).filter((x) => !x.voided_at).map((x) => ({ ...x, t: ms(x.at) }));
-  D.reqs = (q[1].data || []).map((x) => ({ ...x, t: ms(x.created_at) }));
-  D.exp = (q[2].data || []).map((x) => ({ ...x, t: ms(x.created_at) }));
+  D.reqs = (q[1].data || []).map((x) => ({ ...x, t: ms(x.created_at), requester_name: sv(x.requester_name), purpose: sv(x.purpose) }));
+  D.exp = (q[2].data || []).map((x) => ({ ...x, t: ms(x.created_at), source: sv(x.source) }));
+  D.cash = D.cash.map((x) => ({ ...x, note: sv(x.note), purpose: sv(x.purpose), staff_name: sv(x.staff_name), partner: sv(x.partner) }));
   D.places = (q[3].data || []).filter((x) => x.active !== false || x.lat == null);
   // «наш объект»: ожидаемый приход в 1 ֏ служит только заполнителем и в суммы не входит
   const own = new Set(D.places.filter((x) => x.dir_own).map((x) => x.id));
