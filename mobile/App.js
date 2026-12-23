@@ -11,6 +11,7 @@ import { startTrack, stopTrack, flushTrack, flushAllTrack, reviveTrack } from '.
 import { CameraSheet, uploadPhoto, preparePhoto, uploadPrepared } from './src/photo';
 import { pickImages } from './src/ReqPhotos';
 import { UpdateBar, updateLabel } from './src/UpdateBar';
+import { ObjectSelect } from './src/ObjectSelect';
 import { cap, C, Btn, Card, H1, H2, Label, Muted, T, Field, Flag, Chip, Icon, Tile, Action, Row, Check, TabBar, Bg, Fade, Ring, FlashHost, flash, Skeleton, RoundBtn, GridTile, Tap } from './src/ui';
 import { BottomBar, PlusSheet } from './src/ui3';
 import { Icon3 } from './src/icons3';
@@ -704,14 +705,15 @@ function ObjExpScreen({ ctx }) {
   const seen = {};
   // объекты видят все сотрудники: сначала свои, потом остальные действующие
   const list = [...(d.mine || []), ...(d.live || [])].filter((p) => p && !seen[p.id] && (seen[p.id] = 1));
+  const [pid, setPid] = useState(null);
   const [p, setP] = useState(null);
+  const chosen = list.find((o) => o.id === pid) || null;
   return (
     <Page>
       <Card>
-        <H2>{tr('Выберите объект')}</H2>
-        {list.length ? list.map((o, i) => (
-          <Row key={o.id} icon="home" title={objWho(o)} sub={[objSub(o), o.firm === 'eb' ? 'EnergoBuild' : o.firm === 'ae' ? 'Arev Energy' : ''].filter(Boolean).join(' · ') || undefined} onPress={() => setP(o)} last={i === list.length - 1} />
-        )) : <Muted>{tr('Объектов пока нет.')}</Muted>}
+        <H2>{tr('На какой объект расход')}</H2>
+        <ObjectSelect places={list} value={pid} onChange={setPid} uid={uid} />
+        {list.length ? <Btn big title={tr('Попросить деньги')} onPress={() => setP(chosen)} disabled={!chosen} /> : <Muted>{tr('Объектов пока нет.')}</Muted>}
       </Card>
       <ReqSheet open={!!p} p={p || {}} onClose={() => setP(null)} onDone={() => nav('req')} />
     </Page>
@@ -1485,11 +1487,7 @@ function PurchaseScreen({ ctx, task, placeId }) {
   const tk = task ? (ctx.st.tasks || []).find((x) => x.id === task) : null;
   const tkPlace = (tk && tk.place_id) || placeId ? (ctx.st.places || []).find((x) => x.id === ((tk && tk.place_id) || placeId)) || null : null;   // покупка из задания: объект уже известен
   const [place, setPlace] = useState(tkPlace ? tkPlace.id : null);   // объект, на который куплено (обязательно)
-  const [allObj, setAllObj] = useState(false);
-  const [fixed, setFixed] = useState(!!tkPlace);
   const objs = (ctx.st.places || []).filter((x) => x.active !== false && !x.stage_done).sort((a, b) => (b.holder_id === uid) - (a.holder_id === uid));
-  const mineObj = objs.filter((x) => x.holder_id === uid);
-  const shownObj = allObj || !mineObj.length ? objs : mineObj;
   const onShot = async (uri) => {
     try {
       const fix = await getFix();
@@ -1535,30 +1533,28 @@ function PurchaseScreen({ ctx, task, placeId }) {
       </Card>
       <Card>
         <T style={{ fontWeight: '700' }}>{tr('На какой объект куплено')}</T>
-        {fixed && tkPlace ? (
-          <View style={{ gap: 6 }}>
-            <View style={{ minHeight: 48, borderRadius: 16, paddingHorizontal: 12, paddingVertical: 8, justifyContent: 'center', backgroundColor: C.pine }}>
-              <Text numberOfLines={2} style={{ color: '#fff', fontWeight: '700', fontSize: 15 }}>{objWho(tkPlace)}</Text>
-              <Text numberOfLines={1} style={{ color: '#fff', opacity: 0.85, fontSize: 12.5 }}>{tk ? tr('по заданию') + ': ' + tk.title : objSub(tkPlace)}</Text>
-            </View>
-            <Btn kind="ghost" title={tr('Выбрать другой объект')} onPress={() => setFixed(false)} />
-          </View>
-        ) : null}
-        {fixed && tkPlace ? null : shownObj.map((x) => (
-          <Pressable key={x.id} onPress={() => setPlace(x.id)} accessibilityRole="button" accessibilityState={{ selected: place === x.id }} style={{ minHeight: 48, borderRadius: 16, paddingHorizontal: 12, justifyContent: 'center', backgroundColor: place === x.id ? C.pine : '#fff', borderWidth: 1, borderColor: C.line }}>
-            <Text numberOfLines={2} style={{ color: place === x.id ? '#fff' : C.ink, fontWeight: '700', fontSize: 15 }}>{objWho(x)}</Text>
-            {objSub(x) ? <Text numberOfLines={1} style={{ color: place === x.id ? '#fff' : C.muted, fontSize: 12.5 }}>{objSub(x)}</Text> : null}
-          </Pressable>
-        ))}
-        {!(fixed && tkPlace) && mineObj.length && !allObj && objs.length > mineObj.length ? <Btn kind="ghost" title={tr('Другие объекты')} onPress={() => setAllObj(true)} /> : null}
+        <ObjectSelect places={objs} value={place} onChange={setPlace} uid={uid} note={tk && tkPlace && place === tkPlace.id ? tr('по заданию') + ': ' + tk.title : ''} />
         {!objs.length ? <Muted>{tr('Нет объектов. Сначала нужен объект.')}</Muted> : null}
       </Card>
       <Card>
         <T style={{ fontWeight: '700' }}>{tr('Фото чека или товара')}</T>
-        {shot ? <Image source={{ uri: shot.uri }} style={{ width: '100%', aspectRatio: 3 / 4, borderRadius: 10 }} /> : null}
-        {shot && shot.gallery ? <Muted>{tr('Фото из галереи: место и время съёмки не записаны.')}</Muted> : null}
-        <Btn kind={shot ? 'ghost' : 'dark'} title={shot ? tr('Переснять') : tr('Сфотографировать')} onPress={() => setCam(true)} />
-        <Btn kind="ghost" icon="images" title={tr('Фото из галереи')} onPress={fromGallery} busy={busy && !shot} />
+        {shot ? (
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+            <Image source={{ uri: shot.uri }} style={{ width: 84, height: 84, borderRadius: 16 }} resizeMode="cover" />
+            <View style={{ flex: 1, gap: 4 }}>
+              <Text style={{ color: C.ok, fontWeight: '800', fontSize: 14.5 }}>{'✓ '}{tr('Фото прикреплено')}</Text>
+              {shot.gallery ? <Muted>{tr('Фото из галереи: место и время съёмки не записаны.')}</Muted> : null}
+            </View>
+          </View>
+        ) : null}
+        <View style={{ flexDirection: 'row', gap: 8 }}>
+          <Tap onPress={() => setCam(true)} disabled={busy} accessibilityRole="button" accessibilityLabel={tr('Сфотографировать')} style={{ flex: 1, minHeight: 86, borderRadius: 20, backgroundColor: '#f3f6f5', alignItems: 'center', justifyContent: 'center', gap: 4, padding: 6 }}>
+            <Icon3 name="camera" size={38} /><Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6} style={{ color: C.pine, fontWeight: '800', fontSize: 12.5, textAlign: 'center', alignSelf: 'stretch' }}>{shot ? tr('Переснять') : tr('Сфотографировать')}</Text>
+          </Tap>
+          <Tap onPress={fromGallery} disabled={busy} accessibilityRole="button" accessibilityLabel={tr('Из галереи')} style={{ flex: 1, minHeight: 86, borderRadius: 20, backgroundColor: '#f3f6f5', alignItems: 'center', justifyContent: 'center', gap: 4, padding: 6 }}>
+            <Icon3 name="folders" size={38} /><Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6} style={{ color: C.pine, fontWeight: '800', fontSize: 12.5, textAlign: 'center', alignSelf: 'stretch' }}>{tr('Из галереи')}</Text>
+          </Tap>
+        </View>
       </Card>
       <CameraSheet visible={cam} title={tr('Чек или товар')} onClose={() => setCam(false)} onShot={onShot} />
     </Page>

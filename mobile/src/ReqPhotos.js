@@ -4,7 +4,8 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { View, Text, Image, Alert, ActivityIndicator } from 'react-native';
 import * as DocumentPicker from 'expo-document-picker';
 import { supabase, rpc, errText } from './supabase';
-import { uploadPhoto } from './photo';
+import { uploadPhoto, CameraSheet } from './photo';
+import { Icon3 } from './icons3';
 import { C, Tap, Icon } from './ui';
 import { tr } from './i18n';
 import { openFile } from './FileView';
@@ -37,14 +38,17 @@ export async function attachToReq(reqId, items) {
 const box = { width: 64, height: 64, borderRadius: 14, overflow: 'hidden', backgroundColor: 'rgba(18,58,51,0.1)', alignItems: 'center', justifyContent: 'center' };
 const addBtn = { minHeight: 46, paddingHorizontal: 14, borderRadius: 23, borderWidth: 1.5, borderColor: C.pine, flexDirection: 'row', alignItems: 'center', gap: 8, alignSelf: 'flex-start' };
 
-// в форме нового запроса: выбранные, но ещё не отправленные фото
+// в форме нового запроса: две равные плитки — камера и галерея; выбранные фото видны миниатюрами
+const tile = { flex: 1, minHeight: 86, borderRadius: 20, backgroundColor: '#f3f6f5', alignItems: 'center', justifyContent: 'center', gap: 4, padding: 6 };
 export function PhotoPick({ items, setItems, busy }) {
+  const [cam, setCam] = useState(false);
   const add = async () => {
     try { const got = await pickImages(MAX - items.length); if (got.length) setItems(items.concat(got).slice(0, MAX)); }
     catch (e) { Alert.alert(tr('Не получилось'), errText(e)); }
   };
   return (
     <View style={{ gap: 8 }}>
+      <Text style={{ color: C.muted, fontSize: 12.5, fontWeight: '700' }}>{tr('Фото к запросу (не обязательно)')}</Text>
       {items.length ? (
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
           {items.map((it, i) => (
@@ -57,11 +61,16 @@ export function PhotoPick({ items, setItems, busy }) {
         </View>
       ) : null}
       {items.length < MAX ? (
-        <Tap onPress={add} disabled={busy} accessibilityRole="button" style={addBtn}>
-          <Icon name="images" size={19} color={C.pine} />
-          <Text style={{ color: C.pine, fontWeight: '700', fontSize: 14.5 }}>{items.length ? tr('Ещё фото') : tr('Фото из галереи')}</Text>
-        </Tap>
+        <View style={{ flexDirection: 'row', gap: 8 }}>
+          <Tap onPress={() => setCam(true)} disabled={busy} accessibilityRole="button" accessibilityLabel={tr('Сфотографировать')} style={tile}>
+            <Icon3 name="camera" size={38} /><Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6} style={{ color: C.pine, fontWeight: '800', fontSize: 12.5, textAlign: 'center', alignSelf: 'stretch' }}>{tr('Сфотографировать')}</Text>
+          </Tap>
+          <Tap onPress={add} disabled={busy} accessibilityRole="button" accessibilityLabel={tr('Из галереи')} style={tile}>
+            <Icon3 name="folders" size={38} /><Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6} style={{ color: C.pine, fontWeight: '800', fontSize: 12.5, textAlign: 'center', alignSelf: 'stretch' }}>{tr('Из галереи')}</Text>
+          </Tap>
+        </View>
       ) : null}
+      <CameraSheet visible={cam} title={tr('Фото')} onClose={() => setCam(false)} onShot={(uri) => { setCam(false); setItems(items.concat([{ uri, name: 'photo.jpg' }]).slice(0, MAX)); }} />
     </View>
   );
 }
