@@ -1,0 +1,371 @@
+// «Թիմ» у директора: кто где сейчас, карта, работа за месяц; экран работника — день (маршрут и остановки), задания, табель и км.
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { View, Text, ScrollView, RefreshControl, Linking } from 'react-native';
+import { WebView } from 'react-native-webview';
+import { C, Tap, Icon, Muted, Skeleton } from '../ui';
+import { Icon3 } from '../icons3';
+import { tr } from '../i18n';
+import { loadTeam, loadTrack, daySum, statOf, whereIs, monthRows, lateMin, durT, ymd, hm, monOf, d0 } from './team';
+
+const card = { backgroundColor: '#fff', borderRadius: 22, paddingHorizontal: 13, paddingVertical: 12 };
+const first = (n) => String(n || '').split(' ')[0];
+const p2 = (n) => String(n).padStart(2, '0');
+const dmOf = (day) => day.slice(8, 10) + '.' + day.slice(5, 7);
+const RU_MON = ['Январь', 'Февраль', 'Март', 'Апрель', 'Май', 'Июнь', 'Июль', 'Август', 'Сентябрь', 'Октябрь', 'Ноябрь', 'Декабрь'];
+const monLabel = (m) => tr(RU_MON[+m.slice(5) - 1]) + ' ' + m.slice(0, 4);
+const shiftMon = (m, k) => { const d = new Date(+m.slice(0, 4), +m.slice(5) - 1 + k, 1); return d.getFullYear() + '-' + p2(d.getMonth() + 1); };
+const shiftDay = (day, k) => ymd(new Date(day + 'T12:00:00').getTime() + k * 864e5);
+const dur = (v) => durT(v, tr);
+const kmT = (v) => (v == null ? '—' : String(Math.round(v * 10) / 10).replace('.', ',') + ' ' + tr('км'));
+const distT = (d) => (d >= 1000 ? String(Math.round(d / 100) / 10).replace('.', ',') + ' ' + tr('км') : Math.round(d / 10) * 10 + ' ' + tr('м'));
+const ST = { work: C.ok, done: C.info, none: '#a9b5b0' };
+
+// общий кэш раздела и точек дня: перечитываем раз в минуту, пока раздел на экране
+let CACHE = null, BUSY = null; const TRK = {};
+export function useTeam(live = true) {
+  const [T, setT] = useState(CACHE);
+  const reload = useCallback(async () => {
+    if (!BUSY) BUSY = loadTeam().then((x) => { CACHE = x; BUSY = null; return x; }, () => { BUSY = null; return CACHE; });
+    const x = await BUSY; if (x) setT(x); return x;
+  }, []);
+  useEffect(() => {
+    if (!live) return undefined;
+    if (!CACHE || Date.now() - CACHE.at > 45000) reload(); else setT(CACHE);
+    const t = setInterval(reload, 60000); return () => clearInterval(t);
+  }, [live, reload]);
+  return [T, reload];
+}
+// точки дня: прошедший день читается один раз, сегодняшний — не чаще раза в полторы минуты
+function useTrack(id, day, live = true) {
+  const k = id + '|' + day, [v, setV] = useState(TRK[k] || null);
+  useEffect(() => {
+    let on = true; setV(TRK[k] || null);
+    if (!id || !live) return undefined;
+    const go = async () => { const c = TRK[k], today = day === ymd(Date.now()); if (c && (!today || Date.now() - c.at < 90000)) return; const r = await loadTrack(id, day); TRK[k] = { ...r, at: Date.now() }; if (on) setV(TRK[k]); };
+    go(); const t = setInterval(go, 95000); return () => { on = false; clearInterval(t); };
+  }, [k, live]);
+  return v;
+}
+
+const Seg = ({ on, onPick, items }) => (
+  <View style={{ flexDirection: 'row', gap: 4, padding: 4, borderRadius: 22, backgroundColor: 'rgba(18,58,51,0.09)' }}>
+    {items.map(([k, t]) => (
+      <Tap key={k} onPress={() => onPick(k)} accessibilityRole="button" accessibilityState={{ selected: on === k }} style={{ flex: 1, minHeight: 40, borderRadius: 18, backgroundColor: on === k ? C.pine : 'transparent', alignItems: 'center', justifyContent: 'center', paddingHorizontal: 2 }}>
+        <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75} style={{ color: on === k ? '#fff' : C.pine, fontWeight: '800', fontSize: 12.5 }}>{t}</Text>
+      </Tap>
+    ))}
+  </View>
+);
+const Cell = ({ v, l, color = C.ink }) => (
+  <View style={{ flex: 1, backgroundColor: '#fff', borderRadius: 16, paddingVertical: 9, paddingHorizontal: 4, alignItems: 'center' }}>
+    <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6} style={{ color, fontSize: 15.5, fontWeight: '800' }}>{v}</Text>
+    <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75} style={{ color: C.muted, fontSize: 11 }}>{l}</Text>
+  </View>
+);
+const Ava = ({ name, color = '#eef2f0', fg = C.pine, size = 42 }) => (
+  <View style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: color, alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: fg, fontWeight: '800', fontSize: size * 0.4 }}>{String(name || '?').trim().slice(0, 1)}</Text></View>
+);
+const Step = ({ label, onPrev, onNext, canNext }) => (
+  <View style={{ flexDirection: 'row', alignItems: 'center', backgroundColor: '#fff', borderRadius: 22, minHeight: 44 }}>
+    <Tap onPress={onPrev} accessibilityLabel={tr('Назад')} style={{ width: 48, height: 44, alignItems: 'center', justifyContent: 'center' }}><Icon name="chevron-back" size={20} color={C.pine} /></Tap>
+    <Text numberOfLines={1} style={{ flex: 1, textAlign: 'center', color: C.ink, fontWeight: '800', fontSize: 14 }}>{label}</Text>
+    <Tap disabled={!canNext} onPress={onNext} accessibilityLabel={tr('Вперёд')} style={{ width: 48, height: 44, alignItems: 'center', justifyContent: 'center', opacity: canNext ? 1 : 0.25 }}><Icon name="chevron-forward" size={20} color={C.pine} /></Tap>
+  </View>
+);
+
+// где сейчас — одной строкой
+function whereText(T, pos) {
+  if (!pos) return { t: tr('точек за два дня нет'), c: C.muted };
+  const w = whereIs(T, pos);
+  if (w.on) return { t: w.office ? tr('Офис') : w.t, c: C.ink, id: w.id };
+  return { t: tr('Вне объектов') + (w.near ? ' · ' + w.near + ', ' + distT(w.d) : ''), c: C.warn };
+}
+const openTasks = (T, id) => (T.tasks || []).filter((t) => t.staff_id === id && t.status === 'new');
+
+// ---------- карта (Leaflet в WebView, как на сайте) ----------
+const esc = (s) => String(s == null ? '' : s).replace(/[<>&"'\\]/g, '');
+const mapPage = (o) => `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<style>html,body,#m{height:100%;margin:0;background:#e6ece9}#e{display:none;position:absolute;inset:0;background:#f4f8f6;color:#123a33;font:15px sans-serif;align-items:center;justify-content:center;text-align:center;padding:24px;z-index:9999}
+.pp{width:30px;height:30px;border-radius:50% 50% 50% 0;transform:rotate(-45deg);border:3px solid #fff;box-shadow:0 3px 8px rgba(0,0,0,.4);display:flex;align-items:center;justify-content:center}
+.pp b{transform:rotate(45deg);color:#fff;font:800 13px sans-serif}
+.ob{width:12px;height:12px;border-radius:4px;background:#123a33;border:2px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.4)}
+.sp{width:22px;height:22px;border-radius:11px;background:#fff;border:3px solid #123a33;color:#123a33;font:800 11px sans-serif;display:flex;align-items:center;justify-content:center}</style></head>
+<body><div id="m"></div><div id="e">${esc(o.fail)}</div>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+function send(x){try{window.ReactNativeWebView.postMessage(JSON.stringify(x))}catch(e){}}
+if(!window.L){document.getElementById('e').style.display='flex'}
+else{
+  var D=${JSON.stringify(o.data)},B=[];
+  var m=L.map('m',{zoomControl:false,attributionControl:true}).setView([40.1811,44.5136],11);
+  L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© OpenStreetMap'}).addTo(m);
+  (D.objs||[]).forEach(function(p){L.marker([p[0],p[1]],{interactive:false,icon:L.divIcon({className:'',html:'<div class="ob"></div>',iconSize:[16,16],iconAnchor:[8,8]})}).addTo(m)});
+  if(D.route&&D.route.length>1){L.polyline(D.route,{color:'#2c67a6',weight:5,opacity:.9}).addTo(m);D.route.forEach(function(p){B.push(p)})}
+  (D.stops||[]).forEach(function(s,i){L.marker([s[0],s[1]],{interactive:false,icon:L.divIcon({className:'',html:'<div class="sp">'+(i+1)+'</div>',iconSize:[22,22],iconAnchor:[11,11]})}).addTo(m);B.push([s[0],s[1]])});
+  (D.people||[]).forEach(function(p){var k=L.marker([p.lat,p.lng],{icon:L.divIcon({className:'',html:'<div class="pp" style="background:'+p.c+'"><b>'+p.l+'</b></div>',iconSize:[30,30],iconAnchor:[15,30]})}).addTo(m);k.on('click',function(){send({id:p.id})});B.push([p.lat,p.lng])});
+  if(B.length>1)m.fitBounds(B,{padding:[34,34],maxZoom:16});else if(B.length===1)m.setView(B[0],15);
+}
+</script></body></html>`;
+function MapBox({ data, onPick, height }) {
+  const html = useMemo(() => mapPage({ data, fail: tr('Карта не загрузилась. Проверьте интернет.') }), [JSON.stringify(data)]);
+  return (
+    <View style={{ height, flex: height ? undefined : 1, borderRadius: 22, overflow: 'hidden', backgroundColor: '#e6ece9' }}>
+      <WebView source={{ html }} originWhitelist={['*']} javaScriptEnabled domStorageEnabled style={{ flex: 1 }} onMessage={(e) => { try { const x = JSON.parse(e.nativeEvent.data); if (x && x.id && onPick) onPick(x.id); } catch (er) { /* не наше сообщение */ } }} />
+    </View>
+  );
+}
+
+// ---------- раздел «Թիմ» ----------
+export function DirTeam({ ctx, shown = true }) {
+  const [T, reload] = useTeam(shown);
+  const [tab, setTab] = useState('now');       // now | map | stats
+  const [pick, setPick] = useState(null);      // выбранный на карте
+  const [mon, setMon] = useState(monOf(Date.now()));
+  const [busy, setBusy] = useState(false);
+  const now = Date.now(), curMon = monOf(now);
+  const head = (
+    <View style={{ gap: 8 }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+        <Icon3 name="helmet" size={44} />
+        <View style={{ flex: 1, minWidth: 0 }}>
+          <Text style={{ color: C.ink, fontSize: 20, fontWeight: '800' }}>{tr('Команда')}</Text>
+          <Text style={{ color: C.muted, fontSize: 12.5 }}>{T ? T.staff.filter((m) => statOf(T, m.id, now).k === 'work').length + ' / ' + T.staff.length + ' ' + tr('сейчас работают') : ' '}</Text>
+        </View>
+      </View>
+      <Seg on={tab} onPick={setTab} items={[['now', tr('Сейчас')], ['map', tr('Карта')], ['stats', tr('Анализ')]]} />
+    </View>
+  );
+  if (!T) return <View style={{ padding: 14, gap: 10 }}>{head}<Skeleton rows={4} /></View>;
+  const people = T.staff.map((m) => ({ m, s: statOf(T, m.id, now), p: T.pos.find((x) => x.staff_id === m.id) }));
+  const ord = { work: 0, done: 1, none: 2 };
+  people.sort((a, b) => ord[a.s.k] - ord[b.s.k] || String(a.m.name).localeCompare(String(b.m.name)));
+
+  if (tab === 'map') {
+    const pts = people.filter((x) => x.p && isFinite(x.p.lat)).map((x) => ({ id: x.m.id, lat: x.p.lat, lng: x.p.lng, l: esc(String(x.m.name).trim().slice(0, 1)), c: ST[x.s.k] }));
+    const sel = pick ? people.find((x) => x.m.id === pick) : null, w = sel ? whereText(T, sel.p) : null;
+    return (
+      <View style={{ flex: 1, padding: 14, gap: 8 }}>
+        {head}
+        <MapBox data={{ people: pts, objs: T.places.filter((p) => !p.stage_done).map((p) => [+p.lat, +p.lng]) }} onPick={setPick} />
+        {sel ? (
+          <View style={[card, { flexDirection: 'row', alignItems: 'center', gap: 10 }]}>
+            <Ava name={sel.m.name} />
+            <View style={{ flex: 1, minWidth: 0 }}>
+              <Text style={{ color: C.ink, fontSize: 15, fontWeight: '800' }}>{first(sel.m.name)}</Text>
+              <Text style={{ color: w.c, fontSize: 12.5 }}>{w.t}{sel.p ? ' · ' + hm(sel.p.t) : ''}</Text>
+            </View>
+            <Tap onPress={() => ctx.openPerson(sel.m.id)} accessibilityRole="button" style={{ minHeight: 40, borderRadius: 20, backgroundColor: C.infoSoft, paddingHorizontal: 14, justifyContent: 'center' }}><Text style={{ color: C.info, fontWeight: '800', fontSize: 13 }}>{tr('Маршрут')}</Text></Tap>
+          </View>
+        ) : <Muted style={{ textAlign: 'center', fontSize: 12 }}>{pts.length ? tr('Последняя точка каждого за два дня. Нажмите на метку.') : tr('Точек за последние два дня нет.')}</Muted>}
+      </View>
+    );
+  }
+
+  const refresh = <RefreshControl refreshing={busy} onRefresh={async () => { setBusy(true); await reload(); setBusy(false); }} />;
+  if (tab === 'stats') {
+    const rows = T.staff.map((m) => ({ m, r: monthRows(T, m.id, mon, now), tk: T.tasks.filter((t) => t.staff_id === m.id && monOf(t.created_at) === mon) }));
+    const sumH = rows.reduce((a, x) => a + x.r.ms, 0), sumK = rows.reduce((a, x) => a + x.r.km, 0), td = ymd(now);
+    return (
+      <ScrollView contentContainerStyle={{ padding: 14, gap: 8 }} refreshControl={refresh}>
+        {head}
+        <Step label={monLabel(mon)} onPrev={() => setMon(shiftMon(mon, -1))} onNext={() => setMon(shiftMon(mon, 1))} canNext={mon < curMon} />
+        <View style={{ flexDirection: 'row', gap: 6 }}>
+          <Cell v={dur(sumH)} l={tr('часов всего')} /><Cell v={kmT(sumK)} l={tr('км всего')} /><Cell v={String(rows.reduce((a, x) => a + x.r.late, 0))} l={tr('опозданий')} color={C.bad} />
+        </View>
+        {rows.map(({ m, r, tk }) => {
+          const done = tk.filter((t) => t.status === 'done').length, over = tk.filter((t) => t.status === 'new' && t.due && t.due < td).length;
+          return (
+            <Tap key={m.id} onPress={() => ctx.openPerson(m.id, 'sheet')} accessibilityRole="button" style={[card, { gap: 8 }]}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+                <Ava name={m.name} size={36} />
+                <Text style={{ flex: 1, color: C.ink, fontSize: 15, fontWeight: '800' }}>{first(m.name)}</Text>
+                <Icon name="chevron-forward" size={16} color="#8a9893" />
+              </View>
+              <View style={{ flexDirection: 'row', gap: 5 }}>
+                {[[String(r.days), tr('дней'), C.ink], [dur(r.ms), tr('часов'), C.ink], [kmT(r.km), tr('по одометру'), C.ink], [String(r.late), tr('опозданий'), r.late ? C.bad : C.ink]].map(([v, l, c]) => (
+                  <View key={l} style={{ flex: 1, backgroundColor: '#f3f6f5', borderRadius: 12, paddingVertical: 6, paddingHorizontal: 2, alignItems: 'center' }}>
+                    <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6} style={{ color: c, fontSize: 13, fontWeight: '800' }}>{v}</Text>
+                    <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={{ color: C.muted, fontSize: 10 }}>{l}</Text>
+                  </View>
+                ))}
+              </View>
+              <Text style={{ color: over ? C.bad : C.muted, fontSize: 12.5, fontWeight: over ? '800' : '500' }}>{tr('Задания') + ': ' + tr('дано') + ' ' + tk.length + ' · ' + tr('сделано') + ' ' + done + (over ? ' · ' + tr('просрочено') + ' ' + over : '')}</Text>
+            </Tap>
+          );
+        })}
+        <Muted style={{ fontSize: 12, paddingHorizontal: 4 }}>{tr('Часы — по отметкам начала и конца дня, километры — по одометру. Опоздание — начало позже положенного с допуском.')}</Muted>
+      </ScrollView>
+    );
+  }
+
+  return (
+    <ScrollView contentContainerStyle={{ padding: 14, gap: 8 }} refreshControl={refresh}>
+      {head}
+      {T.err ? <Text style={{ color: C.bad, fontWeight: '700' }}>{T.err}</Text> : null}
+      {people.map(({ m, s, p }) => <NowCard key={m.id} T={T} m={m} s={s} p={p} now={now} onOpen={() => ctx.openPerson(m.id)} />)}
+    </ScrollView>
+  );
+}
+
+function NowCard({ T, m, s, p, now, onOpen }) {
+  // километры за сегодня считаем по точкам только у тех, кто сегодня вышел
+  const trk = useTrack(s.k === 'none' ? null : m.id, ymd(now)), km = trk && trk.pts ? daySum(T, trk.pts, ymd(now), m.id, now).km : null;
+  const w = whereText(T, p), ot = openTasks(T, m.id), late = s.first ? lateMin(T, s.first) : 0;
+  if (s.k === 'none') {
+    return (
+      <Tap onPress={onOpen} accessibilityRole="button" style={[card, { flexDirection: 'row', alignItems: 'center', gap: 11, backgroundColor: 'rgba(255,255,255,0.7)' }]}>
+        <Ava name={m.name} fg="#8a9893" />
+        <View style={{ flex: 1, minWidth: 0 }}>
+          <Text style={{ color: '#6f7d78', fontSize: 16, fontWeight: '800' }}>{first(m.name)}</Text>
+          <Text style={{ color: C.muted, fontSize: 12.5 }}>{tr('сегодня не начал')}</Text>
+        </View>
+      </Tap>
+    );
+  }
+  return (
+    <Tap onPress={onOpen} accessibilityRole="button" style={[card, { flexDirection: 'row', gap: 11, alignItems: 'flex-start' }]}>
+      <Ava name={m.name} />
+      <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 6 }}>
+          <Text style={{ color: C.ink, fontSize: 16, fontWeight: '800' }}>{first(m.name)}</Text>
+          {late ? <View style={{ backgroundColor: C.badSoft, borderRadius: 8, paddingHorizontal: 7, paddingVertical: 1 }}><Text style={{ color: C.bad, fontWeight: '800', fontSize: 11.5 }}>{tr('опоздал') + ' ' + late + ' ' + tr('мин')}</Text></View> : null}
+        </View>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+          <View style={{ width: 9, height: 9, borderRadius: 5, backgroundColor: ST[s.k] }} />
+          <Text style={{ flex: 1, color: w.c, fontSize: 13.5, fontWeight: '700' }}>{w.t}</Text>
+        </View>
+        <Text style={{ color: C.muted, fontSize: 12.5 }}>{(s.k === 'work' ? tr('с') + ' ' + hm(s.first.s) : hm(s.first.s) + ' – ' + hm(s.sh.e)) + (ot.length ? ' · ' + String(ot[0].title || '').split('\n')[0] + (ot.length > 1 ? ' +' + (ot.length - 1) : '') : '')}</Text>
+      </View>
+      <View style={{ alignItems: 'flex-end' }}>
+        <Text style={{ color: C.ink, fontSize: 14, fontWeight: '800' }}>{dur(s.ms)}</Text>
+        <Text style={{ color: C.muted, fontSize: 12 }}>{km == null ? '…' : kmT(km)}</Text>
+      </View>
+    </Tap>
+  );
+}
+
+// ---------- работник ----------
+export function DirPerson({ ctx, id, tab0, onBack, top = true }) {
+  const [T, reload] = useTeam(top);
+  const [tab, setTab] = useState(tab0 || 'day');   // day | tasks | sheet
+  const [day, setDay] = useState(ymd(Date.now()));
+  const [mon, setMon] = useState(monOf(Date.now()));
+  const now = Date.now(), today = ymd(now);
+  const trk = useTrack(tab === 'day' ? id : null, day, top);
+  const m = T ? T.staff.find((x) => x.id === id) : null;
+  const ib = { width: 42, height: 42, borderRadius: 21, backgroundColor: '#fff', alignItems: 'center', justifyContent: 'center' };
+  const s = T && m ? statOf(T, id, now) : null, pos = T ? T.pos.find((x) => x.staff_id === id) : null, w = T ? whereText(T, pos) : null;
+  const head = (
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 9 }}>
+      <Tap onPress={onBack} accessibilityLabel={tr('Назад')} style={ib}><Icon name="chevron-back" size={26} color={C.pine} /></Tap>
+      <Ava name={m ? m.name : ''} color="#fff" />
+      <View style={{ flex: 1, minWidth: 0 }}>
+        <Text style={{ color: C.ink, fontSize: 18, fontWeight: '800' }}>{m ? first(m.name) : ' '}</Text>
+        <Text numberOfLines={2} style={{ color: C.muted, fontSize: 12.5 }}>{s ? (s.k === 'none' ? tr('сегодня не начал') : s.k === 'work' ? w.t : tr('закончил в') + ' ' + hm(s.sh.e)) : ' '}</Text>
+      </View>
+      {m && m.phone ? <Tap onPress={() => Linking.openURL('tel:' + String(m.phone).replace(/[^+\d]/g, ''))} accessibilityLabel={tr('Позвонить')} style={ib}><Icon name="call-outline" size={21} color={C.pine} /></Tap> : null}
+    </View>
+  );
+  if (!T) return <View style={{ padding: 14, gap: 10 }}>{head}<Skeleton rows={4} /></View>;
+  if (!m) return <View style={{ padding: 14, gap: 10 }}>{head}<Muted>{tr('Работник не найден.')}</Muted></View>;
+  const tabs = <Seg on={tab} onPick={setTab} items={[['day', tr('День')], ['tasks', tr('Задания')], ['sheet', tr('Табель · км')]]} />;
+
+  if (tab === 'tasks') {
+    const L = T.tasks.filter((t) => t.staff_id === id), open = L.filter((t) => t.status === 'new'), rep = L.filter((t) => t.status === 'report'), done = L.filter((t) => t.status === 'done').slice(0, 30);
+    const pn = (t) => { const p = t.place_id ? (ctx.d.places || []).find((x) => x.id === t.place_id) : null, l = !p && t.lead_id ? (ctx.d.leads || []).find((x) => x.id === t.lead_id) : null; return p ? String(p.client_name || '').trim() || p.name : l ? String(l.client_name || '') : ''; };
+    const go = (t) => { if (t.place_id) return ctx.openObj(t.place_id, null, 'tasks'); const l = t.lead_id ? (ctx.d.leads || []).find((x) => x.id === t.lead_id) : null; if (l) ctx.openLead(l); return null; };
+    const row = (t, last) => {
+      const late = t.status === 'new' && t.due && t.due < today, can = !!t.place_id || !!(t.lead_id && (ctx.d.leads || []).some((x) => x.id === t.lead_id));
+      const inner = (
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 9, borderBottomWidth: last ? 0 : 1, borderBottomColor: '#edf1ef' }}>
+          <View style={{ flex: 1, minWidth: 0 }}>
+            <Text style={{ color: C.ink, fontSize: 14.5, fontWeight: '700' }}>{String(t.title || '').split('\n')[0]}</Text>
+            <Text style={{ color: late ? C.bad : C.muted, fontSize: 12, fontWeight: late ? '800' : '500' }}>{[pn(t), t.status === 'done' && t.done_at ? tr('сделано') + ' ' + dmOf(ymd(t.done_at)) : t.due ? (late ? tr('просрочено') + ' · ' : tr('до') + ' ') + dmOf(String(t.due)) : tr('без срока')].filter(Boolean).join(' · ')}</Text>
+          </View>
+          {can ? <Icon name="chevron-forward" size={16} color="#8a9893" /> : null}
+        </View>
+      );
+      return can ? <Tap key={t.id} onPress={() => go(t)} accessibilityRole="button">{inner}</Tap> : <View key={t.id}>{inner}</View>;
+    };
+    const block = (title, A, color) => (A.length ? (
+      <View key={title} style={{ gap: 6 }}>
+        <Text style={{ color: color || C.muted, fontWeight: '800', fontSize: 12, paddingHorizontal: 4 }}>{(title + ' · ' + A.length).toUpperCase()}</Text>
+        <View style={[card, { paddingVertical: 4 }]}>{A.map((t, i) => row(t, i === A.length - 1))}</View>
+      </View>
+    ) : null);
+    return (
+      <ScrollView contentContainerStyle={{ padding: 14, gap: 10 }}>
+        {head}{tabs}
+        {block(tr('Ждут вашей проверки'), rep, C.warn)}{block(tr('В работе'), open)}{block(tr('Сделаны'), done)}
+        {!L.length ? <Muted style={{ textAlign: 'center', padding: 18 }}>{tr('Заданий за последние месяцы нет.')}</Muted> : null}
+      </ScrollView>
+    );
+  }
+
+  if (tab === 'sheet') {
+    const r = monthRows(T, id, mon, now), curMon = monOf(now);
+    const col = { color: C.muted, fontSize: 11, fontWeight: '700' };
+    return (
+      <ScrollView contentContainerStyle={{ padding: 14, gap: 8 }}>
+        {head}{tabs}
+        <Step label={monLabel(mon)} onPrev={() => setMon(shiftMon(mon, -1))} onNext={() => setMon(shiftMon(mon, 1))} canNext={mon < curMon} />
+        <View style={{ flexDirection: 'row', gap: 6 }}><Cell v={String(r.days)} l={tr('рабочих дней')} /><Cell v={dur(r.ms)} l={tr('всего')} /><Cell v={kmT(r.km)} l={tr('по одометру')} /></View>
+        <View style={[card, { paddingVertical: 6 }]}>
+          <View style={{ flexDirection: 'row', paddingVertical: 5 }}>
+            <Text style={[col, { width: 50 }]}>{tr('День')}</Text><Text style={[col, { flex: 1 }]}>{tr('Пришёл – ушёл')}</Text><Text style={[col, { width: 78, textAlign: 'right' }]}>{tr('Часы')}</Text><Text style={[col, { width: 46, textAlign: 'right' }]}>{tr('км')}</Text>
+          </View>
+          {r.rows.length ? r.rows.map((x, i) => (
+            <Tap key={x.day} onPress={() => { setDay(x.day); setTab('day'); }} accessibilityRole="button" style={{ flexDirection: 'row', alignItems: 'center', paddingVertical: 9, borderTopWidth: 1, borderTopColor: '#edf1ef' }}>
+              <Text style={{ width: 50, color: C.ink, fontSize: 13.5, fontWeight: '800' }}>{dmOf(x.day)}</Text>
+              <Text style={{ flex: 1, color: x.late ? C.bad : C.ink, fontSize: 13.5, fontWeight: x.late ? '800' : '500' }}>{hm(x.s) + ' – ' + (x.open ? '…' : hm(x.e))}</Text>
+              <Text style={{ width: 78, textAlign: 'right', color: C.ink, fontSize: 13.5, fontWeight: '700' }}>{dur(x.ms)}</Text>
+              <Text style={{ width: 46, textAlign: 'right', color: C.muted, fontSize: 13 }}>{x.km == null ? '—' : String(x.km)}</Text>
+            </Tap>
+          )) : <Muted style={{ textAlign: 'center', padding: 18 }}>{tr('В этом месяце рабочих дней нет.')}</Muted>}
+        </View>
+        <Muted style={{ fontSize: 12, paddingHorizontal: 4 }}>{tr('Красным — опоздание. Нажмите на день, чтобы увидеть маршрут.')}</Muted>
+      </ScrollView>
+    );
+  }
+
+  // день: часы, километры по точкам, остановки и маршрут
+  const ds = trk && trk.pts ? daySum(T, trk.pts, day, id, now) : null;
+  const sh = T.shifts.filter((x) => x.staff_id === id && ymd(x.s) === day), dayMs = sh.reduce((a, x) => a + ((x.e || (day === today ? now : x.s)) - x.s), 0);
+  const objs = ds ? new Set(ds.st.filter((x) => x.place.id).map((x) => x.place.id)).size : 0;
+  const dLabel = (day === today ? tr('Сегодня') + ' · ' : '') + day.slice(8, 10) + '.' + day.slice(5, 7) + '.' + day.slice(0, 4);
+  return (
+    <ScrollView contentContainerStyle={{ padding: 14, gap: 8 }}>
+      {head}{tabs}
+      <Step label={dLabel} onPrev={() => setDay(shiftDay(day, -1))} onNext={() => setDay(shiftDay(day, 1))} canNext={day < today} />
+      <View style={{ flexDirection: 'row', gap: 6 }}>
+        <Cell v={sh.length ? dur(dayMs) : '—'} l={tr('отработал')} /><Cell v={ds ? kmT(ds.km) : '…'} l={tr('по точкам')} /><Cell v={ds ? String(objs) : '…'} l={tr('объектов')} />
+      </View>
+      {trk && trk.mocked ? <View style={[card, { backgroundColor: C.badSoft }]}><Text style={{ color: C.bad, fontWeight: '800', fontSize: 13 }}>{tr('В этот день была подмена GPS.')}</Text></View> : null}
+      {!trk ? <Skeleton rows={3} /> : trk.err ? <Text style={{ color: C.bad, fontWeight: '700' }}>{trk.err}</Text> : !trk.pts.length ? (
+        <View style={card}><Muted style={{ textAlign: 'center', padding: 10 }}>{sh.length ? tr('Точек маршрута за этот день нет.') : tr('В этот день не работал.')}</Muted></View>
+      ) : (
+        <>
+          <MapBox height={230} data={{ route: trk.pts.filter((_, i) => i % Math.max(1, Math.ceil(trk.pts.length / 600)) === 0).map((p) => [p.lat, p.lng]), stops: ds.st.map((x) => [x.lat, x.lng]), objs: T.places.filter((p) => !p.stage_done).map((p) => [+p.lat, +p.lng]) }} />
+          <View style={[card, { paddingVertical: 4 }]}>
+            {ds.st.length ? ds.st.map((x, i) => {
+              const inner = (
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 9, borderBottomWidth: i === ds.st.length - 1 ? 0 : 1, borderBottomColor: '#edf1ef' }}>
+                  <View style={{ width: 24, height: 24, borderRadius: 12, borderWidth: 2.5, borderColor: C.pine, alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: C.pine, fontWeight: '800', fontSize: 11 }}>{i + 1}</Text></View>
+                  <Text style={{ width: 44, color: C.ink, fontSize: 13.5, fontWeight: '800' }}>{hm(x.t)}</Text>
+                  <View style={{ flex: 1, minWidth: 0 }}>
+                    <Text style={{ color: x.place.known ? C.ink : C.bad, fontSize: 14.5, fontWeight: '700' }}>{x.place.office ? tr('Офис') : x.place.known ? x.place.t : tr('Неизвестное место')}</Text>
+                    <Text style={{ color: C.muted, fontSize: 12 }}>{tr('стоял') + ' ' + dur(x.dur) + ' · ' + tr('до') + ' ' + hm(x.end)}</Text>
+                  </View>
+                  {x.place.id ? <Icon name="chevron-forward" size={16} color="#8a9893" /> : null}
+                </View>
+              );
+              return x.place.id ? <Tap key={x.t} onPress={() => ctx.openObj(x.place.id)} accessibilityRole="button">{inner}</Tap> : <View key={x.t}>{inner}</View>;
+            }) : <Muted style={{ textAlign: 'center', padding: 14 }}>{tr('Остановок дольше положенного нет.')}</Muted>}
+          </View>
+          <Muted style={{ fontSize: 12, paddingHorizontal: 4 }}>{tr('Остановка — стоял на одном месте не меньше') + ' ' + (+T.cfg.stop_min || 20) + ' ' + tr('мин') + '. ' + tr('Красным — место, где нет ни объекта, ни офиса.')}</Muted>
+        </>
+      )}
+    </ScrollView>
+  );
+}

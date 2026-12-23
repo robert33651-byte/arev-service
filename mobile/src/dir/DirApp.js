@@ -14,6 +14,7 @@ import { DirObjects } from './DirObjects';
 import { DirObject } from './DirObject';
 import { DirLead } from './DirLead';
 import { DirSoon } from './DirSoon';
+import { DirTeam, DirPerson } from './DirTeam';
 import { DirMoney } from './DirMoney';
 
 const PLACE_COLS = 'id,name,kind,lat,lng,client_name,phone,address,firm,hh,stage,stage_at,stage_done,holder_id,holder_name,dir_own,active';
@@ -179,7 +180,7 @@ export default function DirApp() {
     return () => sub.remove();
   }, [stack.length, tab]);
 
-  const ctx = { uid, d: d || { places: [], leads: [], reqs: [], staff: [], defs: {}, late: [] }, load, openObj: (id, focus, tab) => push({ id, focus: focus || null, tab: tab || null }), openLead: (l) => push({ lead: l }), inner, st: { open: true }, syncBox: null };
+  const ctx = { uid, d: d || { places: [], leads: [], reqs: [], staff: [], defs: {}, late: [] }, load, openObj: (id, focus, tab) => push({ id, focus: focus || null, tab: tab || null }), openLead: (l) => push({ lead: l }), openPerson: (id, tab) => push({ person: id, tab: tab || null }), inner, st: { open: true }, syncBox: null };
   const signOut = () => supabase.auth.signOut().catch(() => {});
 
   let body;
@@ -195,11 +196,12 @@ export default function DirApp() {
         <View style={{ flex: 1, display: stack.length ? 'none' : 'flex' }}>
           <View style={{ flex: 1, display: tab === 'obj' ? 'flex' : 'none' }}><DirObjects ctx={ctx} loading={!d} onSignOut={signOut} /></View>
           {seen.money ? <View style={{ flex: 1, display: tab === 'money' ? 'flex' : 'none' }}><DirMoney ctx={ctx} shown={tab === 'money' && !stack.length} /></View> : null}
-          {tab !== 'obj' && tab !== 'money' ? <DirSoon tab={tab} /> : null}
+          {seen.team ? <View style={{ flex: 1, display: tab === 'team' ? 'flex' : 'none' }}><DirTeam ctx={ctx} shown={tab === 'team' && !stack.length} /></View> : null}
+          {tab === 'alerts' ? <DirSoon tab={tab} /> : null}
         </View>
         {stack.map((x, i) => (
           <View key={x.k} style={{ flex: 1, display: i === stack.length - 1 ? 'flex' : 'none' }}>
-            {x.lead ? <DirLead ctx={ctx} lead={x.lead} onBack={pop} /> : <DirObject ctx={ctx} id={x.id} focus={x.focus} tab0={x.tab} onBack={pop} top={i === stack.length - 1} />}
+            {x.person ? <DirPerson ctx={ctx} id={x.person} tab0={x.tab} onBack={pop} top={i === stack.length - 1} /> : x.lead ? <DirLead ctx={ctx} lead={x.lead} onBack={pop} /> : <DirObject ctx={ctx} id={x.id} focus={x.focus} tab0={x.tab} onBack={pop} top={i === stack.length - 1} />}
           </View>
         ))}
         {kbd || stack.length ? null : <DirBar tab={tab} onTab={goTab} badges={{ obj: waitObj || 0, money: (ctx.d.reqs || []).length || 0 }} />}
