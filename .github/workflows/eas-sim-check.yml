@@ -1,0 +1,30 @@
+name: EAS Simulator check
+# Только проверка: доступен ли облачный симулятор Expo этому аккаунту. Сессию не запускает, денег не тратит.
+on:
+  push:
+    branches: ['simcheck']
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: mobile
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Ключ Expo задан
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+        run: test -n "$EXPO_TOKEN"
+      - name: Вход в Expo работает
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+        run: npx --yes eas-cli@latest whoami >/dev/null
+      - name: Команда симулятора отвечает
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+        run: npx --yes eas-cli@latest simulator:availability --json > /tmp/av.json 2>/tmp/av.err || (tail -5 /tmp/av.err | sed 's/[A-Za-z0-9_-]\{30,\}/***/g'; exit 1)
+      - name: Симулятор доступен аккаунту
+        run: grep -q '"available"[[:space:]]*:[[:space:]]*true' /tmp/av.json
