@@ -79,7 +79,8 @@ export function DirObjects({ ctx, loading, onSignOut }) {
   const staffName = (id) => { const s = (d.staff || []).find((x) => x.id === id); return s ? String(s.name || '').split(' ')[0] : ''; };
 
   // Числа считаются так же, как на сайте: «все объекты» = текущие + завершённые + выключенные
-  // как на сайте: выключенный объект виден, только если у него не указано место
+  // active=false ставится при создании объекта из клиента без точки на карте (и снимается, когда точку указали):
+  // это не архив, а рабочие объекты, у которых ещё не указано место
   // фирма — жёсткий фильтр: и списки, и все числа считаются только по выбранной фирме
   const inFirm = (x) => !firm || x.firm === firm;
   const allP0 = (d.places || []).filter((p) => (p.kind === 'client' || !p.kind) && (p.active !== false || p.lat == null));
@@ -132,7 +133,7 @@ export function DirObjects({ ctx, loading, onSignOut }) {
       </View>
       <Big on={side} onPick={setSide} nObj={allP.length} nCl={leadsAll.length} />
       {side === 'obj'
-        ? <Seg small on={flt} onPick={setFlt} items={[['cur', tr('Текущие') + ' · ' + cur.length], ['wait', tr('Ждут') + ' · ' + waitL.length], ['done', tr('Готовые') + ' · ' + done.length], ['off', tr('Архив') + ' · ' + off.length]]} />
+        ? <Seg small on={flt} onPick={setFlt} items={[['cur', tr('Текущие') + ' · ' + cur.length], ['wait', tr('Ждут') + ' · ' + waitL.length], ['done', tr('Готовые') + ' · ' + done.length], ['off', tr('Без места') + ' · ' + off.length]]} />
         : <Seg small on={clf} onPick={setClf} items={[['new', tr('Новые') + ' · ' + newL.length], ['meas', tr('Замер') + ' · ' + measL.length], ['hold', tr('Отложены') + ' · ' + holdL.length], ['closed', tr('Отклонены') + ' · ' + closedL.length]]} />}
       <FirmSwitch on={firm} onPick={setFirm} />
       {otherWait ? <Tap onPress={() => { setFirm(''); setSide('obj'); setFlt('wait'); }} accessibilityRole="button" style={{ minHeight: 40, borderRadius: 20, backgroundColor: C.badSoft, paddingHorizontal: 14, flexDirection: 'row', alignItems: 'center', gap: 8 }}><Text style={{ flex: 1, color: C.bad, fontWeight: '800', fontSize: 13 }}>{tr('В другой фирме ждут запросы') + ' · ' + otherWait}</Text><Icon name="chevron-forward" size={17} color={C.bad} /></Tap> : null}
