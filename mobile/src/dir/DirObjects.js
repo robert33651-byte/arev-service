@@ -80,17 +80,23 @@ export function DirObjects({ ctx, loading, onSignOut }) {
 
   // Числа считаются так же, как на сайте: «все объекты» = текущие + завершённые + выключенные
   // как на сайте: выключенный объект виден, только если у него не указано место
-  const allP = (d.places || []).filter((p) => (p.kind === 'client' || !p.kind) && (p.active !== false || p.lat == null));
+  // фирма — жёсткий фильтр: и списки, и все числа считаются только по выбранной фирме
+  const inFirm = (x) => !firm || x.firm === firm;
+  const allP0 = (d.places || []).filter((p) => (p.kind === 'client' || !p.kind) && (p.active !== false || p.lat == null));
+  const allP = allP0.filter(inFirm);
+  // то, что ждёт решения директора в другой фирме, не прячется: о нём говорит строка над списком
+  const otherWait = firm ? allP0.filter((p) => p.active !== false && !p.stage_done && p.firm !== firm && byPlace[p.id]).reduce((n, p) => n + byPlace[p.id].n, 0) : 0;
   const live = allP.filter((p) => p.active !== false), off = allP.filter((p) => p.active === false);
   const cur = live.filter((p) => !p.stage_done), done = live.filter((p) => p.stage_done);
   const waitL = cur.filter((p) => byPlace[p.id]);
-  const leadsAll = d.leads || [];
+  const leadsAll = (d.leads || []).filter(inFirm);
   // четыре непересекающиеся группы: новые, на замере, отложенные, отклонённые
   const isNew = (l) => l.stage === 'new' || l.stage === 'fix';
   const closedL = leadsAll.filter((l) => l.stage === 'closed');
   const holdL = leadsAll.filter((l) => l.stage !== 'closed' && l.hold_until);
   const live2 = leadsAll.filter((l) => l.stage !== 'closed' && !l.hold_until);
   const newL = live2.filter(isNew), measL = live2.filter((l) => !isNew(l));
+  const dm = (v) => (v ? String(v).slice(8, 10) + '.' + String(v).slice(5, 7) : '');
   const s = low(q.trim());
   const hit = (...a) => !s || a.some((v) => low(v).includes(s));
 
@@ -98,13 +104,11 @@ export function DirObjects({ ctx, loading, onSignOut }) {
   if (side === 'obj') {
     const base = flt === 'done' ? done : flt === 'off' ? off : flt === 'wait' ? waitL : cur;
     rows = base.filter((p) => hit(p.name, p.client_name, p.address, p.phone, p.holder_name))
-      // фирма не прячет то, что ждёт решения директора
-      .filter((p) => !firm || p.firm === firm || byPlace[p.id])
       .sort((a, b) => (byPlace[b.id] ? 1 : 0) - (byPlace[a.id] ? 1 : 0) || String(objWho(a)).localeCompare(String(objWho(b))))
       .map((p) => ({ k: 'p' + p.id, p }));
   } else {
     rows = (clf === 'closed' ? closedL : clf === 'hold' ? holdL : clf === 'meas' ? measL : newL)
-      .filter((l) => !firm || l.firm === firm).filter((l) => hit(l.client_name, l.address, l.phone))
+      .filter((l) => hit(l.client_name, l.address, l.phone))
       .map((l) => ({ k: 'l' + l.id, l }));
   }
 
@@ -131,6 +135,7 @@ export function DirObjects({ ctx, loading, onSignOut }) {
         ? <Seg small on={flt} onPick={setFlt} items={[['cur', tr('Текущие') + ' · ' + cur.length], ['wait', tr('Ждут') + ' · ' + waitL.length], ['done', tr('Готовые') + ' · ' + done.length], ['off', tr('Архив') + ' · ' + off.length]]} />
         : <Seg small on={clf} onPick={setClf} items={[['new', tr('Новые') + ' · ' + newL.length], ['meas', tr('Замер') + ' · ' + measL.length], ['hold', tr('Отложены') + ' · ' + holdL.length], ['closed', tr('Отклонены') + ' · ' + closedL.length]]} />}
       <FirmSwitch on={firm} onPick={setFirm} />
+      {otherWait ? <Tap onPress={() => { setFirm(''); setSide('obj'); setFlt('wait'); }} accessibilityRole="button" style={{ minHeight: 40, borderRadius: 20, backgroundColor: C.badSoft, paddingHorizontal: 14, flexDirection: 'row', alignItems: 'center', gap: 8 }}><Text style={{ flex: 1, color: C.bad, fontWeight: '800', fontSize: 13 }}>{tr('В другой фирме ждут запросы') + ' · ' + otherWait}</Text><Icon name="chevron-forward" size={17} color={C.bad} /></Tap> : null}
       {d.err ? <Text style={{ color: C.bad, fontWeight: '700' }}>{d.err}</Text> : null}
     </View>
   );
@@ -182,7 +187,7 @@ export function DirObjects({ ctx, loading, onSignOut }) {
           {l.stage === 'closed' ? <Chip t={tr('Отклонён')} bg={C.badSoft} fg={C.bad} /> : l.hold_until ? <Chip t={tr('Отложен до') + ' ' + String(l.hold_until).slice(8, 10) + '.' + String(l.hold_until).slice(5, 7)} bg={C.infoSoft} fg={C.info} /> : <Chip t={isNew(l) ? tr('Новая заявка') : tr('Замер')} bg={C.sunSoft} fg={C.warn} />}
           <Chip t={who || tr('Не назначен')} />
         </View>
-        {(l.stage === 'closed' ? l.closed_reason : l.hold_until ? l.hold_reason : '') ? <Text style={{ color: C.muted, fontSize: 12.5 }}>{String(l.stage === 'closed' ? l.closed_reason : l.hold_reason)}</Text> : null}
+        {(l.stage === 'closed' || l.hold_until) ? <Text style={{ color: C.muted, fontSize: 12.5 }}>{[String((l.stage === 'closed' ? l.closed_by : l.hold_by) || '').split(' ')[0], dm(l.stage === 'closed' ? l.closed_at : l.hold_at), String((l.stage === 'closed' ? l.closed_reason : l.hold_reason) || '')].filter(Boolean).join(' · ')}</Text> : null}
       </Tap>
     );
   };

@@ -1,6 +1,6 @@
 // Клиент у директора: экран-переписка, как лента объекта. Заметки и файлы по клиенту, можно писать и прикладывать фото.
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { View, Text, TextInput, ScrollView, Linking, Alert, Modal, Pressable, useWindowDimensions } from 'react-native';
+import { View, Text, TextInput, ScrollView, Linking, Alert, useWindowDimensions } from 'react-native';
 import * as DocumentPicker from 'expo-document-picker';
 import { supabase, errText } from '../supabase';
 import { C, Tap, Icon, Muted, Skeleton } from '../ui';
@@ -26,9 +26,6 @@ export function DirLead({ ctx, lead, onBack }) {
   const [draft, setDraft] = useState(null);   // новое задание по клиенту
   const [tsig, setTsig] = useState(0);
   const [treport, setTreport] = useState(0);
-  const [act, setAct] = useState(null);       // 'hold' | 'reject': окно с пояснением
-  const [why, setWhy] = useState('');
-  const [days, setDays] = useState(14);
   const sc = useRef(null);
   const W = useWindowDimensions().width;
   const load = useCallback(async () => {
@@ -37,30 +34,12 @@ export function DirLead({ ctx, lead, onBack }) {
   }, [lead.id]);
   useEffect(() => { load(); const t = setInterval(load, 15000); return () => clearInterval(t); }, [load]);
 
-  const row = (ctx.d.leads || []).find((l) => l.id === lead.id) || lead;   // причины отказа и отсрочки приходят в общем списке
+  const row = (ctx.d.leads || []).find((l) => l.id === lead.id) || lead;   // кто, когда и почему отложил или отклонил — из общего списка
   const x = { ...row, ...(v || {}) };
+  const dmy = (s) => String(s || '').slice(8, 10) + '.' + String(s || '').slice(5, 7) + '.' + String(s || '').slice(0, 4);
+  const byLine = (who, at) => [who ? String(who).split(' ')[0] : '', at ? dmy(at) : ''].filter(Boolean).join(' · ');
   const who = String(((ctx.d.staff || []).find((s) => s.id === (x.holder_id || x.staff_id)) || {}).name || '').split(' ')[0];
   const closed = x.stage === 'object' || x.stage === 'closed';
-  const dmy = (s) => String(s || '').slice(8, 10) + '.' + String(s || '').slice(5, 7) + '.' + String(s || '').slice(0, 4);
-  const lead_rpc = async (name, args, okText) => {
-    if (busy) return false;
-    setBusy(true);
-    try {
-      const r = await supabase.rpc(name, args);
-      if (r.error) throw r.error;
-      if (r.data && r.data.error) throw new Error(r.data.error === 'NEED_NOTE' ? tr('Напишите пояснение.') : r.data.error === 'BAD_DATE' ? tr('Дата должна быть позже сегодняшней.') : r.data.error);
-      flash(okText); await Promise.all([load(), ctx.load()]); return true;
-    } catch (e) { Alert.alert(tr('Не получилось'), errText(e)); return false; } finally { setBusy(false); }
-  };
-  const doAct = async () => {
-    const t = why.trim();
-    if (!t) return flash(tr('Напишите пояснение.'));
-    const ok = act === 'reject'
-      ? await lead_rpc('lead_reject', { p_id: lead.id, p_reason: t }, tr('Клиент отклонён'))
-      : await lead_rpc('lead_hold', { p_id: lead.id, p_until: ymd(Date.now() + days * 864e5), p_reason: t }, tr('Клиент отложен'));
-    if (ok) { setAct(null); setWhy(''); }
-  };
-  const unhold = () => Alert.alert(tr('Снять отсрочку?'), '', [{ text: tr('Отмена'), style: 'cancel' }, { text: tr('Снять'), onPress: () => lead_rpc('lead_hold', { p_id: lead.id, p_until: null, p_reason: null }, tr('Отсрочка снята')) }]);
   const note = async (args) => {
     if (busy) return false;
     setBusy(true);
@@ -119,16 +98,14 @@ export function DirLead({ ctx, lead, onBack }) {
       </View>
       {x.stage === 'closed' ? (
         <View style={{ backgroundColor: C.badSoft, paddingHorizontal: 14, paddingVertical: 9 }}>
-          <Text style={{ color: C.bad, fontWeight: '800', fontSize: 13.5 }}>{tr('Отклонён')}</Text>
+          <Text style={{ color: C.bad, fontWeight: '800', fontSize: 13.5 }}>{[tr('Отклонён'), byLine(x.closed_by, x.closed_at)].filter(Boolean).join(' · ')}</Text>
           {x.closed_reason ? <Text style={{ color: C.ink, fontSize: 13.5 }}>{String(x.closed_reason)}</Text> : null}
         </View>
       ) : x.hold_until ? (
-        <View style={{ backgroundColor: C.infoSoft, paddingHorizontal: 14, paddingVertical: 9, flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-          <View style={{ flex: 1, minWidth: 0 }}>
-            <Text style={{ color: C.info, fontWeight: '800', fontSize: 13.5 }}>{tr('Отложен до') + ' ' + dmy(x.hold_until)}</Text>
-            {x.hold_reason ? <Text style={{ color: C.ink, fontSize: 13.5 }}>{String(x.hold_reason)}</Text> : null}
-          </View>
-          <Tap disabled={busy} onPress={unhold} accessibilityRole="button" style={{ minHeight: 38, borderRadius: 19, backgroundColor: '#fff', paddingHorizontal: 14, justifyContent: 'center' }}><Text style={{ color: C.info, fontWeight: '800', fontSize: 13 }}>{tr('Снять')}</Text></Tap>
+        <View style={{ backgroundColor: C.infoSoft, paddingHorizontal: 14, paddingVertical: 9 }}>
+          <Text style={{ color: C.info, fontWeight: '800', fontSize: 13.5 }}>{tr('Отложен до') + ' ' + dmy(x.hold_until)}</Text>
+          {byLine(x.hold_by, x.hold_at) ? <Text style={{ color: C.muted, fontSize: 12.5 }}>{byLine(x.hold_by, x.hold_at)}</Text> : null}
+          {x.hold_reason ? <Text style={{ color: C.ink, fontSize: 13.5 }}>{String(x.hold_reason)}</Text> : null}
         </View>
       ) : null}
       {tab === 'tasks' ? <DirTasks ctx={ctx} lead={x} sig={tsig} onCount={setTreport} /> : tab === 'files' ? (
@@ -161,7 +138,7 @@ export function DirLead({ ctx, lead, onBack }) {
       {closed || tab !== 'notes' || !draft ? null : <TaskBar ctx={ctx} draft={draft} setDraft={setDraft} onClose={() => setDraft(null)} />}
       {closed || tab !== 'notes' ? null : (
         <View style={{ paddingHorizontal: 12, paddingTop: 8, paddingBottom: 10, backgroundColor: 'rgba(255,255,255,0.7)', flexDirection: 'row', alignItems: 'flex-end', gap: 8 }}>
-          <Tap disabled={busy} onPress={() => (draft ? null : setAct('menu'))} accessibilityLabel={tr('Добавить')} style={{ width: 46, height: 46, borderRadius: 23, backgroundColor: 'rgba(18,58,51,0.09)', opacity: draft ? 0.4 : 1, alignItems: 'center', justifyContent: 'center' }}><Icon name="add" size={26} color={C.pine} /></Tap>
+          <Tap disabled={busy} onPress={() => (draft ? null : Alert.alert(tr('Добавить'), '', [{ text: tr('Задание'), onPress: newTask }, { text: tr('Фото из галереи'), onPress: gallery }, { text: tr('Отмена'), style: 'cancel' }]))} accessibilityLabel={tr('Добавить')} style={{ width: 46, height: 46, borderRadius: 23, backgroundColor: 'rgba(18,58,51,0.09)', opacity: draft ? 0.4 : 1, alignItems: 'center', justifyContent: 'center' }}><Icon name="add" size={26} color={C.pine} /></Tap>
           <View style={{ flex: 1, minHeight: 46, borderRadius: 23, backgroundColor: '#fff', justifyContent: 'center', paddingHorizontal: 14 }}>
             <TextInput value={text} onChangeText={setText} multiline placeholder={draft ? tr('Что нужно сделать') : tr('Написать заметку…')} placeholderTextColor={C.muted} style={{ color: C.ink, fontSize: 15.5, maxHeight: 110, paddingVertical: 8 }} />
           </View>
@@ -170,43 +147,6 @@ export function DirLead({ ctx, lead, onBack }) {
             : <Tap disabled={busy} onPress={() => setCam(true)} accessibilityLabel={tr('Сфотографировать')} style={{ width: 46, height: 46, borderRadius: 23, backgroundColor: C.pine, alignItems: 'center', justifyContent: 'center' }}><Icon name="camera" size={22} color="#fff" /></Tap>}
         </View>
       )}
-      <Modal visible={!!act} transparent animationType="slide" onRequestClose={() => setAct(null)}>
-        <Pressable style={{ flex: 1, backgroundColor: 'rgba(16,48,42,0.45)', justifyContent: 'flex-end' }} onPress={() => setAct(null)}>
-          <View onStartShouldSetResponder={() => true} style={{ backgroundColor: '#fff', borderTopLeftRadius: 26, borderTopRightRadius: 26, paddingHorizontal: 16, paddingTop: 12, paddingBottom: 18, gap: 10 }}>
-            {act === 'menu' ? (
-              <>
-                <Text style={{ color: C.ink, fontSize: 17, fontWeight: '800' }}>{tr('Что сделать')}</Text>
-                <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-                  {[['tasks', 'Задание', () => { setAct(null); newTask(); }], ['folders', 'Фото из галереи', () => { setAct(null); setTimeout(gallery, 250); }], ['calendar', 'Отложить на время', () => setAct('hold')], ['warn', 'Отклонить', () => setAct('reject')]].map(([ic, t, fn]) => (
-                    <Tap key={t} onPress={fn} accessibilityRole="button" style={{ width: '48.5%', minHeight: 88, borderRadius: 20, backgroundColor: '#f3f6f5', alignItems: 'center', justifyContent: 'center', gap: 5 }}>
-                      <Icon3 name={ic} size={38} /><Text style={{ color: C.pine, fontWeight: '800', fontSize: 13 }}>{tr(t)}</Text>
-                    </Tap>
-                  ))}
-                </View>
-              </>
-            ) : (
-              <>
-                <Text style={{ color: C.ink, fontSize: 17, fontWeight: '800' }}>{act === 'reject' ? tr('Отклонить клиента') : tr('Отложить клиента')}</Text>
-                <Muted>{act === 'reject' ? tr('Клиент уйдёт в «Отклонены». Работник, который его ведёт, получит уведомление с вашим пояснением.') : tr('Клиент уйдёт в «Отложены». В выбранный день работник и касса получат напоминание, что срок вышел.')}</Muted>
-                {act === 'hold' ? (
-                  <View style={{ flexDirection: 'row', gap: 6 }}>
-                    {[[7, '1 неделя'], [14, '2 недели'], [30, '1 месяц'], [90, '3 месяца']].map(([n, t]) => (
-                      <Tap key={n} onPress={() => setDays(n)} accessibilityRole="button" accessibilityState={{ selected: days === n }} style={{ flex: 1, minHeight: 44, borderRadius: 16, backgroundColor: days === n ? C.pine : '#f3f6f5', alignItems: 'center', justifyContent: 'center', paddingHorizontal: 2 }}>
-                        <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75} style={{ color: days === n ? '#fff' : C.ink, fontWeight: '800', fontSize: 12.5 }}>{tr(t)}</Text>
-                      </Tap>
-                    ))}
-                  </View>
-                ) : null}
-                {act === 'hold' ? <Text style={{ color: C.muted, fontSize: 12.5 }}>{tr('До') + ' ' + dmy(ymd(Date.now() + days * 864e5))}</Text> : null}
-                <TextInput value={why} onChangeText={setWhy} multiline autoFocus placeholder={tr('Пояснение (обязательно)')} placeholderTextColor={C.muted} style={{ minHeight: 84, borderRadius: 16, backgroundColor: '#f3f6f5', paddingHorizontal: 14, paddingVertical: 10, color: C.ink, fontSize: 15, textAlignVertical: 'top' }} />
-                <Tap disabled={busy} onPress={doAct} accessibilityRole="button" style={{ minHeight: 50, borderRadius: 25, backgroundColor: act === 'reject' ? C.bad : C.pine, alignItems: 'center', justifyContent: 'center' }}>
-                  <Text style={{ color: '#fff', fontWeight: '800', fontSize: 15 }}>{act === 'reject' ? tr('Отклонить') : tr('Отложить на время')}</Text>
-                </Tap>
-              </>
-            )}
-          </View>
-        </Pressable>
-      </Modal>
       <CameraSheet visible={cam} title={tr('Фото к заметке')} onClose={() => setCam(false)} onShot={async (uri) => { setCam(false); await sendImgs([uri]); }} />
     </View>
   );

@@ -18,7 +18,7 @@ import { DirMoney } from './DirMoney';
 
 const PLACE_COLS = 'id,name,kind,lat,lng,client_name,phone,address,firm,hh,stage,stage_at,stage_done,holder_id,holder_name,dir_own,active';
 const today = () => { const d = new Date(), p = (n) => String(n).padStart(2, '0'); return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()); };
-const LEAD_COLS = 'id,client_name,address,phone,firm,stage,need_meas,holder_id,staff_id,created_at,place_id,hold_until,hold_reason,closed_reason';
+const LEAD_COLS = 'id,client_name,address,phone,firm,stage,need_meas,holder_id,staff_id,created_at,place_id,hold_until,hold_reason,hold_by,hold_at,closed_reason,closed_by,closed_at';
 const REQ_WAIT = ['new', 'forwarded', 'waiting'];   // запрос ждёт решения директора
 
 // Все данные главного экрана одним заходом. Ошибка любой части не роняет остальные.
