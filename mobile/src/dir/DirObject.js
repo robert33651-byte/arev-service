@@ -6,7 +6,7 @@ import { C, Tap, Icon, Muted } from '../ui';
 import { Icon3 } from '../icons3';
 import { NotesFeed } from '../NotesFeed';
 import { ObjAvatar, objWho, objSub, stageScope } from '../ObjectsScreen';
-import { DirDots, LateName, stageLine, stageRole, useBlink } from './DirStage';
+import { DirDots, LateName, stageLine, stageWho, useBlink } from './DirStage';
 import { FIRM } from '../ui3';
 import { tr } from '../i18n';
 import { DirReqCard, money } from './DirReqCard';
@@ -164,7 +164,7 @@ export function DirObject({ ctx, id, focus, tab0, onBack }) {
         <View style={{ backgroundColor: '#fff', paddingHorizontal: 14, paddingBottom: 8, gap: 4 }}>
           <DirDots sc={sc} blink={blink} />
           <Text style={{ color: sc.late ? C.bad : C.muted, fontSize: 12.5, fontWeight: sc.late ? '800' : '500' }}>{stageLine(sc)}</Text>
-          {stageRole(sc) ? <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}><Text style={{ color: C.muted, fontSize: 12.5 }}>{tr('Сейчас в поле')}</Text><LateName name={stageRole(sc)} late={!!sc.late} blink={blink} /></View> : null}
+          {stageWho(sc, p, ctx.d) ? <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}><Text style={{ color: C.muted, fontSize: 12.5 }}>{tr('Сейчас в поле')}</Text><LateName name={stageWho(sc, p, ctx.d)} late={!!sc.late} blink={blink} /></View> : null}
         </View>
       ) : null}
       <Tabs tab={tab} onTab={setTab} badges={{ tasks: treport }} />

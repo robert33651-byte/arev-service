@@ -5,7 +5,7 @@ import { View, Text, TextInput, FlatList, Image, Alert, RefreshControl } from 'r
 import { C, Tap, Icon, Muted, Skeleton } from '../ui';
 import { Icon3 } from '../icons3';
 import { ObjAvatar, objWho, stageScope } from '../ObjectsScreen';
-import { DirDots, LateName, stageLine, stageRole, useBlink } from './DirStage';
+import { DirDots, LateName, stageLine, stageWho, useBlink } from './DirStage';
 import { FIRM } from '../ui3';
 import { tr } from '../i18n';
 import { money } from './DirReqCard';
@@ -63,7 +63,7 @@ export function DirObjects({ ctx, loading, onSignOut }) {
   const { d } = ctx;
   const [side, setSide] = useState('obj');
   const [flt, setFlt] = useState('cur');     // cur | wait | done | off
-  const [clf, setClf] = useState('open');    // open | new | meas | closed
+  const [clf, setClf] = useState('new');     // new | meas | hold | closed
   const [firm, setFirm] = useState('');
   const [q, setQ] = useState('');
   const [busy, setBusy] = useState(false);
@@ -85,9 +85,12 @@ export function DirObjects({ ctx, loading, onSignOut }) {
   const cur = live.filter((p) => !p.stage_done), done = live.filter((p) => p.stage_done);
   const waitL = cur.filter((p) => byPlace[p.id]);
   const leadsAll = d.leads || [];
-  const isOpen = (l) => l.stage !== 'closed';
-  const leads = leadsAll.filter(isOpen), closedL = leadsAll.filter((l) => !isOpen(l));
+  // четыре непересекающиеся группы: новые, на замере, отложенные, отклонённые
   const isNew = (l) => l.stage === 'new' || l.stage === 'fix';
+  const closedL = leadsAll.filter((l) => l.stage === 'closed');
+  const holdL = leadsAll.filter((l) => l.stage !== 'closed' && l.hold_until);
+  const live2 = leadsAll.filter((l) => l.stage !== 'closed' && !l.hold_until);
+  const newL = live2.filter(isNew), measL = live2.filter((l) => !isNew(l));
   const s = low(q.trim());
   const hit = (...a) => !s || a.some((v) => low(v).includes(s));
 
@@ -100,7 +103,7 @@ export function DirObjects({ ctx, loading, onSignOut }) {
       .sort((a, b) => (byPlace[b.id] ? 1 : 0) - (byPlace[a.id] ? 1 : 0) || String(objWho(a)).localeCompare(String(objWho(b))))
       .map((p) => ({ k: 'p' + p.id, p }));
   } else {
-    rows = (clf === 'closed' ? closedL : leads).filter((l) => (clf === 'new' ? isNew(l) : clf === 'meas' ? !isNew(l) : true))
+    rows = (clf === 'closed' ? closedL : clf === 'hold' ? holdL : clf === 'meas' ? measL : newL)
       .filter((l) => !firm || l.firm === firm).filter((l) => hit(l.client_name, l.address, l.phone))
       .map((l) => ({ k: 'l' + l.id, l }));
   }
@@ -126,7 +129,7 @@ export function DirObjects({ ctx, loading, onSignOut }) {
       <Big on={side} onPick={setSide} nObj={allP.length} nCl={leadsAll.length} />
       {side === 'obj'
         ? <Seg small on={flt} onPick={setFlt} items={[['cur', tr('Текущие') + ' · ' + cur.length], ['wait', tr('Ждут') + ' · ' + waitL.length], ['done', tr('Готовые') + ' · ' + done.length], ['off', tr('Архив') + ' · ' + off.length]]} />
-        : <Seg small on={clf} onPick={setClf} items={[['open', tr('В работе') + ' · ' + leads.length], ['new', tr('Новые') + ' · ' + leads.filter(isNew).length], ['meas', tr('Замер') + ' · ' + leads.filter((l) => !isNew(l)).length], ['closed', tr('Закрытые') + ' · ' + closedL.length]]} />}
+        : <Seg small on={clf} onPick={setClf} items={[['new', tr('Новые') + ' · ' + newL.length], ['meas', tr('Замер') + ' · ' + measL.length], ['hold', tr('Отложены') + ' · ' + holdL.length], ['closed', tr('Отклонены') + ' · ' + closedL.length]]} />}
       <FirmSwitch on={firm} onPick={setFirm} />
       {d.err ? <Text style={{ color: C.bad, fontWeight: '700' }}>{d.err}</Text> : null}
     </View>
@@ -135,7 +138,7 @@ export function DirObjects({ ctx, loading, onSignOut }) {
   const card = { backgroundColor: '#fff', borderRadius: 22, paddingHorizontal: 13, paddingVertical: 12, gap: 7 };
   const item = ({ item: it }) => {
     if (it.p) {
-      const p = it.p, w = byPlace[p.id], sc = scOf(p), lt = lateTasks[p.id] || 0, role = stageRole(sc);
+      const p = it.p, w = byPlace[p.id], sc = scOf(p), lt = lateTasks[p.id] || 0, role = stageWho(sc, p, d);
       return (
         <Tap onPress={() => ctx.openObj(p.id)} accessibilityRole="button" style={card}>
           <View style={{ flexDirection: 'row', gap: 11, alignItems: 'flex-start' }}>
@@ -176,9 +179,10 @@ export function DirObjects({ ctx, loading, onSignOut }) {
           </View>
         </View>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
-          <Chip t={l.stage === 'closed' ? tr('Закрыт') : isNew(l) ? tr('Новая заявка') : tr('Замер')} bg={l.stage === 'closed' ? '#eef2f0' : C.sunSoft} fg={l.stage === 'closed' ? C.muted : C.warn} />
+          {l.stage === 'closed' ? <Chip t={tr('Отклонён')} bg={C.badSoft} fg={C.bad} /> : l.hold_until ? <Chip t={tr('Отложен до') + ' ' + String(l.hold_until).slice(8, 10) + '.' + String(l.hold_until).slice(5, 7)} bg={C.infoSoft} fg={C.info} /> : <Chip t={isNew(l) ? tr('Новая заявка') : tr('Замер')} bg={C.sunSoft} fg={C.warn} />}
           <Chip t={who || tr('Не назначен')} />
         </View>
+        {(l.stage === 'closed' ? l.closed_reason : l.hold_until ? l.hold_reason : '') ? <Text style={{ color: C.muted, fontSize: 12.5 }}>{String(l.stage === 'closed' ? l.closed_reason : l.hold_reason)}</Text> : null}
       </Tap>
     );
   };

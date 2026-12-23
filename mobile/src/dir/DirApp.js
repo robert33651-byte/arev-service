@@ -18,23 +18,26 @@ import { DirMoney } from './DirMoney';
 
 const PLACE_COLS = 'id,name,kind,lat,lng,client_name,phone,address,firm,hh,stage,stage_at,stage_done,holder_id,holder_name,dir_own,active';
 const today = () => { const d = new Date(), p = (n) => String(n).padStart(2, '0'); return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()); };
-const LEAD_COLS = 'id,client_name,address,phone,firm,stage,need_meas,holder_id,staff_id,created_at,place_id';
+const LEAD_COLS = 'id,client_name,address,phone,firm,stage,need_meas,holder_id,staff_id,created_at,place_id,hold_until,hold_reason,closed_reason';
 const REQ_WAIT = ['new', 'forwarded', 'waiting'];   // запрос ждёт решения директора
 
 // Все данные главного экрана одним заходом. Ошибка любой части не роняет остальные.
 async function loadAll() {
-  const [pl, ld, rq, sf, df, tk] = await Promise.all([
+  const [pl, ld, rq, sf, df, tk, rs] = await Promise.all([
     supabase.from('places').select(PLACE_COLS).order('name'),
     supabase.from('leads').select(LEAD_COLS).neq('stage', 'object').order('created_at', { ascending: false }).limit(500),
     supabase.from('cash_requests').select('id,place_id,requester_id,requester_name,amount_asked,amount_approved,status,purpose,cat,created_at').in('status', REQ_WAIT).order('created_at', { ascending: false }).limit(300),
     supabase.from('staff').select('id,name,kind,status').eq('status', 'approved').order('name'),
     supabase.from('stage_defs').select('firm,idx,name,grp,lim_days,role,kind').order('idx'),
     supabase.from('tasks').select('id,place_id,staff_id,due').eq('status', 'new').is('archived_at', null).lt('due', today()).not('place_id', 'is', null).limit(500),
+    supabase.from('stage_role_staff').select('firm,role,staff_id').limit(500),   // таблицы может ещё не быть (миграция 32b) — тогда пусто
   ]);
+  const roles = {};
+  ((rs && !rs.error && rs.data) || []).forEach((x) => { const f = roles[x.firm] || (roles[x.firm] = {}); (f[x.role] || (f[x.role] = [])).push(x.staff_id); });
   const defs = { ae: [], eb: [], hh: [] };
   (df.data || []).forEach((x) => { if (defs[x.firm]) defs[x.firm].push(x); });
   return {
-    places: pl.data || [], leads: ld.data || [], reqs: rq.data || [], staff: sf.data || [], defs, late: tk.data || [],
+    places: pl.data || [], leads: ld.data || [], reqs: rq.data || [], staff: sf.data || [], defs, late: tk.data || [], roles,
     err: pl.error ? errText(pl.error) : '',
   };
 }
