@@ -94,7 +94,21 @@ export function DirObject({ ctx, id, focus, onBack }) {
     ]);
     if (!m.error) setMsgs(m.data || []);
     if (!r.error) setReads(r.data || []);
-    if (!q.error) { const o = {}; (q.data || []).forEach((x) => { o[x.id] = x; }); setReqs(o); }
+    if (!q.error) {
+      const o = {}; (q.data || []).forEach((x) => { o[x.id] = { ...x, notes: [], photos: [], voice: 0 }; });
+      // комментарий, фото и голосовое работника лежат в журнале запроса, а не в самом запросе
+      const ids = Object.keys(o);
+      if (ids.length) {
+        const lg = await supabase.from('cash_request_log').select('request_id,kind,body,path,actor_role,actor_name,at').in('request_id', ids).in('kind', ['text', 'photo', 'voice']).order('at', { ascending: true }).limit(500);
+        (lg.data || []).forEach((e) => {
+          const r = o[e.request_id]; if (!r) return;
+          if (e.kind === 'text' && e.body) r.notes.push({ t: String(e.body), by: e.actor_name || '', role: e.actor_role });
+          else if (e.kind === 'photo' && e.path) r.photos.push({ path: e.path, kind: 'photo', by: e.actor_name, at: e.at });
+          else if (e.kind === 'voice' && e.path) r.voice += 1;
+        });
+      }
+      setReqs(o);
+    }
   }, [id]);
   useEffect(() => { reload(); const t = setInterval(reload, 12000); return () => clearInterval(t); }, [reload]);
   // «назад» из вкладки сначала возвращает в ленту

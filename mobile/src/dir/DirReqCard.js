@@ -6,6 +6,8 @@ import { View, Text, TextInput, Image, Alert } from 'react-native';
 import { supabase, errText } from '../supabase';
 import { C, Tap, flash } from '../ui';
 import { IMG, stickerKey } from '../Stickers';
+import { Thumbs } from '../Thumbs';
+import { Icon } from '../ui';
 import { tr } from '../i18n';
 
 export const STEP = 1000;
@@ -15,6 +17,7 @@ const p2 = (n) => String(n).padStart(2, '0');
 const when = (at) => { const d = new Date(at), n = new Date(); return d.toDateString() === n.toDateString() ? p2(d.getHours()) + ':' + p2(d.getMinutes()) : p2(d.getDate()) + '.' + p2(d.getMonth() + 1); };
 const STATE = {
   approved: ['Одобрено', C.ok], paid: ['Выдано', C.ok], rejected: ['Отклонено', C.bad], cancelled: ['Отменено', C.muted],
+  noted: ['Записано в план объекта', C.info],
 };
 
 const Round = ({ t, on, onPress, label }) => (
@@ -88,11 +91,15 @@ export function DirReqCard({ r, plus, onPlus, onChanged, hi }) {
   );
   return (
     <View style={{ alignSelf: 'flex-start', width: '92%', maxWidth: 330, borderRadius: 22, padding: hi ? 5 : 0, backgroundColor: hi ? 'rgba(233,161,27,0.28)' : 'transparent' }}>
-      <View style={{ backgroundColor: '#fff', borderRadius: 20, padding: 10, flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+      <View style={{ backgroundColor: '#fff', borderRadius: 20, padding: 10, flexDirection: 'row', alignItems: 'flex-start', gap: 10 }}>
         <Image source={IMG[key]} style={{ width: 70, height: 70 }} resizeMode="contain" />
         <View style={{ flex: 1, minWidth: 0, gap: 6 }}>
           <Text numberOfLines={1} style={{ color: C.info, fontSize: 12.5, fontWeight: '800' }}>{String(r.requester_name || '—')} · {when(r.created_at)}</Text>
-          {r.purpose ? <Text numberOfLines={2} style={{ color: C.muted, fontSize: 12.5 }}>{String(r.purpose)}</Text> : null}
+          {(r.notes || []).map((n, i) => (
+            <Text key={i} style={{ color: C.ink, fontSize: 14 }}>{n.role === 'worker' ? '' : String(n.by || '').split(' ')[0] + '՝ '}{n.t}</Text>
+          ))}
+          {r.photos && r.photos.length ? <Thumbs files={r.photos} size={54} gap={6} /> : null}
+          {r.voice ? <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}><Icon name="mic" size={15} color={C.muted} /><Text style={{ color: C.muted, fontSize: 12.5 }}>{tr('Голосовое')}{r.voice > 1 ? ' · ' + r.voice : ''}</Text></View> : null}
           {wait ? (
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
               <Round t="−" on={amt < asked} label={tr('Меньше')} onPress={() => set(amt - STEP)} />
