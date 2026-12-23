@@ -83,7 +83,9 @@ export const objsAll = (D) => D.places.filter((p) => p.kind === 'client' || !p.k
 // прогноз расхода по объекту: запланировано минус уже потрачено (завершённые объекты не считаются)
 export const fcRows = (D) => objsAll(D).filter((p) => p.forecast != null && !p.stage_done).map((p) => { const sp = spent(D, p.id); return { p, firm: p.firm, plan: +p.forecast, sp, amount: Math.max(0, +p.forecast - sp) }; });
 
-// то же, что M() на сайте; firm — '' | 'ae' | 'eb'
+// то же, что M() на сайте; firm — '' | 'ae' | 'eb'.
+// Отличие от сайта (решение 23.12): остатки партнёров не делятся по фирмам, поэтому вычитаются только в общем виде;
+// когда выбрана фирма, они в расчёт не входят (на сайте пока вычитаются целиком в каждом виде).
 export function calc(D, firm) {
   const fok = (x) => !firm || x.firm === firm;
   const cashAll = D.bal != null ? D.bal : sum(D.cash, sg1) - reqResv(D.reqs);
@@ -91,11 +93,11 @@ export function calc(D, firm) {
   const accs = D.bank || [], bank = sum(accs);
   const open = D.exp.filter((e) => e.status === 'open'), E = (k) => open.filter((e) => e.kind === k && fok(e));
   const ec = E('cash'), eb = E('bank'), ea = E('any');
-  const pa = sum(D.debts.filter((x) => x.g !== 'Սոլար'), (x) => x.debt), ps = sum(D.debts.filter((x) => x.g === 'Սոլար'), (x) => x.debt);
+  const pa = firm ? 0 : sum(D.debts.filter((x) => x.g !== 'Սոլար'), (x) => x.debt), ps = firm ? 0 : sum(D.debts.filter((x) => x.g === 'Սոլար'), (x) => x.debt);
   const un = (D.unpl || []).filter(fok), unpl = sum(un);
   const fx = (D.fix || []).filter(fok), fc = fcRows(D).filter(fok), fixed = sum(fx), fore = sum(fc);
   const s3 = sum(ec), s4 = sum(eb);
-  return { fok, cash, cashAll, accs, bank, have: cash + bank, ec, eb, ea, s3, s4, s34: s3 + s4, pa, ps, part: pa + ps, fx, fc, fixed, fore, un, unpl,
+  return { firm: firm || '', fok, cash, cashAll, accs, bank, have: cash + bank, ec, eb, ea, s3, s4, s34: s3 + s4, pa, ps, part: pa + ps, fx, fc, fixed, fore, un, unpl,
     exp: pa + ps + fixed + fore + unpl, left: cash + bank + s3 + s4 - (pa + ps) - fore - fixed - unpl };
 }
 

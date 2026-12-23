@@ -116,7 +116,7 @@ function Window({ n, D, m, firm, ctx, onBack }) {
   return (
     <ScrollView contentContainerStyle={{ padding: 14, gap: 8 }}>
       <Head title={n + '. ' + tr(w[1])} sub={firm ? FIRM[firm].name : tr('Все фирмы')} onBack={onBack} />
-      <Total label={tr('Всего')} value={n === 5 ? sg(total) : money(total)} color={COL[w[3]]} />
+      {n === 5 && firm ? <View style={[card, { backgroundColor: C.sunSoft }]}><Text style={{ color: C.warn, fontWeight: '700', fontSize: 13 }}>{tr('Остатки партнёров не делятся по фирмам. Они вычитаются только в общем виде; ниже — все партнёры.')}</Text></View> : <Total label={tr('Всего')} value={n === 5 ? sg(total) : money(total)} color={COL[w[3]]} />}
       <View style={[card, { paddingVertical: 4 }]}>{body}</View>
       {n === 6 ? <Muted style={{ paddingHorizontal: 4, fontSize: 12 }}>{tr('Красным — где потрачено больше запланированного.')}</Muted> : null}
     </ScrollView>
@@ -169,8 +169,10 @@ export function DirMoney({ ctx }) {
     return () => sub.remove();
   }, [view]);
   const m = useMemo(() => (D && D.cash ? calc(D, firm) : null), [D, firm]);
+  // верхний блок всегда по всей компании: остаток один и при смене фирмы не меняется
+  const all = useMemo(() => (D && D.cash ? calc(D, '') : null), [D]);
   if (view === 'reqs') return <Requests ctx={ctx} onBack={() => setView(null)} />;
-  if (!D || !m) return <View style={{ padding: 14, gap: 10 }}><Head title={tr('Деньги')} sub={tr('Все фирмы')} /><Skeleton rows={5} /></View>;
+  if (!D || !m || !all) return <View style={{ padding: 14, gap: 10 }}><Head title={tr('Деньги')} sub={tr('Все фирмы')} /><Skeleton rows={5} /></View>;
   if (view) return <Window n={view} D={D} m={m} firm={firm} ctx={ctx} onBack={() => setView(null)} />;
   const wait = (ctx.d.reqs || []).length;
   const cell = (l, v, c) => (
@@ -181,16 +183,15 @@ export function DirMoney({ ctx }) {
   );
   return (
     <ScrollView contentContainerStyle={{ padding: 14, gap: 8 }} refreshControl={<RefreshControl refreshing={busy} onRefresh={async () => { setBusy(true); await reload(); await ctx.load(); setBusy(false); }} />}>
-      <Head title={tr('Деньги')} sub={firm ? FIRM[firm].name : tr('Все фирмы')} />
-      <FirmSwitch on={firm} onPick={setFirm} />
+      <Head title={tr('Деньги')} sub={tr('Вся компания')} />
       {D.err ? <Text style={{ color: C.bad, fontWeight: '700' }}>{D.err}</Text> : null}
       <View style={[card, { gap: 8 }]}>
         <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 8 }}>
           <Text style={{ flex: 1, color: C.muted, fontWeight: '700', fontSize: 12.5 }}>{tr('Касса и банк')}</Text>
-          <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={{ color: C.ink, fontSize: 24, fontWeight: '800' }}>{money(m.have)} ֏</Text>
+          <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={{ color: C.ink, fontSize: 24, fontWeight: '800' }}>{money(all.have)} ֏</Text>
         </View>
         <View style={{ flexDirection: 'row', gap: 6 }}>
-          {cell(tr('Придёт'), '+ ' + money(m.s34), C.ok)}{cell(tr('Уйдёт'), '− ' + money(m.exp), C.bad)}{cell(tr('Останется'), sg(m.left), m.left < 0 ? C.bad : C.ink)}
+          {cell(tr('Придёт'), '+ ' + money(all.s34), C.ok)}{cell(tr('Уйдёт'), '− ' + money(all.exp), C.bad)}{cell(tr('Останется'), sg(all.left), all.left < 0 ? C.bad : C.ink)}
         </View>
       </View>
       <Tap onPress={() => setView('reqs')} accessibilityRole="button" style={[card, { flexDirection: 'row', alignItems: 'center', gap: 10 }]}>
@@ -202,11 +203,13 @@ export function DirMoney({ ctx }) {
         {wait ? <View style={{ minWidth: 26, height: 26, borderRadius: 13, backgroundColor: C.bad, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 7 }}><Text style={{ color: '#fff', fontWeight: '800', fontSize: 13 }}>{wait}</Text></View> : null}
         <Icon name="chevron-forward" size={17} color="#8a9893" />
       </Tap>
+      <Text style={{ color: C.muted, fontWeight: '800', fontSize: 12, paddingHorizontal: 4, paddingTop: 6 }}>{tr('Восемь окон — по фирме').toUpperCase()}</Text>
+      <FirmSwitch on={firm} onPick={setFirm} />
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 7 }}>
         {WIN.map(([n, t, f, c]) => (
           <Tap key={n} onPress={() => setView(n)} accessibilityRole="button" style={{ width: '48.9%', backgroundColor: '#fff', borderRadius: 18, paddingHorizontal: 11, paddingVertical: 10, gap: 2, minHeight: 78 }}>
             <Text style={{ color: C.muted, fontSize: 11.5, fontWeight: '700', minHeight: 30 }}><Text style={{ color: C.ink, fontWeight: '800' }}>{n} · </Text>{tr(t)}</Text>
-            <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={{ color: COL[c], fontSize: 16, fontWeight: '800' }}>{n === 5 ? sg(f(m)) : money(f(m))} ֏</Text>
+            <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={{ color: n === 5 && firm ? C.muted : COL[c], fontSize: 16, fontWeight: '800' }}>{n === 5 ? (firm ? '—' : sg(f(m)) + ' ֏') : money(f(m)) + ' ֏'}</Text>
           </Tap>
         ))}
       </View>
