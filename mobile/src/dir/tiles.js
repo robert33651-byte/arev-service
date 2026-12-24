@@ -48,6 +48,7 @@ export const moveTile = (list, key, dir, keys) => {
 export const SECTION = {
   'dec:ci': ['coins', 'Выдачи без подтверждения'], 'dec:hd': ['walletin', 'Деньги у работника'], 'dec:er': ['folders', 'Сумма заказа'], 'dec:du': ['calendar', 'Просроченные оплаты'],
   'dec:ns': ['helmet', 'Новые работники'], 'dec:dy': ['warn', 'Отклонения'], 'dec:lv': ['clock', 'Отсутствия'], 'dec:ap': ['chat', 'Обращения'], 'dec:dn': ['tasks', 'Напоминания'], 'dec:lt': ['o_solar', 'Стадии'],
+  'money:why': ['folders', 'Откуда число'], 'money:spent': ['coins', 'За месяц'], 'money:noobj': ['house', 'Без объекта'], 'money:nofirm': ['warn', 'Без фирмы'], 'team:leaves': ['calendar', 'Отсутствия'],
   'team:map': ['pin', 'Карта'], 'team:tasks': ['tasks', 'Задания'], 'team:stats': ['clock', 'Анализ'], 'team:fuel': ['fuel', 'Топливо'],
 };
 

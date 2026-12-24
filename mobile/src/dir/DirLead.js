@@ -48,7 +48,7 @@ export function DirLead({ ctx, lead, onBack }) {
     const r = await supabase.rpc('lead_view', { p_id: lead.id });
     if (r.data && !r.data.error) setV(r.data);
     // директору видно всё, что есть в админке: заметку при создании и служебные строки истории (lead_view их не отдаёт)
-    const q = await supabase.from('leads').select('note,fix_note,log,created_at,staff_name').eq('id', lead.id).maybeSingle();
+    const q = await supabase.from('leads').select('note,fix_note,log,created_at,staff_name,price,equipment').eq('id', lead.id).maybeSingle();
     if (q.data) setRaw(q.data);
   }, [lead.id]);
   useEffect(() => { load(); const t = setInterval(load, 15000); return () => clearInterval(t); }, [load]);
@@ -138,6 +138,8 @@ export function DirLead({ ctx, lead, onBack }) {
     { icon: 'hand-left-outline', label: tr('На руках у'), value: nm1(x.holder_id, x.holder_name) },
     { icon: 'person-outline', label: tr('Ведёт'), value: nm1(x.staff_id, x.staff_name) },
     { icon: 'search-outline', label: tr('Нашёл'), value: nm1(x.found_by, x.found_name) },
+    { icon: 'cash-outline', label: tr('Цена заявки'), value: raw && raw.price ? String(Math.round(+raw.price)).replace(/\B(?=(\d{3})+(?!\d))/g, ' ') + ' ֏' : '' },
+    { icon: 'hardware-chip-outline', label: tr('Оборудование'), value: raw && raw.equipment ? String(raw.equipment) : '' },
     { icon: 'calendar-outline', label: tr('Создан'), value: x.created_at ? dmy(x.created_at) : '' },
     { icon: 'time-outline', label: tr('Последнее действие'), value: x.touched_at ? dmy(x.touched_at) : '' },
     x.hold_until ? { icon: 'pause-circle-outline', label: tr('Отложен до'), value: [dmy(x.hold_until), x.hold_reason].filter(Boolean).join(' · ') } : null,

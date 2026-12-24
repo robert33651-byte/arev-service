@@ -15,6 +15,8 @@ import { StaffPick } from './StaffPick';
 import { DirGive } from './DirGive';
 import { ExpSheet } from './DirObjParts';
 import { HandSheet } from './DirDecide';
+import { Why, SpentMonth, NoObj, NoFirm, noObjList, noFirmCount } from './DirMore';
+import { usePrefs, tileName, TileMenu } from './tiles';
 
 const FIRM_LOGO = { ae: require('../../assets/firm-ae.png'), eb: require('../../assets/firm-eb.png') };
 const p2 = (n) => String(n).padStart(2, '0');
@@ -100,6 +102,16 @@ function Window({ n, D, m, firm, ctx, onBack }) {
   const [who, setWho] = useState('');
   const w = WIN[n - 1], pn = (id) => { const p = (D.places || []).find((x) => x.id === id); return p ? String(p.client_name || '').trim() || p.name : ''; };
   let total = w[2](m), body;
+  // банк и партнёры ведутся двумя группами — «Արև» и «Սոլար» (как на сайте): заголовок с итогом у каждой
+  const two = (L, isSolar, row, tot) => [['Արև', L.filter((x) => !isSolar(x))], ['Սոլար', L.filter(isSolar)]].filter((g) => g[1].length).map(([t, l], gi) => (
+    <View key={t}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: gi ? 10 : 6, marginHorizontal: -5, paddingHorizontal: 10, minHeight: 40, borderRadius: 14, backgroundColor: '#eef3f0' }}>
+        <Text style={{ flex: 1, color: C.pine, fontWeight: '800', fontSize: 13.5 }}>{t}</Text>
+        <Text style={{ color: C.pine, fontWeight: '800', fontSize: 13.5 }}>{tot(l)} ֏</Text>
+      </View>
+      {l.map((x, i) => row(x, i === l.length - 1))}
+    </View>
+  ));
   // общий вид: строки раскладываются по фирмам, у каждой свой итог
   const grp = (L, row) => {
     if (firm) return L.map((x, i) => row(x, i === L.length - 1));
@@ -121,14 +133,14 @@ function Window({ n, D, m, firm, ctx, onBack }) {
     body = L.length ? L.map((x, i) => <Line key={x.id} last={i === L.length - 1} icon={x.kind === 'topup' ? 'walletin' : 'coins'} title={String(x.purpose || x.partner || x.staff_name || (x.kind === 'topup' ? tr('Приход') : tr('Выдача')))} sub={[dm(x.t), first(x.staff_name), pn(x.place_id)].filter(Boolean).join(' · ')} value={(x.kind === 'topup' ? '+ ' : '− ') + money(x.amount)} color={x.kind === 'topup' ? C.ok : C.bad} onPress={() => setRec(recCash(x, pn))} />) : <Empty t={tr('Записей пока нет.')} />;
   } else if (n === 2) {
     const L = m.accs;
-    body = L.length ? L.map((x, i) => <Line key={x.id} last={i === L.length - 1} icon="wallet" title={String(x.name || '')} sub={x.t ? tr('обновлено') + ' ' + dm(x.t) : ''} value={money(x.amount)} />) : <Empty t={tr('Банковские счета ещё не добавлены.')} />;
+    body = L.length ? two(L, (x) => x.grp === 'solar', (x, last) => <Line key={x.id} last={last} icon="wallet" title={String(x.name || '')} sub={x.t ? [tr('обновлено') + ' ' + dm(x.t), first(x.updated_by)].filter(Boolean).join(' · ') : tr('остаток ещё не записан')} value={money(x.amount)} />, (l) => money(sum(l))) : <Empty t={tr('Банковские счета ещё не добавлены.')} />;
   } else if (n === 3 || n === 4) {
     const L = (n === 3 ? m.ec : m.eb).slice().sort((a, b) => String(a.due || '9').localeCompare(String(b.due || '9')));
     const td = new Date().toISOString().slice(0, 10);
     body = L.length ? grp(L, (e, last) => <Line key={e.id} last={last} icon="house" title={pn(e.place_id) || String(e.source || '')} sub={[pn(e.place_id) ? String(e.source || '') : '', e.due ? (e.due < td ? tr('просрочено') + ' · ' : tr('до') + ' ') + dmStr(e.due) : ''].filter(Boolean).join(' · ')} value={money(e.amount)} color={e.due && e.due < td ? C.bad : C.ink} onPress={e.place_id ? () => ctx.openObj(e.place_id, null, 'omoney') : null} />) : <Empty t={tr('Ожидаемых поступлений нет.')} />;
   } else if (n === 5) {
     const L = D.debts;
-    body = L.length ? L.map((x, i) => <Line key={x.g + x.name} last={i === L.length - 1} icon="handshake" title={x.name} sub={String(x.g || '')} value={sg(x.debt)} color={x.debt > 0 ? C.bad : C.ok} />) : <Empty t={tr('Остатков по партнёрам нет.')} />;
+    body = L.length ? two(L, (x) => x.g === 'Սոլար', (x, last) => <Line key={x.g + x.name} last={last} icon="handshake" title={x.name} sub={x.plan ? tr('запланирована оплата') + ' ' + money(x.plan) : ''} value={sg(x.debt)} color={x.debt > 0 ? C.bad : C.ok} />, (l) => sg(sum(l, (x) => x.debt))) : <Empty t={tr('Остатков по партнёрам нет.')} />;
   } else if (n === 6) {
     const L = m.fc.slice().sort((a, b) => b.amount - a.amount);
     body = L.length ? grp(L, (x, last) => <Line key={x.p.id} last={last} title={String(x.p.client_name || '').trim() || x.p.name} sub={tr('план') + ' ' + money(x.plan) + ' · ' + tr('потрачено') + ' ' + money(x.sp)} value={money(x.amount)} bar={x.plan ? (x.sp / x.plan) * 100 : 0} over={x.sp > x.plan} color={x.sp > x.plan ? C.bad : C.ink} onPress={() => ctx.openObj(x.p.id, null, 'omoney')} />) : <Empty t={tr('Прогноз расхода по объектам не задан.')} />;
@@ -235,7 +247,9 @@ const RU_MON = ['Январь', 'Февраль', 'Март', 'Апрель', '�
 const monLabel = (m) => tr(RU_MON[+m.slice(5) - 1]) + ' ' + m.slice(0, 4);
 const shiftMon = (m, k) => { const d = new Date(+m.slice(0, 4), +m.slice(5) - 1 + k, 1); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0'); };
 
-export function DirMoney({ ctx, shown = true }) {
+export function DirMoney({ ctx, shown = true, nav }) {
+  const prefs = usePrefs();
+  const [menu, setMenu] = useState(null);       // меню плитки по долгому нажатию
   const tt = useToTop();
   const curMon = monOf(Date.now());
   const [D, reload] = useMoney();
@@ -251,6 +265,7 @@ export function DirMoney({ ctx, shown = true }) {
     ctx.inner.current = () => { if (!view) return false; if (typeof view === 'number' && from) { setView(from); setFrom(null); } else setView(null); return true; };
     return () => { ctx.inner.current = null; };
   }, [view, shown, from]);
+  useEffect(() => { if (nav && nav.to === 'money') { setFrom(null); setView(nav.k); } }, [nav && nav.n]); // eslint-disable-line react-hooks/exhaustive-deps
   const m = useMemo(() => (D && D.cash ? calc(D, firm) : null), [D, firm]);
   // общий вид: настоящие деньги компании (касса, банк, долги партнёрам, общие расходы).
   // Фирма: только её собственный результат — без кассы, банка, партнёров и общих расходов.
@@ -279,6 +294,10 @@ export function DirMoney({ ctx, shown = true }) {
       </ScrollView>
     );
   }
+  if (view === 'why') return <Why m={all} onBack={() => setView(null)} onWin={(n) => { setFrom('why'); setView(n); }} />;
+  if (view === 'spent') return <SpentMonth D={D} ctx={ctx} onBack={() => setView(null)} />;
+  if (view === 'noobj') return <NoObj D={D} onBack={() => setView(null)} />;
+  if (view === 'nofirm') return <NoFirm D={D} ctx={ctx} reload={reload} onBack={() => setView(null)} />;
   if (view) return <Window n={view} D={D} m={m} firm={firm} ctx={ctx} onBack={() => { setView(from); setFrom(null); }} />;
   const wait = (ctx.d.reqs || []).length;
   const cell = (l, v, c, go) => {
@@ -348,6 +367,16 @@ export function DirMoney({ ctx, shown = true }) {
         {wait ? <View style={{ minWidth: 26, height: 26, borderRadius: 13, backgroundColor: C.bad, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 7 }}><Text style={{ color: '#fff', fontWeight: '800', fontSize: 13 }}>{wait}</Text></View> : null}
         <Icon name="chevron-forward" size={17} color="#8a9893" />
       </Tap>
+      <View style={{ flexDirection: 'row', gap: 6 }}>
+        {[['why', 'folders', 'Откуда число', 0], ['spent', 'coins', 'За месяц', 0], ['noobj', 'house', 'Без объекта', noObjList(D).length], ['nofirm', 'warn', 'Без фирмы', noFirmCount(D, ctx.d)]].map(([k, ic, t, n]) => (
+          <Tap key={k} onPress={() => setView(k)} onLongPress={() => setMenu({ key: 'money:' + k, def: tr(t) })} delayLongPress={350} accessibilityRole="button" accessibilityLabel={tileName(prefs, 'money:' + k, tr(t))} style={{ flex: 1, minHeight: 84, borderRadius: 20, backgroundColor: '#fff', alignItems: 'center', justifyContent: 'center', gap: 3, paddingHorizontal: 3, paddingVertical: 8 }}>
+            <Icon3 name={ic} size={32} />
+            <Text numberOfLines={2} style={{ color: C.pine, fontWeight: '800', fontSize: 11.5, alignSelf: 'stretch', textAlign: 'center' }}>{tileName(prefs, 'money:' + k, tr(t))}</Text>
+            {n ? <View style={{ position: 'absolute', top: 6, right: 6, minWidth: 20, height: 20, borderRadius: 10, backgroundColor: C.bad, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 5 }}><Text style={{ color: '#fff', fontWeight: '800', fontSize: 11 }}>{n}</Text></View> : null}
+          </Tap>
+        ))}
+      </View>
+      <TileMenu m={menu} onClose={() => setMenu(null)} />
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 7 }}>
         {WIN.map(([n, t, f, c]) => (
           <Tap key={n} onPress={() => setView(n)} accessibilityRole="button" style={{ width: '48.9%', backgroundColor: '#fff', borderRadius: 18, paddingHorizontal: 11, paddingVertical: 10, gap: 2, minHeight: 78 }}>
@@ -374,7 +403,9 @@ export function DirObjMoney({ ctx, p, reqs, plus, onPlus, onChanged, focus }) {
   const [rec, setRec] = useState(null);
   const [who, setWho] = useState('');
   const pn1 = () => String(p.client_name || '').trim() || p.name;
-  const o = useMemo(() => (D && D.cash ? objMoney(D, p) : null), [D, p]);
+  const pm = (D && D.places ? D.places.find((x) => x.id === p.id) : null) || p;   // план расхода лежит в денежном списке объектов
+  const o = useMemo(() => (D && D.cash ? objMoney(D, { ...p, forecast: pm.forecast }) : null), [D, p, pm.forecast]);
+  const cats = [[tr('Материалы'), pm.forecast_mat], [tr('Работа'), pm.forecast_work], [tr('Машины и механизмы'), pm.forecast_mech]].filter((x) => x[1] != null);
   const R = Object.values(reqs || {}).sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
   const waitR = R.filter(isWait);
   const byWho = (r) => !who || r.requester_id === who;
@@ -420,6 +451,7 @@ export function DirObjMoney({ ctx, p, reqs, plus, onPlus, onChanged, focus }) {
         <View style={{ height: 10, borderRadius: 5, backgroundColor: '#eef2f0', overflow: 'hidden' }}><View style={{ width: pct + '%', height: 10, backgroundColor: C.ok }} /></View>
         <View style={{ flexDirection: 'row', gap: 6 }}>{cell(tr('Получено'), money(o.got), C.ok, 'in')}{cell(tr('Ожидается'), money(o.wait), C.warn, o.open.length ? 'wait' : null)}{cell(tr('Потрачено'), money(o.spent), C.bad, 'out')}{cell(tr('Запросы'), String(R.filter(byWho).length), waitR.filter(byWho).length ? C.bad : C.ink, R.length ? 'req' : null)}</View>
         {o.plan != null ? <Text style={{ color: o.spent > o.plan ? C.bad : C.muted, fontSize: 12.5, fontWeight: o.spent > o.plan ? '800' : '500' }}>{tr('План расхода') + ' ' + money(o.plan) + ' ֏ · ' + (o.spent > o.plan ? tr('превышен на') + ' ' + money(o.spent - o.plan) : tr('осталось') + ' ' + money(o.plan - o.spent))}</Text> : null}
+        {cats.length ? <View style={{ flexDirection: 'row', gap: 6 }}>{cats.map(([t, v]) => <View key={t} style={{ flex: 1, backgroundColor: '#f3f6f5', borderRadius: 12, paddingVertical: 5, paddingHorizontal: 6 }}><Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={{ color: C.muted, fontSize: 10.5, fontWeight: '700' }}>{t}</Text><Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={{ color: C.ink, fontSize: 13, fontWeight: '800' }}>{money(v)}</Text></View>)}</View> : null}
       </View>
       {flt !== 'all' ? <Tap onPress={() => setFlt('all')} accessibilityRole="button" style={{ alignSelf: 'flex-start', minHeight: 36, borderRadius: 18, backgroundColor: '#fff', paddingHorizontal: 12, flexDirection: 'row', alignItems: 'center', gap: 6 }}><Icon name="close" size={16} color={C.pine} /><Text style={{ color: C.pine, fontWeight: '800', fontSize: 12.5 }}>{tr('Показать всё')}</Text></Tap> : null}
       <StaffPick wide staff={ctx.d.staff} value={who} onPick={setWho} />

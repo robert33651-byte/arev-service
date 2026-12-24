@@ -38,7 +38,7 @@ export async function loadMoney() {
     supabase.rpc('cash_balance'),
     supabase.from('debt_uploads').select('id,as_of,uploaded_at').order('uploaded_at', { ascending: false }).limit(300),
     supabase.from('debt_pays').select('firm,name,amount,paid_on,created_at').order('paid_on', { ascending: false }).range(0, 19999),
-    supabase.from('bank_accounts').select('id,name,firm,balance,active,updated_at,grp').order('created_at', { ascending: true }).limit(100),
+    supabase.from('bank_accounts').select('id,name,firm,balance,active,updated_at,updated_by,grp').order('created_at', { ascending: true }).limit(100),
     supabase.from('fixed_costs').select('id,name,amount,firm,active,skip_month').order('created_at', { ascending: true }).limit(300),
     supabase.from('unplanned_costs').select('id,name,amount,firm,created_at,by_name').eq('state', 'open').order('created_at', { ascending: false }).limit(300),
   ]);

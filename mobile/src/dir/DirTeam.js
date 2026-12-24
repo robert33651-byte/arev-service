@@ -9,6 +9,7 @@ import { tr } from '../i18n';
 import { loadTeam, loadTrack, daySum, tripsOf, statOf, whereIs, monthRows, lateMin, durT, ymd, hm, monOf, d0 } from './team';
 import { TaskSheet, TaskGroups } from './DirTasks';
 import { money } from './DirReqCard';
+import { Leaves } from './DirMore';
 import { useMoney } from './DirMoney';
 import { RecSheet, recCash, recOut } from './DirRec';
 
@@ -194,7 +195,7 @@ export function DirTeam({ ctx, shown = true, mapSig = 0, nav }) {
     ctx.inner.current = () => { if (tab === 'now') return false; if (tab === 'tasks' && taskF) { setTaskF(null); setTab('stats'); return true; } setTab('now'); return true; };
     return () => { ctx.inner.current = null; };
   }, [tab, shown, taskF]);
-  const TITLE = { map: 'Карта', tasks: 'Задания', stats: 'Анализ', fuel: 'Топливо' };
+  const TITLE = { map: 'Карта', tasks: 'Задания', stats: 'Анализ', fuel: 'Топливо', leaves: 'Отсутствия' };
   const head = tab !== 'now' ? (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
       <Tap onPress={() => setTab('now')} accessibilityLabel={tr('Назад')} style={{ width: 42, height: 42, borderRadius: 21, backgroundColor: '#fff', alignItems: 'center', justifyContent: 'center' }}><Icon name="chevron-back" size={26} color={C.pine} /></Tap>
@@ -213,9 +214,9 @@ export function DirTeam({ ctx, shown = true, mapSig = 0, nav }) {
         const td = ymd(now), rep = T.tasks.filter((t) => t.status === 'report').length, over = T.tasks.filter((t) => t.status === 'new' && t.due && String(t.due) < td).length;
         const lateM = T.staff.reduce((a, m) => a + monthRows(T, m.id, curMon, now).late, 0), need = T.staff.filter((m) => { const b = (T.fuel || {})[m.id]; return b && b.from && (+b.left || 0) < 0; }).length;
         return (
-          <View style={{ flexDirection: 'row', gap: 6 }}>
-            {[['map', 'pin', 'Карта', '', C.ink], ['tasks', 'tasks', 'Задания', rep + over ? String(rep + over) : '', C.bad], ['stats', 'clock', 'Анализ', lateM ? String(lateM) : '', C.bad], ['fuel', 'fuel', 'Топливо', need ? String(need) : '', C.bad]].map(([k, ic, t, n, c]) => (
-              <Tap key={k} onPress={() => { setTaskF(null); setTab(k); }} onLongPress={() => setMenu({ key: 'team:' + k, def: tr(t) })} delayLongPress={350} accessibilityRole="button" accessibilityLabel={tileName(prefs, 'team:' + k, tr(t))} style={{ flex: 1, minHeight: 84, borderRadius: 20, backgroundColor: '#fff', alignItems: 'center', justifyContent: 'center', gap: 3, paddingHorizontal: 3, paddingVertical: 8 }}>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+            {[['map', 'pin', 'Карта', '', C.ink], ['tasks', 'tasks', 'Задания', rep + over ? String(rep + over) : '', C.bad], ['stats', 'clock', 'Анализ', lateM ? String(lateM) : '', C.bad], ['fuel', 'fuel', 'Топливо', need ? String(need) : '', C.bad], ['leaves', 'calendar', 'Отсутствия', '', C.bad]].map(([k, ic, t, n, c]) => (
+              <Tap key={k} onPress={() => { setTaskF(null); setTab(k); }} onLongPress={() => setMenu({ key: 'team:' + k, def: tr(t) })} delayLongPress={350} accessibilityRole="button" accessibilityLabel={tileName(prefs, 'team:' + k, tr(t))} style={{ flexBasis: '30%', flexGrow: 1, minHeight: 84, borderRadius: 20, backgroundColor: '#fff', alignItems: 'center', justifyContent: 'center', gap: 3, paddingHorizontal: 3, paddingVertical: 8 }}>
                 <Icon3 name={ic} size={34} />
                 <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={{ color: C.pine, fontWeight: '800', fontSize: 12, alignSelf: 'stretch', textAlign: 'center' }}>{tileName(prefs, 'team:' + k, tr(t))}</Text>
                 {n ? <View style={{ position: 'absolute', top: 6, right: 6, minWidth: 20, height: 20, borderRadius: 10, backgroundColor: c, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 5 }}><Text style={{ color: '#fff', fontWeight: '800', fontSize: 11 }}>{n}</Text></View> : null}
@@ -291,6 +292,7 @@ export function DirTeam({ ctx, shown = true, mapSig = 0, nav }) {
     return <TaskGroups ctx={ctx} list={TL} onChanged={reload} empty={tr(taskF ? 'Таких заданий нет.' : 'Заданий за последние месяцы нет.')} pn={pn} head={head2} />;
   }
   const refresh = <RefreshControl refreshing={busy} onRefresh={async () => { setBusy(true); await reload(); setBusy(false); }} />;
+  if (tab === 'leaves') return <ScrollView contentContainerStyle={{ padding: 14, gap: 8 }}>{head}<Leaves ctx={ctx} /></ScrollView>;
   if (tab === 'fuel') {
     const F = T.staff.filter((m) => m.kind !== 'office').map((m) => ({ m, b: (T.fuel || {})[m.id] || null })).sort((a, b) => (a.b && a.b.from ? +a.b.left || 0 : 1e12) - (b.b && b.b.from ? +b.b.left || 0 : 1e12));
     const need = F.filter((x) => x.b && x.b.from && (+x.b.left || 0) < 0), sg = (n) => (n < 0 ? '− ' : '+ ') + money(Math.abs(n));
