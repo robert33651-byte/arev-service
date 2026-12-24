@@ -31,6 +31,7 @@ export function DirLead({ ctx, lead, onBack }) {
   const [treport, setTreport] = useState(0);
   const [plus, setPlus] = useState(false);      // открыты плитки под «+»
   const [info, setInfo] = useState(false);      // сведения о клиенте под шапкой
+  const [raw, setRaw] = useState(null);         // строка клиента из базы: заметка при создании, вся история
   const [rec, setRec] = useState(0);            // идёт запись голосового: время начала
   const [sec, setSec] = useState(0);
   useEffect(() => { if (!rec) return undefined; const h = setInterval(() => setSec(Math.floor((Date.now() - rec) / 1000)), 500); return () => clearInterval(h); }, [rec]);
@@ -40,6 +41,9 @@ export function DirLead({ ctx, lead, onBack }) {
   const load = useCallback(async () => {
     const r = await supabase.rpc('lead_view', { p_id: lead.id });
     if (r.data && !r.data.error) setV(r.data);
+    // директору видно всё, что есть в админке: заметку при создании и служебные строки истории (lead_view их не отдаёт)
+    const q = await supabase.from('leads').select('note,fix_note,log,created_at,staff_name').eq('id', lead.id).maybeSingle();
+    if (q.data) setRaw(q.data);
   }, [lead.id]);
   useEffect(() => { load(); const t = setInterval(load, 15000); return () => clearInterval(t); }, [load]);
 
@@ -101,7 +105,11 @@ export function DirLead({ ctx, lead, onBack }) {
     } catch (e) { Alert.alert(tr('Не получилось'), errText(e)); }
   };
 
-  const notes = ((v && v.log) || []).map((e) => ({ ...e, t: clean(e.body || e.text) })).filter((e) => e.t || (e.files && e.files.length));
+  const msgs = ((v && v.log) || []).map((e) => ({ ...e, t: clean(e.body || e.text) })).filter((e) => e.t || (e.files && e.files.length));
+  const first = raw && String(raw.note || '').trim() ? [{ at: raw.created_at, by: raw.staff_name, t: String(raw.note).trim() }] : [];
+  const sysL = ((raw && raw.log) || []).filter((e) => e && e.msg !== true && String(e.text || '').trim()).map((e) => ({ sys: true, at: e.at, by: e.by, t: String(e.text).trim() }));
+  const notes = first.concat(msgs, sysL).sort((a, b) => new Date(a.at).getTime() - new Date(b.at).getTime());
+  const nNotes = first.length + msgs.length;
   const files = (v && v.photos) || [];
   const cell = Math.floor((W - 28 - 16) / 3), inb = Math.floor((W * 0.82 - 24 - 8) / 3);
   const ib = { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' };
@@ -118,6 +126,8 @@ export function DirLead({ ctx, lead, onBack }) {
     x.address && x.lat == null ? { icon: 'alert-circle-outline', label: tr('Карта'), value: tr('Место не указано'), tone: 'bad' } : null,
     { icon: 'business-outline', label: tr('Фирма'), value: (FIRM[x.firm] || {}).name },
     { icon: 'flag-outline', label: tr('Стадия'), value: stageT, tone: x.stage === 'closed' ? 'bad' : null },
+    { icon: 'chatbox-ellipses-outline', label: tr('Примечание'), value: raw && raw.note },
+    { icon: 'build-outline', label: tr('Что исправить'), value: raw && raw.fix_note },
     { icon: 'clipboard-outline', label: tr('Что нужно'), value: x.need ? tr({ offer: 'Дать ценовое предложение', meas: 'ЧПГ', project: 'НХГЦ' }[x.need] || x.need) : '' },
     { icon: 'hand-left-outline', label: tr('На руках у'), value: nm1(x.holder_id, x.holder_name) },
     { icon: 'person-outline', label: tr('Ведёт'), value: nm1(x.staff_id, x.staff_name) },
@@ -145,7 +155,7 @@ export function DirLead({ ctx, lead, onBack }) {
       </View>
       <InfoDrop open={info} onClose={() => setInfo(false)} title={String(x.client_name || '')} rows={infoRows} />
       <View style={{ flexDirection: 'row', gap: 8, backgroundColor: '#fff', paddingHorizontal: 12, paddingBottom: 10, borderBottomWidth: 1, borderBottomColor: C.line }}>
-        {seg('notes', tr('Заметки') + ' · ' + notes.length)}{seg('tasks', tr('Задания') + (treport ? ' · ' + treport : ''))}{seg('files', tr('Файлы') + ' · ' + files.length)}
+        {seg('notes', tr('Заметки') + ' · ' + nNotes)}{seg('tasks', tr('Задания') + (treport ? ' · ' + treport : ''))}{seg('files', tr('Файлы') + ' · ' + files.length)}
       </View>
       {x.stage === 'closed' ? (
         <View style={{ backgroundColor: C.badSoft, paddingHorizontal: 14, paddingVertical: 9 }}>
@@ -170,12 +180,19 @@ export function DirLead({ ctx, lead, onBack }) {
             return (
               <View key={i} style={{ gap: 8 }}>
                 {showDay ? <View style={{ alignSelf: 'center', backgroundColor: 'rgba(18,58,51,0.09)', borderRadius: 12, paddingHorizontal: 12, paddingVertical: 4 }}><Text style={{ color: C.muted, fontSize: 12 }}>{d}</Text></View> : null}
+                {e.sys ? (
+                  <View style={{ alignSelf: 'center', maxWidth: '92%', backgroundColor: 'rgba(255,255,255,0.75)', borderRadius: 14, paddingHorizontal: 12, paddingVertical: 6 }}>
+                    <Text style={{ color: C.muted, fontSize: 12.5, textAlign: 'center' }}>{e.t}</Text>
+                    <Text style={{ color: '#8a9893', fontSize: 10.5, textAlign: 'center' }}>{[String(e.by || '').split(' ')[0], hm(e.at)].filter(Boolean).join(' · ')}</Text>
+                  </View>
+                ) : (
                 <View style={{ alignSelf: me ? 'flex-end' : 'flex-start', maxWidth: '82%', backgroundColor: me ? '#dcefd0' : '#fff', borderRadius: 18, padding: 10, gap: 6 }}>
                   {me ? null : <Text style={{ color: C.info, fontSize: 12.5, fontWeight: '800' }}>{String(e.by || '')}</Text>}
                   {e.t ? <Text style={{ color: C.ink, fontSize: 14.5 }}>{e.t}</Text> : null}
                   {e.files && e.files.length ? <Thumbs files={e.files} size={inb} gap={4} /> : null}
                   <Text style={{ color: C.muted, fontSize: 11, alignSelf: 'flex-end' }}>{hm(e.at)}</Text>
                 </View>
+                )}
               </View>
             );
           })}
