@@ -418,12 +418,10 @@ export function DirObjMoney({ ctx, p, reqs, plus, onPlus, onChanged, focus }) {
           <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={{ color: C.ink, fontSize: 20, fontWeight: '800' }}>{money(o.total)} ֏</Text>
         </View>
         <View style={{ height: 10, borderRadius: 5, backgroundColor: '#eef2f0', overflow: 'hidden' }}><View style={{ width: pct + '%', height: 10, backgroundColor: C.ok }} /></View>
-        <View style={{ flexDirection: 'row', gap: 6 }}>{cell(tr('Получено'), money(o.got), C.ok, 'in')}{cell(tr('Ожидается'), money(o.wait), C.warn, o.open.length ? 'wait' : null)}{cell(tr('Потрачено'), money(o.spent), C.bad, 'out')}</View>
+        <View style={{ flexDirection: 'row', gap: 6 }}>{cell(tr('Получено'), money(o.got), C.ok, 'in')}{cell(tr('Ожидается'), money(o.wait), C.warn, o.open.length ? 'wait' : null)}{cell(tr('Потрачено'), money(o.spent), C.bad, 'out')}{cell(tr('Запросы'), String(R.filter(byWho).length), waitR.filter(byWho).length ? C.bad : C.ink, R.length ? 'req' : null)}</View>
         {o.plan != null ? <Text style={{ color: o.spent > o.plan ? C.bad : C.muted, fontSize: 12.5, fontWeight: o.spent > o.plan ? '800' : '500' }}>{tr('План расхода') + ' ' + money(o.plan) + ' ֏ · ' + (o.spent > o.plan ? tr('превышен на') + ' ' + money(o.spent - o.plan) : tr('осталось') + ' ' + money(o.plan - o.spent))}</Text> : null}
       </View>
-      <View style={{ flexDirection: 'row', gap: 4, padding: 4, borderRadius: 22, backgroundColor: 'rgba(18,58,51,0.09)' }}>
-        {seg('all', tr('Все'))}{seg('in', tr('Приход'))}{seg('out', tr('Расход'))}{seg('req', tr('Запросы') + (waitR.filter(byWho).length ? ' · ' + waitR.filter(byWho).length : ''))}
-      </View>
+      {flt !== 'all' ? <Tap onPress={() => setFlt('all')} accessibilityRole="button" style={{ alignSelf: 'flex-start', minHeight: 36, borderRadius: 18, backgroundColor: '#fff', paddingHorizontal: 12, flexDirection: 'row', alignItems: 'center', gap: 6 }}><Icon name="close" size={16} color={C.pine} /><Text style={{ color: C.pine, fontWeight: '800', fontSize: 12.5 }}>{tr('Показать всё')}</Text></Tap> : null}
       <StaffPick wide staff={ctx.d.staff} value={who} onPick={setWho} />
       {who && flt !== 'req' ? <Total label={tr('Потратил')} value={money(sum(o.outs.filter((r) => r.requester_id === who), (r) => +r.amount_approved || +r.amount_asked || 0))} color={C.bad} /> : null}
       {(flt === 'all' ? waitR : flt === 'req' ? R : []).filter(byWho).map((r) => <DirReqCard key={r.id} r={r} plus={plus} onPlus={onPlus} onChanged={onChanged} hi={focus === r.id} />)}

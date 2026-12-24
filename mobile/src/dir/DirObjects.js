@@ -36,6 +36,23 @@ function Seg({ items, on, onPick, small }) {
   );
 }
 
+// Ряд плиток вместо полоски-фильтра: число крупно, подпись под ним. items: [ключ, подпись, число, красное ли число]
+function Tiles({ items, on, onPick }) {
+  return (
+    <View style={{ flexDirection: 'row', gap: 6 }}>
+      {items.map(([k, t, n, hot]) => {
+        const sel = on === k;
+        return (
+          <Tap key={k} onPress={() => onPick(k)} accessibilityRole="button" accessibilityState={{ selected: sel }} accessibilityLabel={t + ' ' + n} style={{ flex: 1, minHeight: 66, borderRadius: 18, backgroundColor: sel ? C.pine : '#fff', alignItems: 'center', justifyContent: 'center', gap: 1, paddingHorizontal: 3, paddingVertical: 7 }}>
+            <Text style={{ color: sel ? '#fff' : hot && n ? C.bad : C.ink, fontWeight: '800', fontSize: 19 }}>{n}</Text>
+            <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={{ color: sel ? 'rgba(255,255,255,0.85)' : C.muted, fontWeight: '700', fontSize: 11.5, alignSelf: 'stretch', textAlign: 'center' }}>{t}</Text>
+          </Tap>
+        );
+      })}
+    </View>
+  );
+}
+
 function FirmSwitch({ on, onPick }) {
   const b = (k, inner) => (
     <Tap key={k || 'all'} onPress={() => onPick(k)} accessibilityRole="button" accessibilityState={{ selected: on === k }} accessibilityLabel={k ? FIRM[k].name : tr('Все')}
@@ -160,8 +177,8 @@ export function DirObjects({ ctx, loading, onSignOut }) {
       </View>
       <Big on={side} onPick={setSide} nObj={allP.length} nCl={leadsAll.length} />
       {side === 'obj'
-        ? <Seg small on={flt} onPick={setFlt} items={[['cur', tr('Текущие') + ' · ' + cur.length], ['wait', tr('Запросы') + ' · ' + waitL.length], ['done', tr('Готовые') + ' · ' + done.length], ['own', tr('Наши') + ' · ' + ownL.length]]} />
-        : <Seg small on={clf} onPick={setClf} items={[['new', tr('Новые') + ' · ' + newL.length], ['meas', tr('Замер') + ' · ' + measL.length], ['hold', tr('Отложены') + ' · ' + holdL.length], ['closed', tr('Отклонены') + ' · ' + closedL.length]]} />}
+        ? <Tiles on={flt} onPick={setFlt} items={[['cur', tr('Текущие'), cur.length], ['wait', tr('Запросы'), waitL.length, true], ['done', tr('Готовые'), done.length], ['own', tr('Наши'), ownL.length]]} />
+        : <Tiles on={clf} onPick={setClf} items={[['new', tr('Новые'), newL.length], ['meas', tr('Замер'), measL.length], ['hold', tr('Отложены'), holdL.length], ['closed', tr('Отклонены'), closedL.length]]} />}
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
         <View style={{ flex: 1 }}><FirmSwitch on={firm} onPick={setFirm} /></View>
         <StaffPick staff={d.staff} value={who} onPick={setWho} />
