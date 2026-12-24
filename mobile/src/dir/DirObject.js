@@ -11,6 +11,7 @@ import { FIRM } from '../ui3';
 import { tr } from '../i18n';
 import { DirReqCard, money } from './DirReqCard';
 import { DirSoon } from './DirSoon';
+import { sv } from './sv';
 import { InfoDrop, InfoChevron } from './InfoDrop';
 import { DirHist, loadObjExtra, extraFiles } from './DirHist';
 import { DirObjMoney } from './DirMoney';
@@ -110,7 +111,7 @@ export function DirObject({ ctx, id, focus, tab0, onBack, top = true }) {
     if (!m.error) setMsgs(m.data || []);
     if (!r.error) setReads(r.data || []);
     if (!q.error) {
-      const o = {}; (q.data || []).forEach((x) => { o[x.id] = { ...x, notes: [], photos: [], voice: 0 }; });
+      const o = {}; (q.data || []).forEach((x) => { o[x.id] = { ...x, requester_name: sv(x.requester_name), purpose: sv(x.purpose), notes: [], photos: [], voice: 0 }; });
       // комментарий, фото и голосовое работника лежат в журнале запроса, а не в самом запросе
       const ids = Object.keys(o);
       if (ids.length) {
@@ -137,7 +138,10 @@ export function DirObject({ ctx, id, focus, tab0, onBack, top = true }) {
   if (!p) return <View style={{ padding: 16, gap: 12 }}><Muted>{tr('Объект не найден.')}</Muted><Tap onPress={onBack}><Text style={{ color: C.pine, fontWeight: '800' }}>{tr('Назад')}</Text></Tap></View>;
 
   const changed = () => { reload(); ctx.load(); };
-  const feed = msgs == null ? null : hist.concat(msgs).sort((a, b) => new Date(a.at).getTime() - new Date(b.at).getTime());
+  // запросы, у которых в ленте нет стикера (их создаёт касса или директор), всё равно должны быть в ленте объекта
+  const stuck = new Set((msgs || []).filter((m) => m.kind === 'sticker' && m.ref_kind === 'req').map((m) => m.ref_id));
+  const loose = Object.values(reqs || {}).filter((r) => !stuck.has(r.id) && r.status !== 'cancelled').map((r) => ({ id: 'vr' + r.id, kind: 'sticker', ref_kind: 'req', ref_id: r.id, at: r.created_at, place_id: id, staff_id: null, by_name: r.requester_name, role: 'system' }));
+  const feed = msgs == null ? null : hist.concat(msgs, loose).sort((a, b) => new Date(a.at).getTime() - new Date(b.at).getTime());
   const cancelPlus = () => { setPlus(null); setVer((n) => n + 1); };
   const renderSticker = (m) => {
     if (m.ref_kind !== 'req') return null;       // остальные стикеры рисуются как у работников

@@ -15,6 +15,7 @@ import { DirObject } from './DirObject';
 import { DirLead } from './DirLead';
 import { DirSoon } from './DirSoon';
 import { DirTeam, DirPerson } from './DirTeam';
+import { sv } from './sv';
 import { DirMoney } from './DirMoney';
 
 const PLACE_COLS = 'id,name,kind,lat,lng,client_name,phone,address,firm,hh,stage,stage_at,stage_done,holder_id,holder_name,dir_own,active';
@@ -38,7 +39,7 @@ async function loadAll() {
   const defs = { ae: [], eb: [], hh: [] };
   (df.data || []).forEach((x) => { if (defs[x.firm]) defs[x.firm].push(x); });
   return {
-    places: pl.data || [], leads: ld.data || [], reqs: rq.data || [], staff: sf.data || [], defs, late: tk.data || [], roles,
+    places: pl.data || [], leads: ld.data || [], reqs: (rq.data || []).map((x) => ({ ...x, requester_name: sv(x.requester_name), purpose: sv(x.purpose) })), staff: sf.data || [], defs, late: tk.data || [], roles,
     err: pl.error ? errText(pl.error) : '',
   };
 }
