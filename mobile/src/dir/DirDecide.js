@@ -176,7 +176,13 @@ export function DirDecide({ ctx, D, reload, shown }) {
   const [txt, setTxt] = useState({});      // ответы на обращения
   const [busy, setBusy] = useState('');
   const [hand, setHand] = useState(null);
-  const [flt, setFlt] = useState('');      // '' — всё, иначе вид позиции
+  const [flt, setFlt] = useState('');      // '' — главная раздела с плитками, иначе открытая плитка (вид позиции)
+  // «назад» из открытой плитки возвращает к плиткам
+  useEffect(() => {
+    if (!shown || !ctx.inner) return undefined;
+    ctx.inner.current = () => { if (!flt) return false; setFlt(''); return true; };
+    return () => { ctx.inner.current = null; };
+  }, [flt, shown]); // eslint-disable-line react-hooks/exhaustive-deps
   const [refreshing, setRefreshing] = useState(false);
   useEffect(() => { if (shown) reload(); }, [shown]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -196,18 +202,10 @@ export function DirDecide({ ctx, D, reload, shown }) {
   const late = lateObjs(d), td = ymd(Date.now());
   const NS = D.ns || [], CI = D.cash || [], DAYS = D.days || [];
   const total = D.er.length + D.hd.length + D.due.length + CI.length + NS.length + D.lv.length + D.ap.length + D.dn.length + DAYS.length + late.length;
-  // виды позиций: в фильтре показываются только те, по которым что-то есть
-  const KINDS = [['ci', tr('Выдачи без подтверждения'), CI.length], ['hd', tr('Деньги у работника'), D.hd.length], ['er', tr('Сумма заказа'), D.er.length], ['du', tr('Просроченные оплаты'), D.due.length], ['ns', tr('Новые работники'), NS.length], ['dy', tr('Отклонения'), DAYS.length], ['lv', tr('Отсутствия'), D.lv.length], ['ap', tr('Обращения'), D.ap.length], ['dn', tr('Напоминания'), D.dn.length], ['lt', tr('Стадии'), late.length]].filter((k) => k[2]);
-  const cur = flt && !KINDS.some((k) => k[0] === flt) ? '' : flt;
-  const show = (k) => !cur || cur === k;
-  const nMoney = (show('ci') ? CI.length : 0) + (show('hd') ? D.hd.length : 0) + (show('er') ? D.er.length : 0) + (show('du') ? D.due.length : 0);
-  const nTeam = (show('ns') ? NS.length : 0) + (show('dy') ? DAYS.length : 0) + (show('lv') ? D.lv.length : 0) + (show('ap') ? D.ap.length : 0) + (show('dn') ? D.dn.length : 0);
-  const chip = (k, t, n) => (
-    <Tap key={k || 'all'} onPress={() => setFlt(k)} accessibilityRole="button" accessibilityState={{ selected: cur === k }} style={{ minHeight: 38, borderRadius: 19, backgroundColor: cur === k ? C.pine : '#fff', paddingHorizontal: 12, flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-      <Text style={{ color: cur === k ? '#fff' : C.ink, fontWeight: '800', fontSize: 12.5 }}>{t}</Text>
-      <Text style={{ color: cur === k ? '#fff' : C.muted, fontWeight: '800', fontSize: 12.5 }}>{n}</Text>
-    </Tap>
-  );
+  // десять плиток: каждая открывает свой список. Фильтров нет — плитка и есть отбор.
+  const KINDS = [['ci', 'coins', tr('Выдачи без подтверждения'), CI.length], ['hd', 'walletin', tr('Деньги у работника'), D.hd.length], ['er', 'folders', tr('Сумма заказа'), D.er.length], ['du', 'calendar', tr('Просроченные оплаты'), D.due.length], ['ns', 'helmet', tr('Новые работники'), NS.length], ['dy', 'warn', tr('Отклонения'), DAYS.length], ['lv', 'clock', tr('Отсутствия'), D.lv.length], ['ap', 'chat', tr('Обращения'), D.ap.length], ['dn', 'tasks', tr('Напоминания'), D.dn.length], ['lt', 'o_solar', tr('Стадии'), late.length]];
+  const cur = flt, curK = KINDS.find((k) => k[0] === cur);
+  const show = (k) => cur === k;
 
   const appeal = (r) => {
     const ap = r.kind === 'approve', v = String(txt[r.id] || '').trim(), files = D.files[r.id] || [];
@@ -241,18 +239,35 @@ export function DirDecide({ ctx, D, reload, shown }) {
     <View style={{ flex: 1 }}>
       <ScrollView contentContainerStyle={{ padding: 14, gap: 8, paddingBottom: 24 }} keyboardShouldPersistTaps="handled"
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={async () => { setRefreshing(true); await reload(); ctx.load(); setRefreshing(false); }} />}>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingBottom: 4 }}>
-          <Icon3 name="tasks" size={40} />
-          <View style={{ flex: 1 }}>
-            <Text style={{ color: C.ink, fontSize: 20, fontWeight: '800' }}>{tr('Решения')}</Text>
-            <Text style={{ color: C.muted, fontSize: 12.5 }}>{total ? tr('Ждут вашего решения') + ' · ' + total : tr('Всё в порядке')}</Text>
+        {cur ? (
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingBottom: 4 }}>
+            <Tap onPress={() => setFlt('')} accessibilityLabel={tr('Назад')} style={{ width: 42, height: 42, borderRadius: 21, backgroundColor: '#fff', alignItems: 'center', justifyContent: 'center' }}><Icon name="chevron-back" size={26} color={C.pine} /></Tap>
+            <Text style={{ flex: 1, color: C.ink, fontSize: 18, fontWeight: '800' }}>{curK ? curK[2] : ''}</Text>
+            {curK && curK[3] ? <View style={{ minWidth: 28, height: 26, borderRadius: 13, backgroundColor: C.bad, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 7 }}><Text style={{ color: '#fff', fontWeight: '800', fontSize: 13 }}>{curK[3]}</Text></View> : null}
           </View>
-        </View>
-        {!total ? <View style={[card, { alignItems: 'center', paddingVertical: 28 }]}><Icon name="checkmark-circle" size={44} color={C.ok} /><Text style={{ color: C.ink, fontSize: 16, fontWeight: '800' }}>{tr('Всё в порядке')}</Text><Muted style={{ textAlign: 'center' }}>{tr('Решений, которые ждут вас, сейчас нет.')}</Muted></View> : null}
+        ) : (
+          <>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingBottom: 4 }}>
+              <Icon3 name="tasks" size={40} />
+              <View style={{ flex: 1 }}>
+                <Text style={{ color: C.ink, fontSize: 20, fontWeight: '800' }}>{tr('Решения')}</Text>
+                <Text style={{ color: C.muted, fontSize: 12.5 }}>{total ? tr('Ждут вашего решения') + ' · ' + total : tr('Всё в порядке')}</Text>
+              </View>
+            </View>
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: 8 }}>
+              {KINDS.map(([k, ic, t, n]) => (
+                <Tap key={k} onPress={() => setFlt(k)} accessibilityRole="button" accessibilityLabel={t + ' ' + n} style={{ width: '48.8%', minHeight: 104, borderRadius: 22, backgroundColor: '#fff', alignItems: 'center', justifyContent: 'center', gap: 5, paddingHorizontal: 8, paddingVertical: 10, opacity: n ? 1 : 0.55 }}>
+                  <Icon3 name={ic} size={40} />
+                  <Text numberOfLines={2} style={{ color: C.pine, fontWeight: '800', fontSize: 12.5, textAlign: 'center', alignSelf: 'stretch' }}>{t}</Text>
+                  {n ? <View style={{ position: 'absolute', top: 8, right: 8, minWidth: 24, height: 24, borderRadius: 12, backgroundColor: C.bad, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 6 }}><Text style={{ color: '#fff', fontWeight: '800', fontSize: 12.5 }}>{n}</Text></View>
+                    : <View style={{ position: 'absolute', top: 8, right: 8 }}><Icon name="checkmark-circle" size={22} color={C.ok} /></View>}
+                </Tap>
+              ))}
+            </View>
+          </>
+        )}
+        {cur && curK && !curK[3] ? <View style={[card, { alignItems: 'center', paddingVertical: 28 }]}><Icon name="checkmark-circle" size={44} color={C.ok} /><Text style={{ color: C.ink, fontSize: 16, fontWeight: '800' }}>{tr('Всё в порядке')}</Text><Muted style={{ textAlign: 'center' }}>{tr('Здесь сейчас ничего нет.')}</Muted></View> : null}
 
-        {KINDS.length > 1 ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, paddingBottom: 2 }}>{chip('', tr('Все'), total)}{KINDS.map(([k, t, n]) => chip(k, t, n))}</View> : null}
-
-        {nMoney ? <Head t={tr('Деньги')} n={nMoney} /> : null}
         {show('ci') && CI.map((x) => {
           const dis = x.status === 'disputed';
           return (
@@ -291,7 +306,6 @@ export function DirDecide({ ctx, D, reload, shown }) {
           </Card>
         ))}
 
-        {nTeam ? <Head t={tr('Команда')} n={nTeam} /> : null}
         {show('ns') && NS.map((m) => {
           const unit = m.fuel_type === 'gas' ? tr('кг') : tr('л'), v = String(txt['ns' + m.id] || '').trim();
           return (
@@ -338,7 +352,6 @@ export function DirDecide({ ctx, D, reload, shown }) {
           );
         })}
 
-        {show('lt') && late.length ? <Head t={tr('Объекты')} n={late.length} /> : null}
         {show('lt') && late.map(({ p, sc }) => (
           <Card key={'lt' + p.id} i3="o_solar" tone="bad" title={(String(p.client_name || '').trim() || p.name) + ' · ' + tr('срок стадии прошёл')} sub={[String(sc.cur.name || ''), sc.daysIn + ' ' + tr('дн.') + (sc.lim ? ' / ' + sc.lim : ''), (FIRM[p.firm] || {}).name].filter(Boolean).join(' · ')}>
             <Row><Pill flex kind="plain" title={tr('Открыть объект')} onPress={() => ctx.openObj(p.id)} /></Row>
