@@ -9,7 +9,7 @@ import { CameraSheet, preparePhoto, uploadPrepared } from '../photo';
 import { Thumbs } from '../Thumbs';
 import { tr } from '../i18n';
 import { StaffPick } from './StaffPick';
-import { startVoice, stopVoice, uploadVoice, playVoice, signedUrls } from '../tasks';
+import { startVoice, stopVoice, uploadVoice, playVoice, signedUrls } from './voice';
 import { PlusTiles, pickFiles, uploadRaw, isImg } from './files';
 
 const p2 = (n) => String(n).padStart(2, '0');
