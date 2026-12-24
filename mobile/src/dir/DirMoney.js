@@ -12,6 +12,7 @@ import { RecSheet, recOut, recIn, recCash } from './DirRec';
 import { sv, who1 } from './sv';
 import { useToTop } from './ToTop';
 import { StaffPick } from './StaffPick';
+import { DirGive } from './DirGive';
 
 const FIRM_LOGO = { ae: require('../../assets/firm-ae.png'), eb: require('../../assets/firm-eb.png') };
 const p2 = (n) => String(n).padStart(2, '0');
@@ -213,6 +214,7 @@ export function DirMoney({ ctx, shown = true }) {
   const [firm, setFirm] = useState('');
   const [view, setView] = useState(null);       // null | 1..8 | 'reqs'
   const [mon, setMon] = useState(null);         // null — на данный момент; 'ГГГГ-ММ' — выбранный месяц
+  const [give, setGive] = useState(false);      // лист «выдать из кассы»
   const [busy, setBusy] = useState(false);
   useEffect(() => {
     // «назад» из окна возвращает к восьми окнам; порядок решает корень приложения
@@ -279,6 +281,15 @@ export function DirMoney({ ctx, shown = true }) {
         </View>
       </View>
       )}
+      <Tap onPress={() => setGive(true)} accessibilityRole="button" style={[card, { flexDirection: 'row', alignItems: 'center', gap: 10 }]}>
+        <Icon3 name="wallet" size={36} />
+        <View style={{ flex: 1, minWidth: 0 }}>
+          <Text style={{ color: C.ink, fontSize: 14.5, fontWeight: '800' }}>{tr('Выдать из кассы')}</Text>
+          <Text style={{ color: C.muted, fontSize: 12 }}>{tr('себе или работнику — сразу одобрено')}</Text>
+        </View>
+        <Icon name="chevron-forward" size={17} color="#8a9893" />
+      </Tap>
+      <DirGive ctx={ctx} visible={give} onClose={() => setGive(false)} onDone={reload} />
       <Tap onPress={() => setView('reqs')} accessibilityRole="button" style={[card, { flexDirection: 'row', alignItems: 'center', gap: 10 }]}>
         <Icon3 name="coins" size={36} />
         <View style={{ flex: 1, minWidth: 0 }}>
@@ -319,11 +330,12 @@ export function DirObjMoney({ ctx, p, reqs, plus, onPlus, onChanged }) {
       <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} style={{ color: flt === k ? '#fff' : C.pine, fontWeight: '800', fontSize: 12.5 }}>{t}</Text>
     </Tap>
   );
-  const cell = (l, v, c) => (
-    <View style={{ flex: 1, backgroundColor: '#f3f6f5', borderRadius: 14, paddingVertical: 8, paddingHorizontal: 4, alignItems: 'center' }}>
-      <Text style={{ color: C.muted, fontSize: 10.5, fontWeight: '700' }}>{l}</Text>
+  // плитка-итог: нажатие показывает ниже список, из которого сложилась цифра
+  const cell = (l, v, c, k) => (
+    <Tap key={l} disabled={!k} onPress={() => setFlt(flt === k ? 'all' : k)} accessibilityRole="button" accessibilityState={{ selected: flt === k }} style={{ flex: 1, minHeight: 52, backgroundColor: k && flt === k ? '#e3efe9' : '#f3f6f5', borderWidth: 1.5, borderColor: k && flt === k ? C.pine : 'transparent', borderRadius: 14, paddingVertical: 8, paddingHorizontal: 4, alignItems: 'center', justifyContent: 'center', opacity: 1 }}>
+      <Text style={{ color: C.muted, fontSize: 10.5, fontWeight: '700' }}>{l}{k ? '  ›' : ''}</Text>
       <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6} style={{ color: c, fontSize: 14, fontWeight: '800' }}>{v}</Text>
-    </View>
+    </Tap>
   );
   if (!o) return <View style={{ padding: 14 }}><Skeleton rows={4} /></View>;
   const moves = [];
@@ -341,7 +353,7 @@ export function DirObjMoney({ ctx, p, reqs, plus, onPlus, onChanged }) {
           <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={{ color: C.ink, fontSize: 20, fontWeight: '800' }}>{money(o.total)} ֏</Text>
         </View>
         <View style={{ height: 10, borderRadius: 5, backgroundColor: '#eef2f0', overflow: 'hidden' }}><View style={{ width: pct + '%', height: 10, backgroundColor: C.ok }} /></View>
-        <View style={{ flexDirection: 'row', gap: 6 }}>{cell(tr('Получено'), money(o.got), C.ok)}{cell(tr('Ожидается'), money(o.wait), C.warn)}{cell(tr('Потрачено'), money(o.spent), C.bad)}</View>
+        <View style={{ flexDirection: 'row', gap: 6 }}>{cell(tr('Получено'), money(o.got), C.ok, 'in')}{cell(tr('Ожидается'), money(o.wait), C.warn)}{cell(tr('Потрачено'), money(o.spent), C.bad, 'out')}</View>
         {o.plan != null ? <Text style={{ color: o.spent > o.plan ? C.bad : C.muted, fontSize: 12.5, fontWeight: o.spent > o.plan ? '800' : '500' }}>{tr('План расхода') + ' ' + money(o.plan) + ' ֏ · ' + (o.spent > o.plan ? tr('превышен на') + ' ' + money(o.spent - o.plan) : tr('осталось') + ' ' + money(o.plan - o.spent))}</Text> : null}
       </View>
       <View style={{ flexDirection: 'row', gap: 4, padding: 4, borderRadius: 22, backgroundColor: 'rgba(18,58,51,0.09)' }}>

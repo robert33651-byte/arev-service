@@ -7,7 +7,7 @@ import { tr } from '../i18n';
 const first = (n) => String(n || '').split(' ')[0];
 
 // wide — кнопка во всю ширину с именем (для списков денег); иначе — круглая, рядом с переключателем фирм
-export function StaffPick({ staff, value, onPick, wide }) {
+export function StaffPick({ staff, value, onPick, wide, allLabel }) {
   const [open, setOpen] = useState(false);
   const cur = value ? (staff || []).find((x) => x.id === value) : null;
   const pick = (id) => { setOpen(false); onPick(id); };
@@ -25,7 +25,7 @@ export function StaffPick({ staff, value, onPick, wide }) {
       {wide ? (
         <Tap onPress={() => setOpen(true)} accessibilityRole="button" accessibilityLabel={tr('Работник')} style={{ minHeight: 44, borderRadius: 22, backgroundColor: cur ? C.pine : '#fff', flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 14 }}>
           <Icon name="person-outline" size={18} color={cur ? '#fff' : C.pine} />
-          <Text numberOfLines={1} style={{ flex: 1, color: cur ? '#fff' : C.pine, fontWeight: '800', fontSize: 13.5 }}>{cur ? first(cur.name) : tr('Все работники')}</Text>
+          <Text numberOfLines={1} style={{ flex: 1, color: cur ? '#fff' : C.pine, fontWeight: '800', fontSize: 13.5 }}>{cur ? first(cur.name) : allLabel || tr('Все работники')}</Text>
           {cur ? <Tap onPress={() => onPick('')} hitSlop={10} accessibilityLabel={tr('Снять фильтр')}><Icon name="close-circle" size={20} color="#fff" /></Tap> : <Icon name="chevron-down" size={17} color={C.pine} />}
         </Tap>
       ) : (
@@ -39,7 +39,7 @@ export function StaffPick({ staff, value, onPick, wide }) {
             <View style={{ alignSelf: 'center', width: 44, height: 5, borderRadius: 3, backgroundColor: '#d5ddd9', marginBottom: 6 }} />
             <Text style={{ color: C.ink, fontSize: 17, fontWeight: '800', paddingHorizontal: 16, paddingBottom: 6 }}>{tr('Работник')}</Text>
             <ScrollView contentContainerStyle={{ paddingHorizontal: 10, paddingBottom: 18, gap: 2 }}>
-              {row('', tr('Все работники'), !value)}
+              {allLabel ? null : row('', tr('Все работники'), !value)}
               {(staff || []).map((m) => row(m.id, first(m.name), value === m.id))}
             </ScrollView>
           </View>

@@ -138,10 +138,12 @@ export async function createTask({ uid, p, lead, draft, title }) {
 }
 
 // ---------- карточка задания: лист снизу, переписка, приём отчёта ----------
-export function TaskSheet({ t, name, onClose, onChanged }) {
+export function TaskSheet({ t, name, onClose, onChanged, ctx }) {
   const [log, setLog] = useState(null);
   const [text, setText] = useState('');
   const [busy, setBusy] = useState(false);
+  const [plus, setPlus] = useState(false);
+  const [cam, setCam] = useState(false);
   const W = useWindowDimensions().width;
   const ty = useRef(new Animated.Value(0)).current;
   const closeRef = useRef(onClose); closeRef.current = onClose;
@@ -164,6 +166,27 @@ export function TaskSheet({ t, name, onClose, onChanged }) {
     setBusy(true);
     try { const x = await fn(); if (x.error) throw x.error; if (x.data && x.data.error) throw new Error(x.data.error); if (okText) flash(okText); await load(); onChanged && onChanged(); return true; } catch (e) { Alert.alert(tr('Не получилось'), errText(e)); return false; } finally { setBusy(false); }
   };
+  // вложение от директора: фото с камеры или из галереи (документы и голос база от директора пока не принимает)
+  const sendImg = async (uri) => {
+    if (busy) return; setBusy(true);
+    try {
+      const im = await preparePhoto(uri), uid = ctx && ctx.uid;
+      if (!uid) throw new Error('uid');
+      const up = await uploadPrepared(im, uid, 'task-photo-' + Math.floor(Math.random() * 1000));
+      const q = await supabase.rpc('task_reply', { p_id: t.id, p_kind: 'photo', p_body: null, p_path: up.path });
+      if (q.error) throw q.error; if (q.data && q.data.error) throw new Error(q.data.error);
+      await load(); onChanged && onChanged();
+    } catch (e) { Alert.alert(tr('Не получилось'), errText(e)); } finally { setBusy(false); }
+  };
+  const fromGallery = async () => {
+    setPlus(false);
+    try { const r = await DocumentPicker.getDocumentAsync({ type: ['image/*'], multiple: true, copyToCacheDirectory: true }); if (r.canceled || !r.assets) return; for (const a of r.assets.slice(0, 6)) await sendImg(a.uri); }
+    catch (e) { Alert.alert(tr('Не получилось'), errText(e)); }
+  };
+  // объект или клиент задания — в одно нажатие
+  const lead = t && !t.place_id && t.lead_id && ctx ? (ctx.d.leads || []).find((x) => x.id === t.lead_id) : null;
+  const place = t && t.place_id && ctx ? (ctx.d.places || []).find((x) => x.id === t.place_id) : null;
+  const goObj = () => { onClose(); if (place) ctx.openObj(place.id); else if (lead) ctx.openLead(lead); };
   const send = async () => { const b = text.trim(); if (!b) return; if (await act(() => supabase.rpc('task_reply', { p_id: t.id, p_kind: 'text', p_body: b, p_path: null }))) setText(''); };
   const accept = () => Alert.alert(tr('Принять отчёт?'), String(t.title || ''), [{ text: tr('Отмена'), style: 'cancel' }, { text: tr('Принять'), onPress: async () => { if (await act(() => supabase.rpc('task_confirm', { p_id: t.id }), tr('Принято'))) onClose(); } }]);
   const back = async () => { const n = text.trim(); if (!n) return flash(tr('Напишите, что переделать, и нажмите «Вернуть».')); if (await act(() => supabase.rpc('task_reopen', { p_id: t.id, p_note: n }), tr('Возвращено'))) { setText(''); onClose(); } };
@@ -192,6 +215,7 @@ export function TaskSheet({ t, name, onClose, onChanged }) {
             <View style={{ alignItems: 'center', paddingTop: 10, paddingBottom: 12 }}><View style={{ width: 48, height: 5, borderRadius: 3, backgroundColor: '#c3cdc9' }} /></View>
             <Text style={{ color: C.ink, fontSize: 17, fontWeight: '800' }}>{String(t.title || '')}</Text>
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, paddingTop: 8, paddingBottom: 10 }}>
+              {place || lead ? <Tap onPress={goObj} accessibilityRole="button" style={{ minHeight: 30, borderRadius: 15, backgroundColor: C.pine, paddingHorizontal: 12, flexDirection: 'row', alignItems: 'center', gap: 5, maxWidth: '100%' }}><Text numberOfLines={1} style={{ flexShrink: 1, color: '#fff', fontWeight: '800', fontSize: 12.5 }}>{place ? String(place.client_name || '').trim() || place.name : String(lead.client_name || '')}</Text><Icon name="chevron-forward" size={14} color="#fff" /></Tap> : null}
               <Chip t={name || '—'} />
               <Chip t={d} tone={tone} />
               <Chip t={t.status === 'report' ? tr('Ждёт приёма') : t.status === 'done' ? tr('Сделано') : tr('В работе')} tone={t.status === 'report' ? 'warn' : t.status === 'done' ? 'ok' : 'note'} />
@@ -213,7 +237,15 @@ export function TaskSheet({ t, name, onClose, onChanged }) {
           </ScrollView>
           {t.status !== 'done' ? (
             <View style={{ gap: 8, paddingTop: 8 }}>
+              {plus ? (
+                <View style={{ flexDirection: 'row', gap: 8 }}>
+                  <Tap onPress={() => { setPlus(false); setCam(true); }} accessibilityRole="button" style={{ flex: 1, minHeight: 50, borderRadius: 18, backgroundColor: '#f3f6f5', flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 }}><Icon name="camera" size={21} color={C.pine} /><Text style={{ color: C.pine, fontWeight: '800', fontSize: 13.5 }}>{tr('Сфотографировать')}</Text></Tap>
+                  <Tap onPress={fromGallery} accessibilityRole="button" style={{ flex: 1, minHeight: 50, borderRadius: 18, backgroundColor: '#f3f6f5', flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 }}><Icon name="images" size={20} color={C.pine} /><Text style={{ color: C.pine, fontWeight: '800', fontSize: 13.5 }}>{tr('Из галереи')}</Text></Tap>
+                </View>
+              ) : null}
+              <CameraSheet visible={cam} title={tr('Фото к заданию')} onClose={() => setCam(false)} onShot={async (uri) => { setCam(false); await sendImg(uri); }} />
               <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 8 }}>
+                <Tap disabled={busy} onPress={() => setPlus(!plus)} accessibilityRole="button" accessibilityLabel={tr('Добавить')} style={{ width: 46, height: 46, borderRadius: 23, backgroundColor: plus ? C.pine : 'rgba(18,58,51,0.09)', alignItems: 'center', justifyContent: 'center' }}><Icon name={plus ? 'close' : 'add'} size={26} color={plus ? '#fff' : C.pine} /></Tap>
                 <View style={{ flex: 1, minHeight: 46, borderRadius: 23, backgroundColor: '#f3f6f5', justifyContent: 'center', paddingHorizontal: 14 }}>
                   <TextInput value={text} onChangeText={setText} multiline placeholder={tr('Написать…')} placeholderTextColor={C.muted} style={{ color: C.ink, fontSize: 15, maxHeight: 96, paddingVertical: 8 }} />
                 </View>
@@ -286,7 +318,7 @@ export function TaskGroups({ ctx, list, onChanged, empty, pn, head }) {
           );
         })}
       </ScrollView>
-      <TaskSheet t={open} name={open ? nm(open.staff_id) : ''} onClose={() => setOpen(null)} onChanged={onChanged} />
+      <TaskSheet ctx={ctx} t={open} name={open ? nm(open.staff_id) : ''} onClose={() => setOpen(null)} onChanged={onChanged} />
     </View>
   );
 }

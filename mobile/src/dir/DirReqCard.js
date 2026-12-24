@@ -9,6 +9,7 @@ import { IMG, stickerKey } from '../Stickers';
 import { Thumbs } from '../Thumbs';
 import { Icon } from '../ui';
 import { tr } from '../i18n';
+import { sv } from './sv';
 
 export const STEP = 1000;
 export const money = (n) => String(Math.round(+n || 0)).replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
@@ -67,7 +68,7 @@ export function DirReqCard({ r, plus, onPlus, onChanged, hi }) {
     if (decision === 'approve' && more && !String(task || '').trim()) return flash(tr('Напишите задание в поле внизу.'));
     Alert.alert(
       decision === 'reject' ? tr('Отклонить запрос?') : tr('Одобрить') + ' ' + money(amt) + ' ֏?',
-      String(r.requester_name || ''),
+      String(sv(r.requester_name) || ''),
       [{ text: tr('Отмена'), style: 'cancel' }, { text: decision === 'reject' ? tr('Отклонить') : tr('Одобрить'), onPress: () => decide(decision) }],
     );
   };
