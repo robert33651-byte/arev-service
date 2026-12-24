@@ -15,6 +15,8 @@ import { DirTasks, TaskBar, createTask, askMoney, ymd } from './DirTasks';
 import { startVoice, stopVoice, uploadVoice } from './voice';
 import { InfoDrop, InfoChevron } from './InfoDrop';
 import { SetLoc } from '../SetLoc';
+import { SwipeReply } from '../NotesFeed';
+import { mkQuote, splitQuote, QuoteBox, ReplyStrip } from '../quote';
 
 const p2 = (n) => String(n).padStart(2, '0');
 const hm = (at) => { const d = new Date(at); return p2(d.getHours()) + ':' + p2(d.getMinutes()); };
@@ -32,6 +34,8 @@ export function DirLead({ ctx, lead, onBack }) {
   const [treport, setTreport] = useState(0);
   const [plus, setPlus] = useState(false);      // открыты плитки под «+»
   const [info, setInfo] = useState(false);      // сведения о клиенте под шапкой
+  const [rq, setRq] = useState(null);           // сообщение, на которое отвечаем: { by, text }
+  const qp = () => (rq ? mkQuote(rq.by, rq.text) : '');
   const [hh, setHh] = useState(60);            // высота шапки: от неё выезжают сведения
   const [raw, setRaw] = useState(null);         // строка клиента из базы: заметка при создании, вся история
   const [rec, setRec] = useState(0);            // идёт запись голосового: время начала
@@ -76,10 +80,10 @@ export function DirLead({ ctx, lead, onBack }) {
       catch (e) { Alert.alert(tr('Не получилось'), errText(e)); } finally { setBusy(false); }
       return;
     }
-    if (await note({ p_id: lead.id, p_text: t, p_photos: null })) setText('');
+    if (await note({ p_id: lead.id, p_text: qp() + t, p_photos: null })) { setText(''); setRq(null); }
   };
   const sendImgs = async (uris) => {
-    try { const up = []; for (const u of uris) up.push({ path: (await uploadPhoto(u, ctx.uid, 'lead')).path }); if (up.length) await note({ p_id: lead.id, p_text: null, p_photos: up }); }
+    try { const up = []; for (const u of uris) up.push({ path: (await uploadPhoto(u, ctx.uid, 'lead')).path }); if (up.length && (await note({ p_id: lead.id, p_text: qp() || null, p_photos: up }))) setRq(null); }
     catch (e) { Alert.alert(tr('Не получилось'), errText(e)); }
   };
   // голосовое: уходит в заметку клиента файлом, как у работников («Голосовое 0:07.m4a»)
@@ -95,7 +99,7 @@ export function DirLead({ ctx, lead, onBack }) {
     try {
       const vv = await stopVoice(); if (!vv) return;
       const path = await uploadVoice(vv.uri, ctx.uid);
-      await note({ p_id: lead.id, p_text: null, p_photos: [{ path, name: tr('Голосовое') + ' ' + mmss(n) + '.m4a' }] });
+      if (await note({ p_id: lead.id, p_text: qp() || null, p_photos: [{ path, name: tr('Голосовое') + ' ' + mmss(n) + '.m4a' }] })) setRq(null);
     } catch (e) { Alert.alert(tr('Не получилось'), errText(e)); }
   };
   // «Файл»: картинки и документы из памяти телефона — в заметку клиента
@@ -103,7 +107,7 @@ export function DirLead({ ctx, lead, onBack }) {
     try {
       const A = await pickFiles(), up = [];
       for (const a of A) up.push(isImg(a) ? { path: (await uploadPhoto(a.uri, ctx.uid, 'lead')).path } : await uploadRaw(a, ctx.uid, 'lead'));
-      if (up.length) await note({ p_id: lead.id, p_text: null, p_photos: up });
+      if (up.length && (await note({ p_id: lead.id, p_text: qp() || null, p_photos: up }))) setRq(null);
     } catch (e) { Alert.alert(tr('Не получилось'), errText(e)); }
   };
 
@@ -179,6 +183,8 @@ export function DirLead({ ctx, lead, onBack }) {
         <ScrollView ref={sc} style={{ flex: 1 }} contentContainerStyle={{ padding: 14, gap: 8, flexGrow: 1, justifyContent: notes.length ? 'flex-end' : 'center' }} onContentSizeChange={() => sc.current && sc.current.scrollToEnd({ animated: false })}>
           {!v ? <Skeleton rows={3} /> : !notes.length ? <Muted style={{ textAlign: 'center' }}>{tr('Заметок пока нет')}</Muted> : notes.map((e, i) => {
             const me = e.uid === ctx.uid, d = dayOf(e.at), showDay = d !== last; last = d;
+            const tq = e.sys ? { q: null, text: e.t } : splitQuote(e.t);
+            const what = tq.text || (e.files && e.files.length ? tr('Файл') : '');
             return (
               <View key={i} style={{ gap: 8 }}>
                 {showDay ? <View style={{ alignSelf: 'center', backgroundColor: 'rgba(18,58,51,0.09)', borderRadius: 12, paddingHorizontal: 12, paddingVertical: 4 }}><Text style={{ color: C.muted, fontSize: 12 }}>{d}</Text></View> : null}
@@ -188,12 +194,15 @@ export function DirLead({ ctx, lead, onBack }) {
                     <Text style={{ color: '#8a9893', fontSize: 10.5, textAlign: 'center' }}>{[String(e.by || '').split(' ')[0], hm(e.at)].filter(Boolean).join(' · ')}</Text>
                   </View>
                 ) : (
+                <SwipeReply onReply={closed ? null : () => setRq({ by: me ? tr('Вы') : e.by, text: what })}>
                 <View style={{ alignSelf: me ? 'flex-end' : 'flex-start', maxWidth: '82%', backgroundColor: me ? '#dcefd0' : '#fff', borderRadius: 18, padding: 10, gap: 6 }}>
                   {me ? null : <Text style={{ color: C.info, fontSize: 12.5, fontWeight: '800' }}>{String(e.by || '')}</Text>}
-                  {e.t ? <Text style={{ color: C.ink, fontSize: 14.5 }}>{e.t}</Text> : null}
+                  {tq.q ? <QuoteBox q={tq.q} /> : null}
+                  {tq.text ? <Text style={{ color: C.ink, fontSize: 14.5 }}>{tq.text}</Text> : null}
                   {e.files && e.files.length ? <Thumbs files={e.files} size={inb} gap={4} /> : null}
                   <Text style={{ color: C.muted, fontSize: 11, alignSelf: 'flex-end' }}>{hm(e.at)}</Text>
                 </View>
+                </SwipeReply>
                 )}
               </View>
             );
@@ -211,6 +220,7 @@ export function DirLead({ ctx, lead, onBack }) {
           <PlusTiles items={[['tasks', tr('Задание'), () => { setPlus(false); newTask(); }], ['folders', tr('Файл'), () => { setPlus(false); gallery(); }]]} />
         </View>
       )}
+      {closed || tab !== 'notes' || draft || !rq ? null : <ReplyStrip by={rq.by} text={rq.text} onClose={() => setRq(null)} />}
       {closed || tab !== 'notes' ? null : rec ? (
         <View style={{ paddingHorizontal: 12, paddingTop: 8, paddingBottom: 10, backgroundColor: 'rgba(255,255,255,0.7)', flexDirection: 'row', alignItems: 'center', gap: 8 }}>
           <Tap onPress={recCancel} accessibilityRole="button" accessibilityLabel={tr('Отмена')} style={{ width: 46, height: 46, borderRadius: 23, backgroundColor: 'rgba(18,58,51,0.09)', alignItems: 'center', justifyContent: 'center' }}><Icon name="trash-outline" size={21} color={C.bad} /></Tap>

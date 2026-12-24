@@ -9,6 +9,8 @@ import { CameraSheet, preparePhoto, uploadPrepared } from '../photo';
 import { Thumbs } from '../Thumbs';
 import { tr } from '../i18n';
 import { hy } from './hyname';
+import { SwipeReply } from '../NotesFeed';
+import { mkQuote, splitQuote, QuoteBox, ReplyStrip } from '../quote';
 import { StaffPick } from './StaffPick';
 import { startVoice, stopVoice, uploadVoice, playVoice, signedUrls } from './voice';
 import { PlusTiles, pickFiles, uploadRaw, isImg } from './files';
@@ -177,6 +179,8 @@ export function TaskSheet({ t, name, onClose, onChanged, ctx }) {
   const [busy, setBusy] = useState(false);
   const [plus, setPlus] = useState(false);
   const [cam, setCam] = useState(false);
+  const [rq, setRq] = useState(null);           // сообщение, на которое отвечаем: { by, text }
+  const qp = () => (rq ? mkQuote(rq.by, rq.text) : '');   // цитата первой строкой текста
   const [rec, setRec] = useState(0);            // идёт запись голосового: время начала
   const [sec, setSec] = useState(0);
   const [playing, setPlaying] = useState(null);
@@ -212,9 +216,9 @@ export function TaskSheet({ t, name, onClose, onChanged, ctx }) {
       const im = await preparePhoto(uri), uid = ctx && ctx.uid;
       if (!uid) throw new Error('uid');
       const up = await uploadPrepared(im, uid, 'task-photo-' + Math.floor(Math.random() * 1000));
-      const q = await supabase.rpc('task_reply', { p_id: t.id, p_kind: 'photo', p_body: null, p_path: up.path });
+      const q = await supabase.rpc('task_reply', { p_id: t.id, p_kind: 'photo', p_body: qp() || null, p_path: up.path });
       if (q.error) throw q.error; if (q.data && q.data.error) throw new Error(q.data.error);
-      await load(); onChanged && onChanged();
+      setRq(null); await load(); onChanged && onChanged();
     } catch (e) { Alert.alert(tr('Не получилось'), errText(e)); } finally { setBusy(false); }
   };
   // «Файл»: картинка уходит как фото, документ — как файл (для документа нужна функция task_reply_file, миграция 32d)
@@ -227,7 +231,7 @@ export function TaskSheet({ t, name, onClose, onChanged, ctx }) {
         setBusy(true);
         try {
           const up = await uploadRaw(a, ctx && ctx.uid, 'task');
-          const q = await supabase.rpc('task_reply_file', { p_id: t.id, p_path: up.path, p_name: up.name, p_body: null });
+          const q = await supabase.rpc('task_reply_file', { p_id: t.id, p_path: up.path, p_name: up.name, p_body: qp() || null });
           if (q.error) { const miss = /task_reply_file|PGRST202|404/.test(String(q.error.code || '') + ' ' + String(q.error.message || '')); throw (miss ? new Error(tr('Документы к заданию заработают после обновления базы. Фото уже можно.')) : q.error); }
           if (q.data && q.data.error) throw new Error(q.data.error);
           await load(); onChanged && onChanged();
@@ -247,10 +251,10 @@ export function TaskSheet({ t, name, onClose, onChanged, ctx }) {
       const v = await stopVoice();
       if (!v) return;
       const path = await uploadVoice(v.uri, ctx && ctx.uid);
-      const q = await supabase.rpc('task_reply', { p_id: t.id, p_kind: 'voice', p_body: text.trim() || null, p_path: path });
+      const q = await supabase.rpc('task_reply', { p_id: t.id, p_kind: 'voice', p_body: (qp() + text.trim()) || null, p_path: path });
       if (q.error) throw q.error;
       if (q.data && q.data.error) throw new Error(q.data.error);
-      setText(''); await load(); onChanged && onChanged();
+      setText(''); setRq(null); await load(); onChanged && onChanged();
     } catch (e) { Alert.alert(tr('Не получилось'), errText(e)); } finally { setBusy(false); }
   };
   const play = async (path) => {
@@ -266,7 +270,7 @@ export function TaskSheet({ t, name, onClose, onChanged, ctx }) {
   const lead = t && !t.place_id && t.lead_id && ctx ? (ctx.d.leads || []).find((x) => x.id === t.lead_id) : null;
   const place = t && t.place_id && ctx ? (ctx.d.places || []).find((x) => x.id === t.place_id) : null;
   const goObj = () => { onClose(); if (place) ctx.openObj(place.id); else if (lead) ctx.openLead(lead); };
-  const send = async () => { const b = text.trim(); if (!b) return; if (await act(() => supabase.rpc('task_reply', { p_id: t.id, p_kind: 'text', p_body: b, p_path: null }))) setText(''); };
+  const send = async () => { const b = text.trim(); if (!b) return; if (await act(() => supabase.rpc('task_reply', { p_id: t.id, p_kind: 'text', p_body: qp() + b, p_path: null }))) { setText(''); setRq(null); } };
   const accept = () => Alert.alert(tr('Принять отчёт?'), String(t.title || ''), [{ text: tr('Отмена'), style: 'cancel' }, { text: tr('Принять'), onPress: async () => { if (await act(() => supabase.rpc('task_confirm', { p_id: t.id }), tr('Принято'))) onClose(); } }]);
   const back = async () => { const n = text.trim(); if (!n) return flash(tr('Напишите, что переделать, и нажмите «Вернуть».')); if (await act(() => supabase.rpc('task_reopen', { p_id: t.id, p_note: n }), tr('Возвращено'))) { setText(''); onClose(); } };
   const [d, tone] = dueOf(t);
@@ -302,15 +306,19 @@ export function TaskSheet({ t, name, onClose, onChanged, ctx }) {
           </View>
           <ScrollView style={{ flex: 1 }} contentContainerStyle={{ gap: 8, paddingBottom: 10 }}>
             {log == null ? <Skeleton rows={2} /> : !rows.length ? <Muted style={{ textAlign: 'center', padding: 18 }}>{tr('Переписки по заданию пока нет.')}</Muted> : rows.map((e) => {
-              const me = e.actor_role === 'admin';
+              const me = e.actor_role === 'admin', tq = splitQuote(e.body);
+              const what = tq.text || (e.kind === 'voice' ? tr('Голосовое') : e.kind === 'photo' ? tr('Фото') : String(e.code || tr('Файл')));
               return (
-                <View key={e.id} style={{ alignSelf: me ? 'flex-end' : 'flex-start', maxWidth: '100%', backgroundColor: me ? '#dcefd0' : '#f3f6f5', borderRadius: 18, padding: 10, gap: 6 }}>
+                <SwipeReply key={e.id} onReply={t.status !== 'done' ? () => setRq({ by: me ? tr('Вы') : e.actor_name, text: what }) : null}>
+                <View style={{ alignSelf: me ? 'flex-end' : 'flex-start', maxWidth: '100%', backgroundColor: me ? '#dcefd0' : '#f3f6f5', borderRadius: 18, padding: 10, gap: 6 }}>
+                  {tq.q ? <QuoteBox q={tq.q} /> : null}
                   {me ? null : <Text style={{ color: C.info, fontSize: 12.5, fontWeight: '800' }}>{String(e.actor_name || '')}</Text>}
-                  {e.body ? <Text style={{ color: C.ink, fontSize: 14.5 }}>{String(e.body)}</Text> : null}
+                  {tq.text ? <Text style={{ color: C.ink, fontSize: 14.5 }}>{tq.text}</Text> : null}
                   {e.path && e.kind !== 'voice' ? <Thumbs files={[{ path: e.path, kind: e.kind === 'photo' ? 'photo' : 'file', name: e.kind === 'photo' ? '' : String(e.code || e.body || ''), fname: e.kind === 'photo' ? '' : String(e.code || e.body || ''), by: e.actor_name, at: e.at }]} size={cell} /> : null}
                   {e.path && e.kind === 'voice' ? <Tap onPress={() => play(e.path)} accessibilityRole="button" accessibilityLabel={tr('Голосовое')} style={{ minHeight: 44, minWidth: 170, borderRadius: 22, backgroundColor: 'rgba(18,58,51,0.09)', paddingHorizontal: 6, flexDirection: 'row', alignItems: 'center', gap: 8 }}><View style={{ width: 34, height: 34, borderRadius: 17, backgroundColor: C.pine, alignItems: 'center', justifyContent: 'center' }}><Icon name={playing === e.path ? 'stop' : 'play'} size={17} color="#fff" /></View><Text style={{ color: C.ink, fontSize: 13.5, fontWeight: '700', paddingRight: 8 }}>{playing === e.path ? tr('Играет…') : tr('Голосовое')}</Text></Tap> : null}
                   <Text style={{ color: C.muted, fontSize: 11, alignSelf: 'flex-end' }}>{when(e.at)}</Text>
                 </View>
+                </SwipeReply>
               );
             })}
           </ScrollView>
@@ -320,6 +328,7 @@ export function TaskSheet({ t, name, onClose, onChanged, ctx }) {
                 <PlusTiles items={[['camera', tr('Фото'), () => { setPlus(false); setCam(true); }], ['folders', tr('Файл'), fromFiles]]} />
               ) : null}
               <CameraSheet visible={cam} title={tr('Фото к заданию')} onClose={() => setCam(false)} onShot={async (uri) => { setCam(false); await sendImg(uri); }} />
+              {rq ? <ReplyStrip plain by={rq.by} text={rq.text} onClose={() => setRq(null)} /> : null}
               {rec ? (
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
                   <Tap onPress={recCancel} accessibilityRole="button" accessibilityLabel={tr('Отмена')} style={{ width: 46, height: 46, borderRadius: 23, backgroundColor: 'rgba(18,58,51,0.09)', alignItems: 'center', justifyContent: 'center' }}><Icon name="trash-outline" size={21} color={C.bad} /></Tap>

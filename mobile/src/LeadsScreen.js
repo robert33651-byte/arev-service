@@ -16,6 +16,8 @@ import { tr, loc } from './i18n';
 import { CameraSheet, uploadPhoto } from './photo';
 import { getFix } from './device';
 import { SetLoc } from './SetLoc';
+import { SwipeReply } from './NotesFeed';
+import { mkQuote, splitQuote, QuoteBox, ReplyStrip } from './quote';
 import { MapPicker, MiniMap } from './MapPicker';
 import { startTalk, stopTalk } from './talk';
 
@@ -592,7 +594,7 @@ function LeadFiles({ r, startOpen }) {
 
 // Чат заявки: сообщения директора, кассира и работника вперемежку с событиями (кто передал, отложил, отказал)
 const ROLE_RU = { admin: 'директор', cashier: 'кассир', worker: 'работник' };
-function LeadChat({ r, uid, open, onToggle, msg, setMsg, busy, onSend, page }) {
+function LeadChat({ r, uid, open, onToggle, msg, setMsg, busy, onSend, page, onReply }) {
   const L = (Array.isArray(r.log) ? r.log : []).slice().sort((a, b) => new Date(a.at) - new Date(b.at));
   const n = L.filter((e) => e.msg).length, live = r.stage !== 'closed' && r.stage !== 'object';
   const tm = (v) => { const d = new Date(v); return String(d.getDate()).padStart(2, '0') + '.' + String(d.getMonth() + 1).padStart(2, '0') + ' ' + String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); };
@@ -602,13 +604,17 @@ function LeadChat({ r, uid, open, onToggle, msg, setMsg, busy, onSend, page }) {
         {L.length ? L.slice(-80).map((e, i) => {
           if (!e.msg) return <View key={i} style={{ alignSelf: 'center', maxWidth: '94%', backgroundColor: 'rgba(18,58,51,0.09)', borderRadius: 14, paddingHorizontal: 12, paddingVertical: 4 }}><Text style={{ textAlign: 'center', color: C.ink, fontSize: 12.5, fontWeight: '600' }}>{e.text}{' · '}{e.by}{' · '}{tm(e.at)}</Text></View>;
           const me = e.uid === uid, nf = Array.isArray(e.files) ? e.files.length : 0;
+          const raw = String(e.body || e.text || '').replace(/^\s*📎\s*[×x]?\s*\d*\s*/u, ''), tq = splitQuote(raw);
           return (
-            <View key={i} style={{ alignSelf: me ? 'flex-end' : 'flex-start', maxWidth: '86%', backgroundColor: me ? '#dcefd0' : '#fff', borderRadius: 18, padding: 10, gap: 3 }}>
+            <SwipeReply key={i} onReply={onReply && live ? () => onReply({ by: me ? tr('Вы') : e.by, text: tq.text || (nf ? tr('Файл') : '') }) : null}>
+            <View style={{ alignSelf: me ? 'flex-end' : 'flex-start', maxWidth: '86%', backgroundColor: me ? '#dcefd0' : '#fff', borderRadius: 18, padding: 10, gap: 3 }}>
               {me ? null : <Text style={{ color: C.info, fontWeight: '800', fontSize: 12.5 }}>{e.by}{ROLE_RU[e.role] ? ' · ' + tr(ROLE_RU[e.role]) : ''}</Text>}
-              {e.body ? <Text style={{ color: C.ink, fontSize: 15 }}>{e.body}</Text> : null}
+              {tq.q ? <QuoteBox q={tq.q} /> : null}
+              {tq.text ? <Text style={{ color: C.ink, fontSize: 15 }}>{tq.text}</Text> : null}
               {nf ? (e.files[0] && e.files[0].path ? <Thumbs files={e.files.map((f) => ({ ...f, by: e.by, at: e.at }))} size={76} gap={6} /> : <Text style={{ color: C.pine, fontWeight: '700', fontSize: 13.5 }}>{tr('Файлов')}{': '}{nf}</Text>) : null}
               <Text style={{ color: C.muted, fontSize: 11, alignSelf: 'flex-end' }}>{tm(e.at)}</Text>
-            </View>);
+            </View>
+            </SwipeReply>);
         }) : <Muted style={{ textAlign: 'center' }}>{tr('Записей пока нет.')}</Muted>}
       </View>
     );
@@ -663,10 +669,12 @@ export function ClientsScreen({ ctx, only }) {
   const [ltab, setLtab] = useState('notes');      // notes | tasks | files
   const [msg, setMsg] = useState('');
   const [msgBusy, setMsgBusy] = useState(false);
+  const [rq, setRq] = useState(null);             // сообщение, на которое отвечаем: { by, text }
+  const qp = () => (rq ? mkQuote(rq.by, rq.text) : '');
   const sendMsg = async (r) => {
     const t = msg.trim(); if (!t || msgBusy) return;
     setMsgBusy(true);
-    try { await rpc('lead_note', { p_id: r.id, p_text: t, p_photos: null }); setMsg(''); await refresh(); }
+    try { await rpc('lead_note', { p_id: r.id, p_text: qp() + t, p_photos: null }); setMsg(''); setRq(null); await refresh(); }
     catch (e) { Alert.alert(tr('Не получилось'), eText(e)); } finally { setMsgBusy(false); }
   };
   const [addCam, setAddCam] = useState(null);     // заявка, к которой сейчас добавляют фото
@@ -678,7 +686,7 @@ export function ClientsScreen({ ctx, only }) {
     try {
       const up = []; let n = 0;
       for (const it of items) up.push(it.photo ? { path: (await uploadPhoto(it.uri, uid, 'lead')).path } : { path: await upFile(it.uri, uid, 'f' + (n++), extOf(it.name, 'bin'), it.mime), name: it.name });
-      await rpc('lead_note', { p_id: r.id, p_text: null, p_photos: up });
+      await rpc('lead_note', { p_id: r.id, p_text: qp() || null, p_photos: up }); setRq(null);
       flash(tr('Добавлено к заявке') + ': ' + up.length); await refresh();
     } catch (e) { Alert.alert(tr('Не получилось'), eText(e)); } finally { setAddBusy(null); }
   };
@@ -847,8 +855,9 @@ export function ClientsScreen({ ctx, only }) {
               <Text style={{ color: C.ink, fontSize: 13.5 }}>{miss.map((m) => tr(m[2])).join(', ')}</Text>
               <Text style={{ color: C.pine, fontWeight: '700', fontSize: 13.5 }}>{tr('Нажмите, чтобы добавить')}</Text>
             </Tap>) : null}
-          <LeadChat page r={r} uid={uid} />
+          <LeadChat page r={r} uid={uid} onReply={setRq} />
         </ScrollView>
+        {rq && r.stage !== 'closed' && r.stage !== 'object' ? <ReplyStrip by={rq.by} text={rq.text} onClose={() => setRq(null)} /> : null}
         {r.stage !== 'closed' && r.stage !== 'object' ? (
           <View style={{ paddingHorizontal: 12, paddingTop: 8, paddingBottom: 10, backgroundColor: 'rgba(255,255,255,0.7)', flexDirection: 'row', alignItems: 'flex-end', gap: 8 }}>
             {acts.length ? <Tap onPress={() => setPlus(true)} accessibilityRole="button" accessibilityLabel={tr('Добавить')} style={{ width: 46, height: 46, borderRadius: 23, backgroundColor: 'rgba(18,58,51,0.09)', alignItems: 'center', justifyContent: 'center' }}><Icon name="add" size={27} color={C.pine} /></Tap> : null}

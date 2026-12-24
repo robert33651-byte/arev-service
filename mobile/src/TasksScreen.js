@@ -6,6 +6,8 @@ import {
   View, Text, Pressable, TextInput, ScrollView, Modal, Image, ActivityIndicator, RefreshControl,
   KeyboardAvoidingView, Platform, Alert, AppState, StyleSheet, Linking, BackHandler,
 } from 'react-native';
+import { SwipeReply } from './NotesFeed';
+import { mkQuote, splitQuote, QuoteBox, ReplyStrip } from './quote';
 import { supabase, errText } from './supabase';
 import { CameraSheet } from './photo';
 import { getFix, distM } from './device';
@@ -109,6 +111,8 @@ export default function TasksScreen({ userId, embedded, openTaskId, onOpenedTask
   const [addFiles, setAddFiles] = useState([]);       // файлы для новой задачи себе: {uri,name,mime,size}
   const [pickPl, setPickPl] = useState(false);
   const [plusOpen, setPlusOpen] = useState(false);
+  const [rq, setRq] = useState(null);           // сообщение, на которое отвечаем: { by, text }
+  const qp = () => (rq ? mkQuote(rq.by, rq.text) : '');
   const [infoOpen, setInfoOpen] = useState(false);
   const [newCl, setNewCl] = useState(null);           // короткая форма нового клиента для задачи себе
   const feedRef = useRef(null);
@@ -218,7 +222,7 @@ export default function TasksScreen({ userId, embedded, openTaskId, onOpenedTask
   async function sendText() {
     const body = text.trim(); if (!body || busy) return;
     setBusy(true);
-    try { await taskPost(openId, 'text', body, null); setText(''); await loadLog(openId); load(true); }
+    try { await taskPost(openId, 'text', qp() + body, null); setText(''); setRq(null); await loadLog(openId); load(true); }
     catch (e) { fail(e); } finally { setBusy(false); }
   }
   async function onShot(uri) {
@@ -232,7 +236,7 @@ export default function TasksScreen({ userId, embedded, openTaskId, onOpenedTask
       }
       const path = await uploadTaskPhoto(uri, uid);
       if (purpose === 'report') { setDonePhoto({ path, uri, fix, dist: fix && task.lat != null ? distM(fix, { lat: task.lat, lng: task.lng }) : null }); }
-      else { await taskPost(openId, 'photo', text.trim() || null, path); setText(''); await loadLog(openId); load(true); }
+      else { await taskPost(openId, 'photo', (qp() + text.trim()) || null, path); setText(''); setRq(null); await loadLog(openId); load(true); }
     } catch (e) { fail(e); } finally { setBusy(false); }
   }
   // 📎 файл к заданию (любой формат до 25 МБ): картинка уходит как фото, остальное — как файл с именем
@@ -265,7 +269,7 @@ export default function TasksScreen({ userId, embedded, openTaskId, onOpenedTask
       const rec = await stopVoice();
       if (!rec) return;
       const path = await uploadVoice(rec.uri, uid);
-      await taskPost(openId, 'voice', text.trim() || null, path); setText('');
+      await taskPost(openId, 'voice', (qp() + text.trim()) || null, path); setText(''); setRq(null);
       await loadLog(openId); load(true);
     } catch (e) { fail(e); } finally { setBusy(false); }
   }
@@ -443,9 +447,10 @@ export default function TasksScreen({ userId, embedded, openTaskId, onOpenedTask
             </View>
             <ScrollView style={{ flex: 1 }} contentContainerStyle={{ padding: 12, gap: 8, flexGrow: 1, justifyContent: 'flex-end' }} ref={feedRef} onContentSizeChange={() => { try { feedRef.current && feedRef.current.scrollToEnd({ animated: false }); } catch (e) {} }}>
               {!!task.note && <View style={[st.bubble, st.bubbleOther]}><Text style={st.ink}>{task.note}</Text></View>}
-              {log.filter((l) => l.kind !== 'event').map((l) => <LogRow key={l.id} l={l} mine={uid && l.actor_id === uid} urls={urls} playing={playing} onPlay={play} onZoom={(u) => { const list = log.filter((x) => x.path && (x.kind === 'photo' || (x.kind === 'file' && fileKind(x.code || x.path) === 'image')) && urls[x.path]).map((x) => ({ url: urls[x.path], by: x.actor_name, at: x.at })); const i = list.findIndex((x) => x.url === u); if (i >= 0) openGallery(list, i); else setZoom(u); }} />)}
+              {log.filter((l) => l.kind !== 'event').map((l) => <SwipeReply key={l.id} onReply={() => setRq({ by: uid && l.actor_id === uid ? L.youLbl : (l.actor_role === 'admin' ? L.manager : l.actor_name), text: splitQuote(l.body).text || (l.kind === 'voice' ? L.voice : l.kind === 'photo' ? L.photo : tr('Файл')) })}><LogRow l={l} mine={uid && l.actor_id === uid} urls={urls} playing={playing} onPlay={play} onZoom={(u) => { const list = log.filter((x) => x.path && (x.kind === 'photo' || (x.kind === 'file' && fileKind(x.code || x.path) === 'image')) && urls[x.path]).map((x) => ({ url: urls[x.path], by: x.actor_name, at: x.at })); const i = list.findIndex((x) => x.url === u); if (i >= 0) openGallery(list, i); else setZoom(u); }} /></SwipeReply>)}
               {busy && <ActivityIndicator color={P.pine} />}
             </ScrollView>
+            {rq ? <ReplyStrip by={rq.by} text={rq.text} onClose={() => setRq(null)} /> : null}
             <View style={{ paddingHorizontal: 12, paddingTop: 8, paddingBottom: 10, backgroundColor: 'rgba(255,255,255,0.7)', flexDirection: 'row', alignItems: 'flex-end', gap: 8 }}>
               {recording ? (
                 <>
@@ -650,9 +655,11 @@ function LogRow({ l, mine, urls, playing, onPlay, onZoom }) {
   }
   const who = mine ? L.youLbl : (l.actor_role === 'admin' ? L.manager : l.actor_name);
   const url = l.path ? urls[l.path] : null;
+  const tq = splitQuote(l.body);
   return (
     <View style={[st.bubble, mine ? st.bubbleMine : st.bubbleOther]}>
       <Text style={st.bubbleWho}>{who} · {fdt(l.at)}</Text>
+      {tq.q ? <QuoteBox q={tq.q} /> : null}
       {l.kind === 'voice' && (
         <Pressable onPress={() => onPlay(l.path)} disabled={!url} accessibilityRole="button" accessibilityLabel={L.listen} style={st.play}>
           <Text style={st.playT}>{playing === l.path ? L.playing : L.listen}</Text>
@@ -669,7 +676,7 @@ function LogRow({ l, mine, urls, playing, onPlay, onZoom }) {
           <Text style={st.playT} numberOfLines={2}>{'📎 ' + (l.code || tr('Файл'))}</Text>
         </Pressable>
       )}
-      {!!l.body && <Text style={st.ink}>{l.body}</Text>}
+      {!!tq.text && <Text style={st.ink}>{tq.text}</Text>}
     </View>
   );
 }

@@ -14,6 +14,7 @@ import { pqAdd, pqAll, pqFlush, pqRemove, pqRetry, onPq } from './placeq';
 import { C, Tap, Icon, Muted, Skeleton } from './ui';
 import { Icon3 } from './icons3';
 import { tr, loc } from './i18n';
+import { mkQuote, splitQuote, QuoteBox } from './quote';
 
 const p2 = (n) => String(n).padStart(2, '0');
 const hm = (ts) => { const d = new Date(ts); return p2(d.getHours()) + ':' + p2(d.getMinutes()); };
@@ -118,7 +119,7 @@ function Ticks({ state }) {
 const ROLE = { cashier: 'Кассир', admin: 'Директор' };
 
 // что написать в цитате: текст или вид вложения
-export const quoteText = (m) => (!m ? '' : m.body ? String(m.body) : m.kind === 'voice' ? tr('Голосовое') : m.kind === 'sticker' ? tr('Запрос денег') : isImgMsg(m) ? tr('Фото') : m.fname ? String(m.fname) : tr('Файл'));
+export const quoteText = (m) => (!m ? '' : m.body && splitQuote(m.body).text ? splitQuote(m.body).text : m.kind === 'voice' ? tr('Голосовое') : m.kind === 'sticker' ? tr('Запрос денег') : isImgMsg(m) ? tr('Фото') : m.fname ? String(m.fname) : tr('Файл'));
 
 // Сдвиг строки влево — ответить на неё (как в мессенджерах). Вертикальную прокрутку не перехватывает.
 export function SwipeReply({ onReply, children }) {
@@ -126,6 +127,7 @@ export function SwipeReply({ onReply, children }) {
   const cb = useRef(onReply); cb.current = onReply;
   const pan = useRef(PanResponder.create({
     onMoveShouldSetPanResponder: (_e, g) => !!cb.current && g.dx < -12 && Math.abs(g.dx) > Math.abs(g.dy) * 1.8,
+    onMoveShouldSetPanResponderCapture: (_e, g) => !!cb.current && g.dx < -14 && Math.abs(g.dx) > Math.abs(g.dy) * 2,
     onPanResponderMove: (_e, g) => x.setValue(Math.max(-84, Math.min(0, g.dx))),
     onPanResponderRelease: (_e, g) => { if (g.dx < -52 && cb.current) cb.current(); Animated.spring(x, { toValue: 0, useNativeDriver: true, damping: 16, stiffness: 220 }).start(); },
     onPanResponderTerminate: () => Animated.spring(x, { toValue: 0, useNativeDriver: true }).start(),
@@ -154,6 +156,7 @@ function Quote({ q }) {
 
 function Bubble({ m, me, state, local, onOpen, onRetry, onDelete, onLong, quote }) {
   const dead = state === 'dead';
+  const tq = splitQuote(m.body);
   return (
     <Pressable onLongPress={onLong} delayLongPress={350} disabled={!onLong} accessibilityHint={onLong ? tr('Удерживайте, чтобы удалить у всех') : undefined} style={{ alignSelf: me ? 'flex-end' : 'flex-start', maxWidth: '86%', backgroundColor: dead ? C.badSoft : me ? '#dcefd0' : '#fff', borderRadius: 18, padding: 10, gap: 6 }}>
       {!me ? <Text style={{ color: C.info, fontWeight: '800', fontSize: 12.5 }}>{m.by_name}{ROLE[m.role] ? ' · ' + tr(ROLE[m.role]) : ''}</Text> : null}
@@ -161,7 +164,8 @@ function Bubble({ m, me, state, local, onOpen, onRetry, onDelete, onLong, quote 
       {isImgMsg(m) ? <PhotoThumb m={m} local={local} onOpen={(u) => onOpen({ url: u, by: m.by_name, at: m.at, id: m.id, remote: !local })} /> : null}
       {m.kind === 'voice' ? <VoiceBubble m={m} local={local} me={me} /> : null}
       {m.kind === 'file' && !isImgMsg(m) ? <FileRow m={m} local={local} /> : null}
-      {m.body ? <Text style={{ color: C.ink, fontSize: 15 }}>{m.body}</Text> : null}
+      {tq.q && !quote ? <QuoteBox q={tq.q} /> : null}
+      {tq.text ? <Text style={{ color: C.ink, fontSize: 15 }}>{tq.text}</Text> : null}
       {dead ? (
         <View style={{ gap: 6 }}>
           <Text style={{ color: C.bad, fontSize: 12.5, fontWeight: '700' }}>{tr('Не отправлено')}{m.err ? ': ' + errText(m.err) : ''}</Text>
@@ -173,6 +177,11 @@ function Bubble({ m, me, state, local, onOpen, onRetry, onDelete, onLong, quote 
       ) : null}
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, alignSelf: 'flex-end' }}>
         {state === 'pending' ? <Text style={{ color: C.muted, fontSize: 11 }}>{tr('Ждёт связи')}</Text> : null}
+        {m.lat != null && m.lng != null ? (
+          <Tap quiet hitSlop={10} onPress={() => Linking.openURL('https://www.google.com/maps?q=' + m.lat + ',' + m.lng).catch(() => {})} accessibilityRole="button" accessibilityLabel={tr('Где загружено')} style={{ flexDirection: 'row', alignItems: 'center' }}>
+            <Icon name="location" size={13} color={C.info} />
+          </Tap>
+        ) : null}
         <Text style={{ color: C.muted, fontSize: 11 }}>{hm(m.at)}</Text>
         {me && !dead ? <Ticks state={state} /> : null}
       </View>
@@ -224,7 +233,8 @@ export function NotesFeed({ ctx, place, canWrite, msgs, reads, reload, onSeen, e
 
   const flush = async () => { try { const r = await pqFlush(uid); if (r.sent) await reload(); } catch (e) {} ctx.syncBox && ctx.syncBox(); };
   const add = async (item) => {
-    const rid = reply && reply.id ? reply.id : null;
+    const virt = !!(reply && reply.virt), rid = reply && reply.id && !virt ? reply.id : null;
+    if (virt) { item = { ...item, body: mkQuote(reply.by_name, quoteText(reply)) + (item.body || '') }; setReply(null); }
     try { await pqAdd({ place: place.id, ...item, reply: rid }); } catch (e) { return Alert.alert(tr('Не получилось'), tr('Не удалось сохранить. Попробуйте ещё раз.')); }
     if (rid) setReply(null);
     flush();
@@ -316,8 +326,9 @@ export function NotesFeed({ ctx, place, canWrite, msgs, reads, reload, onSeen, e
     if (day !== lastDay) { lastDay = day; rows.push(<Text key={'d' + day} style={{ alignSelf: 'center', color: C.muted, fontSize: 12.5, fontWeight: '700', paddingVertical: 4 }}>{new Date(m.at).toLocaleDateString(loc(), { day: 'numeric', month: 'long' })}</Text>); }
     if (m.kind === 'sys') { rows.push(<SysRow key={m.id} m={m} />); return; }
     // отвечать можно на то, что уже есть на сервере (не на ещё не отправленное и не на строки без своего номера в ленте)
-    const canR = canWrite && it.kind === 'srv' && /^[0-9a-f]{8}-/.test(String(m.id)) && !m.lead;
-    const onR = canR ? () => setReply(m) : null;
+    const real = /^[0-9a-f]{8}-/.test(String(m.id));
+    const canR = canWrite && it.kind === 'srv' && !m.lead;
+    const onR = canR ? () => setReply(real ? m : { ...m, virt: true, body: m.qtext || m.body }) : null;
     if (m.kind === 'sticker' && renderSticker) { const n = renderSticker(m); if (n) { rows.push(<SwipeReply key={'s' + m.id} onReply={onR}>{n}</SwipeReply>); return; } }
     if (m.kind === 'sticker') { rows.push(<SwipeReply key={m.id} onReply={onR}><StickerCard m={m} me={m.staff_id === uid} st={stk && stk[m.id] && stk[m.id].st} cat={stk && stk[m.id] && stk[m.id].cat} onOpen={() => setSticker(m)} /></SwipeReply>); return; }
     const me = m.staff_id === uid;

@@ -141,7 +141,7 @@ export function DirObject({ ctx, id, focus, tab0, onBack, top = true }) {
   const changed = () => { reload(); ctx.load(); };
   // запросы, у которых в ленте нет стикера (их создаёт касса или директор), всё равно должны быть в ленте объекта
   const stuck = new Set((msgs || []).filter((m) => m.kind === 'sticker' && m.ref_kind === 'req').map((m) => m.ref_id));
-  const loose = Object.values(reqs || {}).filter((r) => !stuck.has(r.id) && r.status !== 'cancelled').map((r) => ({ id: 'vr' + r.id, kind: 'sticker', ref_kind: 'req', ref_id: r.id, at: r.created_at, place_id: id, staff_id: null, by_name: r.requester_name, role: 'system' }));
+  const loose = Object.values(reqs || {}).filter((r) => !stuck.has(r.id) && r.status !== 'cancelled').map((r) => ({ id: 'vr' + r.id, kind: 'sticker', ref_kind: 'req', ref_id: r.id, at: r.created_at, place_id: id, staff_id: null, by_name: r.requester_name, role: 'system', qtext: [tr('Запрос денег'), money(+r.amount_approved || +r.amount_asked || 0) + ' ֏', String(r.purpose || '').trim()].filter(Boolean).join(' · ') }));
   const feed = msgs == null ? null : hist.concat(msgs, loose).sort((a, b) => new Date(a.at).getTime() - new Date(b.at).getTime());
   const cancelPlus = () => { setPlus(null); setVer((n) => n + 1); };
   const renderSticker = (m) => {

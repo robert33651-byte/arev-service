@@ -31,7 +31,7 @@ const mimeOf = (it) => it.mime || (it.kind === 'photo' ? 'image/jpeg' : it.kind 
 export async function pqAdd(item) {
   const it = { ...item, id: uuid(), ts: Date.now(), n: 0 };
   // файл из телефона: запоминаем, где был телефон в момент загрузки (не дольше 4 секунд, без точки тоже отправим)
-  if (it.kind === 'file' && it.uri && !it.fix) {
+  if ((it.kind === 'file' || it.kind === 'voice') && it.uri && !it.fix) {
     try { const f = await Promise.race([getFix(), new Promise((r) => setTimeout(() => r(null), 4000))]); if (f && f.lat != null && !f.mocked) it.fix = { lat: f.lat, lng: f.lng, acc: f.acc }; } catch (e) {}
   }
   if (it.uri) {
@@ -91,7 +91,7 @@ export async function pqFlush(uid) {
           });
           // ответ на сообщение: сервер запоминает, на что отвечали (если база ещё не обновлена — сообщение всё равно ушло)
           if (it.reply) { try { await supabase.rpc('place_msg_reply', { p_place: it.place, p_client: it.id, p_to: it.reply }); } catch (e) {} }
-          if (it.kind === 'file' && it.fix) { try { await supabase.rpc('place_msg_loc', { p_place: it.place, p_client: it.id, p_lat: it.fix.lat, p_lng: it.fix.lng }); } catch (e) {} }
+          if ((it.kind === 'file' || it.kind === 'voice') && it.fix) { try { await supabase.rpc('place_msg_loc', { p_place: it.place, p_client: it.id, p_lat: it.fix.lat, p_lng: it.fix.lng }); } catch (e) {} }
         }
         sent++;
         q = (await read()).filter((x) => x.id !== it.id);
