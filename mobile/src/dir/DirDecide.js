@@ -17,22 +17,36 @@ import { hy } from './hyname';
 const p2 = (n) => String(n).padStart(2, '0');
 const dt = (v) => { if (!v) return ''; const d = new Date(v); return p2(d.getDate()) + '.' + p2(d.getMonth() + 1) + ' ' + p2(d.getHours()) + ':' + p2(d.getMinutes()); };
 const hm5 = (v) => String(v || '').slice(0, 5);
+const hm = (t) => { const d = new Date(t); return p2(d.getHours()) + ':' + p2(d.getMinutes()); };
 const card = { backgroundColor: '#fff', borderRadius: 22, padding: 13, gap: 8 };
 const one = async (f) => { try { const r = await f(); return r.error ? [] : (r.data || []); } catch (e) { return []; } };
 
 // Всё, что ждёт решения. Ошибка любой части не роняет остальные (таблицы может не быть на старой базе).
 export async function loadDecide() {
   const td = ymd(Date.now());
-  const [lv, ap, dn, er, hd, due] = await Promise.all([
+  const d7 = new Date(Date.now() - 7 * 864e5).toISOString(), d30 = new Date(Date.now() - 30 * 864e5).toISOString(), d60 = new Date(Date.now() - 60 * 864e5).toISOString();
+  const [lv, ap, dn, er, hd, due, ns, ci, sh, al, cf] = await Promise.all([
     one(() => supabase.from('leaves').select('id,staff_id,staff_name,day,t_from,t_to,reason,created_at').eq('status', 'pending').order('created_at', { ascending: true }).limit(100)),
     one(() => supabase.from('appeals').select('id,created_at,staff_id,staff_name,kind,body,status,task_id').in('status', ['new', 'seen']).order('created_at', { ascending: true }).limit(100)),
     one(() => supabase.from('dir_notes').select('id,created_at,by_name,title,note,due,priority,place_id,lead_id,lat,lng,status').in('status', ['new', 'seen']).order('created_at', { ascending: true }).limit(100)),
     one(() => supabase.from('exp_edit_req').select('id,created_at,exp_id,total_old,left_old,total_new,left_new,note,by_name').eq('status', 'wait').order('created_at', { ascending: true }).limit(100)),
     one(() => supabase.from('place_cash_hand').select('id,place_id,staff_id,staff_name,amount,how,note,at,status').eq('status', 'held').order('at', { ascending: true }).limit(200)),
     one(() => supabase.from('cash_expected').select('id,place_id,source,amount,due,kind,firm').eq('status', 'open').lt('due', td).order('due', { ascending: true }).limit(200)),
+    one(() => supabase.from('staff').select('id,name,phone,kind,car_model,norm_claimed,norm_approved,fuel_type,created_at').eq('status', 'pending').order('created_at', { ascending: true }).limit(50)),
+    one(() => supabase.from('cash_ledger').select('id,at,amount,staff_id,staff_name,purpose,note,status,dispute_note,place_id').eq('kind', 'issue').is('voided_at', null).not('staff_id', 'is', null).in('status', ['pending', 'disputed']).gte('at', d60).order('at', { ascending: true }).limit(200)),
+    one(() => supabase.from('shifts').select('id,staff_id,start_at,end_at,start_odo,end_odo,start_dist,start_lat,start_lng,start_photo,end_photo,no_car,ride_with').gte('start_at', d30).order('start_at', { ascending: false }).limit(2000)),
+    one(() => supabase.from('alerts').select('id,staff_id,at,level,kind,message').eq('level', 'bad').gte('at', d7).order('at', { ascending: false }).limit(500)),
+    (async () => { try { const r = await supabase.from('config').select('office_radius,cash_confirm_hours').eq('id', 1).maybeSingle(); return r.data || {}; } catch (e) { return {}; } })(),
   ]);
   // задания на приём и вопросы по заданиям сюда не входят: они уже есть в «Թիմ» → задания (решение пользователя 24.12)
-  const D = { lv, ap, dn, er, hd, due, exp: {}, files: {}, at: Date.now() };
+  // выдачи: оспоренные — всегда; неподтверждённые — когда прошёл срок из настроек (как напоминание на сайте)
+  const lim = (+cf.cash_confirm_hours || 24) * 36e5;
+  const cash = ci.filter((x) => x.status === 'disputed' || Date.now() - new Date(x.at).getTime() > lim).map((x) => ({ ...x, staff_name: sv(x.staff_name), purpose: sv(x.purpose) }));
+  // проверки фото одометра ИИ — только по дням последней недели
+  const ai = {}, ph = [];
+  sh.forEach((x) => { if (x.start_at >= d7) { if (x.start_photo) ph.push(x.start_photo); if (x.end_photo) ph.push(x.end_photo); } });
+  for (let i = 0; i < ph.length; i += 100) (await one(() => supabase.from('ai_checks').select('photo,result').in('photo', ph.slice(i, i + 100)))).forEach((c) => { ai[c.photo] = c.result || {}; });
+  const D = { lv, ap, dn, er, hd, due, ns, cash, days: badDays(sh, al, ai, +cf.office_radius || 150, d7), exp: {}, files: {}, at: Date.now() };
   const eids = er.map((x) => x.exp_id).filter(Boolean);
   if (eids.length) (await one(() => supabase.from('cash_expected').select('id,place_id,source,firm').in('id', eids))).forEach((e) => { D.exp[e.id] = e; });
   const aids = ap.map((x) => x.id);
@@ -41,10 +55,61 @@ export async function loadDecide() {
   return D;
 }
 
+// ---------- дни с серьёзными отклонениями ----------
+// Те же правила, что на сайте в «Աշխ. օրեր» (shFlags, aiOdoF, alertHy), но только уровень «серьёзно».
+// Тексты сразу по-армянски, как на сайте: часть из них собирается из сообщения системы.
+const fDist = (m) => (m == null ? '—' : m < 1000 ? Math.round(m) + ' մ' : (m / 1000).toFixed(1).replace('.', ',') + ' կմ');
+const num = (n) => String(Math.round(+n || 0)).replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
+const d0 = (t) => { const x = new Date(t); x.setHours(0, 0, 0, 0); return x.getTime(); };
+function alertHy(a) {
+  const t = String(a.message || ''); let m;
+  if (/другого телефона/.test(t)) return 'Գործողության փորձ այլ հեռախոսից';
+  if (/Попытка отметки с подменой/.test(t)) return 'Նշվելու փորձ՝ տեղադրության կեղծումով';
+  if ((m = t.match(/Утром одометр (-?\d+) км, а прошлым вечером был (-?\d+)/))) return 'Առավոտյան օդոմետրը ' + m[1] + ' կմ է, իսկ նախորդ երեկոյան ' + m[2] + ' կմ էր';
+  if ((m = t.match(/В треке рабочего дня (\d+) точ/))) return 'Օրվա երթուղում ' + m[1] + ' կետ՝ տեղադրության կեղծումով';
+  if ((m = t.match(/опозданием больше 6 часов \((\d+)/))) return 'Երթուղու կետերը եկել են 6 ժամից ավելի ուշացումով (' + m[1] + ' հատ)';
+  if ((m = t.match(/Выдача (-?\d+) ֏ больше остатка кассы \((-?\d+)/))) return 'Տրամադրվել է ' + num(m[1]) + ', որը մեծ է դրամարկղի մնացորդից (' + num(m[2]) + ')';
+  if ((m = t.match(/Не подтвердил\(а\) получение (-?\d+) ֏/))) return 'Չի հաստատել ' + num(m[1]) + ' ֏ ստացումը';
+  if (/Кассовый PIN введён неверно/.test(t)) return 'Դրամարկղի PIN-ը 5 անգամ անընդմեջ սխալ է մուտքագրվել';
+  return ({ device: 'Հեռախոսի հետ կապված տագնապ', mock: 'Տեղադրության կեղծման կասկած', odo: 'Օդոմետրի անհամապատասխանություն', late_track: 'Երթուղու կետերն ուշացել են', cash: 'Դրամարկղի տագնապ' })[a.kind] || 'Տագնապ';
+}
+export function badDays(shifts, alerts, ai, rad, fromIso) {
+  const S = shifts.map((x) => ({ ...x, s: new Date(x.start_at).getTime(), e: x.end_at ? new Date(x.end_at).getTime() : 0 }));
+  const A = alerts.map((a) => ({ ...a, t: new Date(a.at).getTime() })), out = [], used = new Set();
+  const aiF = (x, w) => {
+    const r = ai[x[w + '_photo']], odo = x[w + '_odo'], T = w === 'start' ? 'առավոտյան' : 'երեկոյան', f = [];
+    if (!r || r.error) return f;
+    if (r.isDashboard === false) f.push('ԱԲ․ ' + T + ' լուսանկարում վահանակ չկա');
+    if (r.isScreen) f.push('ԱԲ․ ' + T + ' լուսանկարը նման է էկրանի կամ նկարի լուսանկարի');
+    if (r.odo != null && odo != null && Math.abs(+r.odo - odo) > 2) f.push('ԱԲ․ ' + T + ' լուսանկարում ' + num(r.odo) + ' կմ է, մուտքագրված է ' + num(odo));
+    return f;
+  };
+  S.filter((x) => x.start_at >= fromIso).forEach((x) => {
+    const f = [];
+    if (!x.no_car) {
+      if (x.start_dist != null && x.start_dist > rad) f.push('Գալը նշվել է գրասենյակից ' + fDist(x.start_dist) + ' հեռու');
+      const pv = S.filter((y) => y.staff_id === x.staff_id && y.e && y.e <= x.s).sort((a, b) => b.e - a.e)[0];
+      if (pv && x.start_odo != null && pv.end_odo != null && x.start_odo < pv.end_odo) f.push('Առավոտյան օդոմետրը փոքր է նախորդ երեկոյանից (' + (x.start_odo - pv.end_odo) + ' կմ)');
+      f.push(...aiF(x, 'start'));
+      if (x.e) f.push(...aiF(x, 'end'));
+    }
+    const G = {};
+    A.filter((a) => a.staff_id === x.staff_id && d0(a.t) === d0(x.s)).forEach((a) => { used.add(a.id); const t = alertHy(a); G[t] = (G[t] || 0) + 1; });
+    Object.keys(G).forEach((t) => f.push('Համակարգ․ ' + t + (G[t] > 1 ? ' · × ' + G[t] : '')));
+    if (f.length) out.push({ k: 's' + x.id, staff_id: x.staff_id, t: x.s, e: x.e, flags: f, loc: x.start_dist != null && x.start_dist > rad && x.start_lat != null ? [x.start_lat, x.start_lng] : null });
+  });
+  // тревоги системы в день, когда рабочий день не отмечен
+  const O = {};
+  A.filter((a) => !used.has(a.id) && a.staff_id).forEach((a) => { const k = a.staff_id + '|' + d0(a.t); (O[k] || (O[k] = { k: 'a' + k, staff_id: a.staff_id, t: a.t, e: 0, noShift: true, G: {} })).G[alertHy(a)] = 1; });
+  Object.values(O).forEach((o) => out.push({ ...o, flags: Object.keys(o.G).map((t) => 'Համակարգ․ ' + t) }));
+  return out.sort((a, b) => b.t - a.t);
+}
+
 // объекты, у которых просрочена стадия
 export const lateObjs = (d) => (d.places || []).filter((p) => (p.kind === 'client' || !p.kind) && p.stage != null && !p.dir_own && !p.stage_done).map((p) => ({ p, sc: stageScope(d.defs, p) })).filter((x) => x.sc && x.sc.late);
 // сколько всего ждёт решения — число на значке раздела
-export const decideCount = (D, d) => (D ? D.lv.length + D.ap.length + D.dn.length + D.er.length + D.hd.length + D.due.length : 0) + ((d && d.reqs) || []).length + (d ? lateObjs(d).length : 0);
+// дни с отклонениями в счёт идут только свежие (сегодня и вчера): отметить их «просмотренными» негде, иначе число не гасло бы неделю
+export const decideCount = (D, d) => (D ? D.lv.length + D.ap.length + D.dn.length + D.er.length + D.hd.length + D.due.length + (D.ns || []).length + (D.cash || []).length + (D.days || []).filter((x) => Date.now() - x.t < 2 * 864e5).length : 0) + (d ? lateObjs(d).length : 0);
 
 function Card({ i3, tone, title, sub, children, amount, amountColor }) {
   return (
@@ -128,14 +193,15 @@ export function DirDecide({ ctx, D, reload, shown }) {
   const ask = (title, text, yes, fn) => Alert.alert(title, text || '', [{ text: tr('Отмена'), style: 'cancel' }, { text: yes, onPress: fn }]);
 
   if (!D) return <View style={{ padding: 16 }}><Skeleton rows={5} /></View>;
-  const late = lateObjs(d), reqs = d.reqs || [], td = ymd(Date.now());
-  const total = reqs.length + D.er.length + D.hd.length + D.due.length + D.lv.length + D.ap.length + D.dn.length + late.length;
+  const late = lateObjs(d), td = ymd(Date.now());
+  const NS = D.ns || [], CI = D.cash || [], DAYS = D.days || [];
+  const total = D.er.length + D.hd.length + D.due.length + CI.length + NS.length + D.lv.length + D.ap.length + D.dn.length + DAYS.length + late.length;
   // виды позиций: в фильтре показываются только те, по которым что-то есть
-  const KINDS = [['rq', tr('Запросы денег'), reqs.length], ['hd', tr('Деньги у работника'), D.hd.length], ['er', tr('Сумма заказа'), D.er.length], ['du', tr('Просроченные оплаты'), D.due.length], ['lv', tr('Отсутствия'), D.lv.length], ['ap', tr('Обращения'), D.ap.length], ['dn', tr('Напоминания'), D.dn.length], ['lt', tr('Стадии'), late.length]].filter((k) => k[2]);
+  const KINDS = [['ci', tr('Выдачи без подтверждения'), CI.length], ['hd', tr('Деньги у работника'), D.hd.length], ['er', tr('Сумма заказа'), D.er.length], ['du', tr('Просроченные оплаты'), D.due.length], ['ns', tr('Новые работники'), NS.length], ['dy', tr('Отклонения'), DAYS.length], ['lv', tr('Отсутствия'), D.lv.length], ['ap', tr('Обращения'), D.ap.length], ['dn', tr('Напоминания'), D.dn.length], ['lt', tr('Стадии'), late.length]].filter((k) => k[2]);
   const cur = flt && !KINDS.some((k) => k[0] === flt) ? '' : flt;
   const show = (k) => !cur || cur === k;
-  const nMoney = (show('rq') ? reqs.length : 0) + (show('hd') ? D.hd.length : 0) + (show('er') ? D.er.length : 0) + (show('du') ? D.due.length : 0);
-  const nTeam = (show('lv') ? D.lv.length : 0) + (show('ap') ? D.ap.length : 0) + (show('dn') ? D.dn.length : 0);
+  const nMoney = (show('ci') ? CI.length : 0) + (show('hd') ? D.hd.length : 0) + (show('er') ? D.er.length : 0) + (show('du') ? D.due.length : 0);
+  const nTeam = (show('ns') ? NS.length : 0) + (show('dy') ? DAYS.length : 0) + (show('lv') ? D.lv.length : 0) + (show('ap') ? D.ap.length : 0) + (show('dn') ? D.dn.length : 0);
   const chip = (k, t, n) => (
     <Tap key={k || 'all'} onPress={() => setFlt(k)} accessibilityRole="button" accessibilityState={{ selected: cur === k }} style={{ minHeight: 38, borderRadius: 19, backgroundColor: cur === k ? C.pine : '#fff', paddingHorizontal: 12, flexDirection: 'row', alignItems: 'center', gap: 6 }}>
       <Text style={{ color: cur === k ? '#fff' : C.ink, fontWeight: '800', fontSize: 12.5 }}>{t}</Text>
@@ -187,12 +253,18 @@ export function DirDecide({ ctx, D, reload, shown }) {
         {KINDS.length > 1 ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, paddingBottom: 2 }}>{chip('', tr('Все'), total)}{KINDS.map(([k, t, n]) => chip(k, t, n))}</View> : null}
 
         {nMoney ? <Head t={tr('Деньги')} n={nMoney} /> : null}
-        {show('rq') && reqs.map((r) => (
-          <Card key={'rq' + r.id} i3="coins" title={who1(r.requester_name) + ' · ' + tr('запрос денег')} sub={[pn(r.place_id), String(r.purpose || '').split(' · ')[0], dt(r.created_at)].filter(Boolean).join(' · ')} amount={+r.amount_asked || 0}>
-            {r.status === 'waiting' ? <Muted>{tr('Вы попросили подождать')}</Muted> : null}
-            <Row><Pill flex title={tr('Открыть')} icon="chevron-forward" onPress={() => (r.place_id ? ctx.openObj(r.place_id, r.id, 'omoney') : ctx.goMoney && ctx.goMoney())} /></Row>
-          </Card>
-        ))}
+        {show('ci') && CI.map((x) => {
+          const dis = x.status === 'disputed';
+          return (
+            <Card key={'ci' + x.id} i3="coins" tone={dis ? 'bad' : null} title={who1(x.staff_name) + ' · ' + (dis ? tr('оспорил выдачу') : tr('не подтвердил получение'))} sub={[pn(x.place_id), String(x.purpose || '').split(' · ')[0], tr('выдано') + ' ' + dt(x.at)].filter(Boolean).join(' · ')} amount={x.amount} amountColor={C.bad}>
+              {dis && x.dispute_note ? <Text style={{ color: C.ink, fontSize: 14.5 }}>«{String(x.dispute_note)}»</Text> : null}
+              <Row>
+                <Pill flex kind="ok" title={tr('Подтвердить за него')} disabled={!!busy} onPress={() => ask(tr('Подтвердить получение вместо работника?'), who1(x.staff_name) + ' · ' + money(x.amount) + ' ֏\n' + tr('Останется пометка, что подтвердил директор.'), tr('Подтвердить'), () => act('ci' + x.id, () => rpc('cash_admin_confirm', { p_id: x.id, p_note: '' }), tr('Подтверждено вместо работника')))} />
+                <Pill flex kind="plain" title={tr('Работник')} onPress={() => ctx.openPerson(x.staff_id)} />
+              </Row>
+            </Card>
+          );
+        })}
         {show('hd') && D.hd.map((h) => (
           <Card key={'hd' + h.id} i3="walletin" title={who1(h.staff_name) + ' · ' + tr('деньги клиента у работника')} sub={[pn(h.place_id), h.how === 'bank' ? tr('клиент перевёл · проверить') : tr('ещё у работника'), dt(h.at)].filter(Boolean).join(' · ')} amount={h.amount} amountColor={C.ok}>
             {h.note ? <Text style={{ color: C.ink, fontSize: 14 }}>{String(h.note)}</Text> : null}
@@ -220,6 +292,27 @@ export function DirDecide({ ctx, D, reload, shown }) {
         ))}
 
         {nTeam ? <Head t={tr('Команда')} n={nTeam} /> : null}
+        {show('ns') && NS.map((m) => {
+          const unit = m.fuel_type === 'gas' ? tr('кг') : tr('л'), v = String(txt['ns' + m.id] || '').trim();
+          return (
+            <Card key={'ns' + m.id} i3="helmet" title={String(m.name || '—') + ' · ' + tr('новый работник')} sub={[m.phone, m.kind === 'office' ? tr('офисный') : String(m.car_model || tr('машина не указана')), m.norm_claimed ? m.norm_claimed + ' ' + unit + '/100 ' + tr('км') : '', dt(m.created_at)].filter(Boolean).join(' · ')}>
+              <TextInput value={txt['ns' + m.id] || ''} onChangeText={(t) => setTxt((o) => ({ ...o, ['ns' + m.id]: t }))} placeholder={tr('Причина отказа (работник её увидит)')} placeholderTextColor={C.muted} maxLength={300} style={inp} />
+              <Row>
+                <Pill flex kind="ok" title={tr('Принять')} disabled={!!busy} onPress={() => ask(tr('Принять работника?'), String(m.name || '') + (m.norm_claimed ? '\n' + tr('Заявленный расход будет подтверждён') + ': ' + m.norm_claimed + ' ' + unit + '/100 ' + tr('км') : ''), tr('Принять'), () => act('ns' + m.id, async () => { const q = await supabase.from('staff').update({ status: 'approved', approved_at: new Date().toISOString(), norm_approved: m.norm_approved || m.norm_claimed || null }).eq('id', m.id); if (q.error) throw q.error; }, tr('Работник принят')))} />
+                <Pill flex kind="bad" title={tr('Отклонить')} disabled={!!busy} onPress={() => ask(tr('Отклонить заявку работника?'), String(m.name || ''), tr('Отклонить'), () => act('ns' + m.id, async () => { const q = await supabase.from('staff').update({ status: 'rejected', note: v || null }).eq('id', m.id); if (q.error) throw q.error; }, tr('Заявка отклонена')))} />
+              </Row>
+            </Card>
+          );
+        })}
+        {show('dy') && DAYS.map((x) => (
+          <Card key={'dy' + x.k} i3="warn" tone="bad" title={sn(x.staff_id) + ' · ' + tr('серьёзное отклонение')} sub={[dmy(ymd(x.t)), x.noShift ? tr('рабочий день не отмечен') : hm(x.t) + ' – ' + (x.e ? hm(x.e) : tr('сейчас работает'))].join(' · ')}>
+            {x.flags.map((f, i) => <View key={i} style={{ flexDirection: 'row', gap: 8, alignItems: 'flex-start' }}><Icon name="alert-circle" size={17} color={C.bad} style={{ marginTop: 1 }} /><Text style={{ flex: 1, color: C.ink, fontSize: 14 }}>{f}</Text></View>)}
+            <Row>
+              <Pill flex kind="plain" title={tr('Открыть день')} onPress={() => ctx.openPerson(x.staff_id, 'day', ymd(x.t))} />
+              {x.loc ? <Pill kind="plain" title={tr('Карта')} onPress={() => Linking.openURL('https://www.google.com/maps?q=' + x.loc[0] + ',' + x.loc[1])} /> : null}
+            </Row>
+          </Card>
+        ))}
         {show('lv') && D.lv.map((r) => (
           <Card key={'lv' + r.id} i3="calendar" title={sn(r.staff_id, r.staff_name) + ' · ' + tr('отсутствие')} sub={[dmy(r.day), hm5(r.t_from) + '–' + hm5(r.t_to)].join(' · ')}>
             {r.reason ? <Text style={{ color: C.ink, fontSize: 14.5 }}>{String(r.reason)}</Text> : null}

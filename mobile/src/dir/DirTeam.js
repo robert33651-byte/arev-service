@@ -391,11 +391,11 @@ function NowCard({ T, m, s, p, now, onOpen }) {
 }
 
 // ---------- работник ----------
-export function DirPerson({ ctx, id, tab0, onBack, top = true }) {
+export function DirPerson({ ctx, id, tab0, day0, onBack, top = true }) {
   const [T, reload] = useTeam(top);
   const [tab, setTab] = useState(tab0 || 'day');   // day | tasks | sheet
-  const [day, setDay] = useState(ymd(Date.now()));
-  const [mon, setMon] = useState(monOf(Date.now()));
+  const [day, setDay] = useState(day0 || ymd(Date.now()));
+  const [mon, setMon] = useState(monOf(day0 ? new Date(day0 + 'T12:00:00').getTime() : Date.now()));
   const now = Date.now(), today = ymd(now);
   const trk = useTrack(tab === 'day' ? id : null, day, top);
   const web = useRef(null), scr = useRef(null);
