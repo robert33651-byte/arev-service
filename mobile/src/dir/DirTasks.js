@@ -9,6 +9,7 @@ import { CameraSheet, preparePhoto, uploadPrepared } from '../photo';
 import { Thumbs } from '../Thumbs';
 import { tr } from '../i18n';
 import { StaffPick } from './StaffPick';
+import { startVoice, stopVoice, uploadVoice, playVoice, signedUrls } from '../tasks';
 import { PlusTiles, pickFiles, uploadRaw, isImg } from './files';
 
 const p2 = (n) => String(n).padStart(2, '0');
@@ -175,6 +176,12 @@ export function TaskSheet({ t, name, onClose, onChanged, ctx }) {
   const [busy, setBusy] = useState(false);
   const [plus, setPlus] = useState(false);
   const [cam, setCam] = useState(false);
+  const [rec, setRec] = useState(0);            // идёт запись голосового: время начала
+  const [sec, setSec] = useState(0);
+  const [playing, setPlaying] = useState(null);
+  const stopPlay = useRef(null);
+  useEffect(() => { if (!rec) return undefined; const h = setInterval(() => setSec(Math.floor((Date.now() - rec) / 1000)), 500); return () => clearInterval(h); }, [rec]);
+  useEffect(() => () => { stopVoice().catch(() => {}); if (stopPlay.current) { try { stopPlay.current(); } catch (e) {} } }, []);
   const W = useWindowDimensions().width;
   const ty = useRef(new Animated.Value(0)).current;
   const closeRef = useRef(onClose); closeRef.current = onClose;
@@ -227,6 +234,33 @@ export function TaskSheet({ t, name, onClose, onChanged, ctx }) {
       }
     } catch (e) { Alert.alert(tr('Не получилось'), errText(e)); }
   };
+  // голосовое: нажал — пишет, нажал ещё раз — отправил; крестик — отмена
+  const recStart = async () => {
+    try { if (stopPlay.current) { try { stopPlay.current(); } catch (e) {} setPlaying(null); } await startVoice(); setSec(0); setRec(Date.now()); }
+    catch (e) { Alert.alert(tr('Не получилось'), String(e && e.message) === 'MIC_DENIED' ? tr('Разрешите приложению доступ к микрофону.') : errText(e)); }
+  };
+  const recCancel = async () => { setRec(0); try { await stopVoice(); } catch (e) {} };
+  const recSend = async () => {
+    setRec(0); setBusy(true);
+    try {
+      const v = await stopVoice();
+      if (!v) return;
+      const path = await uploadVoice(v.uri, ctx && ctx.uid);
+      const q = await supabase.rpc('task_reply', { p_id: t.id, p_kind: 'voice', p_body: text.trim() || null, p_path: path });
+      if (q.error) throw q.error;
+      if (q.data && q.data.error) throw new Error(q.data.error);
+      setText(''); await load(); onChanged && onChanged();
+    } catch (e) { Alert.alert(tr('Не получилось'), errText(e)); } finally { setBusy(false); }
+  };
+  const play = async (path) => {
+    if (stopPlay.current) { try { stopPlay.current(); } catch (e) {} stopPlay.current = null; }
+    if (playing === path) return setPlaying(null);
+    try {
+      const u = (await signedUrls([path]))[path];
+      if (!u) throw new Error(tr('Файл не открылся.'));
+      setPlaying(path); stopPlay.current = await playVoice(u, () => setPlaying(null));
+    } catch (e) { setPlaying(null); Alert.alert(tr('Не получилось'), errText(e)); }
+  };
   // объект или клиент задания — в одно нажатие
   const lead = t && !t.place_id && t.lead_id && ctx ? (ctx.d.leads || []).find((x) => x.id === t.lead_id) : null;
   const place = t && t.place_id && ctx ? (ctx.d.places || []).find((x) => x.id === t.place_id) : null;
@@ -273,7 +307,7 @@ export function TaskSheet({ t, name, onClose, onChanged, ctx }) {
                   {me ? null : <Text style={{ color: C.info, fontSize: 12.5, fontWeight: '800' }}>{String(e.actor_name || '')}</Text>}
                   {e.body ? <Text style={{ color: C.ink, fontSize: 14.5 }}>{String(e.body)}</Text> : null}
                   {e.path && e.kind !== 'voice' ? <Thumbs files={[{ path: e.path, kind: e.kind === 'photo' ? 'photo' : 'file', name: e.kind === 'photo' ? '' : String(e.code || e.body || ''), fname: e.kind === 'photo' ? '' : String(e.code || e.body || ''), by: e.actor_name, at: e.at }]} size={cell} /> : null}
-                  {e.path && e.kind === 'voice' ? <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}><Icon name="mic" size={16} color={C.muted} /><Text style={{ color: C.muted, fontSize: 13 }}>{tr('Голосовое')}</Text></View> : null}
+                  {e.path && e.kind === 'voice' ? <Tap onPress={() => play(e.path)} accessibilityRole="button" accessibilityLabel={tr('Голосовое')} style={{ minHeight: 44, minWidth: 170, borderRadius: 22, backgroundColor: 'rgba(18,58,51,0.09)', paddingHorizontal: 6, flexDirection: 'row', alignItems: 'center', gap: 8 }}><View style={{ width: 34, height: 34, borderRadius: 17, backgroundColor: C.pine, alignItems: 'center', justifyContent: 'center' }}><Icon name={playing === e.path ? 'stop' : 'play'} size={17} color="#fff" /></View><Text style={{ color: C.ink, fontSize: 13.5, fontWeight: '700', paddingRight: 8 }}>{playing === e.path ? tr('Играет…') : tr('Голосовое')}</Text></Tap> : null}
                   <Text style={{ color: C.muted, fontSize: 11, alignSelf: 'flex-end' }}>{when(e.at)}</Text>
                 </View>
               );
@@ -285,13 +319,25 @@ export function TaskSheet({ t, name, onClose, onChanged, ctx }) {
                 <PlusTiles items={[['camera', tr('Фото'), () => { setPlus(false); setCam(true); }], ['folders', tr('Файл'), fromFiles]]} />
               ) : null}
               <CameraSheet visible={cam} title={tr('Фото к заданию')} onClose={() => setCam(false)} onShot={async (uri) => { setCam(false); await sendImg(uri); }} />
+              {rec ? (
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                  <Tap onPress={recCancel} accessibilityRole="button" accessibilityLabel={tr('Отмена')} style={{ width: 46, height: 46, borderRadius: 23, backgroundColor: 'rgba(18,58,51,0.09)', alignItems: 'center', justifyContent: 'center' }}><Icon name="trash-outline" size={21} color={C.bad} /></Tap>
+                  <View style={{ flex: 1, minHeight: 46, borderRadius: 23, backgroundColor: '#fde8e6', flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 14 }}>
+                    <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: C.bad }} />
+                    <Text numberOfLines={1} style={{ flex: 1, color: C.bad, fontSize: 14.5, fontWeight: '800' }}>{tr('Идёт запись') + ' · ' + Math.floor(sec / 60) + ':' + p2(sec % 60)}</Text>
+                  </View>
+                  <Tap onPress={recSend} accessibilityRole="button" accessibilityLabel={tr('Отправить')} style={{ width: 46, height: 46, borderRadius: 23, backgroundColor: C.pine, alignItems: 'center', justifyContent: 'center' }}><Icon name="send" size={20} color="#fff" /></Tap>
+                </View>
+              ) : (
               <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 8 }}>
                 <Tap disabled={busy} onPress={() => setPlus(!plus)} accessibilityRole="button" accessibilityLabel={tr('Добавить')} style={{ width: 46, height: 46, borderRadius: 23, backgroundColor: plus ? C.pine : 'rgba(18,58,51,0.09)', alignItems: 'center', justifyContent: 'center' }}><Icon name={plus ? 'close' : 'add'} size={26} color={plus ? '#fff' : C.pine} /></Tap>
                 <View style={{ flex: 1, minHeight: 46, borderRadius: 23, backgroundColor: '#f3f6f5', justifyContent: 'center', paddingHorizontal: 14 }}>
                   <TextInput value={text} onChangeText={setText} multiline placeholder={tr('Написать…')} placeholderTextColor={C.muted} style={{ color: C.ink, fontSize: 15, maxHeight: 96, paddingVertical: 8 }} />
                 </View>
-                <Tap disabled={busy || !text.trim()} onPress={send} accessibilityLabel={tr('Отправить')} style={{ width: 46, height: 46, borderRadius: 23, backgroundColor: C.pine, alignItems: 'center', justifyContent: 'center' }}><Icon name="send" size={20} color="#fff" /></Tap>
+                <Tap disabled={busy} onPress={() => { setPlus(false); setCam(true); }} accessibilityRole="button" accessibilityLabel={tr('Сфотографировать')} style={{ width: 46, height: 46, borderRadius: 23, backgroundColor: 'rgba(18,58,51,0.09)', alignItems: 'center', justifyContent: 'center' }}><Icon name="camera" size={22} color={C.pine} /></Tap>
+                {text.trim() ? <Tap disabled={busy || !text.trim()} onPress={send} accessibilityLabel={tr('Отправить')} style={{ width: 46, height: 46, borderRadius: 23, backgroundColor: C.pine, alignItems: 'center', justifyContent: 'center' }}><Icon name="send" size={20} color="#fff" /></Tap> : <Tap disabled={busy} onPress={recStart} accessibilityRole="button" accessibilityLabel={tr('Голосовое')} style={{ width: 46, height: 46, borderRadius: 23, backgroundColor: C.pine, alignItems: 'center', justifyContent: 'center' }}><Icon name="mic" size={22} color="#fff" /></Tap>}
               </View>
+              )}
               {ext ? <Tap disabled={busy} onPress={extend} accessibilityRole="button" style={{ minHeight: 46, borderRadius: 23, backgroundColor: C.sunSoft, alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: C.warn, fontWeight: '800', fontSize: 14 }}>{tr('Продлить срок до') + ' ' + ext.label}</Text></Tap> : null}
               {t.status === 'report' ? (
                 <View style={{ flexDirection: 'row', gap: 8 }}>

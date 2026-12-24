@@ -108,7 +108,7 @@ function Window({ n, D, m, firm, ctx, onBack }) {
   } else if (n === 3 || n === 4) {
     const L = (n === 3 ? m.ec : m.eb).slice().sort((a, b) => String(a.due || '9').localeCompare(String(b.due || '9')));
     const td = new Date().toISOString().slice(0, 10);
-    body = L.length ? L.map((e, i) => <Line key={e.id} last={i === L.length - 1} icon="house" title={pn(e.place_id) || String(e.source || '')} sub={[pn(e.place_id) ? String(e.source || '') : '', e.due ? (e.due < td ? tr('просрочено') + ' · ' : tr('до') + ' ') + dmStr(e.due) : ''].filter(Boolean).join(' · ')} value={money(e.amount)} color={e.due && e.due < td ? C.bad : C.ink} onPress={e.place_id ? () => ctx.openObj(e.place_id) : null} />) : <Empty t={tr('Ожидаемых поступлений нет.')} />;
+    body = L.length ? L.map((e, i) => <Line key={e.id} last={i === L.length - 1} icon="house" title={pn(e.place_id) || String(e.source || '')} sub={[pn(e.place_id) ? String(e.source || '') : '', e.due ? (e.due < td ? tr('просрочено') + ' · ' : tr('до') + ' ') + dmStr(e.due) : ''].filter(Boolean).join(' · ')} value={money(e.amount)} color={e.due && e.due < td ? C.bad : C.ink} onPress={e.place_id ? () => ctx.openObj(e.place_id, null, 'omoney') : null} />) : <Empty t={tr('Ожидаемых поступлений нет.')} />;
   } else if (n === 5) {
     const L = D.debts;
     body = L.length ? L.map((x, i) => <Line key={x.g + x.name} last={i === L.length - 1} icon="handshake" title={x.name} sub={String(x.g || '')} value={sg(x.debt)} color={x.debt > 0 ? C.bad : C.ok} />) : <Empty t={tr('Остатков по партнёрам нет.')} />;
@@ -125,7 +125,7 @@ function Window({ n, D, m, firm, ctx, onBack }) {
   return (
     <View style={{ flex: 1 }}>
     <ScrollView {...tt.props} contentContainerStyle={{ padding: 14, gap: 8 }}>
-      <RecSheet rec={rec} onClose={() => setRec(null)} onObj={(id) => ctx.openObj(id)} />
+      <RecSheet rec={rec} onClose={() => setRec(null)} onObj={(id) => ctx.openObj(id, null, 'omoney')} />
       <Head title={n + '. ' + tr(w[1])} sub={firm ? FIRM[firm].name : tr('Все фирмы')} onBack={onBack} />
       {n === 5 && firm ? <View style={[card, { backgroundColor: C.sunSoft }]}><Text style={{ color: C.warn, fontWeight: '700', fontSize: 13 }}>{tr('Остатки партнёров не делятся по фирмам. Они вычитаются только в общем виде; ниже — все партнёры.')}</Text></View> : <Total label={tr('Всего')} value={n === 5 || who ? sg(total) : money(total)} color={COL[w[3]]} />}
       {n === 1 ? <StaffPick wide staff={ctx.d.staff} value={who} onPick={setWho} /> : null}
@@ -148,7 +148,7 @@ function FirmList({ D, firm, mon, what, ctx, onBack }) {
   return (
     <View style={{ flex: 1 }}>
     <ScrollView {...tt.props} contentContainerStyle={{ padding: 14, gap: 8 }}>
-      <RecSheet rec={rec} onClose={() => setRec(null)} onObj={(id) => ctx.openObj(id)} />
+      <RecSheet rec={rec} onClose={() => setRec(null)} onObj={(id) => ctx.openObj(id, null, 'omoney')} />
       <Head title={tr(out ? 'Потрачено' : 'Получено')} sub={FIRM[firm].name + ' · ' + (mon ? monLabel(mon) : tr('На сегодня'))} onBack={onBack} />
       <Total label={tr('Всего')} value={money(total)} color={out ? C.bad : C.ok} />
       {out ? <StaffPick wide staff={ctx.d.staff} value={who} onPick={setWho} /> : null}
