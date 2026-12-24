@@ -77,6 +77,7 @@ export function DirObject({ ctx, id, focus, tab0, onBack, top = true }) {
   const p = (ctx.d.places || []).find((x) => x.id === id);
   const [tab, setTab] = useState(tab0 || 'notes');
   const [info, setInfo] = useState(false);     // сведения об объекте под шапкой
+  const [hh, setHh] = useState(60);            // высота шапки: от неё выезжают сведения
   const [full, setFull] = useState(null);      // все поля объекта из базы (подгружаются при первом открытии)
   useEffect(() => { if (!info || full) return; supabase.from('places').select('*').eq('id', id).maybeSingle().then((r) => { if (r.data) setFull(r.data); }); }, [info, full, id]);
   const [msgs, setMsgs] = useState(null);
@@ -169,7 +170,7 @@ export function DirObject({ ctx, id, focus, tab0, onBack, top = true }) {
     P.lat == null ? { icon: 'alert-circle-outline', label: tr('Карта'), value: tr('Место не указано'), tone: 'bad' } : null,
     { icon: 'business-outline', label: tr('Фирма'), value: (FIRM[P.firm] || {}).name },
     P.dir_own ? { icon: 'star-outline', label: tr('Вид'), value: tr('Наш объект') } : null,
-    { icon: 'document-text-outline', label: 'ՀՀ', value: P.hh },
+    P.hh ? { icon: 'document-text-outline', label: tr('Вид'), value: 'ՀՀ' } : null,
     sc ? { icon: 'flag-outline', label: tr('Стадия'), value: stageLine(sc), tone: sc.late ? 'bad' : null } : null,
     { icon: 'hand-left-outline', label: tr('На руках у'), value: P.holder_name },
     { icon: 'flash-outline', label: tr('Мощность'), value: P.power_kw ? P.power_kw + ' ' + tr('кВт') : '' },
@@ -180,7 +181,7 @@ export function DirObject({ ctx, id, focus, tab0, onBack, top = true }) {
 
   return (
     <View style={{ flex: 1 }}>
-      <View style={{ backgroundColor: '#fff', flexDirection: 'row', alignItems: 'center', paddingHorizontal: 6, paddingTop: 6, paddingBottom: 8, gap: 2 }}>
+      <View onLayout={(e) => setHh(Math.round(e.nativeEvent.layout.height))} style={{ backgroundColor: '#fff', flexDirection: 'row', alignItems: 'center', paddingHorizontal: 6, paddingTop: 6, paddingBottom: 8, gap: 2 }}>
         <Tap onPress={onBack} accessibilityLabel={tr('Назад')} style={ib}><Icon name="chevron-back" size={26} color={C.pine} /></Tap>
         <ObjAvatar p={p} size={42} />
         <Tap onPress={() => setInfo(!info)} accessibilityRole="button" accessibilityLabel={tr('Сведения')} accessibilityState={{ expanded: info }} style={{ flex: 1, minWidth: 0, marginLeft: 8, minHeight: 44, justifyContent: 'center' }}>
@@ -196,7 +197,6 @@ export function DirObject({ ctx, id, focus, tab0, onBack, top = true }) {
         {p.phone ? <Tap onPress={call} accessibilityLabel={tr('Позвонить')} style={ib}><Icon name="call-outline" size={23} color={C.pine} /></Tap> : null}
         <Tap onPress={map} accessibilityLabel={tr('Карта')} style={ib}><Icon name="location-outline" size={24} color={C.pine} /></Tap>
       </View>
-      <InfoDrop open={info} onClose={() => setInfo(false)} title={objWho(p)} rows={infoRows} />
       {sc ? (
         <View style={{ backgroundColor: '#fff', paddingHorizontal: 14, paddingBottom: 8, gap: 4 }}>
           <DirDots sc={sc} blink={blink} />
@@ -216,6 +216,7 @@ export function DirObject({ ctx, id, focus, tab0, onBack, top = true }) {
         : tab === 'hist' ? <DirHist ctx={ctx} p={p} H={H} />
         : tab === 'omoney' ? <DirObjMoney ctx={ctx} p={p} reqs={reqs} plus={plus} onPlus={(v) => { setPlus(v); if (v) setTab('notes'); }} onChanged={changed} />
         : <DirSoon tab={tab} />}
+      <InfoDrop open={info} onClose={() => setInfo(false)} title={objWho(p)} rows={infoRows} top={hh} />
     </View>
   );
 }

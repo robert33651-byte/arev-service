@@ -31,6 +31,7 @@ export function DirLead({ ctx, lead, onBack }) {
   const [treport, setTreport] = useState(0);
   const [plus, setPlus] = useState(false);      // открыты плитки под «+»
   const [info, setInfo] = useState(false);      // сведения о клиенте под шапкой
+  const [hh, setHh] = useState(60);            // высота шапки: от неё выезжают сведения
   const [raw, setRaw] = useState(null);         // строка клиента из базы: заметка при создании, вся история
   const [rec, setRec] = useState(0);            // идёт запись голосового: время начала
   const [sec, setSec] = useState(0);
@@ -140,7 +141,7 @@ export function DirLead({ ctx, lead, onBack }) {
   let last = '';
   return (
     <View style={{ flex: 1 }}>
-      <View style={{ backgroundColor: '#fff', flexDirection: 'row', alignItems: 'center', paddingHorizontal: 6, paddingTop: 6, paddingBottom: 8, gap: 2 }}>
+      <View onLayout={(e) => setHh(Math.round(e.nativeEvent.layout.height))} style={{ backgroundColor: '#fff', flexDirection: 'row', alignItems: 'center', paddingHorizontal: 6, paddingTop: 6, paddingBottom: 8, gap: 2 }}>
         <Tap onPress={onBack} accessibilityLabel={tr('Назад')} style={ib}><Icon name="chevron-back" size={26} color={C.pine} /></Tap>
         <Icon3 name={x.stage === 'new' ? 'o_newclient' : 'o_meas'} size={42} />
         <Tap onPress={() => setInfo(!info)} accessibilityRole="button" accessibilityLabel={tr('Сведения')} accessibilityState={{ expanded: info }} style={{ flex: 1, minWidth: 0, marginLeft: 8, minHeight: 44, justifyContent: 'center' }}>
@@ -153,7 +154,6 @@ export function DirLead({ ctx, lead, onBack }) {
         {x.phone ? <Tap onPress={() => Linking.openURL('tel:' + String(x.phone).replace(/[^\d+]/g, ''))} accessibilityLabel={tr('Позвонить')} style={ib}><Icon name="call-outline" size={23} color={C.pine} /></Tap> : null}
         {x.address ? <Tap onPress={() => Linking.openURL(x.lat != null ? 'https://www.google.com/maps/dir/?api=1&destination=' + x.lat + ',' + x.lng : 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(x.address))} accessibilityLabel={tr('Карта')} style={ib}><Icon name="location-outline" size={24} color={C.pine} /></Tap> : null}
       </View>
-      <InfoDrop open={info} onClose={() => setInfo(false)} title={String(x.client_name || '')} rows={infoRows} />
       <View style={{ flexDirection: 'row', gap: 8, backgroundColor: '#fff', paddingHorizontal: 12, paddingBottom: 10, borderBottomWidth: 1, borderBottomColor: C.line }}>
         {seg('notes', tr('Заметки') + ' · ' + nNotes)}{seg('tasks', tr('Задания') + (treport ? ' · ' + treport : ''))}{seg('files', tr('Файлы') + ' · ' + files.length)}
       </View>
@@ -231,6 +231,7 @@ export function DirLead({ ctx, lead, onBack }) {
         </View>
       )}
       <CameraSheet visible={cam} title={tr('Фото к заметке')} onClose={() => setCam(false)} onShot={async (uri) => { setCam(false); await sendImgs([uri]); }} />
+      <InfoDrop open={info} onClose={() => setInfo(false)} title={String(x.client_name || '')} rows={infoRows} top={hh} />
     </View>
   );
 }
