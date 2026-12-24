@@ -8,6 +8,7 @@ import { ObjAvatar, objWho, stageScope } from '../ObjectsScreen';
 import { DirDots, LateName, stageLine, stageWho, useBlink } from './DirStage';
 import { FIRM } from '../ui3';
 import { tr } from '../i18n';
+import { supabase } from '../supabase';
 import { useToTop } from './ToTop';
 import { StaffPick } from './StaffPick';
 import { money } from './DirReqCard';
@@ -166,7 +167,22 @@ export function DirObjects({ ctx, loading, onSignOut }) {
       .map((l) => ({ k: 'l' + l.id, l }));
   }
 
-  const profile = () => Alert.alert(tr('Выйти из приложения?'), '', [{ text: tr('Отмена'), style: 'cancel' }, { text: tr('Выйти'), style: 'destructive', onPress: onSignOut }]);
+  // «Завершить вход у всех» — как на сайте (admin_logout_all): два подтверждения, вход на этом телефоне остаётся
+  const kickAll = () => Alert.alert(tr('Завершить вход у всех?'), tr('Работники в поле потеряют вход и запись маршрута, пока не войдут снова. Касса закроется. Вход на этом телефоне останется.'), [
+    { text: tr('Отмена'), style: 'cancel' },
+    { text: tr('Продолжить'), style: 'destructive', onPress: () => Alert.alert(tr('Последнее подтверждение'), tr('Завершить вход у всех прямо сейчас?'), [
+      { text: tr('Отмена'), style: 'cancel' },
+      { text: tr('Завершить'), style: 'destructive', onPress: async () => {
+        try {
+          const { data, error } = await supabase.rpc('admin_logout_all');
+          if (error || !data || data.error) throw new Error((error && error.message) || (data && data.error) || 'ERR');
+          Alert.alert(tr('Готово'), tr('Закрыто входов') + ': ' + (data.sessions || 0));
+        } catch (e) { Alert.alert(tr('Не получилось'), String((e && e.message) || e)); }
+      } }]) }]);
+  const profile = () => Alert.alert(tr('Профиль'), '', [
+    { text: tr('Завершить вход у всех'), onPress: kickAll },
+    { text: tr('Отмена'), style: 'cancel' },
+    { text: tr('Выйти'), style: 'destructive', onPress: () => Alert.alert(tr('Выйти из приложения?'), '', [{ text: tr('Отмена'), style: 'cancel' }, { text: tr('Выйти'), style: 'destructive', onPress: onSignOut }]) }]);
   const refresh = async () => { setBusy(true); await ctx.load(); setBusy(false); };
 
   const head = (
