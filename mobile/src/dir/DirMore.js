@@ -114,6 +114,7 @@ export function NoObj({ D, onBack }) {
 export const noFirmCount = (D, d) => (d.places || []).filter((p) => (p.kind === 'client' || !p.kind) && !p.firm).length + (D.exp || []).filter((e) => e.status === 'open' && !e.firm).length;
 export function NoFirm({ D, ctx, reload, onBack }) {
   const [busy, setBusy] = useState('');
+  const [open, setOpen] = useState(null);     // лист оплаты: за что, кто записал, фото, история
   const P = (ctx.d.places || []).filter((p) => (p.kind === 'client' || !p.kind) && !p.firm), E = (D.exp || []).filter((e) => e.status === 'open' && !e.firm);
   const pn = (id) => { const p = (ctx.d.places || []).find((x) => x.id === id); return p ? String(p.client_name || '').trim() || p.name : ''; };
   const set = async (kind, id, firm) => {
@@ -140,10 +141,11 @@ export function NoFirm({ D, ctx, reload, onBack }) {
   ) : null);
   return (
     <ScrollView contentContainerStyle={{ padding: 14, gap: 10 }}>
+      <ExpSheet e={open} D={D} pname={open ? pn(open.place_id) : ''} onClose={() => setOpen(null)} onObj={(id) => ctx.openObj(id, null, 'omoney')} />
       <Back title={tr('Без фирмы')} sub={tr('пока фирма не указана, запись не входит в цифры по фирмам')} onBack={onBack} />
       {!P.length && !E.length ? <View style={[card, { alignItems: 'center', paddingVertical: 28 }]}><Icon name="checkmark-circle" size={44} color={C.ok} /><Text style={{ color: C.ink, fontSize: 16, fontWeight: '800' }}>{tr('У всех фирма указана')}</Text></View> : null}
-      {sec(tr('Объекты'), P, (p) => <View key={p.id} style={card}><Text style={{ color: C.ink, fontSize: 14.5, fontWeight: '800' }}>{String(p.client_name || '').trim() || p.name}</Text>{p.address ? <Text style={{ color: C.muted, fontSize: 12 }}>{String(p.address)}</Text> : null}{btns('place', p.id)}</View>)}
-      {sec(tr('Ожидаемые поступления'), E, (e) => <View key={e.id} style={card}><View style={{ flexDirection: 'row', gap: 8 }}><Text style={{ flex: 1, color: C.ink, fontSize: 14.5, fontWeight: '800' }}>{pn(e.place_id) || sv(e.source) || '—'}</Text><Text style={{ color: C.ink, fontSize: 14.5, fontWeight: '800' }}>{money(e.amount)} ֏</Text></View>{pn(e.place_id) && e.source ? <Text style={{ color: C.ink, fontSize: 13.5 }}>{String(sv(e.source)).slice(0, 300)}</Text> : null}<Text style={{ color: C.muted, fontSize: 12 }}>{[tr('записал') + ' ' + who1(e.by_name), e.created_at ? dmy(String(e.created_at).slice(0, 10)) : '', e.kind === 'bank' ? tr('перевод') : e.kind === 'cash' ? tr('оплата') : tr('способ не указан')].filter(Boolean).join(' · ')}</Text>{btns('exp', e.id)}</View>)}
+      {sec(tr('Объекты'), P, (p) => <View key={p.id} style={card}><Tap onPress={() => ctx.openObj(p.id)} accessibilityRole="button"><Text style={{ color: C.ink, fontSize: 14.5, fontWeight: '800' }}>{String(p.client_name || '').trim() || p.name} ›</Text>{p.address ? <Text style={{ color: C.muted, fontSize: 12 }}>{String(p.address)}</Text> : null}</Tap>{btns('place', p.id)}</View>)}
+      {sec(tr('Ожидаемые поступления'), E, (e) => <View key={e.id} style={card}><Tap onPress={() => setOpen(e)} accessibilityRole="button" accessibilityHint={tr('Откуда эта сумма')} style={{ gap: 3 }}><View style={{ flexDirection: 'row', gap: 8 }}><Text style={{ flex: 1, color: C.ink, fontSize: 14.5, fontWeight: '800' }}>{pn(e.place_id) || sv(e.source) || '—'}</Text><Text style={{ color: C.ink, fontSize: 14.5, fontWeight: '800' }}>{money(e.amount)} ֏</Text></View>{pn(e.place_id) && e.source ? <Text style={{ color: C.ink, fontSize: 13.5 }}>{String(sv(e.source)).slice(0, 300)}</Text> : null}<Text style={{ color: C.muted, fontSize: 12 }}>{[tr('записал') + ' ' + who1(e.by_name), e.created_at ? dmy(String(e.created_at).slice(0, 10)) : '', e.kind === 'bank' ? tr('перевод') : e.kind === 'cash' ? tr('оплата') : tr('способ не указан')].filter(Boolean).join(' · ')}</Text><Text style={{ color: C.pine, fontSize: 12.5, fontWeight: '800' }}>{tr('Откуда эта сумма')} ›</Text></Tap>{btns('exp', e.id)}</View>)}
       <Muted style={{ fontSize: 12, paddingHorizontal: 4 }}>{tr('Фирма, указанная объекту, переходит и на его ожидаемые оплаты.')}</Muted>
     </ScrollView>
   );

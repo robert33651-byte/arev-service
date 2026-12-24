@@ -100,6 +100,7 @@ const COL = { ink: C.ink, ok: C.ok, bad: C.bad };
 function Window({ n, D, m, firm, ctx, onBack, onPrt }) {
   const tt = useToTop();
   const [rec, setRec] = useState(null);
+  const [expW, setExpW] = useState(null);    // лист ожидаемой оплаты: откуда сумма
   const [who, setWho] = useState('');
   const w = WIN[n - 1], pn = (id) => { const p = (D.places || []).find((x) => x.id === id); return p ? String(p.client_name || '').trim() || p.name : ''; };
   let total = w[2](m), body;
@@ -138,7 +139,7 @@ function Window({ n, D, m, firm, ctx, onBack, onPrt }) {
   } else if (n === 3 || n === 4) {
     const L = (n === 3 ? m.ec : m.eb).slice().sort((a, b) => String(a.due || '9').localeCompare(String(b.due || '9')));
     const td = new Date().toISOString().slice(0, 10);
-    body = L.length ? grp(L, (e, last) => <Line key={e.id} last={last} icon="house" title={pn(e.place_id) || String(e.source || '')} sub={[pn(e.place_id) ? String(e.source || '') : '', e.due ? (e.due < td ? tr('просрочено') + ' · ' : tr('до') + ' ') + dmStr(e.due) : ''].filter(Boolean).join(' · ')} value={money(e.amount)} color={e.due && e.due < td ? C.bad : C.ink} onPress={e.place_id ? () => ctx.openObj(e.place_id, null, 'omoney') : null} />) : <Empty t={tr('Ожидаемых поступлений нет.')} />;
+    body = L.length ? grp(L, (e, last) => <Line key={e.id} last={last} icon="house" title={pn(e.place_id) || String(e.source || '')} sub={[pn(e.place_id) ? String(e.source || '') : '', e.due ? (e.due < td ? tr('просрочено') + ' · ' : tr('до') + ' ') + dmStr(e.due) : ''].filter(Boolean).join(' · ')} value={money(e.amount)} color={e.due && e.due < td ? C.bad : C.ink} onPress={() => setExpW(e)} />) : <Empty t={tr('Ожидаемых поступлений нет.')} />;
   } else if (n === 5) {
     const L = D.debts;
     body = L.length ? two(L, (x) => x.g === 'Սոլար', (x, last) => <Line key={x.g + x.name} last={last} icon="handshake" title={x.name} sub={x.plan ? tr('запланирована оплата') + ' ' + money(x.plan) : ''} value={sg(x.debt)} color={x.debt > 0 ? C.bad : C.ok} />, (l) => sg(sum(l, (x) => x.debt))) : <Empty t={tr('Остатков по партнёрам нет.')} />;
@@ -155,6 +156,7 @@ function Window({ n, D, m, firm, ctx, onBack, onPrt }) {
   return (
     <View style={{ flex: 1 }}>
     <ScrollView {...tt.props} contentContainerStyle={{ padding: 14, gap: 8 }}>
+      <ExpSheet e={expW} D={D} pname={expW ? pn(expW.place_id) : ''} onClose={() => setExpW(null)} onObj={(id) => ctx.openObj(id, null, 'omoney')} />
       <RecSheet rec={rec} onClose={() => setRec(null)} onObj={(id) => ctx.openObj(id, null, 'omoney')} />
       <Head title={n + '. ' + tr(w[1])} sub={firm ? FIRM[firm].name : tr('Все фирмы')} onBack={onBack} />
       {n === 5 && firm ? <View style={[card, { backgroundColor: C.sunSoft }]}><Text style={{ color: C.warn, fontWeight: '700', fontSize: 13 }}>{tr('Остатки партнёров не делятся по фирмам. Они вычитаются только в общем виде; ниже — все партнёры.')}</Text></View> : <Total label={tr('Всего')} value={n === 5 || who ? sg(total) : money(total)} color={COL[w[3]]} />}

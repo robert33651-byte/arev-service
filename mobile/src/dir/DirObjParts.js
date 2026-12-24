@@ -12,6 +12,7 @@ import { money } from './DirReqCard';
 import { Sheet, Pill, DayGrid, dmy, ymd } from './Sheet';
 import { sum } from './money';
 import { sv, who1 } from './sv';
+import { Thumbs } from '../Thumbs';
 
 const p2 = (n) => String(n).padStart(2, '0');
 const dm = (t) => { const d = new Date(t); return p2(d.getDate()) + '.' + p2(d.getMonth() + 1); };
@@ -146,7 +147,7 @@ export function Visits({ p, onChanged }) {
 }
 
 // ---------- одна ожидаемая оплата ----------
-export function ExpSheet({ e, D, pname, onClose }) {
+export function ExpSheet({ e, D, pname, onClose, onObj }) {
   if (!e) return null;
   const L = (D.log || []).filter((l) => l.exp_id === e.id).sort((a, b) => b.t - a.t), got = sum(L);
   const left = e.status === 'open' ? +e.amount || 0 : 0, tot = Math.max(+e.amount_total || 0, left + got);
@@ -157,7 +158,7 @@ export function ExpSheet({ e, D, pname, onClose }) {
       <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6} style={{ color: c, fontSize: 14, fontWeight: '800' }}>{money(v)}</Text>
     </View>
   );
-  const rows = [[tr('От кого'), sv(e.source)], [tr('Партнёр'), e.partner], [tr('Способ'), e.kind === 'bank' ? tr('перевод') : e.kind === 'cash' ? tr('оплата') : ''], [tr('Срок'), e.due ? dmy(e.due) : ''], [tr('Фирма'), (FIRM[e.firm] || {}).name], [tr('Записал'), who1(e.by_name)], [tr('Дата'), dt(e.created_at || e.t)]].filter((r) => r[1]);
+  const rows = [[tr('Объект'), pname], [tr('За что'), sv(e.source)], [tr('Партнёр'), e.partner], [tr('Способ'), e.kind === 'bank' ? tr('перевод') : e.kind === 'cash' ? tr('оплата') : ''], [tr('Срок'), e.due ? dmy(e.due) : ''], [tr('Фирма'), (FIRM[e.firm] || {}).name], [tr('Записал'), who1(e.by_name)], [tr('Дата'), dt(e.created_at || e.t)]].filter((r) => r[1]);
   return (
     <Sheet open title={pname || sv(e.source) || tr('Ожидаемая оплата')} sub={e.status === 'open' ? (late ? tr('срок оплаты прошёл') : tr('ожидается')) : tr('получено полностью')} onClose={onClose}>
       <View style={{ flexDirection: 'row', gap: 6 }}>{cell(tr('Всего'), tot, C.ink)}{cell(tr('Получено'), got, C.ok)}{cell(tr('Осталось'), left, late ? C.bad : C.warn)}</View>
@@ -180,6 +181,8 @@ export function ExpSheet({ e, D, pname, onClose }) {
           <Text style={{ color: C.ok, fontSize: 14.5, fontWeight: '800' }}>+ {money(l.amount)}</Text>
         </View>
       )) : <Muted>{tr('Платежей ещё не было.')}</Muted>}
+      {e.photo ? <Thumbs files={[{ path: e.photo, kind: 'photo', by: e.by_name, at: e.created_at }]} size={96} gap={6} /> : null}
+      {onObj && e.place_id ? <Pill kind="plain" icon="open-outline" title={tr('Открыть объект')} onPress={() => { onClose(); onObj(e.place_id); }} /> : null}
       <Muted style={{ fontSize: 12 }}>{tr('Платёж принимает, меняет и отменяет кассир.')}</Muted>
     </Sheet>
   );
