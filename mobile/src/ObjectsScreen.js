@@ -17,6 +17,7 @@ import { C, Card, Tap, Icon, Ring, Muted, T, Row, Skeleton, Btn, Flag, flash } f
 import { FirmChip, StageDots, GREEN, FIRM } from './ui3';
 import { tr, loc } from './i18n';
 import { Icon3 } from './icons3';
+import { ChainLink } from './Chain';
 
 const p2 = (n) => String(n).padStart(2, '0');
 const hmOf = (ts) => { const d = new Date(ts); return p2(d.getHours()) + ':' + p2(d.getMinutes()); };
@@ -25,13 +26,16 @@ const hmOf = (ts) => { const d = new Date(ts); return p2(d.getHours()) + ':' + p
 
 // Загрузка того, что нужно для объектов: справочник стадий, непрочитанное, объекты, где я участвовал
 export async function loadObjData(uid) {
-  const [defsR, unR, msgR, phR, lastR] = await Promise.all([
+  const [defsR, unR, msgR, phR, lastR, roleR] = await Promise.all([
     supabase.from('stage_defs').select('firm,idx,name,grp,lim_days,role,kind').order('idx'),
     supabase.rpc('place_unread'),
     supabase.from('place_msgs').select('place_id').eq('staff_id', uid).limit(500),
     supabase.from('work_photos').select('place_id').eq('staff_id', uid).not('place_id', 'is', null).limit(500),
     supabase.from('place_msgs').select('place_id,by_name,staff_id,kind,body,fname,at').order('at', { ascending: false }).limit(300),
+    supabase.from('stage_role_staff').select('firm,role').eq('staff_id', uid),
   ]);
+  const roles = {};   // за какие отделы стадий я отвечаю: { ae: { meas: 1 } }
+  ((roleR && roleR.data) || []).forEach((x) => { (roles[x.firm] || (roles[x.firm] = {}))[x.role] = 1; });
   const defs = { ae: [], eb: [], hh: [] };   // hh — дорожка «Հեղինակային հսկողություն» (EnergoBuild)
   (defsR.data || []).forEach((d) => { if (defs[d.firm]) defs[d.firm].push(d); });
   const unread = {};
@@ -41,7 +45,7 @@ export async function loadObjData(uid) {
   (phR.data || []).forEach((x) => { involved[x.place_id] = 1; });
   const last = {};   // последнее сообщение по каждому объекту — для списка-чата
   (lastR.data || []).forEach((x) => { if (!last[x.place_id]) last[x.place_id] = x; });
-  return { defs, unread, involved, last, ok: !defsR.error };
+  return { defs, unread, involved, last, roles, ok: !defsR.error };
 }
 
 // Где объект по стадиям: текущая, номер внутри группы, сколько дней и не просрочено ли
@@ -59,6 +63,23 @@ export function stageScope(defsAll, p) {
   return { defs, list, at, total: list.length, cur, groups, gi: groups ? groups.indexOf(grp) : 0, daysIn, lim, late: lim > 0 && daysIn > lim && !done, done };
 }
 
+// Придёт ли объект ко мне по моей роли: 'now' — стадия уже моего отдела, но объект у другого; 'next' — моя стадия следующая
+export function soonMine(defs, roles, p, uid) {
+  if (!roles || p.holder_id === uid || p.stage_done || p.dir_own || p.stage == null) return '';
+  const r = roles[p.hh || p.stage >= 100 ? 'hh' : p.firm]; if (!r) return '';
+  const sc = stageScope(defs, p); if (!sc) return '';
+  if (sc.cur.role && r[sc.cur.role]) return 'now';
+  const next = sc.defs.find((d) => d.idx > sc.cur.idx);
+  return next && next.role && r[next.role] ? 'next' : '';
+}
+// Важность объекта для работника: мои просроченные → мои с непрочитанным → мои → скоро мои → чужие просроченные → остальные
+export function objRank(defs, roles, unread, p, uid) {
+  const sc = p.stage == null || p.dir_own ? null : stageScope(defs, p), late = !!(sc && sc.late);
+  if (p.holder_id === uid) return late ? 0 : unread[p.id] ? 1 : 2;
+  const s = soonMine(defs, roles, p, uid);
+  return s === 'now' ? 3 : s === 'next' ? 4 : late ? 5 : 6;
+}
+
 // Объекты работника: мои (я ответственный), где участвовал
 export function deriveObjects(st, uid) {
   const od = st.obj || { defs: { ae: [], eb: [] }, unread: {}, involved: {} };
@@ -66,10 +87,11 @@ export function deriveObjects(st, uid) {
   const mine = all.filter((p) => p.holder_id === uid && !p.stage_done);
   const other = all.filter((p) => p.holder_id !== uid && od.involved[p.id]);
   const byName = (a, b) => String(a.name).localeCompare(String(b.name));
-  mine.sort((a, b) => (od.unread[b.id] ? 1 : 0) - (od.unread[a.id] ? 1 : 0) || byName(a, b));
+  const rk = (p) => objRank(od.defs, od.roles, od.unread, p, uid);
+  mine.sort((a, b) => rk(a) - rk(b) || byName(a, b));
   other.sort(byName);
-  const live = all.filter((p) => !p.stage_done).sort(byName), fin = all.filter((p) => p.stage_done).sort(byName);
-  return { mine, other, live, fin, defs: od.defs, unread: od.unread, last: od.last || {} };
+  const live = all.filter((p) => !p.stage_done).sort((a, b) => rk(a) - rk(b) || byName(a, b)), fin = all.filter((p) => p.stage_done).sort(byName);
+  return { mine, other, live, fin, defs: od.defs, unread: od.unread, last: od.last || {}, roles: od.roles || {} };
 }
 
 const kw = (p) => (p.power_kw ? ' · ' + String(p.power_kw).replace('.', ',') + tr('кВт') : '');
@@ -102,7 +124,7 @@ const lastWhen = (m) => {
   return d.toDateString() === n.toDateString() ? hmOf(m.at) : p2(d.getDate()) + '.' + p2(d.getMonth() + 1);
 };
 
-export function ObjectCard({ p, defs, mine, unread, last, uid, onOpen }) {
+export function ObjectCard({ p, defs, mine, unread, last, uid, onOpen, soon }) {
   const sc = p.stage == null || p.dir_own ? null : stageScope(defs, p);   // у «нашего объекта» стадий нет
   if (!sc && !p.dir_own) return null;
   const num = !sc ? '' : sc.done ? sc.total + '/' + sc.total : (sc.at + 1) + '/' + sc.total;
@@ -121,6 +143,7 @@ export function ObjectCard({ p, defs, mine, unread, last, uid, onOpen }) {
             {sub ? <Text numberOfLines={1} style={{ flex: 1, color: C.muted, fontSize: 13 }}>{sub}</Text> : null}
           </View>
           {p.lat == null ? <View style={{ alignSelf: 'flex-start', backgroundColor: C.badSoft, borderRadius: 9, paddingHorizontal: 8, paddingVertical: 2 }}><Text style={{ color: C.bad, fontWeight: '800', fontSize: 12 }}>{tr('Место не указано')}</Text></View> : null}
+          {soon ? <View style={{ alignSelf: 'flex-start', backgroundColor: C.sunSoft, borderRadius: 9, paddingHorizontal: 8, paddingVertical: 2 }}><Text style={{ color: C.warn, fontWeight: '800', fontSize: 12 }}>{tr(soon === 'now' ? 'Стадия вашего отдела' : 'Скоро придёт к вам')}</Text></View> : null}
         </View>
       </View>
       {last || unread ? (
@@ -258,7 +281,7 @@ export function ObjectsList({ ctx }) {
   const isClosed = (l) => l.stage === 'closed', isHold = (l) => !isClosed(l) && !!l.hold_until, isOpen = (l) => !isClosed(l) && !l.hold_until;
   const meas = leads.filter((l) => isOpen(l) && l.need_meas && okL(l)).sort(sortL), fresh = leads.filter((l) => isOpen(l) && !l.need_meas && okL(l)).sort(sortL);
   const heldL = leads.filter((l) => isHold(l) && okL(l)).sort(sortL), closedL = leads.filter((l) => isClosed(l) && okL(l)).sort(sortL);
-  const mineP = d.mine.filter(okP), othP = d.other.filter(okP), liveP = d.live.filter(okP).sort((a, b) => (a.holder_id === uid ? 0 : 1) - (b.holder_id === uid ? 0 : 1)), finP = d.fin.filter(okP).sort((a, b) => (a.holder_id === uid ? 0 : 1) - (b.holder_id === uid ? 0 : 1));
+  const mineP = d.mine.filter(okP), othP = d.other.filter(okP), liveP = d.live.filter(okP), finP = d.fin.filter(okP).sort((a, b) => (a.holder_id === uid ? 0 : 1) - (b.holder_id === uid ? 0 : 1));
   const liveN = d.live.filter(inFirm).length, ownN = d.live.filter((p) => inFirm(p) && p.dir_own).length;
   const cnt = { mine: d.mine.filter(inFirm).length, oth: d.other.length, all: liveN, lead: leadsF.filter((l) => isOpen(l) && !l.need_meas).length, meas: leadsF.filter((l) => isOpen(l) && l.need_meas).length, hold: leadsF.filter(isHold).length, closed: leadsF.filter(isClosed).length, srv: tickets.length, fin: d.fin.filter(inFirm).length };
   // «наши объекты» — отдельным списком: по ним нет стадий, только траты
@@ -276,7 +299,7 @@ export function ObjectsList({ ctx }) {
       chipKind={l.stage === 'closed' ? 'bad' : l.hold_until ? 'info' : wait >= 3 ? 'bad' : 'warn'} onOpen={() => ctx.nav('leadchat', { id: l.id })} />;
   };
   const TS = { assigned: 'Назначен', enroute: 'В пути', onsite: 'На месте' };
-  const card = (p) => <ObjectCard key={p.id} p={p} defs={d.defs} mine={p.holder_id === uid} unread={d.unread[p.id]} last={d.last[p.id]} uid={uid} onOpen={() => ctx.nav('obj', { id: p.id })} />;
+  const card = (p) => <ObjectCard key={p.id} p={p} defs={d.defs} mine={p.holder_id === uid} soon={soonMine(d.defs, d.roles, p, uid)} unread={d.unread[p.id]} last={d.last[p.id]} uid={uid} onOpen={() => ctx.nav('obj', { id: p.id })} />;
   const cap = (arr) => arr.slice(0, more);
   const moreBtn = (n) => (n > more ? <Tap onPress={() => setMore((x) => x + LIM)} accessibilityRole="button" style={{ borderRadius: 22, backgroundColor: '#fff', borderWidth: 1, borderColor: C.glassLine, minHeight: 48, justifyContent: 'center', paddingHorizontal: 16 }}><Text style={{ color: C.ink, fontWeight: '800' }}>{tr('Показать ещё')} · {n - more}</Text></Tap> : null);
   const total = searching ? liveP.length + finP.length + fresh.length + meas.length + heldL.length + closedL.length + tickets.length : !isObj ? (clf === 'meas' ? meas.length : clf === 'hold' ? heldL.length : clf === 'closed' ? closedL.length : fresh.length) : flt === 'mine' ? mineP.length : flt === 'fin' ? finP.length : flt === 'own' ? ownP.length : workP.length + tickets.length;
@@ -724,6 +747,7 @@ function TodoTab({ part, ctx, p, sc, msgs, isMine, reload, onNotes }) {
         <Text style={{ color: C.ink, fontWeight: '800', fontSize: 21 }}>{sc.done ? tr('Работа завершена') : sc.cur.name}</Text>
         {!isMine && !sc.done ? <Muted>{tr('Ответственный')}{': '}{p.holder_name || '—'}</Muted> : null}
       </View>
+      {stagePart ? <ChainLink p={p} stageName={(i) => (sc.defs.find((x) => x.idx === i) || {}).name || ''} /> : null}
       {miss && stagePart ? <Tap onPress={() => ctx.nav('clients')} accessibilityRole="button"><Flag kind="bad">{tr('Не хватает данных клиента')}{': '}{miss}{'. '}{tr('Нажмите, чтобы добавить.')}</Flag></Tap> : null}
       {stagePart && isVisits && !sc.done ? <VisitsCard ctx={ctx} p={p} isMine={isMine} reload={reload} onMoved={done} /> : null}
       {stagePart && isMine && !sc.done && !isVisits ? (

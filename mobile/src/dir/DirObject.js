@@ -18,6 +18,7 @@ import { DirHist, loadObjExtra, extraFiles } from './DirHist';
 import { StageSheet, Visits, ObjEdit } from './DirObjParts';
 import { DirObjMoney } from './DirMoney';
 import { Members } from './DirMore2';
+import { ChainSheet } from '../Chain';
 import { DirTasks, DirFiles, TaskBar, createTask, askMoney, ymd } from './DirTasks';
 import { errText } from '../supabase';
 import { flash } from '../ui';
@@ -83,6 +84,7 @@ export function DirObject({ ctx, id, focus, tab0, onBack, top = true }) {
   const [info, setInfo] = useState(false);     // сведения об объекте под шапкой
   const [hh, setHh] = useState(60);            // высота шапки: от неё выезжают сведения
   const [stg, setStg] = useState(false);       // лист смены стадии
+  const [chain, setChain] = useState(false);   // история «из рук в руки»
   const [mem, setMem] = useState(false);       // участники ленты
   const [edit, setEdit] = useState(false);     // правка данных объекта
   const [full, setFull] = useState(null);      // все поля объекта из базы (подгружаются при первом открытии)
@@ -187,6 +189,7 @@ export function DirObject({ ctx, id, focus, tab0, onBack, top = true }) {
     { icon: 'construct-outline', label: tr('Установлено'), value: dmy(P.installed_at) },
     { icon: 'calendar-outline', label: tr('Создан'), value: dmy(P.created_at) },
     { icon: 'chatbox-ellipses-outline', label: tr('Примечание'), value: P.note },
+    { icon: 'swap-horizontal-outline', label: tr('Из рук в руки'), value: tr('у кого объект был на каждой стадии'), onPress: () => { setInfo(false); setChain(true); } },
     { icon: 'people-outline', label: tr('Участники ленты'), value: tr('кто участвует и кто прочитал'), onPress: () => { setInfo(false); setMem(true); } },
     full ? { icon: 'create-outline', label: tr('Изменить данные'), value: tr('название, фирма, адрес, место'), onPress: () => { setInfo(false); setEdit(true); } } : null,
   ];
@@ -243,6 +246,7 @@ export function DirObject({ ctx, id, focus, tab0, onBack, top = true }) {
       <ObjEdit open={edit} p={P} onClose={() => setEdit(false)} onDone={() => { setFull(null); ctx.load(); }} />
       <InfoDrop open={info} onClose={() => setInfo(false)} title={objWho(p)} rows={infoRows} top={hh} />
       <Members open={mem} p={p} onClose={() => setMem(false)} />
+      <ChainSheet open={chain} p={p} stageName={(i) => ((sc && sc.defs.find((x) => x.idx === i)) || {}).name || ''} onClose={() => setChain(false)} />
     </View>
   );
 }
