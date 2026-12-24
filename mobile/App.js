@@ -29,6 +29,7 @@ import LeadsScreen, { ClientsScreen } from './src/LeadsScreen';
 import { FuelCard } from './src/FuelCard';
 import { tr, loc, getLang, setLang, loadLang, onLang } from './src/i18n';
 import { startTalk, stopTalk, uploadTalk, requestTalkAi, talkRecording, TALK_MAX_MS, saveTalkPending, loadTalkPending, clearTalkPending } from './src/talk';
+import { talkFgOn } from './src/talkfg';
 import { registerPush, onTap, lastTap } from './src/tasks';
 import { FileViewHost, openGallery } from './src/FileView';
 
@@ -1811,7 +1812,7 @@ function TalkScreen({ ctx }) {
   useEffect(() => { if (!rec) setDark(false); }, [rec]);
   // экран всё же заблокировали или ушли из приложения — честно сказать, сколько могло не записаться
   useEffect(() => {
-    if (!rec) return;
+    if (!rec || talkFgOn()) return; // со службой «идёт запись» блокировка экрана записи не мешает
     let t0 = 0;
     const sub = AppState.addEventListener('change', (a) => {
       if (a !== 'active') { if (!t0) t0 = Date.now(); return; }
@@ -1873,9 +1874,9 @@ function TalkScreen({ ctx }) {
           <Icon name={rec ? 'stop' : 'mic'} size={46} color="#fff" />
         </Pressable>
         <Text style={{ fontSize: 28, fontWeight: '800', color: rec ? C.bad : C.ink }}>{mmss(rec ? ms : file ? file.ms : 0)}</Text>
-        <Muted>{rec ? tr('Идёт запись. Держите телефон рядом и не блокируйте экран: сам он не погаснет.') : file ? tr('Запись готова') : tr('Нажмите, чтобы начать запись')}</Muted>
+        <Muted>{rec ? (talkFgOn() ? tr('Идёт запись. Экран можно заблокировать — запись продолжится.') : tr('Идёт запись. Держите телефон рядом и не блокируйте экран: сам он не погаснет.')) : file ? tr('Запись готова') : tr('Нажмите, чтобы начать запись')}</Muted>
       </View>
-      {rec ? <Btn kind="ghost" title={tr('Тёмный экран — убрать в карман')} onPress={() => setDark(true)} /> : null}
+      {rec && !talkFgOn() ? <Btn kind="ghost" title={tr('Тёмный экран — убрать в карман')} onPress={() => setDark(true)} /> : null}
       <Modal visible={dark && rec} animationType="fade" statusBarTranslucent onRequestClose={() => {}}>
         <RNStatusBar hidden />
         <Pressable onLongPress={() => setDark(false)} delayLongPress={1500} accessibilityRole="button" accessibilityLabel={tr('Удерживайте 2 секунды, чтобы открыть экран')}

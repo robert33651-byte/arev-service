@@ -11,5 +11,7 @@ if (isAdmin) {
   const { defineTrackTask } = require('./src/track');
   // Фоновая задача записи маршрута должна быть объявлена до запуска интерфейса
   defineTrackTask();
+  // служба «идёт запись» (микрофон при заблокированном экране) — есть только в новых сборках
+  require('./src/talkfg').registerTalkFg();
   registerRootComponent(require('./App').default);
 }

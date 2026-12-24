@@ -8,13 +8,14 @@
     "backgroundColor": "#123a33",
     "android": {
       "package": "am.arevservice.master",
-      "versionCode": 44,
+      "versionCode": 45,
       "permissions": [
         "ACCESS_FINE_LOCATION",
         "ACCESS_COARSE_LOCATION",
         "ACCESS_BACKGROUND_LOCATION",
         "FOREGROUND_SERVICE",
         "FOREGROUND_SERVICE_LOCATION",
+        "FOREGROUND_SERVICE_MICROPHONE",
         "CAMERA",
         "ACCESS_WIFI_STATE",
         "POST_NOTIFICATIONS",
@@ -33,6 +34,7 @@
       "googleServicesFile": "./google-services.json"
     },
     "plugins": [
+      "./plugins/withTalkService",
       [
         "expo-camera",
         {

@@ -5,6 +5,7 @@ import { activateKeepAwakeAsync, deactivateKeepAwake } from 'expo-keep-awake';
 import { decode } from 'base64-arraybuffer';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { supabase } from './supabase';
+import { startTalkFg, stopTalkFg } from './talkfg';
 
 // Неотправленная запись хранится в памяти телефона, пока не уйдёт на сервер:
 // выход с экрана, закрытие приложения или потеря связи её не уничтожают.
@@ -59,6 +60,8 @@ export async function startTalk(onTick) {
   r.setOnRecordingStatusUpdate((s) => { if (onTick && s && s.isRecording) onTick(s.durationMillis || 0); });
   await r.startAsync();
   rec = r;
+  // служба «идёт запись»: с ней запись не обрывается при блокировке экрана (только в сборках с ней)
+  await startTalkFg();
   try { await activateKeepAwakeAsync('talk'); } catch (e) {}
 }
 
@@ -69,6 +72,7 @@ export async function stopTalk() {
   let ms = 0;
   try { const s = await r.getStatusAsync(); ms = s.durationMillis || 0; } catch (e) {}
   try { await r.stopAndUnloadAsync(); } catch (e) {}
+  await stopTalkFg();
   try { await Audio.setAudioModeAsync({ allowsRecordingIOS: false, staysActiveInBackground: false }); } catch (e) {}
   const uri = r.getURI();
   return uri ? { uri, ms } : null;
