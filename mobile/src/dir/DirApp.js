@@ -10,6 +10,9 @@ import { Icon3 } from '../icons3';
 import { FileViewHost } from '../FileView';
 import { UpdateBar } from '../UpdateBar';
 import { tr, loadLang } from '../i18n';
+import * as Notifications from 'expo-notifications';
+import Constants from 'expo-constants';
+import { registerPush } from '../tasks';
 import { ObjMap } from './DirMore3';
 import { DirObjects } from './DirObjects';
 import { DirObject } from './DirObject';
@@ -186,7 +189,22 @@ export default function DirApp() {
     return () => sub.remove();
   }, [stack.length, tab]);
 
-  const ctx = { uid, d: d || { places: [], leads: [], reqs: [], staff: [], defs: {}, late: [] }, load, openObj: (id, focus, tab) => push({ id, focus: focus || null, tab: tab || null }), openLead: (l) => push({ lead: l }), openPerson: (id, tab, day) => push({ person: id, tab: tab || null, day: day || null }), inner, goMoney: () => goTab('money'), loadDec, dec, decCounts: decCounts(dec, d), go: (key) => { const [to, k] = String(key).split(':'); if (to === 'obj') push({ id: k, focus: null, tab: null }); else if (to === 'dec') { goTab('alerts'); setNav({ to, k, n: Date.now() }); } else if (to === 'team') { goTab('team'); setNav({ to, k, n: Date.now() }); } else if (to === 'money') { goTab('money'); setNav({ to, k, n: Date.now() }); } else if (to === 'scr' && k === 'omap') push({ omap: true }); }, openMap: () => { goTab('team'); setMapSig((n) => n + 1); }, st: { open: true }, syncBox: null };
+  // Push-уведомления директору. Работают только в сборке, собранной с google-services.json, где есть пакет
+  // am.arevservice.director; в остальных сборках ничего не спрашиваем и не регистрируем.
+  const pushOn = !!(Constants.expoConfig && Constants.expoConfig.android && Constants.expoConfig.android.googleServicesFile);
+  const goRef = useRef(null);
+  useEffect(() => {
+    if (!pushOn || !admin || !uid) return undefined;
+    registerPush().catch(() => {});
+    // нажатие на уведомление: объект открывается сразу, остальное ведёт в «Решения»
+    const open = (x) => { if (!x || !goRef.current) return; const l = String(x.link || ''); if (l.indexOf('place:') === 0) goRef.current('obj:' + l.slice(6)); else goRef.current('tab:alerts'); };
+    Notifications.getLastNotificationResponseAsync().then((r) => open(r && r.notification && r.notification.request.content.data)).catch(() => {});
+    const sub = Notifications.addNotificationResponseReceivedListener((r) => open(r && r.notification && r.notification.request.content.data));
+    return () => sub.remove();
+  }, [pushOn, admin, uid]);
+
+  const ctx = { uid, d: d || { places: [], leads: [], reqs: [], staff: [], defs: {}, late: [] }, load, openObj: (id, focus, tab) => push({ id, focus: focus || null, tab: tab || null }), openLead: (l) => push({ lead: l }), openPerson: (id, tab, day) => push({ person: id, tab: tab || null, day: day || null }), inner, goMoney: () => goTab('money'), loadDec, dec, decCounts: decCounts(dec, d), go: (key) => { const [to, k] = String(key).split(':'); if (to === 'obj') push({ id: k, focus: null, tab: null }); else if (to === 'dec') { goTab('alerts'); setNav({ to, k, n: Date.now() }); } else if (to === 'team') { goTab('team'); setNav({ to, k, n: Date.now() }); } else if (to === 'money') { goTab('money'); setNav({ to, k, n: Date.now() }); } else if (to === 'scr' && k === 'omap') push({ omap: true }); else if (to === 'tab') goTab(k); }, openMap: () => { goTab('team'); setMapSig((n) => n + 1); }, st: { open: true }, syncBox: null };
+  goRef.current = ctx.go;
   const signOut = () => supabase.auth.signOut({ scope: 'local' }).catch(() => {});
 
   let body;
