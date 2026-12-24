@@ -15,6 +15,7 @@ import { StaffPick } from './StaffPick';
 import { DirGive } from './DirGive';
 import { ExpSheet } from './DirObjParts';
 import { HandSheet } from './DirDecide';
+import { Partners } from './DirMore3';
 import { Why, SpentMonth, NoObj, NoFirm, noObjList, noFirmCount } from './DirMore';
 import { usePrefs, tileName, TileMenu } from './tiles';
 
@@ -96,7 +97,7 @@ const WIN = [
 ];
 const COL = { ink: C.ink, ok: C.ok, bad: C.bad };
 
-function Window({ n, D, m, firm, ctx, onBack }) {
+function Window({ n, D, m, firm, ctx, onBack, onPrt }) {
   const tt = useToTop();
   const [rec, setRec] = useState(null);
   const [who, setWho] = useState('');
@@ -159,6 +160,7 @@ function Window({ n, D, m, firm, ctx, onBack }) {
       {n === 5 && firm ? <View style={[card, { backgroundColor: C.sunSoft }]}><Text style={{ color: C.warn, fontWeight: '700', fontSize: 13 }}>{tr('Остатки партнёров не делятся по фирмам. Они вычитаются только в общем виде; ниже — все партнёры.')}</Text></View> : <Total label={tr('Всего')} value={n === 5 || who ? sg(total) : money(total)} color={COL[w[3]]} />}
       {n === 1 ? <StaffPick wide staff={ctx.d.staff} value={who} onPick={setWho} /> : null}
       <View style={[card, { paddingVertical: 4 }]}>{body}</View>
+      {n === 5 && onPrt ? <Tap onPress={onPrt} accessibilityRole="button" style={[card, { flexDirection: 'row', alignItems: 'center', gap: 10 }]}><Icon3 name="handshake" size={34} /><View style={{ flex: 1, minWidth: 0 }}><Text style={{ color: C.ink, fontSize: 14.5, fontWeight: '800' }}>{tr('Партнёры')}</Text><Text style={{ color: C.muted, fontSize: 12 }}>{tr('справочник и поступления по каждому')}</Text></View><Icon name="chevron-forward" size={17} color="#8a9893" /></Tap> : null}
       {n === 6 ? <Muted style={{ paddingHorizontal: 4, fontSize: 12 }}>{tr('Красным — где потрачено больше запланированного.')}</Muted> : null}
     </ScrollView>
     {tt.btn}
@@ -298,7 +300,8 @@ export function DirMoney({ ctx, shown = true, nav }) {
   if (view === 'spent') return <SpentMonth D={D} ctx={ctx} onBack={() => setView(null)} />;
   if (view === 'noobj') return <NoObj D={D} onBack={() => setView(null)} />;
   if (view === 'nofirm') return <NoFirm D={D} ctx={ctx} reload={reload} onBack={() => setView(null)} />;
-  if (view) return <Window n={view} D={D} m={m} firm={firm} ctx={ctx} onBack={() => { setView(from); setFrom(null); }} />;
+  if (view === 'prt') return <Partners ctx={ctx} D={D} onBack={() => { setView(from === 5 ? 5 : null); setFrom(null); }} />;
+  if (view) return <Window n={view} D={D} m={m} firm={firm} ctx={ctx} onPrt={() => { setFrom(5); setView('prt'); }} onBack={() => { setView(from); setFrom(null); }} />;
   const wait = (ctx.d.reqs || []).length;
   const cell = (l, v, c, go) => {
     const box = { flex: 1, backgroundColor: '#f3f6f5', borderRadius: 14, paddingVertical: 7, paddingHorizontal: 4, alignItems: 'center', minHeight: go ? 48 : 0, justifyContent: 'center' };

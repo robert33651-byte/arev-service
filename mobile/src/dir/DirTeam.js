@@ -11,6 +11,7 @@ import { TaskSheet, TaskGroups } from './DirTasks';
 import { money } from './DirReqCard';
 import { Leaves } from './DirMore';
 import { Regular } from './DirMore2';
+import { FuelPeriod } from './DirMore3';
 import { useMoney } from './DirMoney';
 import { RecSheet, recCash, recOut } from './DirRec';
 
@@ -301,6 +302,8 @@ export function DirTeam({ ctx, shown = true, mapSig = 0, nav }) {
     return (
       <ScrollView contentContainerStyle={{ padding: 14, gap: 8 }} refreshControl={refresh}>
         {head}
+        <FuelPeriod ctx={ctx} />
+        <Text style={{ color: C.muted, fontWeight: '800', fontSize: 12, paddingHorizontal: 4, paddingTop: 8 }}>{tr('Запас сейчас — с последней выдачи').toUpperCase()}</Text>
         <View style={{ flexDirection: 'row', gap: 6 }}>
           <Cell v={String(need.length)} l={tr('нужно дать')} color={need.length ? C.bad : C.ink} /><Cell v={need.length ? money(need.reduce((a, x) => a - (+x.b.left || 0), 0)) + ' ֏' : '—'} l={tr('на сумму')} color={need.length ? C.bad : C.ink} />
         </View>

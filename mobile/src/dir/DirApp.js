@@ -10,6 +10,7 @@ import { Icon3 } from '../icons3';
 import { FileViewHost } from '../FileView';
 import { UpdateBar } from '../UpdateBar';
 import { tr, loadLang } from '../i18n';
+import { ObjMap } from './DirMore3';
 import { DirObjects } from './DirObjects';
 import { DirObject } from './DirObject';
 import { DirLead } from './DirLead';
@@ -185,7 +186,7 @@ export default function DirApp() {
     return () => sub.remove();
   }, [stack.length, tab]);
 
-  const ctx = { uid, d: d || { places: [], leads: [], reqs: [], staff: [], defs: {}, late: [] }, load, openObj: (id, focus, tab) => push({ id, focus: focus || null, tab: tab || null }), openLead: (l) => push({ lead: l }), openPerson: (id, tab, day) => push({ person: id, tab: tab || null, day: day || null }), inner, goMoney: () => goTab('money'), loadDec, dec, decCounts: decCounts(dec, d), go: (key) => { const [to, k] = String(key).split(':'); if (to === 'obj') push({ id: k, focus: null, tab: null }); else if (to === 'dec') { goTab('alerts'); setNav({ to, k, n: Date.now() }); } else if (to === 'team') { goTab('team'); setNav({ to, k, n: Date.now() }); } else if (to === 'money') { goTab('money'); setNav({ to, k, n: Date.now() }); } }, openMap: () => { goTab('team'); setMapSig((n) => n + 1); }, st: { open: true }, syncBox: null };
+  const ctx = { uid, d: d || { places: [], leads: [], reqs: [], staff: [], defs: {}, late: [] }, load, openObj: (id, focus, tab) => push({ id, focus: focus || null, tab: tab || null }), openLead: (l) => push({ lead: l }), openPerson: (id, tab, day) => push({ person: id, tab: tab || null, day: day || null }), inner, goMoney: () => goTab('money'), loadDec, dec, decCounts: decCounts(dec, d), go: (key) => { const [to, k] = String(key).split(':'); if (to === 'obj') push({ id: k, focus: null, tab: null }); else if (to === 'dec') { goTab('alerts'); setNav({ to, k, n: Date.now() }); } else if (to === 'team') { goTab('team'); setNav({ to, k, n: Date.now() }); } else if (to === 'money') { goTab('money'); setNav({ to, k, n: Date.now() }); } else if (to === 'scr' && k === 'omap') push({ omap: true }); }, openMap: () => { goTab('team'); setMapSig((n) => n + 1); }, st: { open: true }, syncBox: null };
   const signOut = () => supabase.auth.signOut({ scope: 'local' }).catch(() => {});
 
   let body;
@@ -206,7 +207,7 @@ export default function DirApp() {
         </View>
         {stack.map((x, i) => (
           <View key={x.k} style={{ flex: 1, display: i === stack.length - 1 ? 'flex' : 'none' }}>
-            {x.person ? <DirPerson ctx={ctx} id={x.person} tab0={x.tab} day0={x.day} onBack={pop} top={i === stack.length - 1} /> : x.lead ? <DirLead ctx={ctx} lead={x.lead} onBack={pop} /> : <DirObject ctx={ctx} id={x.id} focus={x.focus} tab0={x.tab} onBack={pop} top={i === stack.length - 1} />}
+            {x.omap ? <ObjMap ctx={ctx} onBack={pop} /> : x.person ? <DirPerson ctx={ctx} id={x.person} tab0={x.tab} day0={x.day} onBack={pop} top={i === stack.length - 1} /> : x.lead ? <DirLead ctx={ctx} lead={x.lead} onBack={pop} /> : <DirObject ctx={ctx} id={x.id} focus={x.focus} tab0={x.tab} onBack={pop} top={i === stack.length - 1} />}
           </View>
         ))}
         {kbd || stack.length ? null : <DirBar tab={tab} onTab={goTab} badges={{ obj: waitObj || 0, money: (ctx.d.reqs || []).length || 0, alerts: decideCount(dec, d) || 0 }} />}

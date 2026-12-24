@@ -178,6 +178,7 @@ export function DirObjects({ ctx, loading, onSignOut }) {
         <Icon name="search" size={19} color={C.muted} />
         <TextInput value={q} onChangeText={setQ} placeholder={tr('Имя, адрес или телефон')} placeholderTextColor={C.muted} style={{ flex: 1, color: C.ink, fontSize: 15, paddingVertical: 8 }} />
         {q ? <Tap onPress={() => setQ('')} hitSlop={10} accessibilityLabel={tr('Очистить')}><Icon name="close-circle" size={20} color={C.muted} /></Tap> : null}
+        {side === 'obj' ? <Tap onPress={() => ctx.go('scr:omap')} onLongPress={() => setMenu({ key: 'scr:omap', def: tr('Карта объектов'), noRename: false })} delayLongPress={350} hitSlop={6} accessibilityRole="button" accessibilityLabel={tr('Карта объектов')} style={{ width: 34, height: 34, borderRadius: 17, backgroundColor: '#e3efe9', alignItems: 'center', justifyContent: 'center' }}><Icon name="map-outline" size={19} color={C.pine} /></Tap> : null}
         {side === 'obj' ? <Tap onPress={() => setAdd(true)} hitSlop={8} accessibilityRole="button" accessibilityLabel={tr('Новый объект')} style={{ width: 34, height: 34, borderRadius: 17, backgroundColor: C.pine, alignItems: 'center', justifyContent: 'center' }}><Icon name="add" size={22} color="#fff" /></Tap> : null}
       </View>
       <Big on={side} onPick={setSide} nObj={allP.length} nCl={leadsAll.length} />
