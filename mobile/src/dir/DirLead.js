@@ -250,7 +250,7 @@ export function DirLead({ ctx, lead, onBack }) {
       )}
       <CameraSheet visible={cam} title={tr('Фото к заметке')} onClose={() => setCam(false)} onShot={async (uri) => { setCam(false); await sendImgs([uri]); }} />
       <InfoDrop open={info} onClose={() => setInfo(false)} title={String(x.client_name || '')} rows={infoRows} top={hh} />
-      <LeadDocs open={docs} x={raw} onClose={() => setDocs(false)} onChanged={load} />
+      <LeadDocs open={docs} x={raw} uid={ctx.uid} onClose={() => setDocs(false)} onChanged={load} />
     </View>
   );
 }

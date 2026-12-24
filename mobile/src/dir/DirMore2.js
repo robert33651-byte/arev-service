@@ -8,6 +8,8 @@ import { tr } from '../i18n';
 import { Sheet, Pill } from './Sheet';
 import { who1 } from './sv';
 import { startVoice, stopVoice, uploadVoice } from './voice';
+import { CameraSheet, uploadPhoto } from '../photo';
+import { pickFiles, isImg } from './files';
 
 const p2 = (n) => String(n).padStart(2, '0');
 const dtm = (at) => { const d = new Date(at); return p2(d.getDate()) + '.' + p2(d.getMonth() + 1) + ' · ' + p2(d.getHours()) + ':' + p2(d.getMinutes()); };
@@ -46,41 +48,68 @@ export const LDOC = [['pass', 'p', 'Паспорт или ID-карта заём
 const has = (d) => !!(d && (d.path || d.v || d.na));
 export const docsOn = (x) => !!x && x.firm === 'ae' && !x.need_meas && !!x.touched_at;
 export const docsMiss = (x) => (docsOn(x) && x.stage !== 'closed' ? LDOC.filter(([k]) => !has((x.docs || {})[k])) : []);
-export function LeadDocs({ open, x, onClose, onChanged }) {
+export function LeadDocs({ open, x, uid, onClose, onChanged }) {
   const [val, setVal] = useState({});
+  const [why, setWhy] = useState({});
   const [busy, setBusy] = useState('');
+  const [cam, setCam] = useState('');       // ключ документа, для которого открыта камера
   if (!x) return null;
   const D = x.docs || {}, closed = x.stage === 'closed';
   const save = async (k, a, ok) => {
     if (busy) return;
     setBusy(k);
-    try { await rpc('lead_doc_set', { p_id: x.id, p_key: k, ...a }); flash(ok); setVal((o) => ({ ...o, [k]: '' })); if (onChanged) await onChanged(); }
+    try { await rpc('lead_doc_set', { p_id: x.id, p_key: k, ...a }); flash(ok); setVal((o) => ({ ...o, [k]: '' })); setWhy((o) => ({ ...o, [k]: '' })); if (onChanged) await onChanged(); }
     catch (e) { Alert.alert(tr('Не получилось'), errText(e)); }
     setBusy('');
   };
+  // фото документа: файл кладётся в папку того, кто прикладывает (так требует база), потом отмечается у клиента
+  const photo = async (k, uri) => {
+    if (busy || !uri) return;
+    setBusy(k);
+    try { const up = await uploadPhoto(uri, uid, 'doc-' + k); await rpc('lead_doc_set', { p_id: x.id, p_key: k, p_path: up.path }); flash(tr('Фото приложено')); if (onChanged) await onChanged(); }
+    catch (e) { Alert.alert(tr('Не получилось'), errText(e)); }
+    setBusy('');
+  };
+  const fromFile = async (k) => { const A = await pickFiles(); const a = A.find((f) => isImg(f)); if (!a) { if (A.length) Alert.alert(tr('Внимание'), tr('Нужна фотография документа.')); return; } await photo(k, a.uri); };
   return (
-    <Sheet open={open} title={tr('Документы клиента')} sub={tr('не хватает') + ' · ' + docsMiss(x).length + ' / ' + LDOC.length} onClose={onClose}>
-      {LDOC.map(([k, t, name]) => { const d = D[k] || {}, ok = has(d), v = String(val[k] || '').trim(); return (
-        <View key={k} style={{ borderRadius: 18, backgroundColor: ok ? '#f3f6f5' : C.badSoft, padding: 12, gap: 8 }}>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-            <Icon name={ok ? 'checkmark-circle' : 'alert-circle'} size={22} color={ok ? C.ok : C.bad} />
-            <View style={{ flex: 1, minWidth: 0 }}>
-              <Text style={{ color: C.ink, fontSize: 14.5, fontWeight: '800' }}>{tr(name)}</Text>
-              <Text style={{ color: C.muted, fontSize: 12.5 }}>{d.na ? tr('не нужно') : d.v ? String(d.v) : d.path ? tr('фото приложено') + (d.no ? ' · № ' + d.no : '') : tr('нет')}</Text>
-            </View>
-          </View>
-          {ok || closed ? null : (
-            <>
-              {t === 't' ? <TextInput value={val[k] || ''} onChangeText={(s) => setVal((o) => ({ ...o, [k]: s }))} placeholder={tr(name)} placeholderTextColor={C.muted} maxLength={120} style={[inp, { backgroundColor: '#fff' }]} /> : <Muted style={{ fontSize: 12 }}>{tr('Фото документа прикладывает работник в своём приложении.')}</Muted>}
-              <View style={{ flexDirection: 'row', gap: 8 }}>
-                {t === 't' ? <Pill flex kind="ok" title={tr('Сохранить')} disabled={!v || busy === k} onPress={() => save(k, { p_value: v }, tr('Сохранено'))} /> : null}
-                <Pill flex kind="plain" title={tr('Не нужно')} disabled={busy === k} onPress={() => save(k, { p_na: true }, tr('Отмечено: не нужно'))} />
+    <>
+      <Sheet open={open && !cam} title={tr('Документы клиента')} sub={tr('не хватает') + ' · ' + docsMiss(x).length + ' / ' + LDOC.length} onClose={onClose}>
+        {LDOC.map(([k, t, name]) => { const d = D[k] || {}, ok = has(d), v = String(val[k] || '').trim(), w = String(why[k] || '').trim(); return (
+          <View key={k} style={{ borderRadius: 18, backgroundColor: ok ? '#f3f6f5' : C.badSoft, padding: 12, gap: 8 }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+              <Icon name={ok ? 'checkmark-circle' : 'alert-circle'} size={22} color={ok ? C.ok : C.bad} />
+              <View style={{ flex: 1, minWidth: 0 }}>
+                <Text style={{ color: C.ink, fontSize: 14.5, fontWeight: '800' }}>{tr(name)}</Text>
+                <Text style={{ color: C.muted, fontSize: 12.5 }}>{d.na ? tr('созаёмщика нет') : d.v ? String(d.v) : d.path ? tr('фото приложено') : d.no ? tr('сейчас нет') + ' · ' + String(d.no) : tr('нет')}</Text>
               </View>
-            </>
-          )}
-        </View>
-      ); })}
-    </Sheet>
+            </View>
+            {ok || closed ? null : (
+              <>
+                {t === 't' ? (
+                  <View style={{ flexDirection: 'row', gap: 8 }}>
+                    <TextInput value={val[k] || ''} onChangeText={(s) => setVal((o) => ({ ...o, [k]: s }))} placeholder={tr(name)} placeholderTextColor={C.muted} maxLength={120} style={[inp, { flex: 1, backgroundColor: '#fff' }]} />
+                    <Pill kind="ok" title={tr('Сохранить')} disabled={!v || busy === k} onPress={() => save(k, { p_value: v }, tr('Сохранено'))} />
+                  </View>
+                ) : (
+                  <View style={{ flexDirection: 'row', gap: 8 }}>
+                    <Pill flex kind="dark" icon="camera" title={tr('Сфотографировать')} disabled={busy === k} onPress={() => setCam(k)} />
+                    <Pill flex kind="plain" icon="image-outline" title={tr('Из галереи')} disabled={busy === k} onPress={() => fromFile(k)} />
+                  </View>
+                )}
+                {k === 'copass' ? <Pill kind="plain" title={tr('Созаёмщика нет')} disabled={busy === k} onPress={() => save(k, { p_na: true }, tr('Отмечено'))} /> : (
+                  <View style={{ flexDirection: 'row', gap: 8 }}>
+                    <TextInput value={why[k] || ''} onChangeText={(s) => setWhy((o) => ({ ...o, [k]: s }))} placeholder={tr('Сейчас нет — почему')} placeholderTextColor={C.muted} maxLength={200} style={[inp, { flex: 1, backgroundColor: '#fff' }]} />
+                    <Pill kind="plain" title={tr('Записать')} disabled={!w || busy === k} onPress={() => save(k, { p_no: w }, tr('Записано'))} />
+                  </View>
+                )}
+                {busy === k ? <Muted style={{ fontSize: 12 }}>{tr('Сохраняю…')}</Muted> : null}
+              </>
+            )}
+          </View>
+        ); })}
+      </Sheet>
+      <CameraSheet visible={!!cam} title={tr('Фото документа')} onClose={() => setCam('')} onShot={async (uri) => { const k = cam; setCam(''); await photo(k, uri); }} />
+    </>
   );
 }
 
