@@ -126,16 +126,16 @@ export function DirObjects({ ctx, loading, onSignOut }) {
 
   const head = (
     <View style={{ gap: 8, paddingBottom: 8 }}>
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-        <Icon3 name="o_solar" size={44} />
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+        <Icon3 name="o_solar" size={40} />
         <View style={{ flex: 1, minWidth: 0 }}>
-          <Text style={{ color: C.ink, fontSize: 20, fontWeight: '800' }}>{tr('Объекты')}</Text>
-          <Text style={{ color: C.muted, fontSize: 12.5 }}>{tr('Директор')}</Text>
+          <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75} style={{ color: C.ink, fontSize: 20, fontWeight: '800' }}>{tr('Объекты')}</Text>
+          <Text numberOfLines={1} style={{ color: C.muted, fontSize: 12.5 }}>{tr('Директор')}</Text>
         </View>
         {ctx.openMap ? (
-          <Tap onPress={ctx.openMap} accessibilityRole="button" accessibilityLabel={tr('Кто где сейчас')} style={{ minHeight: 42, borderRadius: 21, backgroundColor: C.pine, paddingHorizontal: 13, flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-            <Icon name="navigate" size={17} color="#fff" />
-            <Text numberOfLines={1} style={{ color: '#fff', fontWeight: '800', fontSize: 13 }}>{tr('Кто где')}</Text>
+          <Tap onPress={ctx.openMap} accessibilityRole="button" accessibilityLabel={tr('Кто где сейчас')} style={{ minHeight: 42, borderRadius: 21, backgroundColor: C.pine, paddingHorizontal: 11, flexDirection: 'row', alignItems: 'center', gap: 5 }}>
+            <Icon name="navigate" size={16} color="#fff" />
+            <Text numberOfLines={1} style={{ color: '#fff', fontWeight: '800', fontSize: 12.5 }}>{tr('Кто где')}</Text>
           </Tap>
         ) : null}
         <Tap onPress={profile} accessibilityLabel={tr('Профиль')} style={{ width: 42, height: 42, borderRadius: 21, backgroundColor: '#fff', alignItems: 'center', justifyContent: 'center' }}><Icon name="person-outline" size={21} color={C.pine} /></Tap>
