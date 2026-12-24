@@ -23,12 +23,12 @@ module.exports = ({ config }) => {
     const android = Object.assign({}, config.android, {
       package: 'am.arevservice.director',
       permissions: ['CAMERA', 'POST_NOTIFICATIONS', 'RECORD_AUDIO', 'USE_BIOMETRIC', 'VIBRATE'],
-      versionCode: 1,
+      versionCode: 2,
     });
-    delete android.googleServicesFile; // push выключены, пока пакет am.arevservice.director не добавлен в Firebase
+    // пакет am.arevservice.director добавлен в Firebase 24.12 (google-services.json), push включены
     return Object.assign({}, config, {
       name: 'Arev Տնօրեն', android,
-      plugins: (config.plugins || []).filter((p) => !['expo-location', 'expo-notifications'].includes(Array.isArray(p) ? p[0] : p)),
+      plugins: (config.plugins || []).filter((p) => !['expo-location'].includes(Array.isArray(p) ? p[0] : p)),
       extra: Object.assign({}, config.extra, { adminApp: true, dirApp: true }),
     });
   }
