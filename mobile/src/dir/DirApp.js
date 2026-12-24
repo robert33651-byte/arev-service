@@ -122,6 +122,7 @@ export default function DirApp() {
   const push = (x) => setStack((s) => s.concat([{ ...x, k: 's' + (nk.current += 1) }]));
   const pop = () => setStack((s) => s.slice(0, -1));
   const goTab = (t) => { setSeen((o) => (o[t] ? o : { ...o, [t]: true })); setTab(t); };
+  const [mapSig, setMapSig] = useState(0);              // «кто где сейчас» с главного экрана: открыть раздел команды сразу на карте
   const [kbd, setKbd] = useState(false);
   const bgAt = useRef(0);
 
@@ -181,7 +182,7 @@ export default function DirApp() {
     return () => sub.remove();
   }, [stack.length, tab]);
 
-  const ctx = { uid, d: d || { places: [], leads: [], reqs: [], staff: [], defs: {}, late: [] }, load, openObj: (id, focus, tab) => push({ id, focus: focus || null, tab: tab || null }), openLead: (l) => push({ lead: l }), openPerson: (id, tab) => push({ person: id, tab: tab || null }), inner, st: { open: true }, syncBox: null };
+  const ctx = { uid, d: d || { places: [], leads: [], reqs: [], staff: [], defs: {}, late: [] }, load, openObj: (id, focus, tab) => push({ id, focus: focus || null, tab: tab || null }), openLead: (l) => push({ lead: l }), openPerson: (id, tab) => push({ person: id, tab: tab || null }), inner, openMap: () => { goTab('team'); setMapSig((n) => n + 1); }, st: { open: true }, syncBox: null };
   const signOut = () => supabase.auth.signOut({ scope: 'local' }).catch(() => {});
 
   let body;
@@ -197,7 +198,7 @@ export default function DirApp() {
         <View style={{ flex: 1, display: stack.length ? 'none' : 'flex' }}>
           <View style={{ flex: 1, display: tab === 'obj' ? 'flex' : 'none' }}><DirObjects ctx={ctx} loading={!d} onSignOut={signOut} /></View>
           {seen.money ? <View style={{ flex: 1, display: tab === 'money' ? 'flex' : 'none' }}><DirMoney ctx={ctx} shown={tab === 'money' && !stack.length} /></View> : null}
-          {seen.team ? <View style={{ flex: 1, display: tab === 'team' ? 'flex' : 'none' }}><DirTeam ctx={ctx} shown={tab === 'team' && !stack.length} /></View> : null}
+          {seen.team ? <View style={{ flex: 1, display: tab === 'team' ? 'flex' : 'none' }}><DirTeam ctx={ctx} shown={tab === 'team' && !stack.length} mapSig={mapSig} /></View> : null}
           {tab === 'alerts' ? <DirSoon tab={tab} /> : null}
         </View>
         {stack.map((x, i) => (

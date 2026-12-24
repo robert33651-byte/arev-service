@@ -29,7 +29,7 @@ const Round = ({ t, on, onPress, label }) => (
 );
 
 // r — строка cash_requests; plus — { id, task } если по этой карточке ждём или уже получили задание; onPlus(v) — сообщить родителю
-export function DirReqCard({ r, plus, onPlus, onChanged, hi }) {
+export function DirReqCard({ r, plus, onPlus, onChanged, hi , onOpen}) {
   const asked = +r.amount_asked || 0;
   const [amt, setAmt] = useState(plus && plus.id === r.id && plus.amount > asked ? plus.amount : asked);
   const [edit, setEdit] = useState(null);   // строка ручного ввода
@@ -95,11 +95,11 @@ export function DirReqCard({ r, plus, onPlus, onChanged, hi }) {
   return (
     <View style={{ alignSelf: 'flex-start', width: '92%', maxWidth: 330, borderRadius: 22, padding: hi ? 5 : 0, backgroundColor: hi ? 'rgba(233,161,27,0.28)' : 'transparent' }}>
       <View style={{ backgroundColor: '#fff', borderRadius: 20, padding: 10, flexDirection: 'row', alignItems: 'flex-start', gap: 10 }}>
-        <Image source={IMG[key]} style={{ width: 70, height: 70 }} resizeMode="contain" />
+        <Tap quiet disabled={!onOpen} onPress={onOpen} accessibilityRole={onOpen ? 'button' : undefined} accessibilityLabel={onOpen ? tr('Открыть объект') : undefined}><Image source={IMG[key]} style={{ width: 70, height: 70 }} resizeMode="contain" /></Tap>
         <View style={{ flex: 1, minWidth: 0, gap: 6 }}>
-          <Text numberOfLines={1} style={{ color: C.info, fontSize: 12.5, fontWeight: '800' }}>{String(sv(r.requester_name) || '—')} · {when(r.created_at)}</Text>
+          <Text numberOfLines={1} onPress={onOpen || undefined} style={{ color: C.info, fontSize: 12.5, fontWeight: '800' }}>{String(sv(r.requester_name) || '—')} · {when(r.created_at)}{onOpen ? '  ›' : ''}</Text>
           {/* на что деньги — словами того, кто создал запрос (работник или касса) */}
-          {String(r.purpose || '').trim() ? <Text style={{ color: C.ink, fontSize: 14.5, fontWeight: '700' }}>{String(sv(r.purpose)).trim()}</Text> : null}
+          {String(r.purpose || '').trim() ? <Text onPress={onOpen || undefined} style={{ color: C.ink, fontSize: 14.5, fontWeight: '700' }}>{String(sv(r.purpose)).trim()}</Text> : null}
           {(r.notes || []).map((n, i) => (
             <Text key={i} style={{ color: C.ink, fontSize: 14 }}>{n.role === 'worker' ? '' : String(n.by || '').split(' ')[0] + '՝ '}{n.t}</Text>
           ))}
@@ -122,17 +122,17 @@ export function DirReqCard({ r, plus, onPlus, onChanged, hi }) {
             <Text style={{ color: task ? C.ink : C.warn, fontSize: 12.5, fontWeight: task ? '600' : '800' }}>{task ? tr('Задание') + '՝ ' + task : tr('Напишите задание в поле внизу.')}</Text>
           ) : null}
           {wait ? (
-            <View style={{ flexDirection: 'row', gap: 6 }}>
-              <Tap disabled={busy} onPress={() => ask('reject')} accessibilityRole="button" style={{ flex: 1, minHeight: 40, borderRadius: 20, borderWidth: 1.5, borderColor: '#c9d4d0', alignItems: 'center', justifyContent: 'center' }}>
-                <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} style={{ color: C.bad, fontWeight: '800', fontSize: 13.5 }}>{tr('Отклонить')}</Text>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+              <Tap disabled={busy} onPress={() => ask('reject')} accessibilityRole="button" accessibilityLabel={tr('Отклонить')} style={{ width: 44, height: 44, borderRadius: 22, borderWidth: 1.5, borderColor: '#f0c4bf', backgroundColor: '#fff', alignItems: 'center', justifyContent: 'center' }}>
+                <Icon name="close" size={24} color={C.bad} />
               </Tap>
-              {r.status === 'waiting' ? null : (
-                <Tap disabled={busy} onPress={() => ask('wait')} accessibilityRole="button" style={{ flex: 1, minHeight: 40, borderRadius: 20, backgroundColor: C.sunSoft, alignItems: 'center', justifyContent: 'center' }}>
+              {r.status === 'waiting' ? <View style={{ flex: 1 }} /> : (
+                <Tap disabled={busy} onPress={() => ask('wait')} accessibilityRole="button" style={{ flex: 1, minHeight: 44, borderRadius: 22, backgroundColor: C.sunSoft, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 6 }}>
                   <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} style={{ color: C.warn, fontWeight: '800', fontSize: 13.5 }}>{tr('Подождать')}</Text>
                 </Tap>
               )}
-              <Tap disabled={busy} onPress={() => ask('approve')} accessibilityRole="button" style={{ flex: 1.15, minHeight: 40, borderRadius: 20, backgroundColor: C.ok, alignItems: 'center', justifyContent: 'center', opacity: more && !task ? 0.5 : 1 }}>
-                <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} style={{ color: '#fff', fontWeight: '800', fontSize: 13.5 }}>{tr('Одобрить')}</Text>
+              <Tap disabled={busy} onPress={() => ask('approve')} accessibilityRole="button" accessibilityLabel={tr('Одобрить')} style={{ width: 52, height: 44, borderRadius: 22, backgroundColor: C.ok, alignItems: 'center', justifyContent: 'center', opacity: more && !task ? 0.5 : 1 }}>
+                <Icon name="checkmark" size={26} color="#fff" />
               </Tap>
             </View>
           ) : null}

@@ -99,7 +99,8 @@ export function DirObjects({ ctx, loading, onSignOut }) {
   const waitL = live.filter((p) => !p.stage_done && byPlace[p.id]);
   const leadsAll = (d.leads || []).filter(inFirm);
   // четыре непересекающиеся группы: новые, на замере, отложенные, отклонённые
-  const isNew = (l) => l.stage === 'new' || l.stage === 'fix';
+  // как у работников: «замер» — заявка с отметкой «нужен замер», остальные открытые — новые (стадия у всех 'new')
+  const isNew = (l) => !l.need_meas;
   const closedL = leadsAll.filter((l) => l.stage === 'closed');
   const holdL = leadsAll.filter((l) => l.stage !== 'closed' && l.hold_until);
   const live2 = leadsAll.filter((l) => l.stage !== 'closed' && !l.hold_until);
@@ -131,6 +132,12 @@ export function DirObjects({ ctx, loading, onSignOut }) {
           <Text style={{ color: C.ink, fontSize: 20, fontWeight: '800' }}>{tr('Объекты')}</Text>
           <Text style={{ color: C.muted, fontSize: 12.5 }}>{tr('Директор')}</Text>
         </View>
+        {ctx.openMap ? (
+          <Tap onPress={ctx.openMap} accessibilityRole="button" accessibilityLabel={tr('Кто где сейчас')} style={{ minHeight: 42, borderRadius: 21, backgroundColor: C.pine, paddingHorizontal: 13, flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+            <Icon name="navigate" size={17} color="#fff" />
+            <Text numberOfLines={1} style={{ color: '#fff', fontWeight: '800', fontSize: 13 }}>{tr('Кто где')}</Text>
+          </Tap>
+        ) : null}
         <Tap onPress={profile} accessibilityLabel={tr('Профиль')} style={{ width: 42, height: 42, borderRadius: 21, backgroundColor: '#fff', alignItems: 'center', justifyContent: 'center' }}><Icon name="person-outline" size={21} color={C.pine} /></Tap>
       </View>
       <View style={{ minHeight: 46, borderRadius: 24, backgroundColor: '#fff', flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 14 }}>

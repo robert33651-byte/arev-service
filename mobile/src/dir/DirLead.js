@@ -121,7 +121,7 @@ export function DirLead({ ctx, lead, onBack }) {
     </Tap>
   );
   const nm1 = (id, name) => String(name || ((ctx.d.staff || []).find((z) => z.id === id) || {}).name || '');
-  const stageT = x.stage === 'closed' ? tr('Отклонён') : x.stage === 'object' ? tr('Стал объектом') : x.stage === 'new' || x.stage === 'fix' ? tr('Новая заявка') : tr('Замер');
+  const stageT = x.stage === 'closed' ? tr('Отклонён') : x.stage === 'object' ? tr('Стал объектом') : x.need_meas ? tr('Замер') : tr('Новая заявка');
   const infoRows = [
     { icon: 'call-outline', label: tr('Телефон'), value: x.phone, onPress: x.phone ? () => { setInfo(false); Linking.openURL('tel:' + String(x.phone).replace(/[^\d+]/g, '')); } : null },
     { icon: 'location-outline', label: tr('Адрес'), value: x.address },
@@ -144,13 +144,13 @@ export function DirLead({ ctx, lead, onBack }) {
     <View style={{ flex: 1 }}>
       <View onLayout={(e) => setHh(Math.round(e.nativeEvent.layout.height))} style={{ backgroundColor: '#fff', flexDirection: 'row', alignItems: 'center', paddingHorizontal: 6, paddingTop: 6, paddingBottom: 8, gap: 2 }}>
         <Tap onPress={onBack} accessibilityLabel={tr('Назад')} style={ib}><Icon name="chevron-back" size={26} color={C.pine} /></Tap>
-        <Icon3 name={x.stage === 'new' ? 'o_newclient' : 'o_meas'} size={42} />
+        <Icon3 name={x.need_meas ? 'o_meas' : 'o_newclient'} size={42} />
         <Tap onPress={() => setInfo(!info)} accessibilityRole="button" accessibilityLabel={tr('Сведения')} accessibilityState={{ expanded: info }} style={{ flex: 1, minWidth: 0, marginLeft: 8, minHeight: 44, justifyContent: 'center' }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
             <Text numberOfLines={1} style={{ color: C.ink, fontSize: 16.5, fontWeight: '800', flexShrink: 1 }}>{String(x.client_name || '—')}</Text>
             <InfoChevron open={info} />
           </View>
-          <Text numberOfLines={1} style={{ color: C.muted, fontSize: 12.5 }}>{[(FIRM[x.firm] || {}).name, x.stage === 'closed' ? tr('Отклонён') : x.stage === 'new' || x.stage === 'fix' ? tr('Новая заявка') : tr('Замер'), who || tr('Не назначен')].filter(Boolean).join(' · ')}</Text>
+          <Text numberOfLines={1} style={{ color: C.muted, fontSize: 12.5 }}>{[(FIRM[x.firm] || {}).name, x.stage === 'closed' ? tr('Отклонён') : x.need_meas ? tr('Замер') : tr('Новая заявка'), who || tr('Не назначен')].filter(Boolean).join(' · ')}</Text>
         </Tap>
         {x.phone ? <Tap onPress={() => Linking.openURL('tel:' + String(x.phone).replace(/[^\d+]/g, ''))} accessibilityLabel={tr('Позвонить')} style={ib}><Icon name="call-outline" size={23} color={C.pine} /></Tap> : null}
         {x.address ? <Tap onPress={() => Linking.openURL(x.lat != null ? 'https://www.google.com/maps/dir/?api=1&destination=' + x.lat + ',' + x.lng : 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(x.address))} accessibilityLabel={tr('Карта')} style={ib}><Icon name="location-outline" size={24} color={C.pine} /></Tap> : null}

@@ -58,11 +58,11 @@ const Seg = ({ on, onPick, items }) => (
     ))}
   </View>
 );
-const Cell = ({ v, l, color = C.ink }) => (
-  <View style={{ flex: 1, backgroundColor: '#fff', borderRadius: 16, paddingVertical: 9, paddingHorizontal: 4, alignItems: 'center' }}>
+const Cell = ({ v, l, color = C.ink, onPress, on }) => (
+  <Tap disabled={!onPress} onPress={onPress} accessibilityRole={onPress ? 'button' : undefined} style={{ flex: 1, backgroundColor: on ? '#e3efe9' : '#fff', borderRadius: 16, borderWidth: on ? 1.5 : 0, borderColor: C.pine, paddingVertical: 9, paddingHorizontal: 4, alignItems: 'center', minHeight: onPress ? 48 : 0, justifyContent: 'center' }}>
     <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6} style={{ color, fontSize: 15.5, fontWeight: '800' }}>{v}</Text>
     <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75} style={{ color: C.muted, fontSize: 11 }}>{l}</Text>
-  </View>
+  </Tap>
 );
 const Ava = ({ name, color = '#eef2f0', fg = C.pine, size = 42 }) => (
   <View style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: color, alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: fg, fontWeight: '800', fontSize: size * 0.4 }}>{String(name || '?').trim().slice(0, 1)}</Text></View>
@@ -170,21 +170,24 @@ function MapBox({ data, onPick, height, webRef, onMsg, onTouch, onOpen }) {
 }
 
 // ---------- раздел «Թիմ» ----------
-export function DirTeam({ ctx, shown = true }) {
+export function DirTeam({ ctx, shown = true, mapSig = 0 }) {
   const [T, reload] = useTeam(shown);
   const [tab, setTab] = useState('now');       // now — главная раздела; map | tasks | stats | fuel — открываются плитками
   const [pick, setPick] = useState(null);      // выбранный на карте работник
   const [mk, setMk] = useState(null);          // выбранный на карте объект или клиент: { k, id }
   const mapWeb = useRef(null);
   const [mon, setMon] = useState(monOf(Date.now()));
+  useEffect(() => { if (mapSig) { setTab('map'); setPick(null); setMk(null); } }, [mapSig]);   // «кто где сейчас» с главного экрана
+  const [onlyLate, setOnlyLate] = useState(false);   // анализ: только те, у кого есть опоздания
+  const [taskF, setTaskF] = useState(null);          // задания, открытые из анализа: 'over' | 'report' | null
   const [busy, setBusy] = useState(false);
   const now = Date.now(), curMon = monOf(now);
   // «назад» из открытой плитки возвращает на главную раздела
   useEffect(() => {
     if (!shown || !ctx.inner) return undefined;
-    ctx.inner.current = () => { if (tab === 'now') return false; setTab('now'); return true; };
+    ctx.inner.current = () => { if (tab === 'now') return false; if (tab === 'tasks' && taskF) { setTaskF(null); setTab('stats'); return true; } setTab('now'); return true; };
     return () => { ctx.inner.current = null; };
-  }, [tab, shown]);
+  }, [tab, shown, taskF]);
   const TITLE = { map: 'Карта', tasks: 'Задания', stats: 'Анализ', fuel: 'Топливо' };
   const head = tab !== 'now' ? (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
@@ -206,7 +209,7 @@ export function DirTeam({ ctx, shown = true }) {
         return (
           <View style={{ flexDirection: 'row', gap: 6 }}>
             {[['map', 'pin', 'Карта', '', C.ink], ['tasks', 'tasks', 'Задания', rep + over ? String(rep + over) : '', C.bad], ['stats', 'clock', 'Анализ', lateM ? String(lateM) : '', C.bad], ['fuel', 'fuel', 'Топливо', need ? String(need) : '', C.bad]].map(([k, ic, t, n, c]) => (
-              <Tap key={k} onPress={() => setTab(k)} accessibilityRole="button" accessibilityLabel={tr(t)} style={{ flex: 1, minHeight: 84, borderRadius: 20, backgroundColor: '#fff', alignItems: 'center', justifyContent: 'center', gap: 3, paddingHorizontal: 3, paddingVertical: 8 }}>
+              <Tap key={k} onPress={() => { setTaskF(null); setTab(k); }} accessibilityRole="button" accessibilityLabel={tr(t)} style={{ flex: 1, minHeight: 84, borderRadius: 20, backgroundColor: '#fff', alignItems: 'center', justifyContent: 'center', gap: 3, paddingHorizontal: 3, paddingVertical: 8 }}>
                 <Icon3 name={ic} size={34} />
                 <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={{ color: C.pine, fontWeight: '800', fontSize: 12, alignSelf: 'stretch', textAlign: 'center' }}>{tr(t)}</Text>
                 {n ? <View style={{ position: 'absolute', top: 6, right: 6, minWidth: 20, height: 20, borderRadius: 10, backgroundColor: c, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 5 }}><Text style={{ color: '#fff', fontWeight: '800', fontSize: 11 }}>{n}</Text></View> : null}
@@ -267,7 +270,12 @@ export function DirTeam({ ctx, shown = true }) {
 
   if (tab === 'tasks') {
     const pn = (t) => { const p = t.place_id ? (ctx.d.places || []).find((x) => x.id === t.place_id) : null, l = !p && t.lead_id ? (ctx.d.leads || []).find((x) => x.id === t.lead_id) : null; return p ? String(p.client_name || '').trim() || p.name : l ? String(l.client_name || '') : ''; };
-    return <TaskGroups ctx={ctx} list={T.tasks} onChanged={reload} empty={tr('Заданий за последние месяцы нет.')} pn={pn} head={head} />;
+    const td0 = ymd(now), TL = taskF === 'over' ? T.tasks.filter((t) => t.status === 'new' && t.due && String(t.due) < td0) : taskF === 'report' ? T.tasks.filter((t) => t.status === 'report') : T.tasks;
+    const head2 = !taskF ? head : (<View style={{ gap: 8 }}>{head}
+      <Tap onPress={() => setTaskF(null)} accessibilityRole="button" style={{ alignSelf: 'flex-start', minHeight: 36, borderRadius: 18, backgroundColor: C.pine, paddingHorizontal: 14, flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+        <Text style={{ color: '#fff', fontWeight: '800', fontSize: 13 }}>{tr(taskF === 'over' ? 'Только просроченные' : 'Только ждущие проверки')}</Text><Icon name="close" size={16} color="#fff" />
+      </Tap></View>);
+    return <TaskGroups ctx={ctx} list={TL} onChanged={reload} empty={tr(taskF ? 'Таких заданий нет.' : 'Заданий за последние месяцы нет.')} pn={pn} head={head2} />;
   }
   const refresh = <RefreshControl refreshing={busy} onRefresh={async () => { setBusy(true); await reload(); setBusy(false); }} />;
   if (tab === 'fuel') {
@@ -306,9 +314,10 @@ export function DirTeam({ ctx, shown = true }) {
         {head}
         <Step label={monLabel(mon)} onPrev={() => setMon(shiftMon(mon, -1))} onNext={() => setMon(shiftMon(mon, 1))} canNext={mon < curMon} />
         <View style={{ flexDirection: 'row', gap: 6 }}>
-          <Cell v={String(overAll)} l={tr('заданий просрочено')} color={overAll ? C.bad : C.ink} /><Cell v={String(repAll)} l={tr('ждут проверки')} color={repAll ? C.warn : C.ink} /><Cell v={String(rows.reduce((a, x) => a + x.r.late, 0))} l={tr('опозданий')} color={C.bad} />
+          <Cell v={String(overAll)} l={tr('заданий просрочено')} color={overAll ? C.bad : C.ink} onPress={() => { setTaskF('over'); setTab('tasks'); }} /><Cell v={String(repAll)} l={tr('ждут проверки')} color={repAll ? C.warn : C.ink} onPress={() => { setTaskF('report'); setTab('tasks'); }} /><Cell v={String(rows.reduce((a, x) => a + x.r.late, 0))} l={tr('опозданий')} color={C.bad} on={onlyLate} onPress={() => setOnlyLate(!onlyLate)} />
         </View>
-        {rows.map(({ m, r, tk }) => {
+        {onlyLate ? <Text style={{ color: C.muted, fontSize: 12.5, paddingHorizontal: 4 }}>{tr('Только с опозданиями, сначала у кого больше')}</Text> : null}
+        {(onlyLate ? rows.filter((x) => x.r.late > 0).sort((a, b) => b.r.late - a.r.late) : rows).map(({ m, r, tk }) => {
           const done = tk.filter((t) => t.status === 'done').length, over = tk.filter((t) => t.status === 'new' && t.due && t.due < td).length;
           return (
             <Tap key={m.id} onPress={() => ctx.openPerson(m.id, 'sheet')} accessibilityRole="button" style={[card, { gap: 8 }]}>

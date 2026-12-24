@@ -205,7 +205,7 @@ function Requests({ ctx, onBack, firm }) {
             </Tap>
           ) : <Text style={{ color: C.muted, fontWeight: '700', fontSize: 12.5, paddingHorizontal: 4 }}>{tr('Без объекта')}</Text>}
           {/* больше запрошенного одобряется в ленте объекта: там есть поле для задания */}
-          <DirReqCard r={r} plus={plus} onPlus={(v) => { if (v && r.place_id) ctx.openObj(r.place_id, r.id); else setPlus(null); }} onChanged={() => { load(); ctx.load(); }} />
+          <DirReqCard r={r} plus={plus} onOpen={r.place_id ? () => ctx.openObj(r.place_id, r.id) : null} onPlus={(v) => { if (v && r.place_id) ctx.openObj(r.place_id, r.id); else setPlus(null); }} onChanged={() => { load(); ctx.load(); }} />
         </View>
       ))}
     </ScrollView>
@@ -250,7 +250,7 @@ export function DirMoney({ ctx, shown = true }) {
         <Head title={tr(view === 'in' ? 'Придёт' : 'Уйдёт')} sub={firm ? FIRM[firm].name : tr('Вся компания')} onBack={() => setView(null)} />
         <Total label={tr('Всего')} value={money(tot)} color={view === 'in' ? C.ok : C.bad} />
         <View style={[card, { paddingVertical: 4 }]}>
-          {W.map((w, i) => { const off = firm && w[0] === 5; return (
+          {W.map((w, i) => { const off = !!firm && w[0] === 5; return (
             <Tap key={w[0]} disabled={off} onPress={() => { setFrom(view); setView(w[0]); }} accessibilityRole="button" style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 13, borderBottomWidth: i === W.length - 1 ? 0 : 1, borderBottomColor: '#edf1ef' }}>
               <Text style={{ flex: 1, color: C.ink, fontSize: 14.5, fontWeight: '700' }}>{w[0] + '. ' + tr(w[1])}</Text>
               <Text style={{ color: off ? C.muted : COL[w[3]], fontSize: 14.5, fontWeight: '800' }}>{off ? '—' : money(w[2](mm)) + ' ֏'}</Text>

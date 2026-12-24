@@ -295,7 +295,7 @@ export function ObjectsList({ ctx }) {
       </View>
       {searching || qFocus ? null : (<>
       <View style={{ flexDirection: 'row', gap: 8 }}>
-        {[['obj', 'house', tr('Объекты'), liveN], ['cl', 'client', tr('Клиенты'), leadsF.length]].map(([k, ic3, l, n]) => { const on = side === k; return (
+        {[['obj', 'house', tr('Объекты'), liveN + d.fin.filter(inFirm).length], ['cl', 'client', tr('Клиенты'), leadsF.length]].map(([k, ic3, l, n]) => { const on = side === k; return (
           <Tap key={k} onPress={() => { setSide(k); if (k === 'obj' && flt !== 'mine' && flt !== 'fin' && flt !== 'own') setFlt('all'); }} accessibilityRole="tab" accessibilityState={{ selected: on }} accessibilityLabel={l + ' ' + n} style={{ flex: 1, minHeight: 96, borderRadius: 22, backgroundColor: on ? C.pine : '#fff', borderWidth: 1, borderColor: on ? C.pine : C.glassLine, alignItems: 'center', justifyContent: 'center', gap: 2, paddingHorizontal: 6, paddingVertical: 8 }}>
             <Icon3 name={ic3} size={38} />
             <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={{ color: on ? '#fff' : C.pine, fontWeight: '800', fontSize: 14.5, textAlign: 'center', alignSelf: 'stretch' }}>{l}</Text>
