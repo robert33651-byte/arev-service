@@ -171,7 +171,7 @@ function Requests({ ctx, onBack, firm }) {
   const [rows, setRows] = useState(null);
   const [plus, setPlus] = useState(null);
   const load = useCallback(async () => {
-    const q = await supabase.from('cash_requests').select('id,place_id,firm,requester_name,amount_asked,amount_approved,status,purpose,cat,created_at').in('status', ['new', 'forwarded', 'waiting']).order('created_at', { ascending: true }).limit(200);
+    const q = await supabase.from('cash_requests').select('id,place_id,firm,requester_id,requester_name,amount_asked,amount_approved,status,purpose,cat,created_at').in('status', ['new', 'forwarded', 'waiting']).order('created_at', { ascending: true }).limit(200);
     if (q.error) return setRows([]);
     const o = {}; (q.data || []).forEach((x) => { o[x.id] = { ...x, requester_name: sv(x.requester_name), purpose: sv(x.purpose), notes: [], photos: [], voice: 0 }; });
     const ids = Object.keys(o);

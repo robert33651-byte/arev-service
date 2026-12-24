@@ -8,6 +8,7 @@ import { Icon3 } from '../icons3';
 import { CameraSheet, preparePhoto, uploadPrepared } from '../photo';
 import { Thumbs } from '../Thumbs';
 import { tr } from '../i18n';
+import { hy } from './hyname';
 import { StaffPick } from './StaffPick';
 import { startVoice, stopVoice, uploadVoice, playVoice, signedUrls } from './voice';
 import { PlusTiles, pickFiles, uploadRaw, isImg } from './files';
@@ -166,7 +167,7 @@ const GIVE_ERR = { BAD_RECIPIENT: 'Кассиру деньги выдать не
 export function askMoney(draft, staff, title) {
   if (!(draft && draft.sum > 0)) return Promise.resolve(true);
   const w = (staff || []).find((x) => x.id === draft.staff);
-  return new Promise((res) => Alert.alert(tr('Выдать') + ' ' + money(draft.sum) + ' ֏ — ' + (w ? first(w.name) : '—') + '?', title + '\n\n' + tr('Кассир увидит одобренную выдачу.'), [{ text: tr('Отмена'), style: 'cancel', onPress: () => res(false) }, { text: tr('Выдать'), onPress: () => res(true) }], { cancelable: true, onDismiss: () => res(false) }));
+  return new Promise((res) => Alert.alert(tr('Выдать') + ' ' + money(draft.sum) + ' ֏ ' + (w ? hy(first(w.name), 'dat') : '—') + '՞', title + '\n\n' + tr('Кассир увидит одобренную выдачу.'), [{ text: tr('Отмена'), style: 'cancel', onPress: () => res(false) }, { text: tr('Выдать'), onPress: () => res(true) }], { cancelable: true, onDismiss: () => res(false) }));
 }
 
 // ---------- карточка задания: лист снизу, переписка, приём отчёта ----------

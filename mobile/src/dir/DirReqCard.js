@@ -10,6 +10,7 @@ import { Thumbs } from '../Thumbs';
 import { Icon } from '../ui';
 import { tr } from '../i18n';
 import { sv } from './sv';
+import { hy } from './hyname';
 
 export const STEP = 1000;
 export const money = (n) => String(Math.round(+n || 0)).replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
@@ -48,8 +49,8 @@ export function DirReqCard({ r, plus, onPlus, onChanged, hi }) {
 
   const decide = async (decision) => {
     if (busy) return;
-    const args = decision === 'reject'
-      ? { p_id: r.id, p_decision: 'reject', p_amount: null, p_note: null, p_extra: null, p_task: null }
+    const args = decision === 'reject' || decision === 'wait'
+      ? { p_id: r.id, p_decision: decision, p_amount: null, p_note: null, p_extra: null, p_task: null }
       : more
         ? { p_id: r.id, p_decision: 'approve', p_amount: asked, p_note: null, p_extra: amt - asked, p_task: task }
         : { p_id: r.id, p_decision: 'approve', p_amount: amt, p_note: null, p_extra: null, p_task: null };
@@ -58,19 +59,20 @@ export function DirReqCard({ r, plus, onPlus, onChanged, hi }) {
       const x = await supabase.rpc('req_decide', args);
       if (x.error) throw x.error;
       if (x.data && x.data.error) throw new Error(x.data.error === 'NOT_FOUND' ? tr('Запрос уже решён. Обновите экран.') : x.data.error === 'NEED_TASK' ? tr('Напишите задание за доплату.') : x.data.error);
-      flash(decision === 'reject' ? tr('Отклонено') : tr('Одобрено') + ' · ' + money(amt) + ' ֏');
+      flash(decision === 'reject' ? tr('Отклонено') : decision === 'wait' ? tr('Попросили подождать') : tr('Одобрено') + ' · ' + money(amt) + ' ֏');
       onPlus && onPlus(null);
       onChanged && onChanged();
     } catch (e) { Alert.alert(tr('Не получилось'), errText(e)); }
     setBusy(false);
   };
+  // имя в нужном падеже: «одобрить 3 000 ֏ Արսենին», служебное «кому» (бригада, офис) не склоняем
+  const person = !!r.requester_id, nm1 = String(sv(r.requester_name) || '').split(' ')[0];
   const ask = (decision) => {
     if (decision === 'approve' && more && !String(task || '').trim()) return flash(tr('Напишите задание в поле внизу.'));
-    Alert.alert(
-      decision === 'reject' ? tr('Отклонить запрос?') : tr('Одобрить') + ' ' + money(amt) + ' ֏?',
-      [String(sv(r.requester_name) || ''), String(sv(r.purpose) || '').trim()].filter(Boolean).join('\n'),
-      [{ text: tr('Отмена'), style: 'cancel' }, { text: decision === 'reject' ? tr('Отклонить') : tr('Одобрить'), onPress: () => decide(decision) }],
-    );
+    const whoT = person ? hy(nm1, 'dat') : String(sv(r.requester_name) || '');
+    const title = decision === 'reject' ? tr('Отклонить запрос?') : decision === 'wait' ? tr('Попросить подождать?') : tr('Одобрить') + ' ' + money(amt) + ' ֏' + (person ? ' ' + whoT : '') + '՞';
+    const sub = [person && decision === 'approve' ? '' : (person ? hy(nm1, 'abl') + ' · ' + money(asked) + ' ֏' : whoT), String(sv(r.purpose) || '').trim(), decision === 'wait' ? tr('Запрос останется ждать, автор получит уведомление.') : ''].filter(Boolean).join('\n');
+    Alert.alert(title, sub, [{ text: tr('Отмена'), style: 'cancel' }, { text: decision === 'reject' ? tr('Отклонить') : decision === 'wait' ? tr('Подождать') : tr('Одобрить'), onPress: () => decide(decision) }]);
   };
 
   const key = stickerKey('req', r.cat);
@@ -115,6 +117,7 @@ export function DirReqCard({ r, plus, onPlus, onChanged, hi }) {
               {st ? <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}><View style={{ width: 9, height: 9, borderRadius: 5, backgroundColor: st[1] }} /><Text style={{ color: C.ink, fontSize: 12.5, fontWeight: '800' }}>{tr(st[0])}</Text></View> : null}
             </View>
           )}
+          {r.status === 'waiting' ? <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}><View style={{ width: 9, height: 9, borderRadius: 5, backgroundColor: C.warn }} /><Text style={{ color: C.warn, fontSize: 12.5, fontWeight: '800' }}>{tr('Вы попросили подождать')}</Text></View> : null}
           {wait && more ? (
             <Text style={{ color: task ? C.ink : C.warn, fontSize: 12.5, fontWeight: task ? '600' : '800' }}>{task ? tr('Задание') + '՝ ' + task : tr('Напишите задание в поле внизу.')}</Text>
           ) : null}
@@ -123,7 +126,12 @@ export function DirReqCard({ r, plus, onPlus, onChanged, hi }) {
               <Tap disabled={busy} onPress={() => ask('reject')} accessibilityRole="button" style={{ flex: 1, minHeight: 40, borderRadius: 20, borderWidth: 1.5, borderColor: '#c9d4d0', alignItems: 'center', justifyContent: 'center' }}>
                 <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} style={{ color: C.bad, fontWeight: '800', fontSize: 13.5 }}>{tr('Отклонить')}</Text>
               </Tap>
-              <Tap disabled={busy} onPress={() => ask('approve')} accessibilityRole="button" style={{ flex: 1.3, minHeight: 40, borderRadius: 20, backgroundColor: C.ok, alignItems: 'center', justifyContent: 'center', opacity: more && !task ? 0.5 : 1 }}>
+              {r.status === 'waiting' ? null : (
+                <Tap disabled={busy} onPress={() => ask('wait')} accessibilityRole="button" style={{ flex: 1, minHeight: 40, borderRadius: 20, backgroundColor: C.sunSoft, alignItems: 'center', justifyContent: 'center' }}>
+                  <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} style={{ color: C.warn, fontWeight: '800', fontSize: 13.5 }}>{tr('Подождать')}</Text>
+                </Tap>
+              )}
+              <Tap disabled={busy} onPress={() => ask('approve')} accessibilityRole="button" style={{ flex: 1.15, minHeight: 40, borderRadius: 20, backgroundColor: C.ok, alignItems: 'center', justifyContent: 'center', opacity: more && !task ? 0.5 : 1 }}>
                 <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} style={{ color: '#fff', fontWeight: '800', fontSize: 13.5 }}>{tr('Одобрить')}</Text>
               </Tap>
             </View>

@@ -7,6 +7,7 @@ import { C, Tap, Icon, flash } from '../ui';
 import { FIRM } from '../ui3';
 import { ObjectSelect } from '../ObjectSelect';
 import { tr } from '../i18n';
+import { hy } from './hyname';
 import { money } from './DirReqCard';
 import { StaffPick } from './StaffPick';
 
@@ -48,7 +49,7 @@ export function DirGive({ ctx, visible, onClose, onDone, place0, who0 }) {
     if (!amt) return flash(tr('Проверьте сумму.'));
     if (!why.trim()) return flash(tr('Напишите, на что деньги.'));
     if (!place && !firm) return flash(tr('Выберите объект или фирму.'));
-    return Alert.alert(tr('Выдать') + ' ' + money(amt) + ' ֏ — ' + whoName + '?', why.trim(), [{ text: tr('Отмена'), style: 'cancel' }, { text: tr('Выдать'), onPress: go }]);
+    return Alert.alert(tr('Выдать') + ' ' + money(amt) + ' ֏ ' + (who ? hy(whoName, 'dat') : whoName) + '՞', why.trim(), [{ text: tr('Отмена'), style: 'cancel' }, { text: tr('Выдать'), onPress: go }]);
   };
   const lab = (t) => <Text style={{ color: C.muted, fontSize: 11.5, fontWeight: '700', paddingHorizontal: 4 }}>{t}</Text>;
   const inp = { minHeight: 48, borderRadius: 16, backgroundColor: '#f3f6f5', paddingHorizontal: 14, color: C.ink, fontSize: 16 };
