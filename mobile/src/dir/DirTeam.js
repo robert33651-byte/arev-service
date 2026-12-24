@@ -149,10 +149,14 @@ else{
       m.fitBounds(S,{padding:[36,36],maxZoom:16,animate:false});
     }else{if(!m.hasLayer(base))m.addLayer(base);if(B.length>1)m.fitBounds(B,{padding:[34,34],maxZoom:16,animate:false})}
     tm=setInterval(tick,45);send({play:'run'})};
+  // найти работника: карта переезжает к его метке
+  var PM={};
+  window.focusP=function(id){var p=PM[id];if(p)m.setView(p,Math.max(m.getZoom(),15),{animate:true})};
   window.showAll=function(){if(tm){clearInterval(tm);tm=null}if(hl){m.removeLayer(hl);hl=null}if(car){m.removeLayer(car);car=null}document.getElementById('ck').style.display='none';if(!m.hasLayer(base))m.addLayer(base);if(B.length>1)m.fitBounds(B,{padding:[34,34],maxZoom:16});send({play:'all'})};
   window.pause=function(){if(tm){clearInterval(tm);tm=null;send({play:'pause'})}};
   window.resume=function(){if(!tm&&car&&PI<=PN){tm=setInterval(tick,45);send({play:'run'})}};
   (D.people||[]).forEach(function(p){var k=L.marker([p.lat,p.lng],{icon:L.divIcon({className:'',html:'<div class="pp" style="background:'+p.c+'"><b>'+p.l+'</b></div>',iconSize:[30,30],iconAnchor:[15,30]})}).addTo(m);k.on('click',function(){send({id:p.id})});B.push([p.lat,p.lng])});
+  (D.people||[]).forEach(function(p){PM[p.id]=[p.lat,p.lng]});
   if(B.length>1)m.fitBounds(B,{padding:[34,34],maxZoom:16});else if(B.length===1)m.setView(B[0],15);
 }
 </script></body></html>`;
@@ -171,6 +175,7 @@ export function DirTeam({ ctx, shown = true }) {
   const [tab, setTab] = useState('now');       // now — главная раздела; map | tasks | stats | fuel — открываются плитками
   const [pick, setPick] = useState(null);      // выбранный на карте работник
   const [mk, setMk] = useState(null);          // выбранный на карте объект или клиент: { k, id }
+  const mapWeb = useRef(null);
   const [mon, setMon] = useState(monOf(Date.now()));
   const [busy, setBusy] = useState(false);
   const now = Date.now(), curMon = monOf(now);
@@ -234,7 +239,15 @@ export function DirTeam({ ctx, shown = true }) {
     return (
       <View style={{ flex: 1, padding: 14, gap: 8 }}>
         {head}
-        <MapBox data={{ people: pts, objs: T.places.filter((p) => !p.stage_done).map((p) => [+p.lat, +p.lng, p.id]), leads: (T.leads || []).map((l) => [l.lat, l.lng, l.id]) }} onPick={(id) => { setMk(null); setPick(id); }} onOpen={(k, id) => { setPick(null); setMk({ k, id }); }} />
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+          {people.map(({ m, s, p }) => { const has = p && isFinite(p.lat), on = pick === m.id; return (
+            <Tap key={m.id} disabled={!has} onPress={() => { setMk(null); setPick(m.id); if (mapWeb.current) mapWeb.current.injectJavaScript('window.focusP&&window.focusP(' + JSON.stringify(m.id) + ');true;'); }} accessibilityRole="button" accessibilityState={{ selected: on }} style={{ minHeight: 38, borderRadius: 19, paddingHorizontal: 12, flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: on ? C.pine : '#fff', opacity: has ? 1 : 0.45 }}>
+              <View style={{ width: 9, height: 9, borderRadius: 5, backgroundColor: ST[s.k] }} />
+              <Text style={{ color: on ? '#fff' : C.ink, fontWeight: '800', fontSize: 13 }}>{first(m.name)}</Text>
+            </Tap>
+          ); })}
+        </View>
+        <MapBox webRef={mapWeb} data={{ people: pts, objs: T.places.filter((p) => !p.stage_done).map((p) => [+p.lat, +p.lng, p.id]), leads: (T.leads || []).map((l) => [l.lat, l.lng, l.id]) }} onPick={(id) => { setMk(null); setPick(id); }} onOpen={(k, id) => { setPick(null); setMk({ k, id }); }} />
         {mkCard}
         {mk ? null : sel ? (
           <View style={[card, { flexDirection: 'row', alignItems: 'center', gap: 10 }]}>

@@ -9,6 +9,7 @@ import { CameraSheet, uploadPhoto } from '../photo';
 import { Thumbs } from '../Thumbs';
 import { FIRM } from '../ui3';
 import { tr } from '../i18n';
+import { PlusTiles, pickFiles, uploadRaw, isImg } from './files';
 import { flash } from '../ui';
 import { DirTasks, TaskBar, createTask, ymd } from './DirTasks';
 
@@ -26,6 +27,7 @@ export function DirLead({ ctx, lead, onBack }) {
   const [draft, setDraft] = useState(null);   // новое задание по клиенту
   const [tsig, setTsig] = useState(0);
   const [treport, setTreport] = useState(0);
+  const [plus, setPlus] = useState(false);      // открыты плитки под «+»
   const sc = useRef(null);
   const W = useWindowDimensions().width;
   const load = useCallback(async () => {
@@ -66,9 +68,13 @@ export function DirLead({ ctx, lead, onBack }) {
     try { const up = []; for (const u of uris) up.push({ path: (await uploadPhoto(u, ctx.uid, 'lead')).path }); if (up.length) await note({ p_id: lead.id, p_text: null, p_photos: up }); }
     catch (e) { Alert.alert(tr('Не получилось'), errText(e)); }
   };
+  // «Файл»: картинки и документы из памяти телефона — в заметку клиента
   const gallery = async () => {
-    try { const r = await DocumentPicker.getDocumentAsync({ type: ['image/*'], multiple: true, copyToCacheDirectory: true }); if (!r.canceled && r.assets) await sendImgs(r.assets.slice(0, 6).map((a) => a.uri)); }
-    catch (e) { Alert.alert(tr('Не получилось'), errText(e)); }
+    try {
+      const A = await pickFiles(), up = [];
+      for (const a of A) up.push(isImg(a) ? { path: (await uploadPhoto(a.uri, ctx.uid, 'lead')).path } : await uploadRaw(a, ctx.uid, 'lead'));
+      if (up.length) await note({ p_id: lead.id, p_text: null, p_photos: up });
+    } catch (e) { Alert.alert(tr('Не получилось'), errText(e)); }
   };
 
   const notes = ((v && v.log) || []).map((e) => ({ ...e, t: clean(e.body || e.text) })).filter((e) => e.t || (e.files && e.files.length));
@@ -136,9 +142,14 @@ export function DirLead({ ctx, lead, onBack }) {
         </Tap>
       ) : null}
       {closed || tab !== 'notes' || !draft ? null : <TaskBar ctx={ctx} draft={draft} setDraft={setDraft} onClose={() => setDraft(null)} />}
+      {closed || tab !== 'notes' || draft || !plus ? null : (
+        <View style={{ paddingHorizontal: 12, paddingTop: 8, backgroundColor: 'rgba(255,255,255,0.7)' }}>
+          <PlusTiles items={[['tasks', tr('Задание'), () => { setPlus(false); newTask(); }], ['camera', tr('Фото'), () => { setPlus(false); setCam(true); }], ['folders', tr('Файл'), () => { setPlus(false); gallery(); }]]} />
+        </View>
+      )}
       {closed || tab !== 'notes' ? null : (
         <View style={{ paddingHorizontal: 12, paddingTop: 8, paddingBottom: 10, backgroundColor: 'rgba(255,255,255,0.7)', flexDirection: 'row', alignItems: 'flex-end', gap: 8 }}>
-          <Tap disabled={busy} onPress={() => (draft ? null : Alert.alert(tr('Добавить'), '', [{ text: tr('Задание'), onPress: newTask }, { text: tr('Фото из галереи'), onPress: gallery }, { text: tr('Отмена'), style: 'cancel' }]))} accessibilityLabel={tr('Добавить')} style={{ width: 46, height: 46, borderRadius: 23, backgroundColor: 'rgba(18,58,51,0.09)', opacity: draft ? 0.4 : 1, alignItems: 'center', justifyContent: 'center' }}><Icon name="add" size={26} color={C.pine} /></Tap>
+          <Tap disabled={busy} onPress={() => (draft ? null : setPlus(!plus))} accessibilityLabel={tr('Добавить')} style={{ width: 46, height: 46, borderRadius: 23, backgroundColor: 'rgba(18,58,51,0.09)', opacity: draft ? 0.4 : 1, alignItems: 'center', justifyContent: 'center' }}><Icon name={plus ? 'close' : 'add'} size={26} color={C.pine} /></Tap>
           <View style={{ flex: 1, minHeight: 46, borderRadius: 23, backgroundColor: '#fff', justifyContent: 'center', paddingHorizontal: 14 }}>
             <TextInput value={text} onChangeText={setText} multiline placeholder={draft ? tr('Что нужно сделать') : tr('Написать заметку…')} placeholderTextColor={C.muted} style={{ color: C.ink, fontSize: 15.5, maxHeight: 110, paddingVertical: 8 }} />
           </View>

@@ -9,6 +9,7 @@ import { CameraSheet, preparePhoto, uploadPrepared } from '../photo';
 import { Thumbs } from '../Thumbs';
 import { tr } from '../i18n';
 import { StaffPick } from './StaffPick';
+import { PlusTiles, pickFiles, uploadRaw, isImg } from './files';
 
 const p2 = (n) => String(n).padStart(2, '0');
 export const ymd = (ms) => { const d = new Date(ms); return d.getFullYear() + '-' + p2(d.getMonth() + 1) + '-' + p2(d.getDate()); };
@@ -178,10 +179,23 @@ export function TaskSheet({ t, name, onClose, onChanged, ctx }) {
       await load(); onChanged && onChanged();
     } catch (e) { Alert.alert(tr('Не получилось'), errText(e)); } finally { setBusy(false); }
   };
-  const fromGallery = async () => {
+  // «Файл»: картинка уходит как фото, документ — как файл (для документа нужна функция task_reply_file, миграция 32d)
+  const fromFiles = async () => {
     setPlus(false);
-    try { const r = await DocumentPicker.getDocumentAsync({ type: ['image/*'], multiple: true, copyToCacheDirectory: true }); if (r.canceled || !r.assets) return; for (const a of r.assets.slice(0, 6)) await sendImg(a.uri); }
-    catch (e) { Alert.alert(tr('Не получилось'), errText(e)); }
+    try {
+      const A = await pickFiles();
+      for (const a of A) {
+        if (isImg(a)) { await sendImg(a.uri); continue; }
+        setBusy(true);
+        try {
+          const up = await uploadRaw(a, ctx && ctx.uid, 'task');
+          const q = await supabase.rpc('task_reply_file', { p_id: t.id, p_path: up.path, p_name: up.name, p_body: null });
+          if (q.error) { const miss = /task_reply_file|PGRST202|404/.test(String(q.error.code || '') + ' ' + String(q.error.message || '')); throw (miss ? new Error(tr('Документы к заданию заработают после обновления базы. Фото уже можно.')) : q.error); }
+          if (q.data && q.data.error) throw new Error(q.data.error);
+          await load(); onChanged && onChanged();
+        } finally { setBusy(false); }
+      }
+    } catch (e) { Alert.alert(tr('Не получилось'), errText(e)); }
   };
   // объект или клиент задания — в одно нажатие
   const lead = t && !t.place_id && t.lead_id && ctx ? (ctx.d.leads || []).find((x) => x.id === t.lead_id) : null;
@@ -228,7 +242,7 @@ export function TaskSheet({ t, name, onClose, onChanged, ctx }) {
                 <View key={e.id} style={{ alignSelf: me ? 'flex-end' : 'flex-start', maxWidth: '100%', backgroundColor: me ? '#dcefd0' : '#f3f6f5', borderRadius: 18, padding: 10, gap: 6 }}>
                   {me ? null : <Text style={{ color: C.info, fontSize: 12.5, fontWeight: '800' }}>{String(e.actor_name || '')}</Text>}
                   {e.body ? <Text style={{ color: C.ink, fontSize: 14.5 }}>{String(e.body)}</Text> : null}
-                  {e.path && e.kind !== 'voice' ? <Thumbs files={[{ path: e.path, kind: e.kind === 'photo' ? 'photo' : 'file', name: e.kind === 'photo' ? '' : String(e.body || ''), fname: e.kind === 'photo' ? '' : String(e.body || ''), by: e.actor_name, at: e.at }]} size={cell} /> : null}
+                  {e.path && e.kind !== 'voice' ? <Thumbs files={[{ path: e.path, kind: e.kind === 'photo' ? 'photo' : 'file', name: e.kind === 'photo' ? '' : String(e.code || e.body || ''), fname: e.kind === 'photo' ? '' : String(e.code || e.body || ''), by: e.actor_name, at: e.at }]} size={cell} /> : null}
                   {e.path && e.kind === 'voice' ? <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}><Icon name="mic" size={16} color={C.muted} /><Text style={{ color: C.muted, fontSize: 13 }}>{tr('Голосовое')}</Text></View> : null}
                   <Text style={{ color: C.muted, fontSize: 11, alignSelf: 'flex-end' }}>{when(e.at)}</Text>
                 </View>
@@ -238,10 +252,7 @@ export function TaskSheet({ t, name, onClose, onChanged, ctx }) {
           {t.status !== 'done' ? (
             <View style={{ gap: 8, paddingTop: 8 }}>
               {plus ? (
-                <View style={{ flexDirection: 'row', gap: 8 }}>
-                  <Tap onPress={() => { setPlus(false); setCam(true); }} accessibilityRole="button" style={{ flex: 1, minHeight: 50, borderRadius: 18, backgroundColor: '#f3f6f5', flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 }}><Icon name="camera" size={21} color={C.pine} /><Text style={{ color: C.pine, fontWeight: '800', fontSize: 13.5 }}>{tr('Сфотографировать')}</Text></Tap>
-                  <Tap onPress={fromGallery} accessibilityRole="button" style={{ flex: 1, minHeight: 50, borderRadius: 18, backgroundColor: '#f3f6f5', flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 }}><Icon name="images" size={20} color={C.pine} /><Text style={{ color: C.pine, fontWeight: '800', fontSize: 13.5 }}>{tr('Из галереи')}</Text></Tap>
-                </View>
+                <PlusTiles items={[['camera', tr('Фото'), () => { setPlus(false); setCam(true); }], ['folders', tr('Файл'), fromFiles]]} />
               ) : null}
               <CameraSheet visible={cam} title={tr('Фото к заданию')} onClose={() => setCam(false)} onShot={async (uri) => { setCam(false); await sendImg(uri); }} />
               <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 8 }}>
