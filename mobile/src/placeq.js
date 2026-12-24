@@ -83,11 +83,14 @@ export async function pqFlush(uid) {
             p_place: it.place, p_client: it.id, p_path: path, p_tag: it.tag || 'stage', p_lat: it.fix ? it.fix.lat : null, p_lng: it.fix ? it.fix.lng : null,
             p_acc: it.fix ? it.fix.acc : null, p_mocked: false, p_device: deviceId(), p_taken_at: it.takenAt ? new Date(it.takenAt).toISOString() : null, p_note: it.body || null,
           });
+          if (it.reply) { try { await supabase.rpc('place_msg_reply', { p_place: it.place, p_client: it.id, p_to: it.reply }); } catch (e) {} }
         } else {
           await rpc('place_msg_send', {
             p_place: it.place, p_client: it.id, p_kind: it.kind, p_body: it.body || null, p_path: path, p_name: it.fname || null,
             p_size: it.size || null, p_dur: it.dur ? Math.round(it.dur) : null, p_tag: it.tag || null, p_device: deviceId(),
           });
+          // ответ на сообщение: сервер запоминает, на что отвечали (если база ещё не обновлена — сообщение всё равно ушло)
+          if (it.reply) { try { await supabase.rpc('place_msg_reply', { p_place: it.place, p_client: it.id, p_to: it.reply }); } catch (e) {} }
           if (it.kind === 'file' && it.fix) { try { await supabase.rpc('place_msg_loc', { p_place: it.place, p_client: it.id, p_lat: it.fix.lat, p_lng: it.fix.lng }); } catch (e) {} }
         }
         sent++;

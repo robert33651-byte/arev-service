@@ -1,6 +1,6 @@
 // Лента заметок объекта: сообщения, фото, файлы, голос. Отправка через очередь (placeq.js), статусы «отправлено / увидели».
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { View, Text, ScrollView, TextInput, Image, Modal, Alert, Linking, Pressable } from 'react-native';
+import { View, Text, ScrollView, TextInput, Image, Modal, Alert, Linking, Pressable, Animated, PanResponder } from 'react-native';
 import * as DocumentPicker from 'expo-document-picker';
 import { WebView } from 'react-native-webview';
 import { Audio } from 'expo-av';
@@ -117,11 +117,47 @@ function Ticks({ state }) {
 
 const ROLE = { cashier: 'Кассир', admin: 'Директор' };
 
-function Bubble({ m, me, state, local, onOpen, onRetry, onDelete, onLong }) {
+// что написать в цитате: текст или вид вложения
+export const quoteText = (m) => (!m ? '' : m.body ? String(m.body) : m.kind === 'voice' ? tr('Голосовое') : m.kind === 'sticker' ? tr('Запрос денег') : isImgMsg(m) ? tr('Фото') : m.fname ? String(m.fname) : tr('Файл'));
+
+// Сдвиг строки влево — ответить на неё (как в мессенджерах). Вертикальную прокрутку не перехватывает.
+export function SwipeReply({ onReply, children }) {
+  const x = useRef(new Animated.Value(0)).current;
+  const cb = useRef(onReply); cb.current = onReply;
+  const pan = useRef(PanResponder.create({
+    onMoveShouldSetPanResponder: (_e, g) => !!cb.current && g.dx < -12 && Math.abs(g.dx) > Math.abs(g.dy) * 1.8,
+    onPanResponderMove: (_e, g) => x.setValue(Math.max(-84, Math.min(0, g.dx))),
+    onPanResponderRelease: (_e, g) => { if (g.dx < -52 && cb.current) cb.current(); Animated.spring(x, { toValue: 0, useNativeDriver: true, damping: 16, stiffness: 220 }).start(); },
+    onPanResponderTerminate: () => Animated.spring(x, { toValue: 0, useNativeDriver: true }).start(),
+  })).current;
+  if (!onReply) return children;
+  return (
+    <View>
+      <Animated.View pointerEvents="none" style={{ position: 'absolute', right: 6, top: 0, bottom: 0, justifyContent: 'center', opacity: x.interpolate({ inputRange: [-60, -15, 0], outputRange: [1, 0.2, 0] }), transform: [{ scale: x.interpolate({ inputRange: [-60, 0], outputRange: [1, 0.5], extrapolate: 'clamp' }) }] }}>
+        <View style={{ width: 36, height: 36, borderRadius: 18, backgroundColor: C.pine, alignItems: 'center', justifyContent: 'center' }}><Icon name="arrow-undo" size={18} color="#fff" /></View>
+      </Animated.View>
+      <Animated.View {...pan.panHandlers} style={{ transform: [{ translateX: x }] }}>{children}</Animated.View>
+    </View>
+  );
+}
+
+// цитата сообщения, на которое ответили
+function Quote({ q }) {
+  if (!q) return null;
+  return (
+    <View style={{ borderLeftWidth: 3, borderLeftColor: C.pine, backgroundColor: 'rgba(18,58,51,0.07)', borderRadius: 8, paddingHorizontal: 8, paddingVertical: 5 }}>
+      <Text numberOfLines={1} style={{ color: C.pine, fontSize: 12, fontWeight: '800' }}>{String(q.by_name || '').split(' ')[0] || tr('Сообщение')}</Text>
+      <Text numberOfLines={2} style={{ color: C.muted, fontSize: 13 }}>{quoteText(q)}</Text>
+    </View>
+  );
+}
+
+function Bubble({ m, me, state, local, onOpen, onRetry, onDelete, onLong, quote }) {
   const dead = state === 'dead';
   return (
     <Pressable onLongPress={onLong} delayLongPress={350} disabled={!onLong} accessibilityHint={onLong ? tr('Удерживайте, чтобы удалить у всех') : undefined} style={{ alignSelf: me ? 'flex-end' : 'flex-start', maxWidth: '86%', backgroundColor: dead ? C.badSoft : me ? '#dcefd0' : '#fff', borderRadius: 18, padding: 10, gap: 6 }}>
       {!me ? <Text style={{ color: C.info, fontWeight: '800', fontSize: 12.5 }}>{m.by_name}{ROLE[m.role] ? ' · ' + tr(ROLE[m.role]) : ''}</Text> : null}
+      {quote ? <Quote q={quote} /> : null}
       {isImgMsg(m) ? <PhotoThumb m={m} local={local} onOpen={(u) => onOpen({ url: u, by: m.by_name, at: m.at, id: m.id, remote: !local })} /> : null}
       {m.kind === 'voice' ? <VoiceBubble m={m} local={local} me={me} /> : null}
       {m.kind === 'file' && !isImgMsg(m) ? <FileRow m={m} local={local} /> : null}
@@ -178,6 +214,7 @@ export function NotesFeed({ ctx, place, canWrite, msgs, reads, reload, onSeen, e
   const [view, setView] = useState(null);
   const [plus, setPlus] = useState(false);
   const [sticker, setSticker] = useState(null);
+  const [reply, setReply] = useState(null);     // сообщение, на которое отвечаем (сдвиг влево)
   const sc = useRef(null);
   const loadPend = useCallback(async () => { setPend((await pqAll()).filter((x) => x.place === place.id)); }, [place.id]);
   useEffect(() => { loadPend(); return onPq(loadPend); }, [loadPend]);
@@ -187,7 +224,9 @@ export function NotesFeed({ ctx, place, canWrite, msgs, reads, reload, onSeen, e
 
   const flush = async () => { try { const r = await pqFlush(uid); if (r.sent) await reload(); } catch (e) {} ctx.syncBox && ctx.syncBox(); };
   const add = async (item) => {
-    try { await pqAdd({ place: place.id, ...item }); } catch (e) { return Alert.alert(tr('Не получилось'), tr('Не удалось сохранить. Попробуйте ещё раз.')); }
+    const rid = reply && reply.id ? reply.id : null;
+    try { await pqAdd({ place: place.id, ...item, reply: rid }); } catch (e) { return Alert.alert(tr('Не получилось'), tr('Не удалось сохранить. Попробуйте ещё раз.')); }
+    if (rid) setReply(null);
     flush();
   };
 
@@ -253,7 +292,7 @@ export function NotesFeed({ ctx, place, canWrite, msgs, reads, reload, onSeen, e
   const srv = (msgs || []);
   const have = {}; srv.forEach((m) => { if (m.client_id) have[m.client_id] = 1; });
   const items = srv.map((m) => ({ m, kind: 'srv' }));
-  pend.filter((x) => !have[x.id]).forEach((x) => items.push({ kind: 'pend', m: { id: x.id, kind: x.kind, body: x.body, fname: x.fname, size_b: x.size, dur_s: x.dur, at: new Date(x.ts).toISOString(), staff_id: uid, by_name: '', err: x.err }, local: x.uri, dead: !!x.dead, q: x }));
+  pend.filter((x) => !have[x.id]).forEach((x) => items.push({ kind: 'pend', m: { id: x.id, kind: x.kind, body: x.body, fname: x.fname, size_b: x.size, dur_s: x.dur, at: new Date(x.ts).toISOString(), staff_id: uid, by_name: '', err: x.err, reply_to: x.reply || null }, local: x.uri, dead: !!x.dead, q: x }));
   const others = (reads || []).filter((r) => r.staff_id !== uid);
   const seenBy = (m) => others.some((r) => new Date(r.seen_at) >= new Date(m.at));
   // открыть фото: с сервера — галереей (листать и увеличивать), ещё не отправленное — просто картинкой
@@ -267,6 +306,7 @@ export function NotesFeed({ ctx, place, canWrite, msgs, reads, reload, onSeen, e
     if (!ok.length || at < 0) return setView(v);
     setView({ list: ok, index: at });
   };
+  const byId = {}; (msgs || []).forEach((x) => { byId[x.id] = x; });
   let lastDay = '';
   const rows = [];
   items.forEach((it) => {
@@ -274,11 +314,14 @@ export function NotesFeed({ ctx, place, canWrite, msgs, reads, reload, onSeen, e
     const day = new Date(m.at).toDateString();
     if (day !== lastDay) { lastDay = day; rows.push(<Text key={'d' + day} style={{ alignSelf: 'center', color: C.muted, fontSize: 12.5, fontWeight: '700', paddingVertical: 4 }}>{new Date(m.at).toLocaleDateString(loc(), { day: 'numeric', month: 'long' })}</Text>); }
     if (m.kind === 'sys') { rows.push(<SysRow key={m.id} m={m} />); return; }
-    if (m.kind === 'sticker' && renderSticker) { const n = renderSticker(m); if (n) { rows.push(n); return; } }
-    if (m.kind === 'sticker') { rows.push(<StickerCard key={m.id} m={m} me={m.staff_id === uid} st={stk && stk[m.id] && stk[m.id].st} cat={stk && stk[m.id] && stk[m.id].cat} onOpen={() => setSticker(m)} />); return; }
+    // отвечать можно на то, что уже есть на сервере (не на ещё не отправленное и не на строки без своего номера в ленте)
+    const canR = canWrite && it.kind === 'srv' && /^[0-9a-f]{8}-/.test(String(m.id)) && !m.lead;
+    const onR = canR ? () => setReply(m) : null;
+    if (m.kind === 'sticker' && renderSticker) { const n = renderSticker(m); if (n) { rows.push(<SwipeReply key={'s' + m.id} onReply={onR}>{n}</SwipeReply>); return; } }
+    if (m.kind === 'sticker') { rows.push(<SwipeReply key={m.id} onReply={onR}><StickerCard m={m} me={m.staff_id === uid} st={stk && stk[m.id] && stk[m.id].st} cat={stk && stk[m.id] && stk[m.id].cat} onOpen={() => setSticker(m)} /></SwipeReply>); return; }
     const me = m.staff_id === uid;
     const state = it.kind === 'pend' ? (it.dead ? 'dead' : 'pending') : me && seenBy(m) ? 'seen' : 'sent';
-    rows.push(<Bubble key={m.id} m={m} me={me} state={state} local={it.local} onOpen={openPhoto} onRetry={() => pqRetry(m.id).then(flush)} onDelete={() => pqRemove(m.id)} onLong={it.kind === 'srv' && canDel(m) ? () => askDel(m) : null} />);
+    rows.push(<SwipeReply key={m.id} onReply={onR}><Bubble m={m} me={me} state={state} local={it.local} quote={m.reply_to ? byId[m.reply_to] || null : null} onOpen={openPhoto} onRetry={() => pqRetry(m.id).then(flush)} onDelete={() => pqRemove(m.id)} onLong={it.kind === 'srv' && canDel(m) ? () => askDel(m) : null} /></SwipeReply>);
   });
 
   return (
@@ -293,6 +336,16 @@ export function NotesFeed({ ctx, place, canWrite, msgs, reads, reload, onSeen, e
         ) : rows}
       </ScrollView>
       {canWrite && replyBar ? replyBar : null}
+      {canWrite && !replyBar && reply ? (
+        <View style={{ backgroundColor: '#fff', borderTopWidth: 1, borderTopColor: C.line, paddingHorizontal: 12, paddingTop: 8, paddingBottom: 2, flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+          <Icon name="arrow-undo" size={18} color={C.pine} />
+          <View style={{ flex: 1, minWidth: 0, borderLeftWidth: 3, borderLeftColor: C.pine, paddingLeft: 8 }}>
+            <Text numberOfLines={1} style={{ color: C.pine, fontWeight: '800', fontSize: 12.5 }}>{tr('Ответ')} · {String(reply.by_name || '').split(' ')[0]}</Text>
+            <Text numberOfLines={1} style={{ color: C.muted, fontSize: 13 }}>{quoteText(reply)}</Text>
+          </View>
+          <Tap onPress={() => setReply(null)} hitSlop={10} accessibilityLabel={tr('Отмена')}><Icon name="close" size={22} color={C.muted} /></Tap>
+        </View>
+      ) : null}
       {canWrite ? (
         <View style={{ paddingHorizontal: 12, paddingTop: 8, paddingBottom: 10, backgroundColor: 'rgba(255,255,255,0.7)', flexDirection: 'row', alignItems: 'flex-end', gap: 8 }}>
           {rec ? (
