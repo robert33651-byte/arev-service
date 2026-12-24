@@ -68,7 +68,7 @@ export function DirReqCard({ r, plus, onPlus, onChanged, hi }) {
     if (decision === 'approve' && more && !String(task || '').trim()) return flash(tr('Напишите задание в поле внизу.'));
     Alert.alert(
       decision === 'reject' ? tr('Отклонить запрос?') : tr('Одобрить') + ' ' + money(amt) + ' ֏?',
-      String(sv(r.requester_name) || ''),
+      [String(sv(r.requester_name) || ''), String(sv(r.purpose) || '').trim()].filter(Boolean).join('\n'),
       [{ text: tr('Отмена'), style: 'cancel' }, { text: decision === 'reject' ? tr('Отклонить') : tr('Одобрить'), onPress: () => decide(decision) }],
     );
   };
@@ -95,7 +95,9 @@ export function DirReqCard({ r, plus, onPlus, onChanged, hi }) {
       <View style={{ backgroundColor: '#fff', borderRadius: 20, padding: 10, flexDirection: 'row', alignItems: 'flex-start', gap: 10 }}>
         <Image source={IMG[key]} style={{ width: 70, height: 70 }} resizeMode="contain" />
         <View style={{ flex: 1, minWidth: 0, gap: 6 }}>
-          <Text numberOfLines={1} style={{ color: C.info, fontSize: 12.5, fontWeight: '800' }}>{String(r.requester_name || '—')} · {when(r.created_at)}</Text>
+          <Text numberOfLines={1} style={{ color: C.info, fontSize: 12.5, fontWeight: '800' }}>{String(sv(r.requester_name) || '—')} · {when(r.created_at)}</Text>
+          {/* на что деньги — словами того, кто создал запрос (работник или касса) */}
+          {String(r.purpose || '').trim() ? <Text style={{ color: C.ink, fontSize: 14.5, fontWeight: '700' }}>{String(sv(r.purpose)).trim()}</Text> : null}
           {(r.notes || []).map((n, i) => (
             <Text key={i} style={{ color: C.ink, fontSize: 14 }}>{n.role === 'worker' ? '' : String(n.by || '').split(' ')[0] + '՝ '}{n.t}</Text>
           ))}
