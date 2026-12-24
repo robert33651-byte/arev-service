@@ -4,7 +4,8 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { View, Text, Image, ScrollView, RefreshControl, Linking, Modal, Pressable, Alert, TextInput, useWindowDimensions } from 'react-native';
 const FIRM_LOGO = { ae: require('../assets/firm-ae.png'), eb: require('../assets/firm-eb.png') };
 import { supabase, rpc, errText } from './supabase';
-import { deviceId } from './device';
+import { deviceId, getFix } from './device';
+import { MapPicker } from './MapPicker';
 import { NotesFeed, FileRow, isImgMsg } from './NotesFeed';
 import { Thumbs } from './Thumbs';
 import { ObjMoney, QcCard, ExtraSheet, HandSheet } from './ObjMoney';
@@ -421,6 +422,21 @@ function Over({ open, title, onClose, children, plain }) {
 export function ObjectPage({ ctx, id, onBack }) {
   const { st, uid } = ctx;
   const p = (st.places || []).find((x) => x.id === id);
+  const [locMap, setLocMap] = useState(null);   // указать место объекта на карте: { gps, start }
+  const [locBusy, setLocBusy] = useState(false);
+  // место объекта ещё не указано: работник ставит точку сам (менять уже указанное — офис)
+  const locOpen = async () => {
+    if (locBusy) return;
+    setLocBusy(true);
+    try { const f = await getFix(); setLocMap({ gps: true, start: f }); } catch (e) { setLocMap({ gps: false, start: null }); } finally { setLocBusy(false); }
+  };
+  const locSave = async (pt) => {
+    try {
+      await rpc('place_set_location_w', { p_id: id, p_lat: pt.lat, p_lng: pt.lng, p_device: deviceId() });
+      flash(tr('Место объекта указано'));
+      ctx.load && ctx.load();
+    } catch (e) { Alert.alert(tr('Не получилось'), errText(e)); }
+  };
   const [todo, setTodo] = useState(false);
   const [sheet, setSheet] = useState(null);   // 'hand' | 'extra': окна стикеров «Получил деньги» и «Доп. работа»
   const [panel, setPanel] = useState(false);  // панель стикеров
@@ -480,6 +496,14 @@ export function ObjectPage({ ctx, id, onBack }) {
         {p.phone ? <Tap onPress={call} accessibilityRole="button" accessibilityLabel={tr('Позвонить')} style={ib}><Icon name="call" size={22} color={C.pine} /></Tap> : null}
         <Tap onPress={map} accessibilityRole="button" accessibilityLabel={tr('Построить маршрут')} style={ib}><Icon name="location" size={22} color={C.pine} /></Tap>
       </View>
+      {p.lat == null ? (
+        <Tap onPress={locOpen} disabled={locBusy} accessibilityRole="button" style={{ backgroundColor: C.badSoft, minHeight: 46, paddingHorizontal: 14, flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+          <Icon name="location" size={20} color={C.bad} />
+          <Text style={{ flex: 1, color: C.bad, fontWeight: '800', fontSize: 13.5 }}>{tr('Место не указано')} · {tr('указать на карте')}</Text>
+          <Icon name="chevron-forward" size={17} color={C.bad} />
+        </Tap>
+      ) : null}
+      <MapPicker open={!!locMap} gps={!!(locMap && locMap.gps)} start={locMap ? locMap.start : null} onClose={() => setLocMap(null)} onPick={locSave} />
       <StageBar p={p} sc={sc} isMine={isMine} msgs={msgs} onMain={onMain} onOpen={() => setTodo('stage')} />
       <View style={{ flexDirection: 'row', gap: 6, backgroundColor: '#fff', paddingHorizontal: 10, paddingBottom: 8, borderBottomWidth: 1, borderBottomColor: C.line }}>
         {TABS.map(([k, ic, l, n]) => { const on = tab === k; return (

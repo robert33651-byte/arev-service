@@ -25,6 +25,8 @@ export function normPhone(raw) {
 export const phoneEmail = (phone) => normPhone(phone) + '@' + STAFF_EMAIL_DOMAIN;
 
 const ERR = {
+  HAS_LOCATION: 'Место уже указано. Изменить его может офис.',
+  BAD_LOCATION: 'Точка вне Армении. Поставьте место на карте ещё раз.',
   NOT_REGISTERED: 'Сначала заполните анкету.',
   NOT_APPROVED: 'Руководитель ещё не подтвердил вашу анкету.',
   OTHER_DEVICE: 'Вы зарегистрированы на другом телефоне. Обратитесь к руководителю.',
