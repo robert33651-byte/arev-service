@@ -13,6 +13,7 @@ import { money } from './DirReqCard';
 import { Sheet, Pill, dmy, ymd } from './Sheet';
 import { sv, who1 } from './sv';
 import { hy } from './hyname';
+import { usePrefs, tileName, ordered, TileMenu, Hint, SECTION } from './tiles';
 
 const p2 = (n) => String(n).padStart(2, '0');
 const dt = (v) => { if (!v) return ''; const d = new Date(v); return p2(d.getDate()) + '.' + p2(d.getMonth() + 1) + ' ' + p2(d.getHours()) + ':' + p2(d.getMinutes()); };
@@ -108,6 +109,8 @@ export function badDays(shifts, alerts, ai, rad, fromIso) {
 // объекты, у которых просрочена стадия
 export const lateObjs = (d) => (d.places || []).filter((p) => (p.kind === 'client' || !p.kind) && p.stage != null && !p.dir_own && !p.stage_done).map((p) => ({ p, sc: stageScope(d.defs, p) })).filter((x) => x.sc && x.sc.late);
 // сколько всего ждёт решения — число на значке раздела
+// числа по плиткам: ключ 'dec:<вид>' → сколько позиций (для плиток на главном экране)
+export const decCounts = (D, d) => ({ 'dec:ci': D ? (D.cash || []).length : 0, 'dec:hd': D ? D.hd.length : 0, 'dec:er': D ? D.er.length : 0, 'dec:du': D ? D.due.length : 0, 'dec:ns': D ? (D.ns || []).length : 0, 'dec:dy': D ? (D.days || []).length : 0, 'dec:lv': D ? D.lv.length : 0, 'dec:ap': D ? D.ap.length : 0, 'dec:dn': D ? D.dn.length : 0, 'dec:lt': d ? lateObjs(d).length : 0 });
 // дни с отклонениями в счёт идут только свежие (сегодня и вчера): отметить их «просмотренными» негде, иначе число не гасло бы неделю
 export const decideCount = (D, d) => (D ? D.lv.length + D.ap.length + D.dn.length + D.er.length + D.hd.length + D.due.length + (D.ns || []).length + (D.cash || []).length + (D.days || []).filter((x) => Date.now() - x.t < 2 * 864e5).length : 0) + (d ? lateObjs(d).length : 0);
 
@@ -171,12 +174,15 @@ export function HandSheet({ h, pname, onClose, onDone }) {
   );
 }
 
-export function DirDecide({ ctx, D, reload, shown }) {
+export function DirDecide({ ctx, D, reload, shown, nav }) {
   const d = ctx.d;
+  const prefs = usePrefs();
+  const [menu, setMenu] = useState(null);   // меню плитки по долгому нажатию
   const [txt, setTxt] = useState({});      // ответы на обращения
   const [busy, setBusy] = useState('');
   const [hand, setHand] = useState(null);
   const [flt, setFlt] = useState('');      // '' — главная раздела с плитками, иначе открытая плитка (вид позиции)
+  useEffect(() => { if (nav && nav.to === 'dec') setFlt(nav.k); }, [nav && nav.n]); // eslint-disable-line react-hooks/exhaustive-deps
   // «назад» из открытой плитки возвращает к плиткам
   useEffect(() => {
     if (!shown || !ctx.inner) return undefined;
@@ -203,7 +209,8 @@ export function DirDecide({ ctx, D, reload, shown }) {
   const NS = D.ns || [], CI = D.cash || [], DAYS = D.days || [];
   const total = D.er.length + D.hd.length + D.due.length + CI.length + NS.length + D.lv.length + D.ap.length + D.dn.length + DAYS.length + late.length;
   // десять плиток: каждая открывает свой список. Фильтров нет — плитка и есть отбор.
-  const KINDS = [['ci', 'coins', tr('Выдачи без подтверждения'), CI.length], ['hd', 'walletin', tr('Деньги у работника'), D.hd.length], ['er', 'folders', tr('Сумма заказа'), D.er.length], ['du', 'calendar', tr('Просроченные оплаты'), D.due.length], ['ns', 'helmet', tr('Новые работники'), NS.length], ['dy', 'warn', tr('Отклонения'), DAYS.length], ['lv', 'clock', tr('Отсутствия'), D.lv.length], ['ap', 'chat', tr('Обращения'), D.ap.length], ['dn', 'tasks', tr('Напоминания'), D.dn.length], ['lt', 'o_solar', tr('Стадии'), late.length]];
+  const N = decCounts(D, d), DK = ['ci', 'hd', 'er', 'du', 'ns', 'dy', 'lv', 'ap', 'dn', 'lt'].map((k) => 'dec:' + k);
+  const KINDS = ordered(prefs, 'dec', DK).map((key) => [key.slice(4), SECTION[key][0], tileName(prefs, key, tr(SECTION[key][1])), N[key], tr(SECTION[key][1])]);
   const cur = flt, curK = KINDS.find((k) => k[0] === cur);
   const show = (k) => cur === k;
 
@@ -255,8 +262,8 @@ export function DirDecide({ ctx, D, reload, shown }) {
               </View>
             </View>
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: 8 }}>
-              {KINDS.map(([k, ic, t, n]) => (
-                <Tap key={k} onPress={() => setFlt(k)} accessibilityRole="button" accessibilityLabel={t + ' ' + n} style={{ width: '48.8%', minHeight: 104, borderRadius: 22, backgroundColor: '#fff', alignItems: 'center', justifyContent: 'center', gap: 5, paddingHorizontal: 8, paddingVertical: 10, opacity: n ? 1 : 0.55 }}>
+              {KINDS.map(([k, ic, t, n, def]) => (
+                <Tap key={k} onPress={() => setFlt(k)} onLongPress={() => setMenu({ key: 'dec:' + k, def, list: 'dec', keys: DK })} delayLongPress={350} accessibilityRole="button" accessibilityLabel={t + ' ' + n} accessibilityHint={tr('Удерживайте, чтобы настроить')} style={{ width: '48.8%', minHeight: 104, borderRadius: 22, backgroundColor: '#fff', alignItems: 'center', justifyContent: 'center', gap: 5, paddingHorizontal: 8, paddingVertical: 10, opacity: n ? 1 : 0.55 }}>
                   <Icon3 name={ic} size={40} />
                   <Text numberOfLines={2} style={{ color: C.pine, fontWeight: '800', fontSize: 12.5, textAlign: 'center', alignSelf: 'stretch' }}>{t}</Text>
                   {n ? <View style={{ position: 'absolute', top: 8, right: 8, minWidth: 24, height: 24, borderRadius: 12, backgroundColor: C.bad, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 6 }}><Text style={{ color: '#fff', fontWeight: '800', fontSize: 12.5 }}>{n}</Text></View>
@@ -264,6 +271,7 @@ export function DirDecide({ ctx, D, reload, shown }) {
                 </Tap>
               ))}
             </View>
+            <Hint />
           </>
         )}
         {cur && curK && !curK[3] ? <View style={[card, { alignItems: 'center', paddingVertical: 28 }]}><Icon name="checkmark-circle" size={44} color={C.ok} /><Text style={{ color: C.ink, fontSize: 16, fontWeight: '800' }}>{tr('Всё в порядке')}</Text><Muted style={{ textAlign: 'center' }}>{tr('Здесь сейчас ничего нет.')}</Muted></View> : null}
@@ -358,6 +366,7 @@ export function DirDecide({ ctx, D, reload, shown }) {
           </Card>
         ))}
       </ScrollView>
+      <TileMenu m={menu} onClose={() => setMenu(null)} />
       <HandSheet h={hand} pname={hand ? pn(hand.place_id) : ''} onClose={() => setHand(null)} onDone={() => { reload(); ctx.load(); }} />
     </View>
   );

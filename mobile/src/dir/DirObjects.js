@@ -13,6 +13,7 @@ import { StaffPick } from './StaffPick';
 import { money } from './DirReqCard';
 import { useMoney } from './DirMoney';
 import { ObjEdit } from './DirObjParts';
+import { HomeTiles, TileMenu } from './tiles';
 
 const FIRM_LOGO = { ae: require('../../assets/firm-ae.png'), eb: require('../../assets/firm-eb.png') };
 const low = (v) => String(v || '').toLowerCase();
@@ -90,6 +91,7 @@ export function DirObjects({ ctx, loading, onSignOut }) {
   const [q, setQ] = useState('');
   const [busy, setBusy] = useState(false);
   const [add, setAdd] = useState(false);       // новый объект
+  const [menu, setMenu] = useState(null);      // меню объекта по долгому нажатию: вынести на главный экран
   const tt = useToTop();
   // «ожидается / получено» по объекту — из общего кэша денег (как на карточке объекта на сайте)
   const [M] = useMoney();
@@ -169,6 +171,7 @@ export function DirObjects({ ctx, loading, onSignOut }) {
         ) : null}
         <Tap onPress={profile} accessibilityLabel={tr('Профиль')} style={{ width: 42, height: 42, borderRadius: 21, backgroundColor: '#fff', alignItems: 'center', justifyContent: 'center' }}><Icon name="person-outline" size={21} color={C.pine} /></Tap>
       </View>
+      <HomeTiles go={ctx.go} count={(k) => (k.startsWith('obj:') ? (byPlace[k.slice(4)] || {}).n || 0 : (ctx.decCounts || {})[k] || 0)} objName={(id) => { const x = (d.places || []).find((y) => y.id === id); return x ? objWho(x) : ''; }} />
       <View style={{ minHeight: 46, borderRadius: 24, backgroundColor: '#fff', flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 14 }}>
         <Icon name="search" size={19} color={C.muted} />
         <TextInput value={q} onChangeText={setQ} placeholder={tr('Имя, адрес или телефон')} placeholderTextColor={C.muted} style={{ flex: 1, color: C.ink, fontSize: 15, paddingVertical: 8 }} />
@@ -194,7 +197,7 @@ export function DirObjects({ ctx, loading, onSignOut }) {
     if (it.p) {
       const p = it.p, w = byPlace[p.id], sc = scOf(p), lt = lateTasks[p.id] || 0, role = stageWho(sc, p, d), pm = pay[p.id], noSt = p.stage == null && !p.dir_own;
       return (
-        <Tap onPress={() => ctx.openObj(p.id)} accessibilityRole="button" style={card}>
+        <Tap onPress={() => ctx.openObj(p.id)} onLongPress={() => setMenu({ key: 'obj:' + p.id, def: objWho(p) })} delayLongPress={400} accessibilityRole="button" accessibilityHint={tr('Удерживайте, чтобы вынести на главный экран')} style={card}>
           <View style={{ flexDirection: 'row', gap: 11, alignItems: 'flex-start' }}>
             <ObjAvatar p={p} size={44} />
             <View style={{ flex: 1, minWidth: 0 }}>
@@ -261,6 +264,7 @@ export function DirObjects({ ctx, loading, onSignOut }) {
       refreshControl={<RefreshControl refreshing={busy} onRefresh={refresh} />}
     />
     {tt.btn}
+    <TileMenu m={menu} onClose={() => setMenu(null)} />
     <ObjEdit open={add} p={null} firm0={firm} onClose={() => setAdd(false)} onDone={() => ctx.load()} />
     </View>
   );

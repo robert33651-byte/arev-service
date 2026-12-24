@@ -4,6 +4,7 @@ import { View, Text, ScrollView, RefreshControl, Linking } from 'react-native';
 import { WebView } from 'react-native-webview';
 import { C, Tap, Icon, Muted, Skeleton } from '../ui';
 import { Icon3 } from '../icons3';
+import { usePrefs, tileName, TileMenu } from './tiles';
 import { tr } from '../i18n';
 import { loadTeam, loadTrack, daySum, tripsOf, statOf, whereIs, monthRows, lateMin, durT, ymd, hm, monOf, d0 } from './team';
 import { TaskSheet, TaskGroups } from './DirTasks';
@@ -170,14 +171,17 @@ function MapBox({ data, onPick, height, webRef, onMsg, onTouch, onOpen }) {
 }
 
 // ---------- раздел «Թիմ» ----------
-export function DirTeam({ ctx, shown = true, mapSig = 0 }) {
+export function DirTeam({ ctx, shown = true, mapSig = 0, nav }) {
+  const prefs = usePrefs();
+  const [menu, setMenu] = useState(null);   // меню плитки по долгому нажатию
   const [T, reload] = useTeam(shown);
   const [tab, setTab] = useState('now');       // now — главная раздела; map | tasks | stats | fuel — открываются плитками
   const [pick, setPick] = useState(null);      // выбранный на карте работник
   const [mk, setMk] = useState(null);          // выбранный на карте объект или клиент: { k, id }
   const mapWeb = useRef(null);
   const [mon, setMon] = useState(monOf(Date.now()));
-  useEffect(() => { if (mapSig) { setTab('map'); setPick(null); setMk(null); } }, [mapSig]);   // «кто где сейчас» с главного экрана
+  useEffect(() => { if (mapSig) { setTab('map'); setPick(null); setMk(null); } }, [mapSig]);
+  useEffect(() => { if (nav && nav.to === 'team') { setTaskF(null); setTab(nav.k); } }, [nav && nav.n]); // eslint-disable-line react-hooks/exhaustive-deps   // «кто где сейчас» с главного экрана
   const [onlyLate, setOnlyLate] = useState(false);   // анализ: только те, у кого есть опоздания
   const [taskF, setTaskF] = useState(null);          // задания, открытые из анализа: 'over' | 'report' | null
   const [busy, setBusy] = useState(false);
@@ -209,15 +213,16 @@ export function DirTeam({ ctx, shown = true, mapSig = 0 }) {
         return (
           <View style={{ flexDirection: 'row', gap: 6 }}>
             {[['map', 'pin', 'Карта', '', C.ink], ['tasks', 'tasks', 'Задания', rep + over ? String(rep + over) : '', C.bad], ['stats', 'clock', 'Анализ', lateM ? String(lateM) : '', C.bad], ['fuel', 'fuel', 'Топливо', need ? String(need) : '', C.bad]].map(([k, ic, t, n, c]) => (
-              <Tap key={k} onPress={() => { setTaskF(null); setTab(k); }} accessibilityRole="button" accessibilityLabel={tr(t)} style={{ flex: 1, minHeight: 84, borderRadius: 20, backgroundColor: '#fff', alignItems: 'center', justifyContent: 'center', gap: 3, paddingHorizontal: 3, paddingVertical: 8 }}>
+              <Tap key={k} onPress={() => { setTaskF(null); setTab(k); }} onLongPress={() => setMenu({ key: 'team:' + k, def: tr(t) })} delayLongPress={350} accessibilityRole="button" accessibilityLabel={tileName(prefs, 'team:' + k, tr(t))} style={{ flex: 1, minHeight: 84, borderRadius: 20, backgroundColor: '#fff', alignItems: 'center', justifyContent: 'center', gap: 3, paddingHorizontal: 3, paddingVertical: 8 }}>
                 <Icon3 name={ic} size={34} />
-                <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={{ color: C.pine, fontWeight: '800', fontSize: 12, alignSelf: 'stretch', textAlign: 'center' }}>{tr(t)}</Text>
+                <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={{ color: C.pine, fontWeight: '800', fontSize: 12, alignSelf: 'stretch', textAlign: 'center' }}>{tileName(prefs, 'team:' + k, tr(t))}</Text>
                 {n ? <View style={{ position: 'absolute', top: 6, right: 6, minWidth: 20, height: 20, borderRadius: 10, backgroundColor: c, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 5 }}><Text style={{ color: '#fff', fontWeight: '800', fontSize: 11 }}>{n}</Text></View> : null}
               </Tap>
             ))}
           </View>
         );
       })() : null}
+      <TileMenu m={menu} onClose={() => setMenu(null)} />
     </View>
   );
   if (!T) return <View style={{ padding: 14, gap: 10 }}>{head}<Skeleton rows={4} /></View>;
