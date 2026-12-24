@@ -189,7 +189,7 @@ export function DirObject({ ctx, id, focus, tab0, onBack, top = true }) {
     { icon: 'construct-outline', label: tr('Установлено'), value: dmy(P.installed_at) },
     { icon: 'calendar-outline', label: tr('Создан'), value: dmy(P.created_at) },
     { icon: 'chatbox-ellipses-outline', label: tr('Примечание'), value: P.note },
-    { icon: 'swap-horizontal-outline', label: tr('Из рук в руки'), value: tr('у кого объект был на каждой стадии'), onPress: () => { setInfo(false); setChain(true); } },
+    { icon: 'swap-horizontal-outline', label: tr('История передач'), value: tr('кто кому передал объект — по стадиям'), onPress: () => { setInfo(false); setChain(true); } },
     { icon: 'people-outline', label: tr('Участники ленты'), value: tr('кто участвует и кто прочитал'), onPress: () => { setInfo(false); setMem(true); } },
     full ? { icon: 'create-outline', label: tr('Изменить данные'), value: tr('название, фирма, адрес, место'), onPress: () => { setInfo(false); setEdit(true); } } : null,
   ];
