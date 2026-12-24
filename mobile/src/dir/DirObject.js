@@ -12,6 +12,7 @@ import { tr } from '../i18n';
 import { DirReqCard, money } from './DirReqCard';
 import { DirSoon } from './DirSoon';
 import { InfoDrop, InfoChevron } from './InfoDrop';
+import { DirHist, loadObjExtra, extraFiles } from './DirHist';
 import { DirObjMoney } from './DirMoney';
 import { DirTasks, DirFiles, TaskBar, createTask, askMoney, ymd } from './DirTasks';
 import { errText } from '../supabase';
@@ -39,7 +40,7 @@ export function leadHistory(leads) {
 }
 
 // Лента — основной экран объекта, отдельной вкладки у неё нет. Нажатие на открытую вкладку возвращает в ленту.
-const TABS = [['tasks', 'Задания', 'tasks'], ['omoney', 'Деньги', 'coins'], ['files', 'Файлы', 'folders']];
+const TABS = [['tasks', 'Задания', 'tasks'], ['omoney', 'Деньги', 'coins'], ['files', 'Файлы', 'folders'], ['hist', 'История', 'clock']];
 
 function Tabs({ tab, onTab, badges }) {
   return (
@@ -87,6 +88,14 @@ export function DirObject({ ctx, id, focus, tab0, onBack, top = true }) {
   const [ver, setVer] = useState(0);          // сбросить суммы в карточках после отмены
   const [draft, setDraft] = useState(null);   // новое задание: { staff, when, photos }
   const [tsig, setTsig] = useState(0);
+  const [H, setH] = useState(null);            // история из других таблиц: стадии, задания, фото работников, покупки, файлы
+  const nReq = Object.keys(reqs || {}).length;
+  useEffect(() => {
+    let on = true;
+    const lids = (ctx.d.leads || []).filter((l) => l.place_id === id).map((l) => l.id);
+    loadObjExtra(id, lids, Object.keys(reqs || {})).then((x) => { if (on) setH(x); });
+    return () => { on = false; };
+  }, [id, nReq, tsig]); // eslint-disable-line react-hooks/exhaustive-deps
   const [treport, setTreport] = useState(0);
 
   const reload = useCallback(async () => {
@@ -203,7 +212,8 @@ export function DirObject({ ctx, id, focus, tab0, onBack, top = true }) {
           replyBar={draft ? <TaskBar ctx={ctx} draft={draft} setDraft={setDraft} onClose={() => setDraft(null)} /> : plus ? <ReplyBar plus={plus} onClose={cancelPlus} /> : null}
           onReplyText={draft ? sendTask : plus && !plus.task ? (t) => setPlus((x) => (x ? { ...x, task: t } : x)) : null} />
       ) : tab === 'tasks' ? <DirTasks ctx={ctx} p={p} sig={tsig} onCount={setTreport} />
-        : tab === 'files' ? <DirFiles msgs={feed} />
+        : tab === 'files' ? <DirFiles msgs={(feed || []).concat(extraFiles(H))} />
+        : tab === 'hist' ? <DirHist ctx={ctx} p={p} H={H} />
         : tab === 'omoney' ? <DirObjMoney ctx={ctx} p={p} reqs={reqs} plus={plus} onPlus={(v) => { setPlus(v); if (v) setTab('notes'); }} onChanged={changed} />
         : <DirSoon tab={tab} />}
     </View>
