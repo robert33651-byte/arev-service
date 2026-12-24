@@ -292,8 +292,10 @@ export function TaskSheet({ t, name, onClose, onChanged, ctx }) {
   const when = (at) => { const x = new Date(at); return p2(x.getDate()) + '.' + p2(x.getMonth() + 1) + ' · ' + p2(x.getHours()) + ':' + p2(x.getMinutes()); };
   return (
     <Modal visible transparent animationType="slide" onRequestClose={onClose}>
-      <Pressable style={{ flex: 1, backgroundColor: 'rgba(16,48,42,0.45)', justifyContent: 'flex-end' }} onPress={onClose}>
-        <Animated.View onStartShouldSetResponder={() => true} style={{ backgroundColor: '#fff', borderTopLeftRadius: 26, borderTopRightRadius: 26, paddingHorizontal: 16, paddingBottom: 12, height: '88%', transform: [{ translateY: ty }] }}>
+      <View style={{ flex: 1, backgroundColor: 'rgba(16,48,42,0.45)', justifyContent: 'flex-end' }}>
+        {/* подложка — сосед листа, а не родитель: иначе лист забирает касание и сдвиг-ответ у сообщений не срабатывает */}
+        <Pressable onPress={onClose} accessibilityLabel={tr('Закрыть')} style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0 }} />
+        <Animated.View style={{ backgroundColor: '#fff', borderTopLeftRadius: 26, borderTopRightRadius: 26, paddingHorizontal: 16, paddingBottom: 12, height: '88%', transform: [{ translateY: ty }] }}>
           <View {...pan.panHandlers}>
             <View style={{ alignItems: 'center', paddingTop: 10, paddingBottom: 12 }}><View style={{ width: 48, height: 5, borderRadius: 3, backgroundColor: '#c3cdc9' }} /></View>
             <Text style={{ color: C.ink, fontSize: 17, fontWeight: '800' }}>{String(t.title || '')}</Text>
@@ -358,7 +360,7 @@ export function TaskSheet({ t, name, onClose, onChanged, ctx }) {
             </View>
           ) : null}
         </Animated.View>
-      </Pressable>
+      </View>
     </Modal>
   );
 }
