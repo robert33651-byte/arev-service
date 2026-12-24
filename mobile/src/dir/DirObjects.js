@@ -14,6 +14,7 @@ import { money } from './DirReqCard';
 import { useMoney } from './DirMoney';
 import { ObjEdit } from './DirObjParts';
 import { HomeTiles, TileMenu } from './tiles';
+import { LeadSum } from './DirMore2';
 
 const FIRM_LOGO = { ae: require('../../assets/firm-ae.png'), eb: require('../../assets/firm-eb.png') };
 const low = (v) => String(v || '').toLowerCase();
@@ -87,6 +88,7 @@ export function DirObjects({ ctx, loading, onSignOut }) {
   const [flt, setFlt] = useState('cur');     // cur | wait | done | own
   const [clf, setClf] = useState('new');     // new | meas | hold | closed
   const [firm, setFirm] = useState('');
+  const [lsum, setLsum] = useState(false);    // сводка клиентов по работникам
   const [who, setWho] = useState('');         // фильтр по работнику: у кого объект на руках, кто ведёт клиента
   const [q, setQ] = useState('');
   const [busy, setBusy] = useState(false);
@@ -186,6 +188,8 @@ export function DirObjects({ ctx, loading, onSignOut }) {
         <View style={{ flex: 1 }}><FirmSwitch on={firm} onPick={setFirm} /></View>
         <StaffPick staff={d.staff} value={who} onPick={setWho} />
       </View>
+      {side === 'obj' ? null : <Tap onPress={() => setLsum(true)} accessibilityRole="button" style={{ minHeight: 44, borderRadius: 22, backgroundColor: '#fff', paddingHorizontal: 14, flexDirection: 'row', alignItems: 'center', gap: 8 }}><Icon name="people-outline" size={18} color={C.pine} /><Text style={{ flex: 1, color: C.pine, fontWeight: '800', fontSize: 13.5 }}>{tr('Клиенты по работникам')}</Text><Icon name="chevron-forward" size={16} color="#8a9893" /></Tap>}
+      <LeadSum open={lsum} onClose={() => setLsum(false)} onPick={setWho} />
       {who ? <Text style={{ color: C.muted, fontSize: 12.5, paddingHorizontal: 4 }}>{(side === 'obj' ? tr('На руках у') : tr('Ведёт')) + ': ' + staffName(who)}</Text> : null}
       {otherWait ? <Tap onPress={() => { setFirm(''); setSide('obj'); setFlt('wait'); }} accessibilityRole="button" style={{ minHeight: 40, borderRadius: 20, backgroundColor: C.badSoft, paddingHorizontal: 14, flexDirection: 'row', alignItems: 'center', gap: 8 }}><Text style={{ flex: 1, color: C.bad, fontWeight: '800', fontSize: 13 }}>{tr('В другой фирме ждут запросы') + ' · ' + otherWait}</Text><Icon name="chevron-forward" size={17} color={C.bad} /></Tap> : null}
       {d.err ? <Text style={{ color: C.bad, fontWeight: '700' }}>{d.err}</Text> : null}

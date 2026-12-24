@@ -13,6 +13,7 @@ import { money } from './DirReqCard';
 import { Sheet, Pill, dmy, ymd } from './Sheet';
 import { sv, who1 } from './sv';
 import { hy } from './hyname';
+import { VoiceBtn } from './DirMore2';
 import { usePrefs, tileName, ordered, TileMenu, Hint, SECTION } from './tiles';
 
 const p2 = (n) => String(n).padStart(2, '0');
@@ -238,6 +239,7 @@ export function DirDecide({ ctx, D, reload, shown, nav }) {
             <Pill flex kind="plain" title={tr('Только ответить')} disabled={!!busy} onPress={say} />
           </Row>
         )}
+        <VoiceBtn uid={ctx.uid} disabled={!!busy} onSend={(path) => act('ap' + r.id, async () => { await rpc('appeal_say', { p_id: r.id, p_body: v || null, p_voice: path, p_files: [] }); setTxt((o) => ({ ...o, [r.id]: '' })); }, tr('Ответ отправлен'))} />
       </Card>
     );
   };

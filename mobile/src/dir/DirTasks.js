@@ -14,6 +14,7 @@ import { mkQuote, splitQuote, QuoteBox, ReplyStrip } from '../quote';
 import { StaffPick } from './StaffPick';
 import { startVoice, stopVoice, uploadVoice, playVoice, signedUrls } from './voice';
 import { PlusTiles, pickFiles, uploadRaw, isImg } from './files';
+import { Sheet, DayGrid, Pill } from './Sheet';
 
 const p2 = (n) => String(n).padStart(2, '0');
 export const ymd = (ms) => { const d = new Date(ms); return d.getFullYear() + '-' + p2(d.getMonth() + 1) + '-' + p2(d.getDate()); };
@@ -180,7 +181,10 @@ export function TaskSheet({ t, name, onClose, onChanged, ctx }) {
   const [plus, setPlus] = useState(false);
   const [cam, setCam] = useState(false);
   const [rq, setRq] = useState(null);           // сообщение, на которое отвечаем: { by, text }
-  const [who, setWho] = useState(false);        // выбор нового исполнителя
+  const [who, setWho] = useState(false);        // выбор исполнителя: true — основной, 2 — второй
+  const [ex, setEx] = useState({});             // второй исполнитель и важность: в списках этих полей нет
+  const [dueS, setDueS] = useState(false);      // лист выбора срока
+  useEffect(() => { let on = true; if (t && t.id) supabase.from('tasks').select('staff2_id,priority').eq('id', t.id).maybeSingle().then((q) => { if (on && q && q.data) setEx(q.data); }); return () => { on = false; }; }, [t && t.id]);
   const qp = () => (rq ? mkQuote(rq.by, rq.text) : '');   // цитата первой строкой текста
   const [rec, setRec] = useState(0);            // идёт запись голосового: время начала
   const [sec, setSec] = useState(0);
@@ -278,6 +282,11 @@ export function TaskSheet({ t, name, onClose, onChanged, ctx }) {
   const open = t.status !== 'done' && t.status !== 'cancelled';
   const reassign = (s) => { setWho(false); if (s.id === t.staff_id) return; Alert.alert(tr('Передать задание?'), String(s.name || '') + '\n' + String(t.title || ''), [{ text: tr('Отмена'), style: 'cancel' }, { text: tr('Передать'), onPress: async () => { if (await act(() => supabase.from('tasks').update({ staff_id: s.id, seen_at: null }).eq('id', t.id), tr('Исполнитель изменён'))) onClose(); } }]); };
   const cancelTask = () => Alert.alert(tr('Отменить задание?'), tr('Работник больше не увидит его.') + '\n' + String(t.title || ''), [{ text: tr('Нет'), style: 'cancel' }, { text: tr('Отменить задание'), style: 'destructive', onPress: async () => { if (await act(() => supabase.from('tasks').update({ status: 'cancelled' }).eq('id', t.id), tr('Задание отменено'))) onClose(); } }]);
+  const second = async (id) => { setWho(false); if ((ex.staff2_id || null) === id) return; if (id && id === t.staff_id) return flash(tr('Второй исполнитель должен отличаться от первого.')); if (await act(() => supabase.from('tasks').update({ staff2_id: id, seen2_at: null }).eq('id', t.id), id ? tr('Второй исполнитель добавлен') : tr('Второй исполнитель убран'))) setEx((o) => ({ ...o, staff2_id: id })); };
+  const imp = ex.priority === 'important' || ex.priority === 'urgent';
+  const toggleImp = async () => { const v = imp ? 'normal' : 'important'; if (await act(() => supabase.from('tasks').update({ priority: v }).eq('id', t.id), imp ? tr('Пометка «важное» снята') : tr('Отмечено как важное'))) setEx((o) => ({ ...o, priority: v })); };
+  const setDue = async (v) => { setDueS(false); if ((String(t.due || '').slice(0, 10) || null) === v) return; if (await act(() => supabase.from('tasks').update({ due: v }).eq('id', t.id), v ? tr('Срок изменён') : tr('Срок снят'))) { t.due = v; load(); } };
+  const name2 = ex.staff2_id && ctx ? String(((ctx.d.staff || []).find((m) => m.id === ex.staff2_id) || {}).name || '').split(' ')[0] : '';
   const [d, tone] = dueOf(t);
   const cell = Math.floor((W - 32 - 24 - 8) / 3);
   const rows = (log || []).filter((e) => e.kind !== 'event' && (e.body || e.path));
@@ -307,7 +316,9 @@ export function TaskSheet({ t, name, onClose, onChanged, ctx }) {
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, paddingTop: 8, paddingBottom: 10 }}>
               {place || lead ? <Tap onPress={goObj} accessibilityRole="button" style={{ minHeight: 30, borderRadius: 15, backgroundColor: C.pine, paddingHorizontal: 12, flexDirection: 'row', alignItems: 'center', gap: 5, maxWidth: '100%' }}><Text numberOfLines={1} style={{ flexShrink: 1, color: '#fff', fontWeight: '800', fontSize: 12.5 }}>{place ? String(place.client_name || '').trim() || place.name : String(lead.client_name || '')}</Text><Icon name="chevron-forward" size={14} color="#fff" /></Tap> : null}
               {open && ctx ? <Tap onPress={() => setWho(true)} accessibilityRole="button" accessibilityLabel={tr('Сменить исполнителя')} style={{ minHeight: 30, borderRadius: 15, backgroundColor: '#e3efe9', paddingHorizontal: 11, flexDirection: 'row', alignItems: 'center', gap: 4 }}><Text style={{ color: C.pine, fontWeight: '800', fontSize: 12.5 }}>{name || '—'}</Text><Icon name="swap-horizontal" size={14} color={C.pine} /></Tap> : <Chip t={name || '—'} />}
-              <Chip t={d} tone={tone} />
+              {open && ctx ? <Tap onPress={() => setWho(2)} accessibilityRole="button" accessibilityLabel={tr('Второй исполнитель')} style={{ minHeight: 30, borderRadius: 15, backgroundColor: '#f3f6f5', paddingHorizontal: 11, flexDirection: 'row', alignItems: 'center', gap: 4 }}><Icon name={name2 ? 'people' : 'person-add-outline'} size={14} color={C.pine} /><Text style={{ color: C.pine, fontWeight: '800', fontSize: 12.5 }}>{name2 || tr('второй')}</Text></Tap> : name2 ? <Chip t={name2} /> : null}
+              {open ? <Tap onPress={() => setDueS(true)} accessibilityRole="button" accessibilityLabel={tr('Изменить срок')} style={{ flexDirection: 'row', alignItems: 'center' }}><Chip t={d + '  ✎'} tone={tone} /></Tap> : <Chip t={d} tone={tone} />}
+              {open ? <Tap onPress={toggleImp} disabled={busy} accessibilityRole="button" accessibilityState={{ selected: imp }} style={{ minHeight: 30, borderRadius: 15, backgroundColor: imp ? C.sunSoft : '#f3f6f5', paddingHorizontal: 11, flexDirection: 'row', alignItems: 'center', gap: 4 }}><Icon name={imp ? 'star' : 'star-outline'} size={14} color={imp ? C.warn : C.muted} /><Text style={{ color: imp ? C.warn : C.muted, fontWeight: '800', fontSize: 12.5 }}>{tr('важное')}</Text></Tap> : imp ? <Chip t={tr('важное')} tone="warn" /> : null}
               <Chip t={t.status === 'report' ? tr('Ждёт приёма') : t.status === 'done' ? tr('Сделано') : tr('В работе')} tone={t.status === 'report' ? 'warn' : t.status === 'done' ? 'ok' : 'note'} />
               {open ? <Tap onPress={cancelTask} disabled={busy} accessibilityRole="button" style={{ minHeight: 30, borderRadius: 15, backgroundColor: C.badSoft, paddingHorizontal: 11, flexDirection: 'row', alignItems: 'center', gap: 4 }}><Icon name="close" size={14} color={C.bad} /><Text style={{ color: C.bad, fontWeight: '800', fontSize: 12.5 }}>{tr('Отменить')}</Text></Tap> : null}
             </View>
@@ -367,16 +378,20 @@ export function TaskSheet({ t, name, onClose, onChanged, ctx }) {
           ) : null}
         </Animated.View>
       </View>
-      <Modal visible={who} transparent animationType="slide" onRequestClose={() => setWho(false)}>
+      <Sheet open={dueS} title={tr('Срок задания')} sub={String(t.title || '')} onClose={() => setDueS(false)} foot={<Pill kind="plain" title={tr('Без срока')} onPress={() => setDue(null)} />}>
+        <DayGrid value={String(t.due || '').slice(0, 10)} onPick={setDue} n={45} />
+      </Sheet>
+      <Modal visible={!!who} transparent animationType="slide" onRequestClose={() => setWho(false)}>
         <View style={{ flex: 1, backgroundColor: 'rgba(16,48,42,0.45)', justifyContent: 'flex-end' }}>
           <Pressable onPress={() => setWho(false)} accessibilityLabel={tr('Закрыть')} style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0 }} />
           <View style={{ backgroundColor: '#fff', borderTopLeftRadius: 26, borderTopRightRadius: 26, paddingHorizontal: 16, paddingTop: 12, paddingBottom: 18, maxHeight: '70%' }}>
-            <Text style={{ color: C.ink, fontSize: 17, fontWeight: '800', paddingBottom: 8 }}>{tr('Кому передать задание')}</Text>
+            <Text style={{ color: C.ink, fontSize: 17, fontWeight: '800', paddingBottom: 8 }}>{who === 2 ? tr('Второй исполнитель') : tr('Кому передать задание')}</Text>
+            {who === 2 && ex.staff2_id ? <Tap onPress={() => second(null)} accessibilityRole="button" style={{ minHeight: 46, borderRadius: 16, backgroundColor: C.badSoft, alignItems: 'center', justifyContent: 'center', marginBottom: 6 }}><Text style={{ color: C.bad, fontWeight: '800', fontSize: 14 }}>{tr('Убрать второго исполнителя')}</Text></Tap> : null}
             <ScrollView contentContainerStyle={{ gap: 6 }}>
               {((ctx && ctx.d.staff) || []).map((m) => (
-                <Tap key={m.id} onPress={() => reassign(m)} accessibilityRole="button" style={{ minHeight: 52, borderRadius: 16, backgroundColor: t.staff_id === m.id ? C.okSoft : '#f3f6f5', flexDirection: 'row', alignItems: 'center', paddingHorizontal: 14 }}>
+                <Tap key={m.id} onPress={() => (who === 2 ? second(m.id) : reassign(m))} accessibilityRole="button" style={{ minHeight: 52, borderRadius: 16, backgroundColor: (who === 2 ? ex.staff2_id : t.staff_id) === m.id ? C.okSoft : '#f3f6f5', flexDirection: 'row', alignItems: 'center', paddingHorizontal: 14 }}>
                   <Text style={{ flex: 1, color: C.ink, fontSize: 15.5, fontWeight: '700' }}>{String(m.name || '—')}</Text>
-                  {t.staff_id === m.id ? <Icon name="checkmark-circle" size={22} color={C.ok} /> : null}
+                  {(who === 2 ? ex.staff2_id : t.staff_id) === m.id ? <Icon name="checkmark-circle" size={22} color={C.ok} /> : null}
                 </Tap>
               ))}
             </ScrollView>

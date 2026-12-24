@@ -15,6 +15,7 @@ import { DirTasks, TaskBar, createTask, askMoney, ymd } from './DirTasks';
 import { startVoice, stopVoice, uploadVoice } from './voice';
 import { InfoDrop, InfoChevron } from './InfoDrop';
 import { SetLoc } from '../SetLoc';
+import { LeadDocs, docsOn, docsMiss, LDOC } from './DirMore2';
 import { SwipeReply } from '../NotesFeed';
 import { mkQuote, splitQuote, QuoteBox, ReplyStrip } from '../quote';
 
@@ -33,6 +34,7 @@ export function DirLead({ ctx, lead, onBack }) {
   const [tsig, setTsig] = useState(0);
   const [treport, setTreport] = useState(0);
   const [plus, setPlus] = useState(false);      // открыты плитки под «+»
+  const [docs, setDocs] = useState(false);      // лист документов клиента
   const [info, setInfo] = useState(false);      // сведения о клиенте под шапкой
   const [rq, setRq] = useState(null);           // сообщение, на которое отвечаем: { by, text }
   const qp = () => (rq ? mkQuote(rq.by, rq.text) : '');
@@ -48,7 +50,7 @@ export function DirLead({ ctx, lead, onBack }) {
     const r = await supabase.rpc('lead_view', { p_id: lead.id });
     if (r.data && !r.data.error) setV(r.data);
     // директору видно всё, что есть в админке: заметку при создании и служебные строки истории (lead_view их не отдаёт)
-    const q = await supabase.from('leads').select('note,fix_note,log,created_at,staff_name,price,equipment').eq('id', lead.id).maybeSingle();
+    const q = await supabase.from('leads').select('id,note,fix_note,log,created_at,staff_name,price,equipment,docs,firm,need_meas,touched_at,stage').eq('id', lead.id).maybeSingle();
     if (q.data) setRaw(q.data);
   }, [lead.id]);
   useEffect(() => { load(); const t = setInterval(load, 15000); return () => clearInterval(t); }, [load]);
@@ -138,6 +140,7 @@ export function DirLead({ ctx, lead, onBack }) {
     { icon: 'hand-left-outline', label: tr('На руках у'), value: nm1(x.holder_id, x.holder_name) },
     { icon: 'person-outline', label: tr('Ведёт'), value: nm1(x.staff_id, x.staff_name) },
     { icon: 'search-outline', label: tr('Нашёл'), value: nm1(x.found_by, x.found_name) },
+    docsOn(raw) ? { icon: 'document-text-outline', label: tr('Документы клиента'), value: docsMiss(raw).length ? tr('не хватает') + ' · ' + docsMiss(raw).length + ' / ' + LDOC.length : tr('все на месте'), tone: docsMiss(raw).length ? 'bad' : null, onPress: () => { setInfo(false); setDocs(true); } } : null,
     { icon: 'cash-outline', label: tr('Цена заявки'), value: raw && raw.price ? String(Math.round(+raw.price)).replace(/\B(?=(\d{3})+(?!\d))/g, ' ') + ' ֏' : '' },
     { icon: 'hardware-chip-outline', label: tr('Оборудование'), value: raw && raw.equipment ? String(raw.equipment) : '' },
     { icon: 'calendar-outline', label: tr('Создан'), value: x.created_at ? dmy(x.created_at) : '' },
@@ -246,6 +249,7 @@ export function DirLead({ ctx, lead, onBack }) {
       )}
       <CameraSheet visible={cam} title={tr('Фото к заметке')} onClose={() => setCam(false)} onShot={async (uri) => { setCam(false); await sendImgs([uri]); }} />
       <InfoDrop open={info} onClose={() => setInfo(false)} title={String(x.client_name || '')} rows={infoRows} top={hh} />
+      <LeadDocs open={docs} x={raw} onClose={() => setDocs(false)} onChanged={load} />
     </View>
   );
 }

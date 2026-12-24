@@ -17,6 +17,7 @@ import { InfoDrop, InfoChevron } from './InfoDrop';
 import { DirHist, loadObjExtra, extraFiles } from './DirHist';
 import { StageSheet, Visits, ObjEdit } from './DirObjParts';
 import { DirObjMoney } from './DirMoney';
+import { Members } from './DirMore2';
 import { DirTasks, DirFiles, TaskBar, createTask, askMoney, ymd } from './DirTasks';
 import { errText } from '../supabase';
 import { flash } from '../ui';
@@ -82,6 +83,7 @@ export function DirObject({ ctx, id, focus, tab0, onBack, top = true }) {
   const [info, setInfo] = useState(false);     // сведения об объекте под шапкой
   const [hh, setHh] = useState(60);            // высота шапки: от неё выезжают сведения
   const [stg, setStg] = useState(false);       // лист смены стадии
+  const [mem, setMem] = useState(false);       // участники ленты
   const [edit, setEdit] = useState(false);     // правка данных объекта
   const [full, setFull] = useState(null);      // все поля объекта из базы (подгружаются при первом открытии)
   useEffect(() => { if (!info || full) return; supabase.from('places').select('*').eq('id', id).maybeSingle().then((r) => { if (r.data) setFull(r.data); }); }, [info, full, id]);
@@ -185,6 +187,7 @@ export function DirObject({ ctx, id, focus, tab0, onBack, top = true }) {
     { icon: 'construct-outline', label: tr('Установлено'), value: dmy(P.installed_at) },
     { icon: 'calendar-outline', label: tr('Создан'), value: dmy(P.created_at) },
     { icon: 'chatbox-ellipses-outline', label: tr('Примечание'), value: P.note },
+    { icon: 'people-outline', label: tr('Участники ленты'), value: tr('кто участвует и кто прочитал'), onPress: () => { setInfo(false); setMem(true); } },
     full ? { icon: 'create-outline', label: tr('Изменить данные'), value: tr('название, фирма, адрес, место'), onPress: () => { setInfo(false); setEdit(true); } } : null,
   ];
 
@@ -239,6 +242,7 @@ export function DirObject({ ctx, id, focus, tab0, onBack, top = true }) {
       <StageSheet open={stg} p={p} defs={ctx.d.defs} onClose={() => setStg(false)} onDone={() => ctx.load()} />
       <ObjEdit open={edit} p={P} onClose={() => setEdit(false)} onDone={() => { setFull(null); ctx.load(); }} />
       <InfoDrop open={info} onClose={() => setInfo(false)} title={objWho(p)} rows={infoRows} top={hh} />
+      <Members open={mem} p={p} onClose={() => setMem(false)} />
     </View>
   );
 }
