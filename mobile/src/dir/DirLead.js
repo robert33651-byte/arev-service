@@ -118,7 +118,7 @@ export function DirLead({ ctx, lead, onBack }) {
     x.address && x.lat == null ? { icon: 'alert-circle-outline', label: tr('Карта'), value: tr('Место не указано'), tone: 'bad' } : null,
     { icon: 'business-outline', label: tr('Фирма'), value: (FIRM[x.firm] || {}).name },
     { icon: 'flag-outline', label: tr('Стадия'), value: stageT, tone: x.stage === 'closed' ? 'bad' : null },
-    { icon: 'clipboard-outline', label: tr('Что нужно'), value: x.need },
+    { icon: 'clipboard-outline', label: tr('Что нужно'), value: x.need ? tr({ offer: 'Дать ценовое предложение', meas: 'ЧПГ', project: 'НХГЦ' }[x.need] || x.need) : '' },
     { icon: 'hand-left-outline', label: tr('На руках у'), value: nm1(x.holder_id, x.holder_name) },
     { icon: 'person-outline', label: tr('Ведёт'), value: nm1(x.staff_id, x.staff_name) },
     { icon: 'search-outline', label: tr('Нашёл'), value: nm1(x.found_by, x.found_name) },
@@ -189,7 +189,7 @@ export function DirLead({ ctx, lead, onBack }) {
       {closed || tab !== 'notes' || !draft ? null : <TaskBar ctx={ctx} draft={draft} setDraft={setDraft} onClose={() => setDraft(null)} />}
       {closed || tab !== 'notes' || draft || !plus ? null : (
         <View style={{ paddingHorizontal: 12, paddingTop: 8, backgroundColor: 'rgba(255,255,255,0.7)' }}>
-          <PlusTiles items={[['tasks', tr('Задание'), () => { setPlus(false); newTask(); }], ['camera', tr('Фото'), () => { setPlus(false); setCam(true); }], ['folders', tr('Файл'), () => { setPlus(false); gallery(); }]]} />
+          <PlusTiles items={[['tasks', tr('Задание'), () => { setPlus(false); newTask(); }], ['folders', tr('Файл'), () => { setPlus(false); gallery(); }]]} />
         </View>
       )}
       {closed || tab !== 'notes' ? null : rec ? (
@@ -207,6 +207,7 @@ export function DirLead({ ctx, lead, onBack }) {
           <View style={{ flex: 1, minHeight: 46, borderRadius: 23, backgroundColor: '#fff', justifyContent: 'center', paddingHorizontal: 14 }}>
             <TextInput value={text} onChangeText={setText} multiline placeholder={draft ? tr('Что нужно сделать') : tr('Написать заметку…')} placeholderTextColor={C.muted} style={{ color: C.ink, fontSize: 15.5, maxHeight: 110, paddingVertical: 8 }} />
           </View>
+          <Tap disabled={busy || !!draft} onPress={() => { setPlus(false); setCam(true); }} accessibilityRole="button" accessibilityLabel={tr('Сфотографировать')} style={{ width: 46, height: 46, borderRadius: 23, backgroundColor: 'rgba(18,58,51,0.09)', opacity: draft ? 0.4 : 1, alignItems: 'center', justifyContent: 'center' }}><Icon name="camera" size={22} color={C.pine} /></Tap>
           {text.trim()
             ? <Tap disabled={busy} onPress={send} accessibilityLabel={tr('Отправить')} style={{ width: 46, height: 46, borderRadius: 23, backgroundColor: C.pine, alignItems: 'center', justifyContent: 'center' }}><Icon name="send" size={20} color="#fff" /></Tap>
             : <Tap disabled={busy} onPress={recStart} accessibilityRole="button" accessibilityLabel={tr('Голосовое')} style={{ width: 46, height: 46, borderRadius: 23, backgroundColor: C.pine, alignItems: 'center', justifyContent: 'center' }}><Icon name="mic" size={22} color="#fff" /></Tap>}
