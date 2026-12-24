@@ -12,6 +12,7 @@ import { Icon3 } from './icons3';
 import { openFile as openDoc } from './FileView';
 import { Thumbs } from './Thumbs';
 const I3MAP = { camera: 'camera', 'camera-outline': 'camera', attach: 'doc', 'document-attach': 'doc', 'document-text': 'doc', mic: 'mic', 'mic-outline': 'mic', location: 'pin' };
+import { logPhrase } from './dir/hyname';
 import { tr, loc } from './i18n';
 import { CameraSheet, uploadPhoto } from './photo';
 import { getFix } from './device';
@@ -601,7 +602,7 @@ function LeadChat({ r, uid, open, onToggle, msg, setMsg, busy, onSend, page, onR
     return (
       <View style={{ gap: 6 }}>
         {L.length ? L.slice(-80).map((e, i) => {
-          if (!e.msg) return <View key={i} style={{ alignSelf: 'center', maxWidth: '94%', backgroundColor: 'rgba(18,58,51,0.09)', borderRadius: 14, paddingHorizontal: 12, paddingVertical: 4 }}><Text style={{ textAlign: 'center', color: C.ink, fontSize: 12.5, fontWeight: '600' }}>{e.text}{' · '}{e.by}{' · '}{tm(e.at)}</Text></View>;
+          if (!e.msg) return <View key={i} style={{ alignSelf: 'center', maxWidth: '94%', backgroundColor: 'rgba(18,58,51,0.09)', borderRadius: 14, paddingHorizontal: 12, paddingVertical: 4 }}><Text style={{ textAlign: 'center', color: C.ink, fontSize: 12.5, fontWeight: '600' }}>{logPhrase(e.text, e.by) || (e.text + ' · ' + e.by)}{' · '}{tm(e.at)}</Text></View>;
           const me = e.uid === uid, nf = Array.isArray(e.files) ? e.files.length : 0;
           const raw = String(e.body || e.text || '').replace(/^\s*📎\s*[×x]?\s*\d*\s*/u, ''), tq = splitQuote(raw);
           return (
@@ -629,7 +630,7 @@ function LeadChat({ r, uid, open, onToggle, msg, setMsg, busy, onSend, page, onR
       {open ? (
         <View style={{ gap: 6 }}>
           {L.length ? L.slice(-20).map((e, i) => {
-            if (!e.msg) return <Text key={i} style={{ alignSelf: 'center', textAlign: 'center', color: C.muted, fontSize: 12.5, maxWidth: '94%' }}>{e.text}{' · '}{e.by}{' · '}{tm(e.at)}</Text>;
+            if (!e.msg) return <Text key={i} style={{ alignSelf: 'center', textAlign: 'center', color: C.muted, fontSize: 12.5, maxWidth: '94%' }}>{logPhrase(e.text, e.by) || (e.text + ' · ' + e.by)}{' · '}{tm(e.at)}</Text>;
             const me = e.uid === uid, nf = Array.isArray(e.files) ? e.files.length : 0;
             return (
               <View key={i} style={{ alignSelf: me ? 'flex-end' : 'flex-start', maxWidth: '88%', backgroundColor: me ? '#dcf5e6' : '#fff', borderRadius: 18, borderBottomRightRadius: me ? 6 : 18, borderBottomLeftRadius: me ? 18 : 6, paddingHorizontal: 12, paddingVertical: 8, borderWidth: me ? 0 : 1, borderColor: C.line }}>

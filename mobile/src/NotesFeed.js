@@ -15,11 +15,11 @@ import { C, Tap, Icon, Muted, Skeleton } from './ui';
 import { Icon3 } from './icons3';
 import { tr, loc } from './i18n';
 import { mkQuote, splitQuote, QuoteBox } from './quote';
-import { hy } from './dir/hyname';
+import { hy, feedPhrase } from './dir/hyname';
 
 // Старые служебные строки писали армянское имя через дефис («Արսեն-ը ջնջեց»). Показываем по правилам: «Արսենը».
 const CASE = { 'ը': 'nom', 'ն': 'nom', 'ին': 'dat', 'ից': 'abl' };
-export const fixHy = (t) => String(t || '').replace(/([Ա-Ֆա-ֆև]+)-(ը|ն|ին|ից)(?![Ա-Ֆա-ֆև])/g, (all, n, c) => hy(n, CASE[c]));
+export const fixHy = (t) => feedPhrase(t).replace(/([Ա-Ֆա-ֆև]+)-(ը|ն|ին|ից)(?![Ա-Ֆա-ֆև])/g, (all, n, c) => hy(n, CASE[c]));
 
 const p2 = (n) => String(n).padStart(2, '0');
 const hm = (ts) => { const d = new Date(ts); return p2(d.getHours()) + ':' + p2(d.getMinutes()); };

@@ -15,6 +15,7 @@ import { DirTasks, TaskBar, createTask, askMoney, ymd } from './DirTasks';
 import { startVoice, stopVoice, uploadVoice } from './voice';
 import { InfoDrop, InfoChevron } from './InfoDrop';
 import { SetLoc } from '../SetLoc';
+import { logPhrase } from './hyname';
 import { LeadDocs, docsOn, docsMiss, LDOC } from './DirMore2';
 import { SwipeReply } from '../NotesFeed';
 import { mkQuote, splitQuote, QuoteBox, ReplyStrip } from '../quote';
@@ -195,8 +196,8 @@ export function DirLead({ ctx, lead, onBack }) {
                 {showDay ? <View style={{ alignSelf: 'center', backgroundColor: 'rgba(18,58,51,0.09)', borderRadius: 12, paddingHorizontal: 12, paddingVertical: 4 }}><Text style={{ color: C.muted, fontSize: 12 }}>{d}</Text></View> : null}
                 {e.sys ? (
                   <View style={{ alignSelf: 'center', maxWidth: '92%', backgroundColor: 'rgba(255,255,255,0.75)', borderRadius: 14, paddingHorizontal: 12, paddingVertical: 6 }}>
-                    <Text style={{ color: C.muted, fontSize: 12.5, textAlign: 'center' }}>{e.t}</Text>
-                    <Text style={{ color: '#8a9893', fontSize: 10.5, textAlign: 'center' }}>{[String(e.by || '').split(' ')[0], hm(e.at)].filter(Boolean).join(' · ')}</Text>
+                    <Text style={{ color: C.muted, fontSize: 12.5, textAlign: 'center' }}>{logPhrase(e.t, e.by) || e.t}</Text>
+                    <Text style={{ color: '#8a9893', fontSize: 10.5, textAlign: 'center' }}>{[logPhrase(e.t, e.by) ? '' : String(e.by || '').split(' ')[0], hm(e.at)].filter(Boolean).join(' · ')}</Text>
                   </View>
                 ) : (
                 <SwipeReply onReply={closed ? null : () => setRq({ by: me ? tr('Вы') : e.by, text: what })}>
