@@ -15,6 +15,7 @@ import { sv } from './sv';
 import { SetLoc } from '../SetLoc';
 import { InfoDrop, InfoChevron } from './InfoDrop';
 import { DirHist, loadObjExtra, extraFiles } from './DirHist';
+import { StageSheet, Visits, ObjEdit } from './DirObjParts';
 import { DirObjMoney } from './DirMoney';
 import { DirTasks, DirFiles, TaskBar, createTask, askMoney, ymd } from './DirTasks';
 import { errText } from '../supabase';
@@ -80,6 +81,8 @@ export function DirObject({ ctx, id, focus, tab0, onBack, top = true }) {
   const [tab, setTab] = useState(tab0 || 'notes');
   const [info, setInfo] = useState(false);     // сведения об объекте под шапкой
   const [hh, setHh] = useState(60);            // высота шапки: от неё выезжают сведения
+  const [stg, setStg] = useState(false);       // лист смены стадии
+  const [edit, setEdit] = useState(false);     // правка данных объекта
   const [full, setFull] = useState(null);      // все поля объекта из базы (подгружаются при первом открытии)
   useEffect(() => { if (!info || full) return; supabase.from('places').select('*').eq('id', id).maybeSingle().then((r) => { if (r.data) setFull(r.data); }); }, [info, full, id]);
   const [msgs, setMsgs] = useState(null);
@@ -182,6 +185,7 @@ export function DirObject({ ctx, id, focus, tab0, onBack, top = true }) {
     { icon: 'construct-outline', label: tr('Установлено'), value: dmy(P.installed_at) },
     { icon: 'calendar-outline', label: tr('Создан'), value: dmy(P.created_at) },
     { icon: 'chatbox-ellipses-outline', label: tr('Примечание'), value: P.note },
+    full ? { icon: 'create-outline', label: tr('Изменить данные'), value: tr('название, фирма, адрес, место'), onPress: () => { setInfo(false); setEdit(true); } } : null,
   ];
 
   return (
@@ -204,12 +208,22 @@ export function DirObject({ ctx, id, focus, tab0, onBack, top = true }) {
       </View>
       {p.lat == null ? <SetLoc fn="place_set_location" args={(pt) => ({ p_id: p.id, p_lat: pt.lat, p_lng: pt.lng })} onDone={() => { setFull(null); ctx.load(); }} /> : null}
       {sc ? (
-        <View style={{ backgroundColor: '#fff', paddingHorizontal: 14, paddingBottom: 8, gap: 4 }}>
+        <Tap onPress={() => setStg(true)} accessibilityRole="button" accessibilityLabel={tr('Стадия объекта')} style={{ backgroundColor: '#fff', paddingHorizontal: 14, paddingBottom: 8, gap: 4 }}>
           <DirDots sc={sc} blink={blink} />
-          <Text style={{ color: sc.late ? C.bad : C.muted, fontSize: 12.5, fontWeight: sc.late ? '800' : '500' }}>{stageLine(sc)}</Text>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+            <Text style={{ flex: 1, color: sc.late ? C.bad : C.muted, fontSize: 12.5, fontWeight: sc.late ? '800' : '500' }}>{stageLine(sc)}</Text>
+            <Text style={{ color: C.pine, fontSize: 12, fontWeight: '800' }}>{tr('изменить')} ›</Text>
+          </View>
           {stageWho(sc, p, ctx.d) ? <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}><Text style={{ color: C.muted, fontSize: 12.5 }}>{tr('Сейчас в поле')}</Text><LateName name={stageWho(sc, p, ctx.d)} late={!!sc.late} blink={blink} /></View> : null}
-        </View>
+        </Tap>
+      ) : !p.dir_own ? (
+        <Tap onPress={() => setStg(true)} accessibilityRole="button" style={{ backgroundColor: '#fff', minHeight: 44, paddingHorizontal: 14, flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+          <Icon name="flag-outline" size={20} color={C.warn} />
+          <Text style={{ flex: 1, color: C.warn, fontWeight: '800', fontSize: 13.5 }}>{tr('Стадия не указана')} · {tr('указать')}</Text>
+          <Icon name="chevron-forward" size={17} color={C.warn} />
+        </Tap>
       ) : null}
+      <Visits p={p} onChanged={() => ctx.load()} />
       <Tabs tab={tab} onTab={setTab} badges={{ tasks: treport }} />
       {tab === 'notes' ? (
         <NotesFeed ctx={ctx} place={p} canWrite free msgs={feed} reads={reads} reload={reload} onSeen={() => {}} stk={stk}
@@ -222,6 +236,8 @@ export function DirObject({ ctx, id, focus, tab0, onBack, top = true }) {
         : tab === 'hist' ? <DirHist ctx={ctx} p={p} H={H} />
         : tab === 'omoney' ? <DirObjMoney ctx={ctx} p={p} reqs={reqs} plus={plus} onPlus={(v) => { setPlus(v); if (v) setTab('notes'); }} onChanged={changed} focus={focus} />
         : <DirSoon tab={tab} />}
+      <StageSheet open={stg} p={p} defs={ctx.d.defs} onClose={() => setStg(false)} onDone={() => ctx.load()} />
+      <ObjEdit open={edit} p={P} onClose={() => setEdit(false)} onDone={() => { setFull(null); ctx.load(); }} />
       <InfoDrop open={info} onClose={() => setInfo(false)} title={objWho(p)} rows={infoRows} top={hh} />
     </View>
   );

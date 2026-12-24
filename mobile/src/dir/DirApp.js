@@ -13,7 +13,7 @@ import { tr, loadLang } from '../i18n';
 import { DirObjects } from './DirObjects';
 import { DirObject } from './DirObject';
 import { DirLead } from './DirLead';
-import { DirSoon } from './DirSoon';
+import { DirDecide, loadDecide, decideCount } from './DirDecide';
 import { DirTeam, DirPerson } from './DirTeam';
 import { sv } from './sv';
 import { DirMoney } from './DirMoney';
@@ -44,7 +44,7 @@ async function loadAll() {
   };
 }
 
-const TABS = [['obj', 'Объекты', 'home'], ['team', 'Команда', 'people'], ['money', 'Деньги', 'wallet'], ['alerts', 'Нарушения', 'warning']];
+const TABS = [['obj', 'Объекты', 'home'], ['team', 'Команда', 'people'], ['money', 'Деньги', 'wallet'], ['alerts', 'Решения', 'checkmark-done']];
 
 function DirBar({ tab, onTab, badges }) {
   return (
@@ -112,6 +112,7 @@ export default function DirApp() {
   const [locked, setLocked] = useState(true);
   const [lockMsg, setLockMsg] = useState('');
   const [d, setD] = useState(null);
+  const [dec, setDec] = useState(null);                 // всё, что ждёт решения директора (раздел «Решения»)
   const [tab, setTab] = useState('obj');
   // открытые поверх раздела экраны стопкой: «назад» снимает ровно один верхний.
   // Экраны под ним не закрываются, а прячутся, поэтому их фильтры, вкладки и место в списке сохраняются.
@@ -160,12 +161,13 @@ export default function DirApp() {
   }, [unlock]);
 
   const load = useCallback(async () => { try { setD(await loadAll()); } catch (e) { setD((x) => x || { places: [], leads: [], reqs: [], staff: [], defs: {}, late: [], err: errText(e) }); } }, []);
+  const loadDec = useCallback(async () => { try { setDec(await loadDecide()); } catch (e) { setDec((x) => x || { lv: [], ap: [], dn: [], er: [], hd: [], tk: [], due: [], exp: {}, files: {}, at: Date.now() }); } }, []);
   useEffect(() => {
     if (!admin) return undefined;
-    load();
-    const t = setInterval(load, 30000);
+    load(); loadDec();
+    const t = setInterval(() => { load(); loadDec(); }, 30000);
     return () => clearInterval(t);
-  }, [admin, load]);
+  }, [admin, load, loadDec]);
 
   useEffect(() => {
     const a = Keyboard.addListener('keyboardDidShow', () => setKbd(true));
@@ -182,7 +184,7 @@ export default function DirApp() {
     return () => sub.remove();
   }, [stack.length, tab]);
 
-  const ctx = { uid, d: d || { places: [], leads: [], reqs: [], staff: [], defs: {}, late: [] }, load, openObj: (id, focus, tab) => push({ id, focus: focus || null, tab: tab || null }), openLead: (l) => push({ lead: l }), openPerson: (id, tab) => push({ person: id, tab: tab || null }), inner, openMap: () => { goTab('team'); setMapSig((n) => n + 1); }, st: { open: true }, syncBox: null };
+  const ctx = { uid, d: d || { places: [], leads: [], reqs: [], staff: [], defs: {}, late: [] }, load, openObj: (id, focus, tab) => push({ id, focus: focus || null, tab: tab || null }), openLead: (l) => push({ lead: l }), openPerson: (id, tab) => push({ person: id, tab: tab || null }), inner, goMoney: () => goTab('money'), loadDec, dec, openMap: () => { goTab('team'); setMapSig((n) => n + 1); }, st: { open: true }, syncBox: null };
   const signOut = () => supabase.auth.signOut({ scope: 'local' }).catch(() => {});
 
   let body;
@@ -199,14 +201,14 @@ export default function DirApp() {
           <View style={{ flex: 1, display: tab === 'obj' ? 'flex' : 'none' }}><DirObjects ctx={ctx} loading={!d} onSignOut={signOut} /></View>
           {seen.money ? <View style={{ flex: 1, display: tab === 'money' ? 'flex' : 'none' }}><DirMoney ctx={ctx} shown={tab === 'money' && !stack.length} /></View> : null}
           {seen.team ? <View style={{ flex: 1, display: tab === 'team' ? 'flex' : 'none' }}><DirTeam ctx={ctx} shown={tab === 'team' && !stack.length} mapSig={mapSig} /></View> : null}
-          {tab === 'alerts' ? <DirSoon tab={tab} /> : null}
+          {seen.alerts ? <View style={{ flex: 1, display: tab === 'alerts' ? 'flex' : 'none' }}><DirDecide ctx={ctx} D={dec} reload={loadDec} shown={tab === 'alerts' && !stack.length} /></View> : null}
         </View>
         {stack.map((x, i) => (
           <View key={x.k} style={{ flex: 1, display: i === stack.length - 1 ? 'flex' : 'none' }}>
             {x.person ? <DirPerson ctx={ctx} id={x.person} tab0={x.tab} onBack={pop} top={i === stack.length - 1} /> : x.lead ? <DirLead ctx={ctx} lead={x.lead} onBack={pop} /> : <DirObject ctx={ctx} id={x.id} focus={x.focus} tab0={x.tab} onBack={pop} top={i === stack.length - 1} />}
           </View>
         ))}
-        {kbd || stack.length ? null : <DirBar tab={tab} onTab={goTab} badges={{ obj: waitObj || 0, money: (ctx.d.reqs || []).length || 0 }} />}
+        {kbd || stack.length ? null : <DirBar tab={tab} onTab={goTab} badges={{ obj: waitObj || 0, money: (ctx.d.reqs || []).length || 0, alerts: decideCount(dec, d) || 0 }} />}
       </View>
     );
   }

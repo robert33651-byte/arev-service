@@ -13,6 +13,8 @@ import { sv, who1 } from './sv';
 import { useToTop } from './ToTop';
 import { StaffPick } from './StaffPick';
 import { DirGive } from './DirGive';
+import { ExpSheet } from './DirObjParts';
+import { HandSheet } from './DirDecide';
 
 const FIRM_LOGO = { ae: require('../../assets/firm-ae.png'), eb: require('../../assets/firm-eb.png') };
 const p2 = (n) => String(n).padStart(2, '0');
@@ -365,7 +367,10 @@ export function DirMoney({ ctx, shown = true }) {
 export function DirObjMoney({ ctx, p, reqs, plus, onPlus, onChanged, focus }) {
   const tt = useToTop();
   const [D] = useMoney();
-  const [flt, setFlt] = useState('all');   // all | in | out | req
+  const [flt, setFlt] = useState('all');   // all | in | out | req | wait
+  const [expO, setExpO] = useState(null);  // открытая ожидаемая оплата
+  const [hand, setHand] = useState(null);  // деньги клиента у работника: принять
+  const hands = ((ctx.dec && ctx.dec.hd) || []).filter((h) => h.place_id === p.id);
   const [rec, setRec] = useState(null);
   const [who, setWho] = useState('');
   const pn1 = () => String(p.client_name || '').trim() || p.name;
@@ -395,13 +400,25 @@ export function DirObjMoney({ ctx, p, reqs, plus, onPlus, onChanged, focus }) {
     <View style={{ flex: 1 }}>
     <ScrollView {...tt.props} contentContainerStyle={{ padding: 14, gap: 8 }} keyboardShouldPersistTaps="handled">
       <RecSheet rec={rec} onClose={() => setRec(null)} />
+      <ExpSheet e={expO} D={D} pname={pn1()} onClose={() => setExpO(null)} />
+      <HandSheet h={hand} pname={pn1()} onClose={() => setHand(null)} onDone={() => { ctx.loadDec && ctx.loadDec(); onChanged && onChanged(); }} />
+      {hands.map((h) => (
+        <View key={h.id} style={[card, { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: C.sunSoft }]}>
+          <Icon3 name="walletin" size={34} />
+          <View style={{ flex: 1, minWidth: 0 }}>
+            <Text style={{ color: C.ink, fontSize: 14, fontWeight: '800' }}>{first(h.staff_name)} · {money(h.amount)} ֏</Text>
+            <Text style={{ color: C.muted, fontSize: 12 }}>{h.how === 'bank' ? tr('клиент перевёл · проверить') : tr('ещё у работника')}</Text>
+          </View>
+          <Tap onPress={() => setHand(h)} accessibilityRole="button" style={{ minHeight: 40, borderRadius: 20, backgroundColor: C.ok, paddingHorizontal: 14, justifyContent: 'center' }}><Text style={{ color: '#fff', fontWeight: '800', fontSize: 13 }}>{tr('Принять')}</Text></Tap>
+        </View>
+      ))}
       <View style={[card, { gap: 8 }]}>
         <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 8 }}>
           <Text style={{ flex: 1, color: C.muted, fontWeight: '700', fontSize: 12.5 }}>{tr('Получено и ожидается')}</Text>
           <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={{ color: C.ink, fontSize: 20, fontWeight: '800' }}>{money(o.total)} ֏</Text>
         </View>
         <View style={{ height: 10, borderRadius: 5, backgroundColor: '#eef2f0', overflow: 'hidden' }}><View style={{ width: pct + '%', height: 10, backgroundColor: C.ok }} /></View>
-        <View style={{ flexDirection: 'row', gap: 6 }}>{cell(tr('Получено'), money(o.got), C.ok, 'in')}{cell(tr('Ожидается'), money(o.wait), C.warn)}{cell(tr('Потрачено'), money(o.spent), C.bad, 'out')}</View>
+        <View style={{ flexDirection: 'row', gap: 6 }}>{cell(tr('Получено'), money(o.got), C.ok, 'in')}{cell(tr('Ожидается'), money(o.wait), C.warn, o.open.length ? 'wait' : null)}{cell(tr('Потрачено'), money(o.spent), C.bad, 'out')}</View>
         {o.plan != null ? <Text style={{ color: o.spent > o.plan ? C.bad : C.muted, fontSize: 12.5, fontWeight: o.spent > o.plan ? '800' : '500' }}>{tr('План расхода') + ' ' + money(o.plan) + ' ֏ · ' + (o.spent > o.plan ? tr('превышен на') + ' ' + money(o.spent - o.plan) : tr('осталось') + ' ' + money(o.plan - o.spent))}</Text> : null}
       </View>
       <View style={{ flexDirection: 'row', gap: 4, padding: 4, borderRadius: 22, backgroundColor: 'rgba(18,58,51,0.09)' }}>
@@ -410,7 +427,11 @@ export function DirObjMoney({ ctx, p, reqs, plus, onPlus, onChanged, focus }) {
       <StaffPick wide staff={ctx.d.staff} value={who} onPick={setWho} />
       {who && flt !== 'req' ? <Total label={tr('Потратил')} value={money(sum(o.outs.filter((r) => r.requester_id === who), (r) => +r.amount_approved || +r.amount_asked || 0))} color={C.bad} /> : null}
       {(flt === 'all' ? waitR : flt === 'req' ? R : []).filter(byWho).map((r) => <DirReqCard key={r.id} r={r} plus={plus} onPlus={onPlus} onChanged={onChanged} hi={focus === r.id} />)}
-      {flt === 'req' ? (R.filter(byWho).length ? null : <Empty t={tr('Запросов по объекту нет.')} />) : (
+      {flt === 'wait' ? (
+        <View style={[card, { paddingVertical: 4 }]}>
+          {o.open.map((e, i) => <Line key={e.id} last={i === o.open.length - 1} icon="calendar" title={String(e.source || '') || tr('Ожидаемая оплата')} sub={[e.due ? tr('до') + ' ' + dmStr(e.due) : '', e.kind === 'bank' ? tr('перевод') : e.kind === 'cash' ? tr('оплата') : ''].filter(Boolean).join(' · ')} value={money(e.amount)} color={e.due && e.due < new Date().toISOString().slice(0, 10) ? C.bad : C.ink} onPress={() => setExpO(e)} />)}
+        </View>
+      ) : flt === 'req' ? (R.filter(byWho).length ? null : <Empty t={tr('Запросов по объекту нет.')} />) : (
         <View style={[card, { paddingVertical: 4 }]}>
           {moves.length ? moves.slice(0, 150).map((x, i) => <Line key={x.k} last={i === Math.min(moves.length, 150) - 1} icon={x.icon} title={x.title} sub={x.sub} value={x.value} color={x.color} onPress={() => setRec(x.rec())} />) : <Empty t={tr('Движений денег пока нет.')} />}
         </View>

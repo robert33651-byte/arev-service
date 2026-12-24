@@ -11,6 +11,8 @@ import { tr } from '../i18n';
 import { useToTop } from './ToTop';
 import { StaffPick } from './StaffPick';
 import { money } from './DirReqCard';
+import { useMoney } from './DirMoney';
+import { ObjEdit } from './DirObjParts';
 
 const FIRM_LOGO = { ae: require('../../assets/firm-ae.png'), eb: require('../../assets/firm-eb.png') };
 const low = (v) => String(v || '').toLowerCase();
@@ -70,7 +72,17 @@ export function DirObjects({ ctx, loading, onSignOut }) {
   const [who, setWho] = useState('');         // фильтр по работнику: у кого объект на руках, кто ведёт клиента
   const [q, setQ] = useState('');
   const [busy, setBusy] = useState(false);
+  const [add, setAdd] = useState(false);       // новый объект
   const tt = useToTop();
+  // «ожидается / получено» по объекту — из общего кэша денег (как на карточке объекта на сайте)
+  const [M] = useMoney();
+  const pay = useMemo(() => {
+    const o = {};
+    if (!M || !M.exp) return o;
+    M.exp.forEach((e) => { if (e.place_id && e.status === 'open') { (o[e.place_id] || (o[e.place_id] = { w: 0, g: 0 })).w += +e.amount || 0; } });
+    (M.log || []).forEach((l) => { if (l.place_id) { (o[l.place_id] || (o[l.place_id] = { w: 0, g: 0 })).g += +l.amount || 0; } });
+    return o;
+  }, [M]);
 
   const byPlace = useMemo(() => {
     const o = {};
@@ -144,6 +156,7 @@ export function DirObjects({ ctx, loading, onSignOut }) {
         <Icon name="search" size={19} color={C.muted} />
         <TextInput value={q} onChangeText={setQ} placeholder={tr('Имя, адрес или телефон')} placeholderTextColor={C.muted} style={{ flex: 1, color: C.ink, fontSize: 15, paddingVertical: 8 }} />
         {q ? <Tap onPress={() => setQ('')} hitSlop={10} accessibilityLabel={tr('Очистить')}><Icon name="close-circle" size={20} color={C.muted} /></Tap> : null}
+        {side === 'obj' ? <Tap onPress={() => setAdd(true)} hitSlop={8} accessibilityRole="button" accessibilityLabel={tr('Новый объект')} style={{ width: 34, height: 34, borderRadius: 17, backgroundColor: C.pine, alignItems: 'center', justifyContent: 'center' }}><Icon name="add" size={22} color="#fff" /></Tap> : null}
       </View>
       <Big on={side} onPick={setSide} nObj={allP.length} nCl={leadsAll.length} />
       {side === 'obj'
@@ -162,7 +175,7 @@ export function DirObjects({ ctx, loading, onSignOut }) {
   const card = { backgroundColor: '#fff', borderRadius: 22, paddingHorizontal: 13, paddingVertical: 12, gap: 7 };
   const item = ({ item: it }) => {
     if (it.p) {
-      const p = it.p, w = byPlace[p.id], sc = scOf(p), lt = lateTasks[p.id] || 0, role = stageWho(sc, p, d);
+      const p = it.p, w = byPlace[p.id], sc = scOf(p), lt = lateTasks[p.id] || 0, role = stageWho(sc, p, d), pm = pay[p.id], noSt = p.stage == null && !p.dir_own;
       return (
         <Tap onPress={() => ctx.openObj(p.id)} accessibilityRole="button" style={card}>
           <View style={{ flexDirection: 'row', gap: 11, alignItems: 'flex-start' }}>
@@ -184,11 +197,18 @@ export function DirObjects({ ctx, loading, onSignOut }) {
               {role ? <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}><Text style={{ color: C.muted, fontSize: 12.5 }}>{tr('Сейчас в поле')}</Text><LateName name={role} late={!!sc.late} blink={blink} /></View> : null}
             </View>
           ) : null}
-          {w || lt || p.lat == null ? (
+          {pm && (pm.w || pm.g) ? (
+            <View style={{ flexDirection: 'row', gap: 6 }}>
+              <View style={{ flex: 1, backgroundColor: '#f3f6f5', borderRadius: 12, paddingVertical: 5, paddingHorizontal: 8 }}><Text style={{ color: C.muted, fontSize: 10.5, fontWeight: '700' }}>{tr('Ожидается')}</Text><Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={{ color: pm.w ? C.warn : C.muted, fontSize: 13.5, fontWeight: '800' }}>{pm.w ? money(pm.w) + ' ֏' : '—'}</Text></View>
+              <View style={{ flex: 1, backgroundColor: '#f3f6f5', borderRadius: 12, paddingVertical: 5, paddingHorizontal: 8 }}><Text style={{ color: C.muted, fontSize: 10.5, fontWeight: '700' }}>{tr('Получено')}</Text><Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={{ color: pm.g ? C.ok : C.muted, fontSize: 13.5, fontWeight: '800' }}>{pm.g ? money(pm.g) + ' ֏' : '—'}</Text></View>
+            </View>
+          ) : null}
+          {w || lt || p.lat == null || noSt ? (
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
               {w ? <Chip t={tr('Запрос денег') + ' · ' + money(w.sum) + ' ֏'} bg={C.badSoft} fg={C.bad} /> : null}
               {lt ? <Chip t={tr('Просрочено заданий') + ' · ' + lt} bg={C.badSoft} fg={C.bad} /> : null}
               {p.lat == null ? <Chip t={tr('Место не указано')} bg={C.badSoft} fg={C.bad} /> : null}
+              {noSt ? <Chip t={tr('Стадия не указана')} bg={C.sunSoft} fg={C.warn} /> : null}
             </View>
           ) : null}
         </Tap>
@@ -224,6 +244,7 @@ export function DirObjects({ ctx, loading, onSignOut }) {
       refreshControl={<RefreshControl refreshing={busy} onRefresh={refresh} />}
     />
     {tt.btn}
+    <ObjEdit open={add} p={null} firm0={firm} onClose={() => setAdd(false)} onDone={() => ctx.load()} />
     </View>
   );
 }
