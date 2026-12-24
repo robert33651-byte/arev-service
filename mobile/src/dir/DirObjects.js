@@ -145,9 +145,21 @@ export function DirObjects({ ctx, loading, onSignOut }) {
   let rows;
   if (side === 'obj') {
     const base = flt === 'done' ? done : flt === 'own' ? ownL : flt === 'wait' ? waitL : cur;
-    rows = base.filter((p) => hit(p.name, p.client_name, p.address, p.phone, p.holder_name))
-      .sort((a, b) => (byPlace[b.id] ? 1 : 0) - (byPlace[a.id] ? 1 : 0) || String(objWho(a)).localeCompare(String(objWho(b))))
-      .map((p) => ({ k: 'p' + p.id, p }));
+    const byReq = (a, b) => (byPlace[b.id] ? 1 : 0) - (byPlace[a.id] ? 1 : 0) || String(objWho(a)).localeCompare(String(objWho(b)));
+    const found = base.filter((p) => hit(p.name, p.client_name, p.address, p.phone, p.holder_name));
+    if (flt === 'cur') {
+      // по важности: сначала просроченные (кто дольше — выше), дальше группами по стадиям в порядке стадий
+      const X = found.map((p) => ({ p, sc: scOf(p) }));
+      const late = X.filter((x) => x.sc && x.sc.late).sort((a, b) => (b.sc.daysIn - b.sc.lim) - (a.sc.daysIn - a.sc.lim));
+      const rest = X.filter((x) => !(x.sc && x.sc.late)), G = {};
+      rest.forEach((x) => { const k = x.sc ? (x.p.hh || x.p.stage >= 100 ? 'hh' : x.p.firm) + '|' + String(1000 + x.sc.cur.idx) : 'zz'; (G[k] || (G[k] = { k, sc: x.sc, firm: x.p.firm, L: [] })).L.push(x.p); });
+      rows = [];
+      if (late.length) { rows.push({ k: 'h-late', h: { t: tr('Просрочено'), n: late.length, tone: 'bad' } }); late.forEach((x) => rows.push({ k: 'p' + x.p.id, p: x.p })); }
+      Object.values(G).sort((a, b) => String(a.k).localeCompare(String(b.k))).forEach((g) => {
+        rows.push({ k: 'h-' + g.k, h: { t: g.sc ? g.sc.cur.name : tr('Стадия не указана'), n: g.L.length, firm: g.sc ? g.firm : '', num: g.sc && !g.sc.groups ? (g.sc.at + 1) + '/' + g.sc.total : '' } });
+        g.L.sort(byReq).forEach((p) => rows.push({ k: 'p' + p.id, p }));
+      });
+    } else rows = found.sort(byReq).map((p) => ({ k: 'p' + p.id, p }));
   } else {
     rows = (clf === 'closed' ? closedL : clf === 'hold' ? holdL : clf === 'meas' ? measL : newL)
       .filter((l) => hit(l.client_name, l.address, l.phone))
@@ -199,6 +211,17 @@ export function DirObjects({ ctx, loading, onSignOut }) {
 
   const card = { backgroundColor: '#fff', borderRadius: 22, paddingHorizontal: 13, paddingVertical: 12, gap: 7 };
   const item = ({ item: it }) => {
+    if (it.h) {
+      const h = it.h, bad = h.tone === 'bad';
+      return (
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 38, borderRadius: 14, paddingHorizontal: 12, marginTop: 6, backgroundColor: bad ? C.badSoft : '#e3efe9' }}>
+          {bad ? <Icon name="alert-circle" size={17} color={C.bad} /> : null}
+          {h.firm && FIRM[h.firm] && !firm ? <View style={{ backgroundColor: FIRM[h.firm].bg, borderRadius: 7, paddingHorizontal: 6, paddingVertical: 1 }}><Text style={{ color: FIRM[h.firm].fg, fontWeight: '800', fontSize: 11 }}>{h.firm === 'eb' ? 'Energo' : 'Arev'}</Text></View> : null}
+          <Text numberOfLines={1} style={{ flex: 1, color: bad ? C.bad : C.pine, fontWeight: '800', fontSize: 13.5 }}>{(h.num ? h.num + ' · ' : '') + h.t}</Text>
+          <Text style={{ color: bad ? C.bad : C.pine, fontWeight: '800', fontSize: 13.5 }}>{h.n}</Text>
+        </View>
+      );
+    }
     if (it.p) {
       const p = it.p, w = byPlace[p.id], sc = scOf(p), lt = lateTasks[p.id] || 0, role = stageWho(sc, p, d), pm = pay[p.id], noSt = p.stage == null && !p.dir_own;
       return (
