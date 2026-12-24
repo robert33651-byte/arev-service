@@ -1806,6 +1806,21 @@ function TalkScreen({ ctx }) {
     return () => { if (talkRecording()) stopTalk().then((r) => { if (r) return saveTalkPending(r.uri, { ms: r.ms, ...meta.current }); }).catch(() => {}); };
   }, []);
   useEffect(() => { if (rec && ms >= TALK_MAX_MS) stop(); }, [ms, rec]);
+  // «тёмный экран»: телефон можно убрать в карман, не блокируя (при блокировке Android отключает микрофон)
+  const [dark, setDark] = useState(false);
+  useEffect(() => { if (!rec) setDark(false); }, [rec]);
+  // экран всё же заблокировали или ушли из приложения — честно сказать, сколько могло не записаться
+  useEffect(() => {
+    if (!rec) return;
+    let t0 = 0;
+    const sub = AppState.addEventListener('change', (a) => {
+      if (a !== 'active') { if (!t0) t0 = Date.now(); return; }
+      if (!t0) return;
+      const sec = Math.round((Date.now() - t0) / 1000); t0 = 0;
+      if (sec >= 3) { setDark(false); Alert.alert(tr('Экран был выключен'), tr('Пока экран выключен, телефон не даёт записывать звук. Могло не записаться') + ': ' + mmss(sec * 1000) + '.\n' + tr('Чтобы убрать телефон в карман, нажмите «Тёмный экран» — запись продолжится.')); }
+    });
+    return () => sub.remove();
+  }, [rec]);
   const start = async () => {
     if (!object.trim()) return Alert.alert(tr('Объект'), tr('Укажите объект: имя клиента или адрес'));
     if (!consent) return Alert.alert(tr('Согласие клиента'), tr('Сначала предупредите клиента, что разговор записывается, и отметьте его согласие.'));
@@ -1860,6 +1875,17 @@ function TalkScreen({ ctx }) {
         <Text style={{ fontSize: 28, fontWeight: '800', color: rec ? C.bad : C.ink }}>{mmss(rec ? ms : file ? file.ms : 0)}</Text>
         <Muted>{rec ? tr('Идёт запись. Держите телефон рядом и не блокируйте экран: сам он не погаснет.') : file ? tr('Запись готова') : tr('Нажмите, чтобы начать запись')}</Muted>
       </View>
+      {rec ? <Btn kind="ghost" title={tr('Тёмный экран — убрать в карман')} onPress={() => setDark(true)} /> : null}
+      <Modal visible={dark && rec} animationType="fade" statusBarTranslucent onRequestClose={() => {}}>
+        <RNStatusBar hidden />
+        <Pressable onLongPress={() => setDark(false)} delayLongPress={1500} accessibilityRole="button" accessibilityLabel={tr('Удерживайте 2 секунды, чтобы открыть экран')}
+          style={{ flex: 1, backgroundColor: '#000', alignItems: 'center', justifyContent: 'center', gap: 14, padding: 32 }}>
+          <Icon name="mic" size={30} color="#3a3a3a" />
+          <Text style={{ color: '#4a4a4a', fontSize: 34, fontWeight: '800' }}>{mmss(ms)}</Text>
+          <Text style={{ color: '#3f3f3f', fontSize: 15, textAlign: 'center' }}>{tr('Идёт запись. Кнопку питания не нажимайте.')}</Text>
+          <Text style={{ color: '#3f3f3f', fontSize: 15, textAlign: 'center' }}>{tr('Удерживайте 2 секунды, чтобы открыть экран')}</Text>
+        </Pressable>
+      </Modal>
       {file && !rec ? (
         <View style={{ flexDirection: 'row', gap: 10 }}>
           <Btn kind="ghost" title={tr('Записать заново')} onPress={() => Alert.alert(tr('Удалить запись?'), tr('Текущая запись не будет отправлена.'), [{ text: tr('Нет') }, { text: tr('Удалить'), onPress: () => { clearTalkPending(); setFile(null); setMs(0); } }])} style={{ flex: 1 }} />
