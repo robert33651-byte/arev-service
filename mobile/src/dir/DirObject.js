@@ -12,6 +12,7 @@ import { tr } from '../i18n';
 import { DirReqCard, money } from './DirReqCard';
 import { DirSoon } from './DirSoon';
 import { sv } from './sv';
+import { SetLoc } from '../SetLoc';
 import { InfoDrop, InfoChevron } from './InfoDrop';
 import { DirHist, loadObjExtra, extraFiles } from './DirHist';
 import { DirObjMoney } from './DirMoney';
@@ -201,6 +202,7 @@ export function DirObject({ ctx, id, focus, tab0, onBack, top = true }) {
         {p.phone ? <Tap onPress={call} accessibilityLabel={tr('Позвонить')} style={ib}><Icon name="call-outline" size={23} color={C.pine} /></Tap> : null}
         <Tap onPress={map} accessibilityLabel={tr('Карта')} style={ib}><Icon name="location-outline" size={24} color={C.pine} /></Tap>
       </View>
+      {p.lat == null ? <SetLoc fn="place_set_location" args={(pt) => ({ p_id: p.id, p_lat: pt.lat, p_lng: pt.lng })} onDone={() => { setFull(null); ctx.load(); }} /> : null}
       {sc ? (
         <View style={{ backgroundColor: '#fff', paddingHorizontal: 14, paddingBottom: 8, gap: 4 }}>
           <DirDots sc={sc} blink={blink} />

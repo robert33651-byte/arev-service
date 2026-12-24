@@ -14,6 +14,7 @@ import { flash } from '../ui';
 import { DirTasks, TaskBar, createTask, askMoney, ymd } from './DirTasks';
 import { startVoice, stopVoice, uploadVoice } from './voice';
 import { InfoDrop, InfoChevron } from './InfoDrop';
+import { SetLoc } from '../SetLoc';
 
 const p2 = (n) => String(n).padStart(2, '0');
 const hm = (at) => { const d = new Date(at); return p2(d.getHours()) + ':' + p2(d.getMinutes()); };
@@ -157,6 +158,7 @@ export function DirLead({ ctx, lead, onBack }) {
       <View style={{ flexDirection: 'row', gap: 8, backgroundColor: '#fff', paddingHorizontal: 12, paddingBottom: 10, borderBottomWidth: 1, borderBottomColor: C.line }}>
         {seg('notes', tr('Заметки') + ' · ' + nNotes)}{seg('tasks', tr('Задания') + (treport ? ' · ' + treport : ''))}{seg('files', tr('Файлы') + ' · ' + files.length)}
       </View>
+      {!closed && v && x.lat == null ? <SetLoc fn="lead_set_location" args={(pt) => ({ p_id: lead.id, p_lat: pt.lat, p_lng: pt.lng })} onDone={() => { load(); ctx.load(); }} /> : null}
       {x.stage === 'closed' ? (
         <View style={{ backgroundColor: C.badSoft, paddingHorizontal: 14, paddingVertical: 9 }}>
           <Text style={{ color: C.bad, fontWeight: '800', fontSize: 13.5 }}>{[tr('Отклонён'), byLine(x.closed_by, x.closed_at)].filter(Boolean).join(' · ')}</Text>

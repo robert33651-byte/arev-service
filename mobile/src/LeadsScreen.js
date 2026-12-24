@@ -15,6 +15,7 @@ const I3MAP = { camera: 'camera', 'camera-outline': 'camera', attach: 'doc', 'do
 import { tr, loc } from './i18n';
 import { CameraSheet, uploadPhoto } from './photo';
 import { getFix } from './device';
+import { SetLoc } from './SetLoc';
 import { MapPicker, MiniMap } from './MapPicker';
 import { startTalk, stopTalk } from './talk';
 
@@ -800,6 +801,7 @@ export function ClientsScreen({ ctx, only }) {
           {r.phone ? <Tap onPress={() => Linking.openURL('tel:' + String(r.phone).replace(/[^\d+]/g, '')).catch(() => {})} accessibilityRole="button" accessibilityLabel={tr('Позвонить')} style={ib}><Icon name="call" size={22} color={C.pine} /></Tap> : null}
           {r.lat != null ? <Tap onPress={() => Linking.openURL('https://www.google.com/maps?q=' + r.lat + ',' + r.lng).catch(() => {})} accessibilityRole="button" accessibilityLabel={tr('Место на карте')} style={ib}><Icon name="location" size={22} color={C.pine} /></Tap> : null}
         </View>
+        {canEdit && r.lat == null && r.stage !== 'object' && r.stage !== 'closed' ? <SetLoc fn="lead_set_location" args={(pt) => ({ p_id: r.id, p_lat: pt.lat, p_lng: pt.lng })} onDone={refresh} /> : null}
         <View style={{ backgroundColor: '#fff', paddingHorizontal: 14, paddingTop: 6, paddingBottom: 10, flexDirection: 'row', alignItems: 'center', gap: 10, borderBottomWidth: 1, borderBottomColor: C.line }}>
           <View style={{ flex: 1, gap: 2 }}>
             <Text numberOfLines={1} style={{ color: C.ink, fontWeight: '800', fontSize: 14.5 }}>{kindT}{r.need ? ' · ' + needName(r.need) : ''}{r.price ? ' · ' + money(r.price) : ''}</Text>
