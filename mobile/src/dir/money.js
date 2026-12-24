@@ -31,7 +31,7 @@ async function inChunks(table, col, ids, cols, order) {
 export async function loadMoney() {
   const now = Date.now(), iso = (t) => new Date(t).toISOString();
   const q = await Promise.all([
-    pages(() => supabase.from('cash_ledger').select('id,at,kind,amount,staff_id,staff_name,by_name,purpose,note,voided_at,partner,firm,place_id').gte('at', iso(now - 400 * 864e5)).order('at', { ascending: false }), 6000),
+    pages(() => supabase.from('cash_ledger').select('id,at,kind,amount,staff_id,staff_name,by_name,purpose,note,voided_at,partner,firm,place_id,status,dispute_note').gte('at', iso(now - 400 * 864e5)).order('at', { ascending: false }), 6000),
     pages(() => supabase.from('cash_requests').select('id,place_id,requester_id,requester_name,amount_asked,amount_approved,status,purpose,cat,pay_how,firm,created_at,decided_at,decided_by,paid_at').order('created_at', { ascending: false }), 3000),
     pages(() => supabase.from('cash_expected').select('id,created_at,kind,amount,amount_total,source,due,by_name,status,place_id,partner,firm').neq('status', 'cancelled').order('created_at', { ascending: false }), 6000),
     pages(() => supabase.from('places').select('id,name,client_name,kind,firm,active,lat,stage_done,dir_own,forecast,forecast_mat,forecast_work,forecast_mech').order('name')),

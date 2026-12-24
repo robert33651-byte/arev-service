@@ -180,6 +180,7 @@ export function TaskSheet({ t, name, onClose, onChanged, ctx }) {
   const [plus, setPlus] = useState(false);
   const [cam, setCam] = useState(false);
   const [rq, setRq] = useState(null);           // сообщение, на которое отвечаем: { by, text }
+  const [who, setWho] = useState(false);        // выбор нового исполнителя
   const qp = () => (rq ? mkQuote(rq.by, rq.text) : '');   // цитата первой строкой текста
   const [rec, setRec] = useState(0);            // идёт запись голосового: время начала
   const [sec, setSec] = useState(0);
@@ -273,6 +274,10 @@ export function TaskSheet({ t, name, onClose, onChanged, ctx }) {
   const send = async () => { const b = text.trim(); if (!b) return; if (await act(() => supabase.rpc('task_reply', { p_id: t.id, p_kind: 'text', p_body: qp() + b, p_path: null }))) { setText(''); setRq(null); } };
   const accept = () => Alert.alert(tr('Принять отчёт?'), String(t.title || ''), [{ text: tr('Отмена'), style: 'cancel' }, { text: tr('Принять'), onPress: async () => { if (await act(() => supabase.rpc('task_confirm', { p_id: t.id }), tr('Принято'))) onClose(); } }]);
   const back = async () => { const n = text.trim(); if (!n) return flash(tr('Напишите, что переделать, и нажмите «Вернуть».')); if (await act(() => supabase.rpc('task_reopen', { p_id: t.id, p_note: n }), tr('Возвращено'))) { setText(''); onClose(); } };
+  // сменить исполнителя и отменить задание — как на сайте (tedok, tcancel): прямо в таблице заданий
+  const open = t.status !== 'done' && t.status !== 'cancelled';
+  const reassign = (s) => { setWho(false); if (s.id === t.staff_id) return; Alert.alert(tr('Передать задание?'), String(s.name || '') + '\n' + String(t.title || ''), [{ text: tr('Отмена'), style: 'cancel' }, { text: tr('Передать'), onPress: async () => { if (await act(() => supabase.from('tasks').update({ staff_id: s.id, seen_at: null }).eq('id', t.id), tr('Исполнитель изменён'))) onClose(); } }]); };
+  const cancelTask = () => Alert.alert(tr('Отменить задание?'), tr('Работник больше не увидит его.') + '\n' + String(t.title || ''), [{ text: tr('Нет'), style: 'cancel' }, { text: tr('Отменить задание'), style: 'destructive', onPress: async () => { if (await act(() => supabase.from('tasks').update({ status: 'cancelled' }).eq('id', t.id), tr('Задание отменено'))) onClose(); } }]);
   const [d, tone] = dueOf(t);
   const cell = Math.floor((W - 32 - 24 - 8) / 3);
   const rows = (log || []).filter((e) => e.kind !== 'event' && (e.body || e.path));
@@ -301,9 +306,10 @@ export function TaskSheet({ t, name, onClose, onChanged, ctx }) {
             <Text style={{ color: C.ink, fontSize: 17, fontWeight: '800' }}>{String(t.title || '')}</Text>
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, paddingTop: 8, paddingBottom: 10 }}>
               {place || lead ? <Tap onPress={goObj} accessibilityRole="button" style={{ minHeight: 30, borderRadius: 15, backgroundColor: C.pine, paddingHorizontal: 12, flexDirection: 'row', alignItems: 'center', gap: 5, maxWidth: '100%' }}><Text numberOfLines={1} style={{ flexShrink: 1, color: '#fff', fontWeight: '800', fontSize: 12.5 }}>{place ? String(place.client_name || '').trim() || place.name : String(lead.client_name || '')}</Text><Icon name="chevron-forward" size={14} color="#fff" /></Tap> : null}
-              <Chip t={name || '—'} />
+              {open && ctx ? <Tap onPress={() => setWho(true)} accessibilityRole="button" accessibilityLabel={tr('Сменить исполнителя')} style={{ minHeight: 30, borderRadius: 15, backgroundColor: '#e3efe9', paddingHorizontal: 11, flexDirection: 'row', alignItems: 'center', gap: 4 }}><Text style={{ color: C.pine, fontWeight: '800', fontSize: 12.5 }}>{name || '—'}</Text><Icon name="swap-horizontal" size={14} color={C.pine} /></Tap> : <Chip t={name || '—'} />}
               <Chip t={d} tone={tone} />
               <Chip t={t.status === 'report' ? tr('Ждёт приёма') : t.status === 'done' ? tr('Сделано') : tr('В работе')} tone={t.status === 'report' ? 'warn' : t.status === 'done' ? 'ok' : 'note'} />
+              {open ? <Tap onPress={cancelTask} disabled={busy} accessibilityRole="button" style={{ minHeight: 30, borderRadius: 15, backgroundColor: C.badSoft, paddingHorizontal: 11, flexDirection: 'row', alignItems: 'center', gap: 4 }}><Icon name="close" size={14} color={C.bad} /><Text style={{ color: C.bad, fontWeight: '800', fontSize: 12.5 }}>{tr('Отменить')}</Text></Tap> : null}
             </View>
           </View>
           <ScrollView style={{ flex: 1 }} contentContainerStyle={{ gap: 8, paddingBottom: 10 }}>
@@ -361,6 +367,22 @@ export function TaskSheet({ t, name, onClose, onChanged, ctx }) {
           ) : null}
         </Animated.View>
       </View>
+      <Modal visible={who} transparent animationType="slide" onRequestClose={() => setWho(false)}>
+        <View style={{ flex: 1, backgroundColor: 'rgba(16,48,42,0.45)', justifyContent: 'flex-end' }}>
+          <Pressable onPress={() => setWho(false)} accessibilityLabel={tr('Закрыть')} style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0 }} />
+          <View style={{ backgroundColor: '#fff', borderTopLeftRadius: 26, borderTopRightRadius: 26, paddingHorizontal: 16, paddingTop: 12, paddingBottom: 18, maxHeight: '70%' }}>
+            <Text style={{ color: C.ink, fontSize: 17, fontWeight: '800', paddingBottom: 8 }}>{tr('Кому передать задание')}</Text>
+            <ScrollView contentContainerStyle={{ gap: 6 }}>
+              {((ctx && ctx.d.staff) || []).map((m) => (
+                <Tap key={m.id} onPress={() => reassign(m)} accessibilityRole="button" style={{ minHeight: 52, borderRadius: 16, backgroundColor: t.staff_id === m.id ? C.okSoft : '#f3f6f5', flexDirection: 'row', alignItems: 'center', paddingHorizontal: 14 }}>
+                  <Text style={{ flex: 1, color: C.ink, fontSize: 15.5, fontWeight: '700' }}>{String(m.name || '—')}</Text>
+                  {t.staff_id === m.id ? <Icon name="checkmark-circle" size={22} color={C.ok} /> : null}
+                </Tap>
+              ))}
+            </ScrollView>
+          </View>
+        </View>
+      </Modal>
     </Modal>
   );
 }

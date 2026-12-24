@@ -9,6 +9,8 @@ import { tr } from '../i18n';
 import { loadTeam, loadTrack, daySum, tripsOf, statOf, whereIs, monthRows, lateMin, durT, ymd, hm, monOf, d0 } from './team';
 import { TaskSheet, TaskGroups } from './DirTasks';
 import { money } from './DirReqCard';
+import { useMoney } from './DirMoney';
+import { RecSheet, recCash, recOut } from './DirRec';
 
 const card = { backgroundColor: '#fff', borderRadius: 22, paddingHorizontal: 13, paddingVertical: 12 };
 const first = (n) => String(n || '').split(' ')[0];
@@ -414,6 +416,8 @@ export function DirPerson({ ctx, id, tab0, day0, onBack, top = true }) {
   const [part, setPart] = useState(false);     // на карте одна поездка, а не весь день
   const [lock, setLock] = useState(false);     // палец на карте: страница не прокручивается, чтобы работали сдвиг и масштаб
   const [openT, setOpenT] = useState(null);     // открытое задание
+  const [M] = useMoney();                        // деньги: что работнику выдано и что он просил
+  const [rec, setRec] = useState(null);         // открытая запись денег
   useEffect(() => { setPlay(''); setPart(false); }, [day, tab]);
   const js = (code) => web.current && web.current.injectJavaScript(code + ';true;');
   const m = T ? T.staff.find((x) => x.id === id) : null;
@@ -432,7 +436,77 @@ export function DirPerson({ ctx, id, tab0, day0, onBack, top = true }) {
   );
   if (!T) return <View style={{ padding: 14, gap: 10 }}>{head}<Skeleton rows={4} /></View>;
   if (!m) return <View style={{ padding: 14, gap: 10 }}>{head}<Muted>{tr('Работник не найден.')}</Muted></View>;
-  const tabs = <Seg on={tab} onPick={setTab} items={[['day', tr('День')], ['tasks', tr('Задания')], ['sheet', tr('Табель · км')]]} />;
+  // пять плиток вместо полоски вкладок
+  const tabs = (
+    <View style={{ flexDirection: 'row', gap: 5 }}>
+      {[['day', 'pin', tr('День')], ['tasks', 'tasks', tr('Задания')], ['sheet', 'calendar', tr('Табель')], ['cash', 'coins', tr('Выдано')], ['reqs', 'walletin', tr('Запросы')]].map(([k, ic, t]) => (
+        <Tap key={k} onPress={() => setTab(k)} accessibilityRole="tab" accessibilityState={{ selected: tab === k }} accessibilityLabel={t} style={{ flex: 1, minHeight: 66, borderRadius: 16, backgroundColor: tab === k ? C.pine : '#fff', alignItems: 'center', justifyContent: 'center', gap: 2, paddingHorizontal: 2, paddingVertical: 6 }}>
+          <Icon3 name={ic} size={26} />
+          <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={{ color: tab === k ? '#fff' : C.pine, fontWeight: '800', fontSize: 11, alignSelf: 'stretch', textAlign: 'center' }}>{t}</Text>
+        </Tap>
+      ))}
+    </View>
+  );
+
+  if (tab === 'cash' || tab === 'reqs') {
+    const pn = (pid) => { const p = pid ? (ctx.d.places || []).find((x) => x.id === pid) : null; return p ? String(p.client_name || '').trim() || p.name : ''; };
+    const dm2 = (t) => { const d = new Date(t), q = (n) => String(n).padStart(2, '0'); return q(d.getDate()) + '.' + q(d.getMonth() + 1); };
+    const line = (key, title, sub, value, color, note, noteColor, onPress, last) => (
+      <Tap key={key} onPress={onPress} accessibilityRole="button">
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 9, borderBottomWidth: last ? 0 : 1, borderBottomColor: '#edf1ef' }}>
+          <View style={{ flex: 1, minWidth: 0 }}>
+            <Text style={{ color: C.ink, fontSize: 14.5, fontWeight: '700' }}>{title}</Text>
+            {sub ? <Text style={{ color: C.muted, fontSize: 12 }}>{sub}</Text> : null}
+            {note ? <Text style={{ color: noteColor, fontSize: 12, fontWeight: '800' }}>{note}</Text> : null}
+          </View>
+          <Text style={{ color, fontSize: 14.5, fontWeight: '800' }}>{value}</Text>
+          <Icon name="chevron-forward" size={16} color="#8a9893" />
+        </View>
+      </Tap>
+    );
+    let body;
+    if (!M || !M.cash) body = <Skeleton rows={4} />;
+    else if (tab === 'cash') {
+      const L = M.cash.filter((x) => x.kind === 'issue' && x.staff_id === id), m0 = new Date(); m0.setDate(1); m0.setHours(0, 0, 0, 0);
+      const mon = L.filter((x) => x.t >= m0.getTime()).reduce((a, x) => a + (+x.amount || 0), 0), wait = L.filter((x) => x.status === 'pending' || x.status === 'disputed');
+      body = (
+        <>
+          <View style={{ flexDirection: 'row', gap: 6 }}>
+            <View style={[card, { flex: 1, paddingVertical: 10 }]}><Text style={{ color: C.muted, fontSize: 11, fontWeight: '700' }}>{tr('Выдано в этом месяце')}</Text><Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={{ color: C.ink, fontSize: 18, fontWeight: '800' }}>{money(mon)} ֏</Text></View>
+            <View style={[card, { flex: 1, paddingVertical: 10 }]}><Text style={{ color: C.muted, fontSize: 11, fontWeight: '700' }}>{tr('Не подтвердил')}</Text><Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={{ color: wait.length ? C.bad : C.ok, fontSize: 18, fontWeight: '800' }}>{wait.length ? money(wait.reduce((a, x) => a + (+x.amount || 0), 0)) + ' ֏' : '—'}</Text></View>
+          </View>
+          <View style={[card, { paddingVertical: 4 }]}>
+            {L.length ? L.slice(0, 150).map((x, i) => line(x.id, String(x.purpose || tr('Выдача')), [dm2(x.t), pn(x.place_id), first(x.by_name)].filter(Boolean).join(' · '), '− ' + money(x.amount), C.bad, x.status === 'disputed' ? tr('оспорил выдачу') + (x.dispute_note ? ' · «' + x.dispute_note + '»' : '') : x.status === 'pending' ? tr('не подтвердил получение') : '', C.bad, () => setRec(recCash(x, pn)), i === Math.min(L.length, 150) - 1))
+              : <Muted style={{ textAlign: 'center', padding: 18 }}>{tr('Выдач за последний год нет.')}</Muted>}
+          </View>
+        </>
+      );
+    } else {
+      const L = M.reqs.filter((r) => r.requester_id === id && r.status !== 'cancelled');
+      const ST2 = { new: [tr('ждёт решения'), C.warn], forwarded: [tr('ждёт решения'), C.warn], waiting: [tr('вы попросили подождать'), C.warn], approved: [tr('одобрен · ещё не выдан'), C.info], paid: [tr('выдан'), C.ok], rejected: [tr('отклонён'), C.bad], noted: [tr('отмечен в плане · перевод'), C.muted] };
+      const open = L.filter((r) => ['new', 'forwarded', 'waiting', 'approved'].includes(r.status));
+      body = (
+        <>
+          <View style={{ flexDirection: 'row', gap: 6 }}>
+            <View style={[card, { flex: 1, paddingVertical: 10 }]}><Text style={{ color: C.muted, fontSize: 11, fontWeight: '700' }}>{tr('В работе')}</Text><Text style={{ color: open.length ? C.warn : C.ink, fontSize: 18, fontWeight: '800' }}>{open.length}</Text></View>
+            <View style={[card, { flex: 1, paddingVertical: 10 }]}><Text style={{ color: C.muted, fontSize: 11, fontWeight: '700' }}>{tr('Всего запросов')}</Text><Text style={{ color: C.ink, fontSize: 18, fontWeight: '800' }}>{L.length}</Text></View>
+          </View>
+          <View style={[card, { paddingVertical: 4 }]}>
+            {L.length ? L.slice(0, 150).map((r, i) => { const st = ST2[r.status] || [String(r.status), C.muted]; return line(r.id, String(r.purpose || '').split(' · ')[0] || tr('Запрос денег'), [dm2(r.t), pn(r.place_id)].filter(Boolean).join(' · '), money(+r.amount_approved || +r.amount_asked || 0), C.ink, st[0], st[1], () => (r.status === 'paid' ? setRec(recOut(r, pn)) : r.place_id ? ctx.openObj(r.place_id, r.id, 'omoney') : setRec(recOut(r, pn))), i === Math.min(L.length, 150) - 1); })
+              : <Muted style={{ textAlign: 'center', padding: 18 }}>{tr('Запросов денег не было.')}</Muted>}
+          </View>
+        </>
+      );
+    }
+    return (
+      <ScrollView contentContainerStyle={{ padding: 14, gap: 10 }}>
+        {head}{tabs}
+        {body}
+        <RecSheet rec={rec} onClose={() => setRec(null)} onObj={(pid) => ctx.openObj(pid, null, 'omoney')} />
+      </ScrollView>
+    );
+  }
+
 
   if (tab === 'tasks') {
     const L = T.tasks.filter((t) => t.staff_id === id), open = L.filter((t) => t.status === 'new'), rep = L.filter((t) => t.status === 'report'), done = L.filter((t) => t.status === 'done').slice(0, 30);
