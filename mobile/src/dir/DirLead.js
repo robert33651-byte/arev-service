@@ -11,7 +11,7 @@ import { FIRM } from '../ui3';
 import { tr } from '../i18n';
 import { PlusTiles, pickFiles, uploadRaw, isImg } from './files';
 import { flash } from '../ui';
-import { DirTasks, TaskBar, createTask, ymd } from './DirTasks';
+import { DirTasks, TaskBar, createTask, askMoney, ymd } from './DirTasks';
 
 const p2 = (n) => String(n).padStart(2, '0');
 const hm = (at) => { const d = new Date(at); return p2(d.getHours()) + ':' + p2(d.getMinutes()); };
@@ -57,8 +57,9 @@ export function DirLead({ ctx, lead, onBack }) {
     const t = text.trim(); if (!t) return;
     if (draft) {
       if (busy) return;
+      if (!(await askMoney(draft, ctx.d.staff, t))) return;
       setBusy(true);
-      try { const r = await createTask({ uid: ctx.uid, lead: x, draft, title: t }); setText(''); setDraft(null); setTsig((n) => n + 1); flash(r.bad ? tr('Задание дано, но не все фото загрузились.') : tr('Задание дано')); }
+      try { const r = await createTask({ uid: ctx.uid, lead: x, draft, title: t }); setText(''); setDraft(null); setTsig((n) => n + 1); if (r.warn) Alert.alert(tr('Внимание'), r.warn); else flash(r.bad ? tr('Задание дано, но не все фото загрузились.') : r.sum ? tr('Задание дано, выдача отправлена кассиру') : tr('Задание дано')); }
       catch (e) { Alert.alert(tr('Не получилось'), errText(e)); } finally { setBusy(false); }
       return;
     }

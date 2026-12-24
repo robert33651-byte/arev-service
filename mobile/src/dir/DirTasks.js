@@ -14,6 +14,7 @@ import { PlusTiles, pickFiles, uploadRaw, isImg } from './files';
 const p2 = (n) => String(n).padStart(2, '0');
 export const ymd = (ms) => { const d = new Date(ms); return d.getFullYear() + '-' + p2(d.getMonth() + 1) + '-' + p2(d.getDate()); };
 const first = (n) => String(n || '').split(' ')[0];
+const money = (n) => String(Math.round(+n || 0)).replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
 const dm = (s) => { const a = String(s || '').slice(0, 10).split('-'); return a.length === 3 ? a[2] + '.' + a[1] : ''; };
 // срок словами и тон: просрочено — красным
 export function dueOf(t) {
@@ -68,6 +69,11 @@ export function TaskBar({ ctx, draft, setDraft, onClose }) {
         </Tap>
         <Tap onPress={() => setCam(true)} accessibilityLabel={tr('Сфотографировать')} style={sm}><Icon name="camera" size={22} color={C.pine} /></Tap>
         <Tap onPress={gallery} accessibilityLabel={tr('Из галереи')} style={sm}><Icon name="images" size={21} color={C.pine} /></Tap>
+      </View>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 44, borderRadius: 14, backgroundColor: '#f3f6f5', paddingHorizontal: 10 }}>
+        <Icon name="cash-outline" size={19} color={draft.sum ? C.pine : C.muted} />
+        <TextInput value={draft.sum ? money(draft.sum) : ''} onChangeText={(v) => setDraft((d) => (d ? { ...d, sum: Math.min(parseInt(String(v).replace(/\D/g, ''), 10) || 0, 100000000) } : d))} keyboardType="number-pad" placeholder={tr('Деньги на задание — если нужны')} placeholderTextColor={C.muted} style={{ flex: 1, color: C.ink, fontSize: 14.5, fontWeight: '700', paddingVertical: 6 }} />
+        {draft.sum ? <Text style={{ color: C.ink, fontSize: 14.5, fontWeight: '800' }}>֏</Text> : null}
       </View>
       {draft.photos && draft.photos.length ? (
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, paddingTop: 2 }}>
@@ -125,8 +131,23 @@ export async function createTask({ uid, p, lead, draft, title }) {
   const c = [src.client_name, src.phone].filter(Boolean).join(' · ');
   const note = [c ? '👤 ' + c : '', src.address ? '📍 ' + src.address : ''].filter(Boolean).join('\n') || null;
   const row = { staff_id: draft.staff, staff2_id: null, day: ymd(Date.now()), due, priority: 'normal', created_by: uid, place_id: p ? p.id : (lead && lead.place_id) || null, lead_id: lead ? lead.id : null, title, note, lat: src.lat != null ? src.lat : null, lng: src.lat != null ? src.lng : null, ord: 0 };
-  const r = await supabase.from('tasks').insert(row).select('id').single();
-  if (r.error || !r.data) throw (r.error || new Error('insert'));
+  let r, warn = '';
+  if (draft.sum > 0) {
+    // задание с деньгами: база сама ставит задание работнику и одобренную выдачу кассиру (req_admin_create)
+    const q = await supabase.rpc('req_admin_create', { p_staff: draft.staff, p_amount: draft.sum, p_purpose: title, p_note: null, p_voice: null });
+    if (q.error) throw q.error;
+    if (q.data && q.data.error) throw new Error(tr(GIVE_ERR[q.data.error] || q.data.error));
+    const tid = q.data && q.data.task_id;
+    if (!tid) throw new Error('task');
+    r = { data: { id: tid } };
+    const u = await supabase.from('tasks').update({ due, note, place_id: row.place_id, lead_id: row.lead_id, lat: row.lat, lng: row.lng }).eq('id', tid);
+    if (u.error) warn = tr('Задание дано, но объект в нём не записался.');
+    if (row.place_id) { const g = await supabase.rpc('req_set_place', { p_id: q.data.id, p_place: row.place_id, p_device: 'app' }); if (g.error || (g.data && g.data.error)) warn = tr('Запрос создан, но объект не записался.'); }
+    else if (src.firm) { const g = await supabase.rpc('firm_set', { p_kind: 'req', p_id: q.data.id, p_firm: src.firm }); if (g.error || (g.data && g.data.error)) warn = tr('Запрос создан, но фирма не записалась.'); }
+  } else {
+    r = await supabase.from('tasks').insert(row).select('id').single();
+    if (r.error || !r.data) throw (r.error || new Error('insert'));
+  }
   let bad = 0;
   for (const im of draft.photos || []) {
     try {
@@ -135,7 +156,16 @@ export async function createTask({ uid, p, lead, draft, title }) {
       if (q.error || (q.data && q.data.error)) throw new Error('reply');
     } catch (e) { bad += 1; }
   }
-  return { id: r.data.id, bad };
+  return { id: r.data.id, bad, warn, sum: draft.sum || 0 };
+}
+
+const GIVE_ERR = { BAD_RECIPIENT: 'Кассиру деньги выдать нельзя: выберите другого работника.', BAD_AMOUNT: 'Проверьте сумму.', NEED_PURPOSE: 'Напишите, что сделать.', FORBIDDEN: 'Нет доступа.' };
+
+// Перед заданием с деньгами — подтверждение: это сразу одобренная выдача из кассы
+export function askMoney(draft, staff, title) {
+  if (!(draft && draft.sum > 0)) return Promise.resolve(true);
+  const w = (staff || []).find((x) => x.id === draft.staff);
+  return new Promise((res) => Alert.alert(tr('Выдать') + ' ' + money(draft.sum) + ' ֏ — ' + (w ? first(w.name) : '—') + '?', title + '\n\n' + tr('Кассир увидит одобренную выдачу.'), [{ text: tr('Отмена'), style: 'cancel', onPress: () => res(false) }, { text: tr('Выдать'), onPress: () => res(true) }], { cancelable: true, onDismiss: () => res(false) }));
 }
 
 // ---------- карточка задания: лист снизу, переписка, приём отчёта ----------

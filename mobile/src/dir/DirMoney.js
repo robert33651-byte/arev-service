@@ -165,12 +165,13 @@ function FirmList({ D, firm, mon, what, ctx, onBack }) {
 }
 
 // все запросы, ждущие решения, по всем объектам
-function Requests({ ctx, onBack }) {
+function Requests({ ctx, onBack, firm }) {
   const tt = useToTop();
+  const [all, setAll] = useState(false);   // показать и запросы других фирм
   const [rows, setRows] = useState(null);
   const [plus, setPlus] = useState(null);
   const load = useCallback(async () => {
-    const q = await supabase.from('cash_requests').select('id,place_id,requester_name,amount_asked,amount_approved,status,purpose,cat,created_at').in('status', ['new', 'forwarded', 'waiting']).order('created_at', { ascending: true }).limit(200);
+    const q = await supabase.from('cash_requests').select('id,place_id,firm,requester_name,amount_asked,amount_approved,status,purpose,cat,created_at').in('status', ['new', 'forwarded', 'waiting']).order('created_at', { ascending: true }).limit(200);
     if (q.error) return setRows([]);
     const o = {}; (q.data || []).forEach((x) => { o[x.id] = { ...x, requester_name: sv(x.requester_name), purpose: sv(x.purpose), notes: [], photos: [], voice: 0 }; });
     const ids = Object.keys(o);
@@ -182,11 +183,21 @@ function Requests({ ctx, onBack }) {
   }, []);
   useEffect(() => { load(); }, [load]);
   const pn = (id) => { const p = (ctx.d.places || []).find((x) => x.id === id); return p ? String(p.client_name || '').trim() || p.name : ''; };
+  // фирма запроса: своя, иначе фирма объекта
+  const fOf = (r) => r.firm || ((ctx.d.places || []).find((x) => x.id === r.place_id) || {}).firm || '';
+  const strict = firm && !all;
+  const list = rows == null ? null : strict ? rows.filter((r) => fOf(r) === firm) : rows;
+  const other = rows == null || !strict ? 0 : rows.length - list.length;
   return (
     <View style={{ flex: 1 }}>
     <ScrollView {...tt.props} contentContainerStyle={{ padding: 14, gap: 10 }} keyboardShouldPersistTaps="handled">
-      <Head title={tr('Запросы денег')} sub={tr('все объекты')} onBack={onBack} />
-      {rows == null ? <Skeleton rows={3} /> : !rows.length ? <Empty t={tr('Запросов, ждущих решения, нет.')} /> : rows.map((r) => (
+      <Head title={tr('Запросы денег')} sub={strict ? FIRM[firm].name : tr('все объекты')} onBack={onBack} />
+      {other ? (
+        <Tap onPress={() => setAll(true)} accessibilityRole="button" style={{ minHeight: 44, borderRadius: 16, backgroundColor: '#fde8e6', paddingHorizontal: 14, flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+          <Text style={{ flex: 1, color: C.bad, fontWeight: '800', fontSize: 13 }}>{tr('В другой фирме ждут запросы') + ' · ' + other}</Text><Icon name="chevron-forward" size={16} color={C.bad} />
+        </Tap>
+      ) : null}
+      {list == null ? <Skeleton rows={3} /> : !list.length ? <Empty t={tr('Запросов, ждущих решения, нет.')} /> : list.map((r) => (
         <View key={r.id} style={{ gap: 4 }}>
           {r.place_id ? (
             <Tap onPress={() => ctx.openObj(r.place_id, r.id)} accessibilityRole="button" style={{ flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 4, minHeight: 30 }}>
@@ -228,7 +239,7 @@ export function DirMoney({ ctx, shown = true }) {
   // Фирма: только её собственный результат — без кассы, банка, партнёров и общих расходов.
   const fr = useMemo(() => (D && D.cash && firm ? firmResult(D, firm, mon) : null), [D, firm, mon]);
   const all = useMemo(() => (D && D.cash ? calc(D, '') : null), [D]);
-  if (view === 'reqs') return <Requests ctx={ctx} onBack={() => setView(null)} />;
+  if (view === 'reqs') return <Requests ctx={ctx} firm={firm} onBack={() => setView(null)} />;
   if ((view === 'got' || view === 'sp') && D && firm) return <FirmList D={D} firm={firm} mon={mon} what={view} ctx={ctx} onBack={() => setView(null)} />;
   if (!D || !m || !all) return <View style={{ padding: 14, gap: 10 }}><Head title={tr('Деньги')} sub={tr('Все фирмы')} /><Skeleton rows={5} /></View>;
   // «Придёт» и «Уйдёт»: из каких окон сложилась цифра; строка открывает окно, «назад» из окна возвращает сюда
@@ -346,6 +357,7 @@ export function DirObjMoney({ ctx, p, reqs, plus, onPlus, onChanged }) {
   const o = useMemo(() => (D && D.cash ? objMoney(D, p) : null), [D, p]);
   const R = Object.values(reqs || {}).sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
   const waitR = R.filter(isWait);
+  const byWho = (r) => !who || r.requester_id === who;
   const seg = (k, t) => (
     <Tap key={k} onPress={() => setFlt(k)} accessibilityRole="button" accessibilityState={{ selected: flt === k }} style={{ flex: 1, minHeight: 40, borderRadius: 18, backgroundColor: flt === k ? C.pine : 'transparent', alignItems: 'center', justifyContent: 'center', paddingHorizontal: 2 }}>
       <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} style={{ color: flt === k ? '#fff' : C.pine, fontWeight: '800', fontSize: 12.5 }}>{t}</Text>
@@ -378,12 +390,12 @@ export function DirObjMoney({ ctx, p, reqs, plus, onPlus, onChanged }) {
         {o.plan != null ? <Text style={{ color: o.spent > o.plan ? C.bad : C.muted, fontSize: 12.5, fontWeight: o.spent > o.plan ? '800' : '500' }}>{tr('План расхода') + ' ' + money(o.plan) + ' ֏ · ' + (o.spent > o.plan ? tr('превышен на') + ' ' + money(o.spent - o.plan) : tr('осталось') + ' ' + money(o.plan - o.spent))}</Text> : null}
       </View>
       <View style={{ flexDirection: 'row', gap: 4, padding: 4, borderRadius: 22, backgroundColor: 'rgba(18,58,51,0.09)' }}>
-        {seg('all', tr('Все'))}{seg('in', tr('Приход'))}{seg('out', tr('Расход'))}{seg('req', tr('Запросы') + (waitR.length ? ' · ' + waitR.length : ''))}
+        {seg('all', tr('Все'))}{seg('in', tr('Приход'))}{seg('out', tr('Расход'))}{seg('req', tr('Запросы') + (waitR.filter(byWho).length ? ' · ' + waitR.filter(byWho).length : ''))}
       </View>
-      {flt === 'req' ? null : <StaffPick wide staff={ctx.d.staff} value={who} onPick={setWho} />}
+      <StaffPick wide staff={ctx.d.staff} value={who} onPick={setWho} />
       {who && flt !== 'req' ? <Total label={tr('Потратил')} value={money(sum(o.outs.filter((r) => r.requester_id === who), (r) => +r.amount_approved || +r.amount_asked || 0))} color={C.bad} /> : null}
-      {(flt === 'all' ? waitR : flt === 'req' ? R : []).map((r) => <DirReqCard key={r.id} r={r} plus={plus} onPlus={onPlus} onChanged={onChanged} />)}
-      {flt === 'req' ? (R.length ? null : <Empty t={tr('Запросов по объекту нет.')} />) : (
+      {(flt === 'all' ? waitR : flt === 'req' ? R : []).filter(byWho).map((r) => <DirReqCard key={r.id} r={r} plus={plus} onPlus={onPlus} onChanged={onChanged} />)}
+      {flt === 'req' ? (R.filter(byWho).length ? null : <Empty t={tr('Запросов по объекту нет.')} />) : (
         <View style={[card, { paddingVertical: 4 }]}>
           {moves.length ? moves.slice(0, 150).map((x, i) => <Line key={x.k} last={i === Math.min(moves.length, 150) - 1} icon={x.icon} title={x.title} sub={x.sub} value={x.value} color={x.color} onPress={() => setRec(x.rec())} />) : <Empty t={tr('Движений денег пока нет.')} />}
         </View>
