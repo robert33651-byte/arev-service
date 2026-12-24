@@ -161,7 +161,7 @@ export default function DirApp() {
   }, [unlock]);
 
   const load = useCallback(async () => { try { setD(await loadAll()); } catch (e) { setD((x) => x || { places: [], leads: [], reqs: [], staff: [], defs: {}, late: [], err: errText(e) }); } }, []);
-  const loadDec = useCallback(async () => { try { setDec(await loadDecide()); } catch (e) { setDec((x) => x || { lv: [], ap: [], dn: [], er: [], hd: [], tk: [], due: [], exp: {}, files: {}, at: Date.now() }); } }, []);
+  const loadDec = useCallback(async () => { try { setDec(await loadDecide()); } catch (e) { setDec((x) => x || { lv: [], ap: [], dn: [], er: [], hd: [], due: [], exp: {}, files: {}, at: Date.now() }); } }, []);
   useEffect(() => {
     if (!admin) return undefined;
     load(); loadDec();
