@@ -227,10 +227,7 @@ export default function LeadsScreen({ ctx, mode = 'meas', lead = null }) {
     setBad(b);
     const N = { firm: 'фирма', client: 'имя', phone: 'номер телефона', address: 'адрес', type: 'вид', price: 'стоимость' };
     if (Object.keys(b).length) return Alert.alert(tr('Заполните обязательные поля'), Object.keys(b).map((k) => tr(N[k])).join(', '));
-    if (needDocs) {
-      const miss = DOCS.filter(([k]) => !docDone(docs[k]));
-      if (miss.length) return Alert.alert(tr('Документы клиента'), tr('По каждому пункту приложите данные или отметьте «Сейчас нет»') + ':\n' + miss.map((m) => '• ' + tr(m[2])).join('\n'));
-    }
+    // документы клиента при замере не обязательны (решение 24.12): что не приложено, остаётся «не хватает» в карточке клиента
     const cname = isDone ? lead.client_name : client.trim();
     if (isNew) return Alert.alert(tr('Сохранить заявку?'), cname + '\n' + (firm === 'eb' ? 'EnergoBuild' : 'Arev Energy') + (kind === 'hh' ? ' · ' + tr('Авторский надзор') : ''), [
       { text: tr('Нет'), style: 'cancel' },
@@ -444,7 +441,7 @@ export function DocsBlock({ docs, setDoc, onCam, only }) {
         <Icon3 name="doc" size={34} />
         <View style={{ flex: 1 }}>
           <Text style={{ color: C.ink, fontWeight: '800', fontSize: 16 }}>{tr('Документы клиента')}</Text>
-          <Muted>{tr('Если чего-то нет под рукой, отметьте «Сейчас нет» — догрузите позже.')}</Muted>
+          <Muted>{only ? tr('Если чего-то нет под рукой, отметьте «Сейчас нет» — догрузите позже.') : tr('Можно не прикладывать сейчас — догрузите позже в карточке клиента.')}</Muted>
         </View>
       </View>
       {list.map(([k, typ, label]) => {
