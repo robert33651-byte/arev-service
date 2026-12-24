@@ -223,7 +223,8 @@ export function DirTeam({ ctx, shown = true }) {
   people.sort((a, b) => ord[a.s.k] - ord[b.s.k] || String(a.m.name).localeCompare(String(b.m.name)));
 
   if (tab === 'map') {
-    const pts = people.filter((x) => x.p && isFinite(x.p.lat)).map((x) => ({ id: x.m.id, lat: x.p.lat, lng: x.p.lng, l: esc(String(x.m.name).trim().slice(0, 1)), c: ST[x.s.k] }));
+    // фильтр отсеивает: выбран работник — на карте только он
+    const pts = people.filter((x) => x.p && isFinite(x.p.lat) && (!pick || x.m.id === pick)).map((x) => ({ id: x.m.id, lat: x.p.lat, lng: x.p.lng, l: esc(String(x.m.name).trim().slice(0, 1)), c: ST[x.s.k] }));
     const sel = pick ? people.find((x) => x.m.id === pick) : null, w = sel ? whereText(T, sel.p) : null;
     const mo = mk && mk.k === 'obj' ? (ctx.d.places || []).find((x) => x.id === mk.id) || T.places.find((x) => x.id === mk.id) : null, ml = mk && mk.k === 'lead' ? (ctx.d.leads || []).find((x) => x.id === mk.id) : null;
     const mkCard = mo || ml ? (
@@ -240,14 +241,15 @@ export function DirTeam({ ctx, shown = true }) {
       <View style={{ flex: 1, padding: 14, gap: 8 }}>
         {head}
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+          <Tap onPress={() => { setMk(null); setPick(null); }} accessibilityRole="button" accessibilityState={{ selected: !pick }} style={{ minHeight: 38, borderRadius: 19, paddingHorizontal: 14, justifyContent: 'center', backgroundColor: !pick ? C.pine : '#fff' }}><Text style={{ color: !pick ? '#fff' : C.ink, fontWeight: '800', fontSize: 13 }}>{tr('Все')}</Text></Tap>
           {people.map(({ m, s, p }) => { const has = p && isFinite(p.lat), on = pick === m.id; return (
-            <Tap key={m.id} disabled={!has} onPress={() => { setMk(null); setPick(m.id); if (mapWeb.current) mapWeb.current.injectJavaScript('window.focusP&&window.focusP(' + JSON.stringify(m.id) + ');true;'); }} accessibilityRole="button" accessibilityState={{ selected: on }} style={{ minHeight: 38, borderRadius: 19, paddingHorizontal: 12, flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: on ? C.pine : '#fff', opacity: has ? 1 : 0.45 }}>
+            <Tap key={m.id} disabled={!has} onPress={() => { setMk(null); setPick(on ? null : m.id); }} accessibilityRole="button" accessibilityState={{ selected: on }} style={{ minHeight: 38, borderRadius: 19, paddingHorizontal: 12, flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: on ? C.pine : '#fff', opacity: has ? 1 : 0.45 }}>
               <View style={{ width: 9, height: 9, borderRadius: 5, backgroundColor: ST[s.k] }} />
               <Text style={{ color: on ? '#fff' : C.ink, fontWeight: '800', fontSize: 13 }}>{first(m.name)}</Text>
             </Tap>
           ); })}
         </View>
-        <MapBox webRef={mapWeb} data={{ people: pts, objs: T.places.filter((p) => !p.stage_done).map((p) => [+p.lat, +p.lng, p.id]), leads: (T.leads || []).map((l) => [l.lat, l.lng, l.id]) }} onPick={(id) => { setMk(null); setPick(id); }} onOpen={(k, id) => { setPick(null); setMk({ k, id }); }} />
+        <MapBox webRef={mapWeb} data={{ people: pts, objs: T.places.filter((p) => !p.stage_done).map((p) => [+p.lat, +p.lng, p.id]), leads: (T.leads || []).map((l) => [l.lat, l.lng, l.id]) }} onPick={(id) => { setMk(null); setPick(pick === id ? null : id); }} onOpen={(k, id) => { setPick(null); setMk({ k, id }); }} />
         {mkCard}
         {mk ? null : sel ? (
           <View style={[card, { flexDirection: 'row', alignItems: 'center', gap: 10 }]}>

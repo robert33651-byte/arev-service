@@ -215,13 +215,14 @@ export function DirMoney({ ctx, shown = true }) {
   const [view, setView] = useState(null);       // null | 1..8 | 'reqs'
   const [mon, setMon] = useState(null);         // null — на данный момент; 'ГГГГ-ММ' — выбранный месяц
   const [give, setGive] = useState(false);      // лист «выдать из кассы»
+  const [from, setFrom] = useState(null);       // откуда открыли окно: 'in' | 'out' | null
   const [busy, setBusy] = useState(false);
   useEffect(() => {
     // «назад» из окна возвращает к восьми окнам; порядок решает корень приложения
     if (!shown) return undefined;
-    ctx.inner.current = () => { if (!view) return false; setView(null); return true; };
+    ctx.inner.current = () => { if (!view) return false; if (typeof view === 'number' && from) { setView(from); setFrom(null); } else setView(null); return true; };
     return () => { ctx.inner.current = null; };
-  }, [view, shown]);
+  }, [view, shown, from]);
   const m = useMemo(() => (D && D.cash ? calc(D, firm) : null), [D, firm]);
   // общий вид: настоящие деньги компании (касса, банк, долги партнёрам, общие расходы).
   // Фирма: только её собственный результат — без кассы, банка, партнёров и общих расходов.
@@ -230,7 +231,27 @@ export function DirMoney({ ctx, shown = true }) {
   if (view === 'reqs') return <Requests ctx={ctx} onBack={() => setView(null)} />;
   if ((view === 'got' || view === 'sp') && D && firm) return <FirmList D={D} firm={firm} mon={mon} what={view} ctx={ctx} onBack={() => setView(null)} />;
   if (!D || !m || !all) return <View style={{ padding: 14, gap: 10 }}><Head title={tr('Деньги')} sub={tr('Все фирмы')} /><Skeleton rows={5} /></View>;
-  if (view) return <Window n={view} D={D} m={m} firm={firm} ctx={ctx} onBack={() => setView(null)} />;
+  // «Придёт» и «Уйдёт»: из каких окон сложилась цифра; строка открывает окно, «назад» из окна возвращает сюда
+  if (view === 'in' || view === 'out') {
+    const mm = firm ? m : all, W = WIN.filter((w) => (view === 'in' ? w[0] === 3 || w[0] === 4 : w[0] >= 5)), tot = view === 'in' ? mm.s34 : mm.exp;
+    return (
+      <ScrollView contentContainerStyle={{ padding: 14, gap: 8 }}>
+        <Head title={tr(view === 'in' ? 'Придёт' : 'Уйдёт')} sub={firm ? FIRM[firm].name : tr('Вся компания')} onBack={() => setView(null)} />
+        <Total label={tr('Всего')} value={money(tot)} color={view === 'in' ? C.ok : C.bad} />
+        <View style={[card, { paddingVertical: 4 }]}>
+          {W.map((w, i) => { const off = firm && w[0] === 5; return (
+            <Tap key={w[0]} disabled={off} onPress={() => { setFrom(view); setView(w[0]); }} accessibilityRole="button" style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 13, borderBottomWidth: i === W.length - 1 ? 0 : 1, borderBottomColor: '#edf1ef' }}>
+              <Text style={{ flex: 1, color: C.ink, fontSize: 14.5, fontWeight: '700' }}>{w[0] + '. ' + tr(w[1])}</Text>
+              <Text style={{ color: off ? C.muted : COL[w[3]], fontSize: 14.5, fontWeight: '800' }}>{off ? '—' : money(w[2](mm)) + ' ֏'}</Text>
+              {off ? null : <Icon name="chevron-forward" size={16} color="#8a9893" />}
+            </Tap>
+          ); })}
+        </View>
+        {firm && view === 'out' ? <Text style={{ color: C.muted, fontSize: 12, paddingHorizontal: 4 }}>{tr('Остатки партнёров считаются только в общем виде.')}</Text> : null}
+      </ScrollView>
+    );
+  }
+  if (view) return <Window n={view} D={D} m={m} firm={firm} ctx={ctx} onBack={() => { setView(from); setFrom(null); }} />;
   const wait = (ctx.d.reqs || []).length;
   const cell = (l, v, c, go) => {
     const box = { flex: 1, backgroundColor: '#f3f6f5', borderRadius: 14, paddingVertical: 7, paddingHorizontal: 4, alignItems: 'center', minHeight: go ? 48 : 0, justifyContent: 'center' };
@@ -265,7 +286,7 @@ export function DirMoney({ ctx, shown = true }) {
         </View>
         {mon ? null : (
         <View style={{ flexDirection: 'row', gap: 6 }}>
-          {cell(tr('Придёт'), '+ ' + money(m.s34), C.ok)}{cell(tr('Уйдёт'), '− ' + money(m.exp), C.bad)}
+          {cell(tr('Придёт'), '+ ' + money(m.s34), C.ok, () => setView('in'))}{cell(tr('Уйдёт'), '− ' + money(m.exp), C.bad, () => setView('out'))}
         </View>
         )}
         <Text style={{ color: C.muted, fontSize: 11.5 }}>{tr('Только деньги этой фирмы. Касса, банк, партнёры и общие расходы — в общем виде.')}</Text>
@@ -277,7 +298,7 @@ export function DirMoney({ ctx, shown = true }) {
           <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={{ color: C.ink, fontSize: 24, fontWeight: '800' }}>{money(all.have)} ֏</Text>
         </View>
         <View style={{ flexDirection: 'row', gap: 6 }}>
-          {cell(tr('Придёт'), '+ ' + money(all.s34), C.ok)}{cell(tr('Уйдёт'), '− ' + money(all.exp), C.bad)}{cell(tr('Останется'), sg(all.left), all.left < 0 ? C.bad : C.ink)}
+          {cell(tr('Придёт'), '+ ' + money(all.s34), C.ok, () => setView('in'))}{cell(tr('Уйдёт'), '− ' + money(all.exp), C.bad, () => setView('out'))}{cell(tr('Останется'), sg(all.left), all.left < 0 ? C.bad : C.ink)}
         </View>
       </View>
       )}

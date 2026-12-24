@@ -9,6 +9,7 @@ import { ObjAvatar, objWho, objSub, stageScope } from '../ObjectsScreen';
 import { DirDots, LateName, stageLine, stageWho, useBlink } from './DirStage';
 import { FIRM } from '../ui3';
 import { tr } from '../i18n';
+import { DirGive } from './DirGive';
 import { DirReqCard, money } from './DirReqCard';
 import { DirSoon } from './DirSoon';
 import { DirObjMoney } from './DirMoney';
@@ -73,6 +74,7 @@ function ReplyBar({ plus, onClose }) {
 
 export function DirObject({ ctx, id, focus, tab0, onBack, top = true }) {
   const p = (ctx.d.places || []).find((x) => x.id === id);
+  const [give, setGive] = useState(false);   // лист «задание с деньгами»
   const [tab, setTab] = useState(tab0 || 'notes');
   const [msgs, setMsgs] = useState(null);
   const [reads, setReads] = useState([]);
@@ -167,11 +169,12 @@ export function DirObject({ ctx, id, focus, tab0, onBack, top = true }) {
           {stageWho(sc, p, ctx.d) ? <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}><Text style={{ color: C.muted, fontSize: 12.5 }}>{tr('Сейчас в поле')}</Text><LateName name={stageWho(sc, p, ctx.d)} late={!!sc.late} blink={blink} /></View> : null}
         </View>
       ) : null}
+      <DirGive ctx={ctx} visible={give} place0={p.id} who0={p.holder_id && !((ctx.d.staff || []).find((s) => s.id === p.holder_id) || {}).is_cashier ? p.holder_id : ''} onClose={() => setGive(false)} onDone={() => { reload(); setTsig((x) => x + 1); }} />
       <Tabs tab={tab} onTab={setTab} badges={{ tasks: treport }} />
       {tab === 'notes' ? (
         <NotesFeed ctx={ctx} place={p} canWrite free msgs={feed} reads={reads} reload={reload} onSeen={() => {}} stk={stk}
           renderSticker={renderSticker}
-          extra={[{ i3: 'tasks', title: tr('Задание'), onPress: newTask }]}
+          extra={[{ i3: 'tasks', title: tr('Задание'), onPress: newTask }, { i3: 'coins', title: tr('Задание с деньгами'), onPress: () => setGive(true) }]}
           replyBar={draft ? <TaskBar ctx={ctx} draft={draft} setDraft={setDraft} onClose={() => setDraft(null)} /> : plus ? <ReplyBar plus={plus} onClose={cancelPlus} /> : null}
           onReplyText={draft ? sendTask : plus && !plus.task ? (t) => setPlus((x) => (x ? { ...x, task: t } : x)) : null} />
       ) : tab === 'tasks' ? <DirTasks ctx={ctx} p={p} sig={tsig} onCount={setTreport} />

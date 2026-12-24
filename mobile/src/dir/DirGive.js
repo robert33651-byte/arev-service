@@ -12,11 +12,13 @@ import { StaffPick } from './StaffPick';
 
 const ERR = { BAD_RECIPIENT: 'Этому работнику выдать нельзя.', BAD_AMOUNT: 'Проверьте сумму.', NEED_PURPOSE: 'Напишите, на что деньги.', FORBIDDEN: 'Нет прав.' };
 
-export function DirGive({ ctx, visible, onClose, onDone }) {
-  const [who, setWho] = useState('');     // '' — себе
+// place0 — объект задан заранее (из ленты объекта): это «задание с деньгами» работнику по этому объекту
+export function DirGive({ ctx, visible, onClose, onDone, place0, who0 }) {
+  const task = !!place0;
+  const [who, setWho] = useState(who0 || '');     // '' — себе
   const [sum, setSum] = useState('');
   const [why, setWhy] = useState('');
-  const [place, setPlace] = useState(null);
+  const [place, setPlace] = useState(place0 || null);
   const [firm, setFirm] = useState('');   // если объект не выбран
   const [busy, setBusy] = useState(false);
   if (!visible) return null;
@@ -25,7 +27,7 @@ export function DirGive({ ctx, visible, onClose, onDone }) {
   const staff = (ctx.d.staff || []).filter((s) => !s.is_cashier);
   const places = (ctx.d.places || []).filter((p) => p.kind === 'client' || !p.kind);
   const whoName = who ? String(((ctx.d.staff || []).find((s) => s.id === who) || {}).name || '').split(' ')[0] : tr('себе');
-  const reset = () => { setWho(''); setSum(''); setWhy(''); setPlace(null); setFirm(''); };
+  const reset = () => { setWho(who0 || ''); setSum(''); setWhy(''); setPlace(place0 || null); setFirm(''); };
   const go = async () => {
     setBusy(true);
     try {
@@ -42,6 +44,7 @@ export function DirGive({ ctx, visible, onClose, onDone }) {
     } catch (e) { Alert.alert(tr('Не получилось'), errText(e)); } finally { setBusy(false); }
   };
   const ask = () => {
+    if (task && !who) return flash(tr('Выберите, кому дать задание.'));
     if (!amt) return flash(tr('Проверьте сумму.'));
     if (!why.trim()) return flash(tr('Напишите, на что деньги.'));
     if (!place && !firm) return flash(tr('Выберите объект или фирму.'));
@@ -56,20 +59,20 @@ export function DirGive({ ctx, visible, onClose, onDone }) {
           <View style={{ alignSelf: 'center', width: 44, height: 5, borderRadius: 3, backgroundColor: '#d5ddd9', marginBottom: 6 }} />
           <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 18, gap: 8 }}>
             <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-              <Text style={{ flex: 1, color: C.ink, fontSize: 17, fontWeight: '800' }}>{tr('Выдать из кассы')}</Text>
+              <Text style={{ flex: 1, color: C.ink, fontSize: 17, fontWeight: '800' }}>{task ? tr('Задание с деньгами') : tr('Выдать из кассы')}</Text>
               <Tap onPress={onClose} hitSlop={10} accessibilityLabel={tr('Закрыть')}><Icon name="close" size={24} color={C.muted} /></Tap>
             </View>
             {lab(tr('Кому'))}
             <View style={{ flexDirection: 'row', gap: 8 }}>
-              <Tap onPress={() => setWho('')} accessibilityRole="button" accessibilityState={{ selected: !who }} style={{ minHeight: 44, borderRadius: 22, paddingHorizontal: 18, justifyContent: 'center', backgroundColor: !who ? C.pine : '#f3f6f5' }}><Text style={{ color: !who ? '#fff' : C.pine, fontWeight: '800', fontSize: 13.5 }}>{tr('Себе')}</Text></Tap>
+              {task ? null : <Tap onPress={() => setWho('')} accessibilityRole="button" accessibilityState={{ selected: !who }} style={{ minHeight: 44, borderRadius: 22, paddingHorizontal: 18, justifyContent: 'center', backgroundColor: !who ? C.pine : '#f3f6f5' }}><Text style={{ color: !who ? '#fff' : C.pine, fontWeight: '800', fontSize: 13.5 }}>{tr('Себе')}</Text></Tap>}
               <View style={{ flex: 1, borderRadius: 22, backgroundColor: who ? 'transparent' : '#f3f6f5' }}><StaffPick wide staff={staff} value={who} onPick={setWho} allLabel={tr('Работнику')} /></View>
             </View>
             {lab(tr('Сумма, ֏'))}
             <TextInput value={sum ? money(amt) : ''} onChangeText={setSum} keyboardType="number-pad" placeholder="0" placeholderTextColor={C.muted} style={[inp, { fontSize: 22, fontWeight: '800' }]} />
-            {lab(tr('На что'))}
+            {lab(task ? tr('Что сделать') : tr('На что'))}
             <TextInput value={why} onChangeText={setWhy} multiline placeholder={tr('Например: материалы, топливо')} placeholderTextColor={C.muted} style={[inp, { paddingVertical: 10, minHeight: 64, textAlignVertical: 'top' }]} />
-            {lab(tr('Объект'))}
-            <ObjectSelect places={places} value={place} onChange={(id) => { setPlace(id); if (id) setFirm(''); }} uid={ctx.uid} />
+            {task ? null : lab(tr('Объект'))}
+            {task ? null : <ObjectSelect places={places} value={place} onChange={(id) => { setPlace(id); if (id) setFirm(''); }} uid={ctx.uid} />}
             {place ? null : (
               <>
                 {lab(tr('Если без объекта — фирма'))}
@@ -82,7 +85,7 @@ export function DirGive({ ctx, visible, onClose, onDone }) {
                 </View>
               </>
             )}
-            <Text style={{ color: C.muted, fontSize: 12 }}>{who ? tr('Запрос сразу одобрен и придёт кассиру. Работнику поставится задание с этой суммой: по нему видно, на что выделены деньги.') : tr('Запрос сразу одобрен и придёт кассиру к выдаче.')}</Text>
+            <Text style={{ color: C.muted, fontSize: 12 }}>{task ? tr('Работник получит задание по этому объекту, а кассир — уже одобренную выдачу на эту сумму.') : who ? tr('Запрос сразу одобрен и придёт кассиру. Работнику поставится задание с этой суммой: по нему видно, на что выделены деньги.') : tr('Запрос сразу одобрен и придёт кассиру к выдаче.')}</Text>
             <Tap disabled={busy} onPress={ask} accessibilityRole="button" style={{ minHeight: 52, borderRadius: 26, backgroundColor: C.pine, alignItems: 'center', justifyContent: 'center', opacity: busy ? 0.6 : 1 }}>
               <Text style={{ color: '#fff', fontWeight: '800', fontSize: 15.5 }}>{tr('Выдать') + (amt ? ' ' + money(amt) + ' ֏' : '')}</Text>
             </Tap>
