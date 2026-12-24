@@ -124,20 +124,36 @@ export const quoteText = (m) => (!m ? '' : m.body && splitQuote(m.body).text ? s
 export function SwipeReply({ onReply, children }) {
   const x = useRef(new Animated.Value(0)).current;
   const cb = useRef(onReply); cb.current = onReply;
+  // g — одно касание: откуда началось и ответили ли уже (жест ловят два пути, срабатывает один)
+  const g = useRef({ x: 0, y: 0, on: false, done: false, dx: 0 }).current;
+  const back = () => Animated.spring(x, { toValue: 0, useNativeDriver: true, damping: 16, stiffness: 220 }).start();
+  const fire = (dx) => { if (dx < -52 && cb.current && !g.done) { g.done = true; cb.current(); } back(); };
   const pan = useRef(PanResponder.create({
-    onMoveShouldSetPanResponder: (_e, g) => !!cb.current && g.dx < -12 && Math.abs(g.dx) > Math.abs(g.dy) * 1.8,
-    onMoveShouldSetPanResponderCapture: (_e, g) => !!cb.current && g.dx < -14 && Math.abs(g.dx) > Math.abs(g.dy) * 2,
-    onPanResponderMove: (_e, g) => x.setValue(Math.max(-84, Math.min(0, g.dx))),
-    onPanResponderRelease: (_e, g) => { if (g.dx < -52 && cb.current) cb.current(); Animated.spring(x, { toValue: 0, useNativeDriver: true, damping: 16, stiffness: 220 }).start(); },
-    onPanResponderTerminate: () => Animated.spring(x, { toValue: 0, useNativeDriver: true }).start(),
+    onMoveShouldSetPanResponder: (_e, s) => !!cb.current && s.dx < -8 && Math.abs(s.dx) > Math.abs(s.dy) * 1.3,
+    onMoveShouldSetPanResponderCapture: (_e, s) => !!cb.current && s.dx < -10 && Math.abs(s.dx) > Math.abs(s.dy) * 1.5,
+    onPanResponderTerminationRequest: () => false,
+    onPanResponderMove: (_e, s) => x.setValue(Math.max(-84, Math.min(0, s.dx))),
+    onPanResponderRelease: (_e, s) => fire(s.dx),
+    onPanResponderTerminate: () => back(),
   })).current;
+  // запасной путь: сами касания доходят до строки всегда, даже когда «перехват» жеста не достался (лист задания, окно поверх экрана)
+  const touch = {
+    onTouchStart: (e) => { const t = e.nativeEvent; g.x = t.pageX; g.y = t.pageY; g.on = e.nativeEvent.touches.length === 1; g.done = false; g.dx = 0; },
+    onTouchMove: (e) => {
+      if (!g.on || !cb.current) return;
+      const t = e.nativeEvent, dx = t.pageX - g.x, dy = t.pageY - g.y;
+      if (dx < -8 && Math.abs(dx) > Math.abs(dy) * 1.3) { g.dx = dx; x.setValue(Math.max(-84, Math.min(0, dx))); } else if (g.dx) { g.dx = 0; x.setValue(0); }
+    },
+    onTouchEnd: () => { if (!g.on) return; g.on = false; fire(g.dx); },
+    onTouchCancel: () => { g.on = false; g.dx = 0; back(); },
+  };
   if (!onReply) return children;
   return (
     <View>
       <Animated.View pointerEvents="none" style={{ position: 'absolute', right: 6, top: 0, bottom: 0, justifyContent: 'center', opacity: x.interpolate({ inputRange: [-60, -15, 0], outputRange: [1, 0.2, 0] }), transform: [{ scale: x.interpolate({ inputRange: [-60, 0], outputRange: [1, 0.5], extrapolate: 'clamp' }) }] }}>
         <View style={{ width: 36, height: 36, borderRadius: 18, backgroundColor: C.pine, alignItems: 'center', justifyContent: 'center' }}><Icon name="arrow-undo" size={18} color="#fff" /></View>
       </Animated.View>
-      <Animated.View {...pan.panHandlers} style={{ transform: [{ translateX: x }] }}>{children}</Animated.View>
+      <Animated.View {...pan.panHandlers} {...touch} style={{ transform: [{ translateX: x }] }}>{children}</Animated.View>
     </View>
   );
 }
