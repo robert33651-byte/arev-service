@@ -53,7 +53,8 @@ export default function App() {
     loadLang().then(setLangState);
     const off = onLang(setLangState);
     supabase.auth.getSession().then(({ data }) => setSession(data.session || null));
-    const { data: sub } = supabase.auth.onAuthStateChange((_e, s) => setSession(s || null));
+    // вход пропал (вышли с другого устройства, истёк): запись маршрута не должна идти дальше
+    const { data: sub } = supabase.auth.onAuthStateChange((_e, s) => { if (!s) stopTrack().catch(() => {}); setSession(s || null); });
     return () => { sub.subscription.unsubscribe(); off(); };
   }, []);
   return (
@@ -170,7 +171,7 @@ function PinGate({ session, name, onOk }) {
         <Muted>{tr('Для офисных сотрудников PIN-код нужен при каждом входе в приложение.')}</Muted>
         <Field label={tr('PIN-код')} value={pin} onChangeText={setPin} keyboardType="number-pad" secureTextEntry maxLength={12} placeholder="••••••" autoFocus onSubmitEditing={go} />
         <Btn title={tr('Войти')} onPress={go} busy={busy} big />
-        <Btn kind="ghost" title={tr('Выйти из аккаунта')} onPress={() => supabase.auth.signOut()} />
+        <Btn kind="ghost" title={tr('Выйти из аккаунта')} onPress={() => supabase.auth.signOut({ scope: 'local' })} />
       </Page>
     </>
   );
@@ -205,6 +206,7 @@ function Main({ session }) {
   const [newTaskPlace, setNewTaskPlace] = useState(null);   // «Առաջադրանք» из объекта: объект уже выбран
   const [plus, setPlus] = useState(false);
   const timer = useRef(null);
+  const reauth = useRef(0);   // когда последний раз пробовали обновить вход (не чаще раза в 30 с)
 
   const load = useCallback(async () => {
     try {
@@ -229,6 +231,14 @@ function Main({ session }) {
       // нет связи: запрос не бросает ошибку, а возвращает её. Данные на экране не трогаем,
       // иначе работник без интернета попадал на анкету регистрации и терял открытый экран.
       if (staffR.error) {
+        // сервер не принял вход (401): пробуем обновить; если вход отозван — честно на экран входа, а не вчерашние данные
+        const em = String(staffR.error.message || '') + ' ' + String(staffR.error.code || '');
+        if ((staffR.status === 401 || /JWT|PGRST30[12]/i.test(em)) && Date.now() - reauth.current > 30000) {
+          reauth.current = Date.now();
+          const rr = await supabase.auth.refreshSession();
+          if (!rr.error && rr.data && rr.data.session) return load();
+          if (rr.error && !/Network request failed|fetch/i.test(String(rr.error.message || ''))) { await supabase.auth.signOut({ scope: 'local' }); return; }
+        }
         let snap = null;
         try { snap = JSON.parse((await AsyncStorage.getItem('arev.snap.' + uid)) || 'null'); } catch (e) {}
         setSt((p) => (p.staff ? { ...p, loading: false, err: errText(staffR.error) } : { ...p, ...(snap || {}), loading: false, offline: !snap, err: errText(staffR.error) }));
@@ -530,7 +540,7 @@ function Register({ ctx }) {
           <Muted style={{ flex: 1 }}>{tr('Согласен, что во время рабочего дня записывается моё местоположение, а фото одометра, чеков и работ сохраняются с координатами и временем и сверяются с выпиской по топливной карте.')}</Muted>
         </Pressable>
         <Btn title={tr('Отправить')} onPress={send} busy={busy} big />
-        <Btn kind="ghost" title={tr('Выйти')} onPress={() => { stopTrack().catch(() => {}); supabase.auth.signOut(); }} />
+        <Btn kind="ghost" title={tr('Выйти')} onPress={() => { stopTrack().catch(() => {}); supabase.auth.signOut({ scope: 'local' }); }} />
       </Page>
     </>
   );
@@ -579,7 +589,7 @@ function Waiting({ ctx }) {
         <Flag kind={s.status === 'pending' ? 'note' : 'warn'}>{txt}</Flag>
         {s.status === 'pending' ? <PermCard always office={s.kind === 'office'} /> : null}
         <Btn kind="ghost" title={tr('Проверить ещё раз')} onPress={ctx.refresh} />
-        <Btn kind="ghost" title={tr('Выйти')} onPress={() => { stopTrack().catch(() => {}); supabase.auth.signOut(); }} />
+        <Btn kind="ghost" title={tr('Выйти')} onPress={() => { stopTrack().catch(() => {}); supabase.auth.signOut({ scope: 'local' }); }} />
       </Page>
     </>
   );
@@ -2173,7 +2183,7 @@ function Profile({ ctx }) {
           </View>
         )) : <Muted>{tr('Рабочих дней пока нет.')}</Muted>}
       </Card>
-      {!st.open ? <Btn kind="ghost" title={tr('Выйти из аккаунта')} onPress={() => supabase.auth.signOut()} /> : <Muted style={{ textAlign: 'center' }}>{tr('Выйти можно после окончания рабочего дня.')}</Muted>}
+      {!st.open ? <Btn kind="ghost" title={tr('Выйти из аккаунта')} onPress={() => supabase.auth.signOut({ scope: 'local' })} /> : <Muted style={{ textAlign: 'center' }}>{tr('Выйти можно после окончания рабочего дня.')}</Muted>}
       <Muted style={{ textAlign: 'center', fontSize: 12 }}>{tr('Arev Service · версия')}{' '}{Application.nativeApplicationVersion || '—'}{updateLabel() ? ' · ' + tr('обновление от') + ' ' + updateLabel() : ''}</Muted>
     </Page>
   );

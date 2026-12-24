@@ -181,7 +181,7 @@ export default function DirApp() {
   }, [stack.length, tab]);
 
   const ctx = { uid, d: d || { places: [], leads: [], reqs: [], staff: [], defs: {}, late: [] }, load, openObj: (id, focus, tab) => push({ id, focus: focus || null, tab: tab || null }), openLead: (l) => push({ lead: l }), openPerson: (id, tab) => push({ person: id, tab: tab || null }), inner, st: { open: true }, syncBox: null };
-  const signOut = () => supabase.auth.signOut().catch(() => {});
+  const signOut = () => supabase.auth.signOut({ scope: 'local' }).catch(() => {});
 
   let body;
   if (session === undefined || lang == null) body = <View style={{ padding: 16 }}><Skeleton rows={4} /></View>;

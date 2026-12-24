@@ -1375,7 +1375,7 @@ var A={
   reload:function(){return load()},
   shin:function(){return run(async function(){var r=await sb.rpc('web_shift',{p_action:'in'});var e=errOf(r);if(e)return toast(e);toast('Приход отмечен');await load()})},
   shout:function(){return run(async function(){var r=await sb.rpc('web_shift',{p_action:'out'});var e=errOf(r);if(e)return toast(e);toast('Уход отмечен');await load()})},
-  logout:async function(){if(S.me&&S.me.is_cashier){tabOpen(false);try{await sb.rpc('cash_lock')}catch(_){}}await sb.auth.signOut()},
+  logout:async function(){if(S.me&&S.me.is_cashier){tabOpen(false);try{await sb.rpc('cash_lock')}catch(_){}}await sb.auth.signOut({scope:'local'})},
   pinset:function(){return run(async function(){var a=String(S.form.k1||''),b=String(S.form.k2||'');
     if(!/^\d{4,6}$/.test(a))return toast('PIN — от 4 до 6 цифр');if(a!==b)return toast('PIN не совпадает');
     var r=await sb.rpc('cash_set_pin',{p_pin:a,p_old:null});var e=errOf(r);if(e)return toast(e);
