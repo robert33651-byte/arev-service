@@ -14,6 +14,26 @@ begin
    where place_id = p_place and client_id = p_client and id <> p_to and reply_to is null and at > now() - interval '2 hours';
   return jsonb_build_object('ok', found);
 end $$;
+
+-- Директор удаляет из ленты любое ошибочно загруженное сообщение, фото или файл (у работника остаётся прежнее правило:
+-- только своё и только пока стадия не сменилась). В ленте остаётся строка, кто и что удалил. place_msg_delete не меняется.
+create or replace function public.place_msg_delete_admin(p_id uuid)
+returns jsonb language plpgsql security definer set search_path = public as $$
+declare m public.place_msgs; what text;
+begin
+  if not public.is_admin() then return jsonb_build_object('error', 'FORBIDDEN'); end if;
+  select * into m from public.place_msgs where id = p_id for update;
+  if m.id is null then return jsonb_build_object('error', 'NOT_FOUND'); end if;
+  if m.kind not in ('text','photo','file','voice') or m.role = 'system' then return jsonb_build_object('error', 'FORBIDDEN'); end if;
+  what := case m.kind when 'photo' then 'լուսանկարը' when 'file' then 'ֆայլը' when 'voice' then 'ձայնային հաղորդագրությունը' else 'հաղորդագրությունը' end;
+  if m.path is not null and m.staff_id is not null then delete from public.work_photos where path = m.path and staff_id = m.staff_id; end if;
+  update public.place_msgs set reply_to = null where reply_to = m.id;
+  delete from public.place_msgs where id = m.id;
+  perform public._place_sys(m.place_id, 'Տնօրենը ջնջեց ' || what || coalesce(' · ' || nullif(m.by_name, ''), ''), 'Տնօրեն', m.stage);
+  return jsonb_build_object('ok', true, 'path', m.path);
+end $$;
+revoke all on function public.place_msg_delete_admin(uuid) from public, anon;
+grant execute on function public.place_msg_delete_admin(uuid) to authenticated;
 revoke all on function public.place_msg_reply(uuid, uuid, uuid) from public, anon;
 grant execute on function public.place_msg_reply(uuid, uuid, uuid) to authenticated;
 notify pgrst, 'reload schema';

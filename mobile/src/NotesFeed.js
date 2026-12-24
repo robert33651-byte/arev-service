@@ -263,12 +263,13 @@ export function NotesFeed({ ctx, place, canWrite, msgs, reads, reload, onSeen, e
   // сигнал снаружи (кнопка «Завершить» в полоске стадии): открыть камеру
   useEffect(() => { if (camSig) openCam(); }, [camSig]);
   // «удалить у всех»: своё сообщение, пока стадия не закрыта
-  const canDel = (m) => m.staff_id === uid && m.stage === place.stage && !place.stage_done;
+  // работник удаляет только своё и пока стадия не сменилась; директор (free) — любое ошибочное сообщение, фото или файл
+  const canDel = (m) => (free ? ['text', 'photo', 'file', 'voice'].includes(m.kind) && m.role !== 'system' && !m.lead && /^[0-9a-f]{8}-/.test(String(m.id)) : m.staff_id === uid && m.stage === place.stage && !place.stage_done);
   const askDel = (m) => Alert.alert(tr('Удалить у всех?'), tr('Сообщение исчезнет у всех участников. Вернуть его будет нельзя.'), [
     { text: tr('Отмена'), style: 'cancel' },
     { text: tr('Удалить'), style: 'destructive', onPress: async () => {
       try {
-        const r = await supabase.rpc('place_msg_delete', { p_id: m.id });
+        const r = await supabase.rpc(free ? 'place_msg_delete_admin' : 'place_msg_delete', { p_id: m.id });
         if (r.error) throw r.error; if (r.data && r.data.error) throw new Error(r.data.error);
         if (m.path) { try { await supabase.storage.from('photos').remove([m.path]); } catch (e) {} }
         await reload();
