@@ -116,7 +116,6 @@ function Ticks({ state }) {
   return <Icon name="checkmark" size={14} color={C.muted} />;
 }
 
-const ROLE = { cashier: 'Кассир', admin: 'Директор' };
 
 // что написать в цитате: текст или вид вложения
 export const quoteText = (m) => (!m ? '' : m.body && splitQuote(m.body).text ? splitQuote(m.body).text : m.kind === 'voice' ? tr('Голосовое') : m.kind === 'sticker' ? tr('Запрос денег') : isImgMsg(m) ? tr('Фото') : m.fname ? String(m.fname) : tr('Файл'));
@@ -159,7 +158,7 @@ function Bubble({ m, me, state, local, onOpen, onRetry, onDelete, onLong, quote 
   const tq = splitQuote(m.body);
   return (
     <Pressable onLongPress={onLong} delayLongPress={350} disabled={!onLong} accessibilityHint={onLong ? tr('Удерживайте, чтобы удалить у всех') : undefined} style={{ alignSelf: me ? 'flex-end' : 'flex-start', maxWidth: '86%', backgroundColor: dead ? C.badSoft : me ? '#dcefd0' : '#fff', borderRadius: 18, padding: 10, gap: 6 }}>
-      {!me ? <Text style={{ color: C.info, fontWeight: '800', fontSize: 12.5 }}>{m.by_name}{ROLE[m.role] ? ' · ' + tr(ROLE[m.role]) : ''}</Text> : null}
+      {!me ? <Text style={{ color: C.info, fontWeight: '800', fontSize: 12.5 }}>{m.by_name}</Text> : null}
       {quote ? <Quote q={quote} /> : null}
       {isImgMsg(m) ? <PhotoThumb m={m} local={local} onOpen={(u) => onOpen({ url: u, by: m.by_name, at: m.at, id: m.id, remote: !local })} /> : null}
       {m.kind === 'voice' ? <VoiceBubble m={m} local={local} me={me} /> : null}

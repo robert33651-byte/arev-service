@@ -593,7 +593,6 @@ function LeadFiles({ r, startOpen }) {
 }
 
 // Чат заявки: сообщения директора, кассира и работника вперемежку с событиями (кто передал, отложил, отказал)
-const ROLE_RU = { admin: 'директор', cashier: 'кассир', worker: 'работник' };
 function LeadChat({ r, uid, open, onToggle, msg, setMsg, busy, onSend, page, onReply }) {
   const L = (Array.isArray(r.log) ? r.log : []).slice().sort((a, b) => new Date(a.at) - new Date(b.at));
   const n = L.filter((e) => e.msg).length, live = r.stage !== 'closed' && r.stage !== 'object';
@@ -608,7 +607,7 @@ function LeadChat({ r, uid, open, onToggle, msg, setMsg, busy, onSend, page, onR
           return (
             <SwipeReply key={i} onReply={onReply && live ? () => onReply({ by: me ? tr('Вы') : e.by, text: tq.text || (nf ? tr('Файл') : '') }) : null}>
             <View style={{ alignSelf: me ? 'flex-end' : 'flex-start', maxWidth: '86%', backgroundColor: me ? '#dcefd0' : '#fff', borderRadius: 18, padding: 10, gap: 3 }}>
-              {me ? null : <Text style={{ color: C.info, fontWeight: '800', fontSize: 12.5 }}>{e.by}{ROLE_RU[e.role] ? ' · ' + tr(ROLE_RU[e.role]) : ''}</Text>}
+              {me ? null : <Text style={{ color: C.info, fontWeight: '800', fontSize: 12.5 }}>{e.by}</Text>}
               {tq.q ? <QuoteBox q={tq.q} /> : null}
               {tq.text ? <Text style={{ color: C.ink, fontSize: 15 }}>{tq.text}</Text> : null}
               {nf ? (e.files[0] && e.files[0].path ? <Thumbs files={e.files.map((f) => ({ ...f, by: e.by, at: e.at }))} size={76} gap={6} /> : <Text style={{ color: C.pine, fontWeight: '700', fontSize: 13.5 }}>{tr('Файлов')}{': '}{nf}</Text>) : null}
@@ -634,7 +633,7 @@ function LeadChat({ r, uid, open, onToggle, msg, setMsg, busy, onSend, page, onR
             const me = e.uid === uid, nf = Array.isArray(e.files) ? e.files.length : 0;
             return (
               <View key={i} style={{ alignSelf: me ? 'flex-end' : 'flex-start', maxWidth: '88%', backgroundColor: me ? '#dcf5e6' : '#fff', borderRadius: 18, borderBottomRightRadius: me ? 6 : 18, borderBottomLeftRadius: me ? 18 : 6, paddingHorizontal: 12, paddingVertical: 8, borderWidth: me ? 0 : 1, borderColor: C.line }}>
-                <Text style={{ color: C.muted, fontSize: 12 }}>{e.by}{ROLE_RU[e.role] ? ' · ' + tr(ROLE_RU[e.role]) : ''}</Text>
+                <Text style={{ color: C.muted, fontSize: 12 }}>{e.by}</Text>
                 {e.body ? <Text style={{ color: C.ink, fontSize: 15 }}>{e.body}</Text> : null}
                 {nf ? (e.files[0] && e.files[0].path ? <Thumbs files={e.files.map((f) => ({ ...f, by: e.by, at: e.at }))} size={76} gap={6} /> : <Text style={{ color: C.pine, fontWeight: '700', fontSize: 13.5 }}>{tr('Файлов')}{': '}{nf}</Text>) : null}
                 <Text style={{ color: C.muted, fontSize: 11.5, alignSelf: 'flex-end' }}>{tm(e.at)}</Text>
