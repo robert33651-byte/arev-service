@@ -12,6 +12,7 @@ import { tr } from '../i18n';
 import { PlusTiles, pickFiles, uploadRaw, isImg } from './files';
 import { flash } from '../ui';
 import { DirTasks, TaskBar, createTask, askMoney, ymd } from './DirTasks';
+import { startVoice, stopVoice, uploadVoice } from './voice';
 
 const p2 = (n) => String(n).padStart(2, '0');
 const hm = (at) => { const d = new Date(at); return p2(d.getHours()) + ':' + p2(d.getMinutes()); };
@@ -28,6 +29,10 @@ export function DirLead({ ctx, lead, onBack }) {
   const [tsig, setTsig] = useState(0);
   const [treport, setTreport] = useState(0);
   const [plus, setPlus] = useState(false);      // открыты плитки под «+»
+  const [rec, setRec] = useState(0);            // идёт запись голосового: время начала
+  const [sec, setSec] = useState(0);
+  useEffect(() => { if (!rec) return undefined; const h = setInterval(() => setSec(Math.floor((Date.now() - rec) / 1000)), 500); return () => clearInterval(h); }, [rec]);
+  useEffect(() => () => { stopVoice().catch(() => {}); }, []);
   const sc = useRef(null);
   const W = useWindowDimensions().width;
   const load = useCallback(async () => {
@@ -68,6 +73,22 @@ export function DirLead({ ctx, lead, onBack }) {
   const sendImgs = async (uris) => {
     try { const up = []; for (const u of uris) up.push({ path: (await uploadPhoto(u, ctx.uid, 'lead')).path }); if (up.length) await note({ p_id: lead.id, p_text: null, p_photos: up }); }
     catch (e) { Alert.alert(tr('Не получилось'), errText(e)); }
+  };
+  // голосовое: уходит в заметку клиента файлом, как у работников («Голосовое 0:07.m4a»)
+  const mmss = (n) => Math.floor(n / 60) + ':' + String(n % 60).padStart(2, '0');
+  const recStart = async () => {
+    try { setPlus(false); await startVoice(); setSec(0); setRec(Date.now()); }
+    catch (e) { Alert.alert(tr('Не получилось'), String(e && e.message) === 'MIC_DENIED' ? tr('Разрешите приложению доступ к микрофону.') : errText(e)); }
+  };
+  const recCancel = async () => { setRec(0); try { await stopVoice(); } catch (e) {} };
+  const recSend = async () => {
+    const n = Math.max(1, Math.floor((Date.now() - rec) / 1000));
+    setRec(0);
+    try {
+      const vv = await stopVoice(); if (!vv) return;
+      const path = await uploadVoice(vv.uri, ctx.uid);
+      await note({ p_id: lead.id, p_text: null, p_photos: [{ path, name: tr('Голосовое') + ' ' + mmss(n) + '.m4a' }] });
+    } catch (e) { Alert.alert(tr('Не получилось'), errText(e)); }
   };
   // «Файл»: картинки и документы из памяти телефона — в заметку клиента
   const gallery = async () => {
@@ -148,7 +169,16 @@ export function DirLead({ ctx, lead, onBack }) {
           <PlusTiles items={[['tasks', tr('Задание'), () => { setPlus(false); newTask(); }], ['camera', tr('Фото'), () => { setPlus(false); setCam(true); }], ['folders', tr('Файл'), () => { setPlus(false); gallery(); }]]} />
         </View>
       )}
-      {closed || tab !== 'notes' ? null : (
+      {closed || tab !== 'notes' ? null : rec ? (
+        <View style={{ paddingHorizontal: 12, paddingTop: 8, paddingBottom: 10, backgroundColor: 'rgba(255,255,255,0.7)', flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+          <Tap onPress={recCancel} accessibilityRole="button" accessibilityLabel={tr('Отмена')} style={{ width: 46, height: 46, borderRadius: 23, backgroundColor: 'rgba(18,58,51,0.09)', alignItems: 'center', justifyContent: 'center' }}><Icon name="trash-outline" size={21} color={C.bad} /></Tap>
+          <View style={{ flex: 1, minHeight: 46, borderRadius: 23, backgroundColor: '#fde8e6', flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 14 }}>
+            <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: C.bad }} />
+            <Text numberOfLines={1} style={{ flex: 1, color: C.bad, fontSize: 14.5, fontWeight: '800' }}>{tr('Идёт запись') + ' · ' + mmss(sec)}</Text>
+          </View>
+          <Tap onPress={recSend} accessibilityRole="button" accessibilityLabel={tr('Отправить')} style={{ width: 46, height: 46, borderRadius: 23, backgroundColor: C.pine, alignItems: 'center', justifyContent: 'center' }}><Icon name="send" size={20} color="#fff" /></Tap>
+        </View>
+      ) : (
         <View style={{ paddingHorizontal: 12, paddingTop: 8, paddingBottom: 10, backgroundColor: 'rgba(255,255,255,0.7)', flexDirection: 'row', alignItems: 'flex-end', gap: 8 }}>
           <Tap disabled={busy} onPress={() => (draft ? null : setPlus(!plus))} accessibilityLabel={tr('Добавить')} style={{ width: 46, height: 46, borderRadius: 23, backgroundColor: 'rgba(18,58,51,0.09)', opacity: draft ? 0.4 : 1, alignItems: 'center', justifyContent: 'center' }}><Icon name={plus ? 'close' : 'add'} size={26} color={C.pine} /></Tap>
           <View style={{ flex: 1, minHeight: 46, borderRadius: 23, backgroundColor: '#fff', justifyContent: 'center', paddingHorizontal: 14 }}>
@@ -156,7 +186,7 @@ export function DirLead({ ctx, lead, onBack }) {
           </View>
           {text.trim()
             ? <Tap disabled={busy} onPress={send} accessibilityLabel={tr('Отправить')} style={{ width: 46, height: 46, borderRadius: 23, backgroundColor: C.pine, alignItems: 'center', justifyContent: 'center' }}><Icon name="send" size={20} color="#fff" /></Tap>
-            : <Tap disabled={busy} onPress={() => setCam(true)} accessibilityLabel={tr('Сфотографировать')} style={{ width: 46, height: 46, borderRadius: 23, backgroundColor: C.pine, alignItems: 'center', justifyContent: 'center' }}><Icon name="camera" size={22} color="#fff" /></Tap>}
+            : <Tap disabled={busy} onPress={recStart} accessibilityRole="button" accessibilityLabel={tr('Голосовое')} style={{ width: 46, height: 46, borderRadius: 23, backgroundColor: C.pine, alignItems: 'center', justifyContent: 'center' }}><Icon name="mic" size={22} color="#fff" /></Tap>}
         </View>
       )}
       <CameraSheet visible={cam} title={tr('Фото к заметке')} onClose={() => setCam(false)} onShot={async (uri) => { setCam(false); await sendImgs([uri]); }} />
