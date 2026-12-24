@@ -200,12 +200,12 @@ function Requests({ ctx, onBack, firm }) {
       {list == null ? <Skeleton rows={3} /> : !list.length ? <Empty t={tr('Запросов, ждущих решения, нет.')} /> : list.map((r) => (
         <View key={r.id} style={{ gap: 4 }}>
           {r.place_id ? (
-            <Tap onPress={() => ctx.openObj(r.place_id, r.id)} accessibilityRole="button" style={{ flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 4, minHeight: 30 }}>
+            <Tap onPress={() => ctx.openObj(r.place_id, r.id, 'omoney')} accessibilityRole="button" style={{ flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 4, minHeight: 30 }}>
               <Icon3 name="house" size={22} /><Text style={{ flex: 1, color: C.ink, fontWeight: '800', fontSize: 13 }}>{pn(r.place_id) || tr('Объект')}</Text><Icon name="chevron-forward" size={15} color="#8a9893" />
             </Tap>
           ) : <Text style={{ color: C.muted, fontWeight: '700', fontSize: 12.5, paddingHorizontal: 4 }}>{tr('Без объекта')}</Text>}
           {/* больше запрошенного одобряется в ленте объекта: там есть поле для задания */}
-          <DirReqCard r={r} plus={plus} onOpen={r.place_id ? () => ctx.openObj(r.place_id, r.id) : null} onPlus={(v) => { if (v && r.place_id) ctx.openObj(r.place_id, r.id); else setPlus(null); }} onChanged={() => { load(); ctx.load(); }} />
+          <DirReqCard r={r} plus={plus} onOpen={r.place_id ? () => ctx.openObj(r.place_id, r.id, 'omoney') : null} onPlus={(v) => { if (v && r.place_id) ctx.openObj(r.place_id, r.id); else setPlus(null); }} onChanged={() => { load(); ctx.load(); }} />
         </View>
       ))}
     </ScrollView>
@@ -347,7 +347,7 @@ export function DirMoney({ ctx, shown = true }) {
 }
 
 // ---------- деньги одного объекта (вкладка в объекте) ----------
-export function DirObjMoney({ ctx, p, reqs, plus, onPlus, onChanged }) {
+export function DirObjMoney({ ctx, p, reqs, plus, onPlus, onChanged, focus }) {
   const tt = useToTop();
   const [D] = useMoney();
   const [flt, setFlt] = useState('all');   // all | in | out | req
@@ -394,7 +394,7 @@ export function DirObjMoney({ ctx, p, reqs, plus, onPlus, onChanged }) {
       </View>
       <StaffPick wide staff={ctx.d.staff} value={who} onPick={setWho} />
       {who && flt !== 'req' ? <Total label={tr('Потратил')} value={money(sum(o.outs.filter((r) => r.requester_id === who), (r) => +r.amount_approved || +r.amount_asked || 0))} color={C.bad} /> : null}
-      {(flt === 'all' ? waitR : flt === 'req' ? R : []).filter(byWho).map((r) => <DirReqCard key={r.id} r={r} plus={plus} onPlus={onPlus} onChanged={onChanged} />)}
+      {(flt === 'all' ? waitR : flt === 'req' ? R : []).filter(byWho).map((r) => <DirReqCard key={r.id} r={r} plus={plus} onPlus={onPlus} onChanged={onChanged} hi={focus === r.id} />)}
       {flt === 'req' ? (R.filter(byWho).length ? null : <Empty t={tr('Запросов по объекту нет.')} />) : (
         <View style={[card, { paddingVertical: 4 }]}>
           {moves.length ? moves.slice(0, 150).map((x, i) => <Line key={x.k} last={i === Math.min(moves.length, 150) - 1} icon={x.icon} title={x.title} sub={x.sub} value={x.value} color={x.color} onPress={() => setRec(x.rec())} />) : <Empty t={tr('Движений денег пока нет.')} />}

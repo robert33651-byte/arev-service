@@ -220,7 +220,7 @@ export function DirObject({ ctx, id, focus, tab0, onBack, top = true }) {
       ) : tab === 'tasks' ? <DirTasks ctx={ctx} p={p} sig={tsig} onCount={setTreport} />
         : tab === 'files' ? <DirFiles msgs={(feed || []).concat(extraFiles(H))} />
         : tab === 'hist' ? <DirHist ctx={ctx} p={p} H={H} />
-        : tab === 'omoney' ? <DirObjMoney ctx={ctx} p={p} reqs={reqs} plus={plus} onPlus={(v) => { setPlus(v); if (v) setTab('notes'); }} onChanged={changed} />
+        : tab === 'omoney' ? <DirObjMoney ctx={ctx} p={p} reqs={reqs} plus={plus} onPlus={(v) => { setPlus(v); if (v) setTab('notes'); }} onChanged={changed} focus={focus} />
         : <DirSoon tab={tab} />}
       <InfoDrop open={info} onClose={() => setInfo(false)} title={objWho(p)} rows={infoRows} top={hh} />
     </View>
