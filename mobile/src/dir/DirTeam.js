@@ -248,14 +248,20 @@ export function DirTeam({ ctx, shown = true, mapSig = 0, nav }) {
     return (
       <View style={{ flex: 1, padding: 14, gap: 8 }}>
         {head}
+        {/* выбор работника — ровная сетка по четыре: кружок с буквой в цвет состояния и имя под ним */}
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
-          <Tap onPress={() => { setMk(null); setPick(null); }} accessibilityRole="button" accessibilityState={{ selected: !pick }} style={{ minHeight: 38, borderRadius: 19, paddingHorizontal: 14, justifyContent: 'center', backgroundColor: !pick ? C.pine : '#fff' }}><Text style={{ color: !pick ? '#fff' : C.ink, fontWeight: '800', fontSize: 13 }}>{tr('Все')}</Text></Tap>
-          {people.map(({ m, s, p }) => { const has = p && isFinite(p.lat), on = pick === m.id; return (
-            <Tap key={m.id} disabled={!has} onPress={() => { setMk(null); setPick(on ? null : m.id); }} accessibilityRole="button" accessibilityState={{ selected: on }} style={{ minHeight: 38, borderRadius: 19, paddingHorizontal: 12, flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: on ? C.pine : '#fff', opacity: has ? 1 : 0.45 }}>
-              <View style={{ width: 9, height: 9, borderRadius: 5, backgroundColor: ST[s.k] }} />
-              <Text style={{ color: on ? '#fff' : C.ink, fontWeight: '800', fontSize: 13 }}>{first(m.name)}</Text>
-            </Tap>
-          ); })}
+          {[{ all: true }].concat(people).map((x) => {
+            const all = !!x.all, has = all || (x.p && isFinite(x.p.lat)), on = all ? !pick : pick === x.m.id;
+            return (
+              <Tap key={all ? 'all' : x.m.id} disabled={!has} onPress={() => { setMk(null); setPick(all || on ? null : x.m.id); }} accessibilityRole="button" accessibilityState={{ selected: on }} accessibilityLabel={all ? tr('Все') : String(x.m.name)}
+                style={{ width: '23.4%', minHeight: 62, borderRadius: 16, backgroundColor: on ? C.pine : '#fff', alignItems: 'center', justifyContent: 'center', gap: 3, paddingHorizontal: 2, paddingVertical: 6, opacity: has ? 1 : 0.45 }}>
+                <View style={{ width: 26, height: 26, borderRadius: 13, backgroundColor: all ? (on ? 'rgba(255,255,255,0.2)' : '#eef2f0') : ST[x.s.k], alignItems: 'center', justifyContent: 'center', borderWidth: on && !all ? 2 : 0, borderColor: '#fff' }}>
+                  {all ? <Icon name="people" size={15} color={on ? '#fff' : C.pine} /> : <Text style={{ color: '#fff', fontWeight: '800', fontSize: 12.5 }}>{String(x.m.name).trim().slice(0, 1)}</Text>}
+                </View>
+                <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75} style={{ color: on ? '#fff' : C.ink, fontWeight: '800', fontSize: 12, alignSelf: 'stretch', textAlign: 'center' }}>{all ? tr('Все') : String(x.m.name).split(' ')[0]}</Text>
+              </Tap>
+            );
+          })}
         </View>
         <MapBox webRef={mapWeb} data={{ people: pts, objs: T.places.filter((p) => !p.stage_done).map((p) => [+p.lat, +p.lng, p.id]), leads: (T.leads || []).map((l) => [l.lat, l.lng, l.id]) }} onPick={(id) => { setMk(null); setPick(pick === id ? null : id); }} onOpen={(k, id) => { setPick(null); setMk({ k, id }); }} />
         {mkCard}
