@@ -13,6 +13,7 @@ import { PlusTiles, pickFiles, uploadRaw, isImg } from './files';
 import { flash } from '../ui';
 import { DirTasks, TaskBar, createTask, askMoney, ymd } from './DirTasks';
 import { startVoice, stopVoice, uploadVoice } from './voice';
+import { InfoDrop, InfoChevron } from './InfoDrop';
 
 const p2 = (n) => String(n).padStart(2, '0');
 const hm = (at) => { const d = new Date(at); return p2(d.getHours()) + ':' + p2(d.getMinutes()); };
@@ -29,6 +30,7 @@ export function DirLead({ ctx, lead, onBack }) {
   const [tsig, setTsig] = useState(0);
   const [treport, setTreport] = useState(0);
   const [plus, setPlus] = useState(false);      // открыты плитки под «+»
+  const [info, setInfo] = useState(false);      // сведения о клиенте под шапкой
   const [rec, setRec] = useState(0);            // идёт запись голосового: время начала
   const [sec, setSec] = useState(0);
   useEffect(() => { if (!rec) return undefined; const h = setInterval(() => setSec(Math.floor((Date.now() - rec) / 1000)), 500); return () => clearInterval(h); }, [rec]);
@@ -108,19 +110,40 @@ export function DirLead({ ctx, lead, onBack }) {
       <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} style={{ color: tab === k ? '#fff' : C.pine, fontWeight: '800', fontSize: 13 }}>{t}</Text>
     </Tap>
   );
+  const nm1 = (id, name) => String(name || ((ctx.d.staff || []).find((z) => z.id === id) || {}).name || '');
+  const stageT = x.stage === 'closed' ? tr('Отклонён') : x.stage === 'object' ? tr('Стал объектом') : x.stage === 'new' || x.stage === 'fix' ? tr('Новая заявка') : tr('Замер');
+  const infoRows = [
+    { icon: 'call-outline', label: tr('Телефон'), value: x.phone, onPress: x.phone ? () => { setInfo(false); Linking.openURL('tel:' + String(x.phone).replace(/[^\d+]/g, '')); } : null },
+    { icon: 'location-outline', label: tr('Адрес'), value: x.address },
+    x.address && x.lat == null ? { icon: 'alert-circle-outline', label: tr('Карта'), value: tr('Место не указано'), tone: 'bad' } : null,
+    { icon: 'business-outline', label: tr('Фирма'), value: (FIRM[x.firm] || {}).name },
+    { icon: 'flag-outline', label: tr('Стадия'), value: stageT, tone: x.stage === 'closed' ? 'bad' : null },
+    { icon: 'clipboard-outline', label: tr('Что нужно'), value: x.need },
+    { icon: 'hand-left-outline', label: tr('На руках у'), value: nm1(x.holder_id, x.holder_name) },
+    { icon: 'person-outline', label: tr('Ведёт'), value: nm1(x.staff_id, x.staff_name) },
+    { icon: 'search-outline', label: tr('Нашёл'), value: nm1(x.found_by, x.found_name) },
+    { icon: 'calendar-outline', label: tr('Создан'), value: x.created_at ? dmy(x.created_at) : '' },
+    { icon: 'time-outline', label: tr('Последнее действие'), value: x.touched_at ? dmy(x.touched_at) : '' },
+    x.hold_until ? { icon: 'pause-circle-outline', label: tr('Отложен до'), value: [dmy(x.hold_until), x.hold_reason].filter(Boolean).join(' · ') } : null,
+    x.stage === 'closed' ? { icon: 'close-circle-outline', label: tr('Причина отказа'), value: [x.closed_reason, byLine(x.closed_by, x.closed_at)].filter(Boolean).join(' · '), tone: 'bad' } : null,
+  ];
   let last = '';
   return (
     <View style={{ flex: 1 }}>
       <View style={{ backgroundColor: '#fff', flexDirection: 'row', alignItems: 'center', paddingHorizontal: 6, paddingTop: 6, paddingBottom: 8, gap: 2 }}>
         <Tap onPress={onBack} accessibilityLabel={tr('Назад')} style={ib}><Icon name="chevron-back" size={26} color={C.pine} /></Tap>
         <Icon3 name={x.stage === 'new' ? 'o_newclient' : 'o_meas'} size={42} />
-        <View style={{ flex: 1, minWidth: 0, marginLeft: 8 }}>
-          <Text numberOfLines={1} style={{ color: C.ink, fontSize: 16.5, fontWeight: '800' }}>{String(x.client_name || '—')}</Text>
+        <Tap onPress={() => setInfo(!info)} accessibilityRole="button" accessibilityLabel={tr('Сведения')} accessibilityState={{ expanded: info }} style={{ flex: 1, minWidth: 0, marginLeft: 8, minHeight: 44, justifyContent: 'center' }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+            <Text numberOfLines={1} style={{ color: C.ink, fontSize: 16.5, fontWeight: '800', flexShrink: 1 }}>{String(x.client_name || '—')}</Text>
+            <InfoChevron open={info} />
+          </View>
           <Text numberOfLines={1} style={{ color: C.muted, fontSize: 12.5 }}>{[(FIRM[x.firm] || {}).name, x.stage === 'closed' ? tr('Отклонён') : x.stage === 'new' || x.stage === 'fix' ? tr('Новая заявка') : tr('Замер'), who || tr('Не назначен')].filter(Boolean).join(' · ')}</Text>
-        </View>
+        </Tap>
         {x.phone ? <Tap onPress={() => Linking.openURL('tel:' + String(x.phone).replace(/[^\d+]/g, ''))} accessibilityLabel={tr('Позвонить')} style={ib}><Icon name="call-outline" size={23} color={C.pine} /></Tap> : null}
         {x.address ? <Tap onPress={() => Linking.openURL(x.lat != null ? 'https://www.google.com/maps/dir/?api=1&destination=' + x.lat + ',' + x.lng : 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(x.address))} accessibilityLabel={tr('Карта')} style={ib}><Icon name="location-outline" size={24} color={C.pine} /></Tap> : null}
       </View>
+      <InfoDrop open={info} onClose={() => setInfo(false)} title={String(x.client_name || '')} rows={infoRows} />
       <View style={{ flexDirection: 'row', gap: 8, backgroundColor: '#fff', paddingHorizontal: 12, paddingBottom: 10, borderBottomWidth: 1, borderBottomColor: C.line }}>
         {seg('notes', tr('Заметки') + ' · ' + notes.length)}{seg('tasks', tr('Задания') + (treport ? ' · ' + treport : ''))}{seg('files', tr('Файлы') + ' · ' + files.length)}
       </View>

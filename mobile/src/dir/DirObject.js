@@ -11,6 +11,7 @@ import { FIRM } from '../ui3';
 import { tr } from '../i18n';
 import { DirReqCard, money } from './DirReqCard';
 import { DirSoon } from './DirSoon';
+import { InfoDrop, InfoChevron } from './InfoDrop';
 import { DirObjMoney } from './DirMoney';
 import { DirTasks, DirFiles, TaskBar, createTask, askMoney, ymd } from './DirTasks';
 import { errText } from '../supabase';
@@ -74,6 +75,9 @@ function ReplyBar({ plus, onClose }) {
 export function DirObject({ ctx, id, focus, tab0, onBack, top = true }) {
   const p = (ctx.d.places || []).find((x) => x.id === id);
   const [tab, setTab] = useState(tab0 || 'notes');
+  const [info, setInfo] = useState(false);     // сведения об объекте под шапкой
+  const [full, setFull] = useState(null);      // все поля объекта из базы (подгружаются при первом открытии)
+  useEffect(() => { if (!info || full) return; supabase.from('places').select('*').eq('id', id).maybeSingle().then((r) => { if (r.data) setFull(r.data); }); }, [info, full, id]);
   const [msgs, setMsgs] = useState(null);
   const [reads, setReads] = useState([]);
   const [reqs, setReqs] = useState({});
@@ -146,22 +150,44 @@ export function DirObject({ ctx, id, focus, tab0, onBack, top = true }) {
   const sc = p.stage == null || p.dir_own ? null : stageScope(ctx.d.defs, p);   // у «нашего объекта» стадий нет
 
   const ib = { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' };
+  const P = { ...p, ...(full || {}) };
+  const dmy = (v) => { const t = String(v || ''); return t.length >= 10 ? t.slice(8, 10) + '.' + t.slice(5, 7) + '.' + t.slice(0, 4) : ''; };
+  const infoRows = [
+    { icon: 'person-outline', label: tr('Клиент'), value: P.client_name },
+    P.name && P.name !== P.client_name ? { icon: 'home-outline', label: tr('Объект'), value: P.name } : null,
+    { icon: 'call-outline', label: tr('Телефон'), value: P.phone, onPress: P.phone ? () => { setInfo(false); call(); } : null },
+    { icon: 'location-outline', label: tr('Адрес'), value: P.address, onPress: () => { setInfo(false); map(); } },
+    P.lat == null ? { icon: 'alert-circle-outline', label: tr('Карта'), value: tr('Место не указано'), tone: 'bad' } : null,
+    { icon: 'business-outline', label: tr('Фирма'), value: (FIRM[P.firm] || {}).name },
+    P.dir_own ? { icon: 'star-outline', label: tr('Вид'), value: tr('Наш объект') } : null,
+    { icon: 'document-text-outline', label: 'ՀՀ', value: P.hh },
+    sc ? { icon: 'flag-outline', label: tr('Стадия'), value: stageLine(sc), tone: sc.late ? 'bad' : null } : null,
+    { icon: 'hand-left-outline', label: tr('На руках у'), value: P.holder_name },
+    { icon: 'flash-outline', label: tr('Мощность'), value: P.power_kw ? P.power_kw + ' ' + tr('кВт') : '' },
+    { icon: 'construct-outline', label: tr('Установлено'), value: dmy(P.installed_at) },
+    { icon: 'calendar-outline', label: tr('Создан'), value: dmy(P.created_at) },
+    { icon: 'chatbox-ellipses-outline', label: tr('Примечание'), value: P.note },
+  ];
 
   return (
     <View style={{ flex: 1 }}>
       <View style={{ backgroundColor: '#fff', flexDirection: 'row', alignItems: 'center', paddingHorizontal: 6, paddingTop: 6, paddingBottom: 8, gap: 2 }}>
         <Tap onPress={onBack} accessibilityLabel={tr('Назад')} style={ib}><Icon name="chevron-back" size={26} color={C.pine} /></Tap>
         <ObjAvatar p={p} size={42} />
-        <View style={{ flex: 1, minWidth: 0, marginLeft: 8 }}>
-          <Text numberOfLines={1} style={{ color: C.ink, fontSize: 16.5, fontWeight: '800' }}>{objWho(p)}</Text>
+        <Tap onPress={() => setInfo(!info)} accessibilityRole="button" accessibilityLabel={tr('Сведения')} accessibilityState={{ expanded: info }} style={{ flex: 1, minWidth: 0, marginLeft: 8, minHeight: 44, justifyContent: 'center' }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+            <Text numberOfLines={1} style={{ color: C.ink, fontSize: 16.5, fontWeight: '800', flexShrink: 1 }}>{objWho(p)}</Text>
+            <InfoChevron open={info} />
+          </View>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
             <Text numberOfLines={1} style={{ color: C.muted, fontSize: 12.5, flexShrink: 1 }}>{(FIRM[p.firm] || {}).name || objSub(p)}</Text>
             {p.holder_name ? <Text numberOfLines={1} style={{ color: C.muted, fontSize: 12.5 }}>· {String(p.holder_name).split(' ')[0]}</Text> : null}
           </View>
-        </View>
+        </Tap>
         {p.phone ? <Tap onPress={call} accessibilityLabel={tr('Позвонить')} style={ib}><Icon name="call-outline" size={23} color={C.pine} /></Tap> : null}
         <Tap onPress={map} accessibilityLabel={tr('Карта')} style={ib}><Icon name="location-outline" size={24} color={C.pine} /></Tap>
       </View>
+      <InfoDrop open={info} onClose={() => setInfo(false)} title={objWho(p)} rows={infoRows} />
       {sc ? (
         <View style={{ backgroundColor: '#fff', paddingHorizontal: 14, paddingBottom: 8, gap: 4 }}>
           <DirDots sc={sc} blink={blink} />
