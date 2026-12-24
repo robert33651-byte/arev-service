@@ -46,6 +46,20 @@ export function MiniMap({ point, height = 150 }) {
 }
 
 // gps: карта открыта на текущем месте телефона (кнопка «Я сейчас на объекте») — текст первого шага другой
+// Координаты, вставленные текстом: 40°13'36.4"N 44°35'33.5"E, 40.2268, 44.5926 или ссылка Google Maps.
+export function parseCoords(v) {
+  const t = String(v || '').trim().replace(/[′’‘`]/g, "'").replace(/[″“”]/g, '"').replace(/''/g, '"');
+  if (!t) return null;
+  const ok = (la, ln) => (isFinite(la) && isFinite(ln) && la >= 38 && la <= 42 && ln >= 43 && ln <= 47.5 ? { lat: la, lng: ln } : null);
+  const dms = /(\d{1,3})\s*°\s*(\d{1,2})\s*'\s*(\d{1,2}(?:[.,]\d+)?)\s*"?\s*([NSEWnsew])?/g;
+  const P = []; let m;
+  while ((m = dms.exec(t))) P.push({ v: (+m[1] + +m[2] / 60 + parseFloat(String(m[3]).replace(',', '.')) / 3600) * (/[SWsw]/.test(m[4] || '') ? -1 : 1), h: (m[4] || '').toUpperCase() });
+  if (P.length >= 2) { const a = P[0], b = P[1]; return a.h === 'E' || a.h === 'W' ? ok(b.v, a.v) : ok(a.v, b.v); }
+  const g = t.match(/!3d(-?\d+\.\d+)!4d(-?\d+\.\d+)/) || t.match(/@(-?\d+\.\d+),\s*(-?\d+\.\d+)/) || t.match(/[?&](?:q|query|ll|destination)=(-?\d+\.\d+)(?:,|%2C)\s*(-?\d+\.\d+)/i) || t.match(/^(-?\d{1,2}[.,]\d{3,})\s*[,; ]\s*(-?\d{1,3}[.,]\d{3,})$/);
+  if (g) return ok(parseFloat(String(g[1]).replace(',', '.')), parseFloat(String(g[2]).replace(',', '.')));
+  return null;
+}
+
 export function MapPicker({ open, start, gps, onClose, onPick }) {
   const s = start && start.lat != null ? start : YEREVAN;
   const html = useMemo(() => page(s.lat, s.lng, start && start.lat != null ? 17 : 12, tr('Объект здесь'), false), [open, s.lat, s.lng]);
@@ -60,6 +74,8 @@ export function MapPicker({ open, start, gps, onClose, onPick }) {
   // поиск по адресу: вместо того чтобы двигать карту пальцами
   const find = async () => {
     const t = q.trim(); if (t.length < 3 || sBusy) return;
+    const c = parseCoords(t);
+    if (c) { Keyboard.dismiss(); go(c); return; }   // вставили координаты — сразу ставим булавку
     Keyboard.dismiss(); setSBusy(true);
     try {
       const r = await fetch('https://nominatim.openstreetmap.org/search?format=json&limit=5&countrycodes=am&accept-language=hy&q=' + encodeURIComponent(t), { headers: { 'User-Agent': 'ArevService/3.1 (worker app)' } });
@@ -92,7 +108,7 @@ export function MapPicker({ open, start, gps, onClose, onPick }) {
         </View>
         <View style={{ marginHorizontal: 12, marginBottom: 8, backgroundColor: '#fff', borderRadius: 18, padding: 10, gap: 8 }}>
           <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}>
-            <TextInput value={q} onChangeText={(v) => { setQ(v); if (hits) setHits(null); }} onSubmitEditing={find} returnKeyType="search" placeholder={tr('Впишите адрес: город, улица, дом')} placeholderTextColor="#7b8d87"
+            <TextInput value={q} onChangeText={(v) => { setQ(v); if (hits) setHits(null); }} onSubmitEditing={find} returnKeyType="search" placeholder={tr('Адрес или координаты')} placeholderTextColor="#7b8d87"
               accessibilityLabel={tr('Адрес для поиска')} style={{ flex: 1, minHeight: 48, borderRadius: 16, backgroundColor: '#f1f5f3', paddingHorizontal: 14, color: C.ink, fontSize: 16 }} />
             <Btn title={tr('Найти')} icon="search" busy={sBusy} disabled={q.trim().length < 3} onPress={find} />
           </View>
