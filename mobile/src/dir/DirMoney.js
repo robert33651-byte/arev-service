@@ -98,6 +98,21 @@ function Window({ n, D, m, firm, ctx, onBack }) {
   const [who, setWho] = useState('');
   const w = WIN[n - 1], pn = (id) => { const p = (D.places || []).find((x) => x.id === id); return p ? String(p.client_name || '').trim() || p.name : ''; };
   let total = w[2](m), body;
+  // общий вид: строки раскладываются по фирмам, у каждой свой итог
+  const grp = (L, row) => {
+    if (firm) return L.map((x, i) => row(x, i === L.length - 1));
+    const G = [['ae', FIRM.ae.name], ['eb', FIRM.eb.name], ['', tr('Общее')]].map(([k, t]) => [k, t, L.filter((x) => (k ? x.firm === k : x.firm !== 'ae' && x.firm !== 'eb'))]).filter((g) => g[2].length);
+    return G.map(([k, t, l], gi) => (
+      <View key={'g' + k}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: gi ? 10 : 6, marginHorizontal: -5, paddingHorizontal: 10, minHeight: 40, borderRadius: 14, backgroundColor: '#eef3f0' }}>
+          {FIRM_LOGO[k] ? <Image source={FIRM_LOGO[k]} style={{ width: 24, height: 24, borderRadius: 6 }} resizeMode="contain" /> : null}
+          <Text numberOfLines={1} style={{ flex: 1, color: C.pine, fontWeight: '800', fontSize: 13.5 }}>{t}</Text>
+          <Text style={{ color: C.pine, fontWeight: '800', fontSize: 13.5 }}>{money(sum(l))} ֏</Text>
+        </View>
+        {l.map((x, i) => row(x, i === l.length - 1))}
+      </View>
+    ));
+  };
   if (n === 1) {
     const L = D.cash.filter((x) => !who || x.staff_id === who).slice(0, who ? 400 : 120);   // касса общая: записи всех фирм
     if (who) total = L.reduce((a, x) => a + (x.kind === 'topup' ? 1 : -1) * (+x.amount || 0), 0);
@@ -108,19 +123,19 @@ function Window({ n, D, m, firm, ctx, onBack }) {
   } else if (n === 3 || n === 4) {
     const L = (n === 3 ? m.ec : m.eb).slice().sort((a, b) => String(a.due || '9').localeCompare(String(b.due || '9')));
     const td = new Date().toISOString().slice(0, 10);
-    body = L.length ? L.map((e, i) => <Line key={e.id} last={i === L.length - 1} icon="house" title={pn(e.place_id) || String(e.source || '')} sub={[pn(e.place_id) ? String(e.source || '') : '', e.due ? (e.due < td ? tr('просрочено') + ' · ' : tr('до') + ' ') + dmStr(e.due) : ''].filter(Boolean).join(' · ')} value={money(e.amount)} color={e.due && e.due < td ? C.bad : C.ink} onPress={e.place_id ? () => ctx.openObj(e.place_id, null, 'omoney') : null} />) : <Empty t={tr('Ожидаемых поступлений нет.')} />;
+    body = L.length ? grp(L, (e, last) => <Line key={e.id} last={last} icon="house" title={pn(e.place_id) || String(e.source || '')} sub={[pn(e.place_id) ? String(e.source || '') : '', e.due ? (e.due < td ? tr('просрочено') + ' · ' : tr('до') + ' ') + dmStr(e.due) : ''].filter(Boolean).join(' · ')} value={money(e.amount)} color={e.due && e.due < td ? C.bad : C.ink} onPress={e.place_id ? () => ctx.openObj(e.place_id, null, 'omoney') : null} />) : <Empty t={tr('Ожидаемых поступлений нет.')} />;
   } else if (n === 5) {
     const L = D.debts;
     body = L.length ? L.map((x, i) => <Line key={x.g + x.name} last={i === L.length - 1} icon="handshake" title={x.name} sub={String(x.g || '')} value={sg(x.debt)} color={x.debt > 0 ? C.bad : C.ok} />) : <Empty t={tr('Остатков по партнёрам нет.')} />;
   } else if (n === 6) {
     const L = m.fc.slice().sort((a, b) => b.amount - a.amount);
-    body = L.length ? L.map((x, i) => <Line key={x.p.id} last={i === L.length - 1} title={String(x.p.client_name || '').trim() || x.p.name} sub={tr('план') + ' ' + money(x.plan) + ' · ' + tr('потрачено') + ' ' + money(x.sp)} value={money(x.amount)} bar={x.plan ? (x.sp / x.plan) * 100 : 0} over={x.sp > x.plan} color={x.sp > x.plan ? C.bad : C.ink} onPress={() => ctx.openObj(x.p.id, null, 'omoney')} />) : <Empty t={tr('Прогноз расхода по объектам не задан.')} />;
+    body = L.length ? grp(L, (x, last) => <Line key={x.p.id} last={last} title={String(x.p.client_name || '').trim() || x.p.name} sub={tr('план') + ' ' + money(x.plan) + ' · ' + tr('потрачено') + ' ' + money(x.sp)} value={money(x.amount)} bar={x.plan ? (x.sp / x.plan) * 100 : 0} over={x.sp > x.plan} color={x.sp > x.plan ? C.bad : C.ink} onPress={() => ctx.openObj(x.p.id, null, 'omoney')} />) : <Empty t={tr('Прогноз расхода по объектам не задан.')} />;
   } else if (n === 7) {
     const L = m.fx;
-    body = L.length ? L.map((x, i) => <Line key={x.id} last={i === L.length - 1} icon="calendar" title={String(x.name || '')} sub={x.skip ? tr('в этом месяце уже оплачено') : ''} value={money(x.amount)} />) : <Empty t={tr('Постоянных расходов нет.')} />;
+    body = L.length ? grp(L, (x, last) => <Line key={x.id} last={last} icon="calendar" title={String(x.name || '')} sub={x.skip ? tr('в этом месяце уже оплачено') : ''} value={money(x.amount)} />) : <Empty t={tr('Постоянных расходов нет.')} />;
   } else {
     const L = m.un;
-    body = L.length ? L.map((x, i) => <Line key={x.id} last={i === L.length - 1} icon="warn" title={String(x.name || '')} sub={[dm(x.t), first(x.by_name)].filter(Boolean).join(' · ')} value={money(x.amount)} />) : <Empty t={tr('Непредвиденных расходов нет.')} />;
+    body = L.length ? grp(L, (x, last) => <Line key={x.id} last={last} icon="warn" title={String(x.name || '')} sub={[dm(x.t), first(x.by_name)].filter(Boolean).join(' · ')} value={money(x.amount)} />) : <Empty t={tr('Непредвиденных расходов нет.')} />;
   }
   return (
     <View style={{ flex: 1 }}>
