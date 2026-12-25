@@ -83,6 +83,22 @@ function Big({ on, onPick, nObj, nCl }) {
   return <View style={{ flexDirection: 'row', gap: 8 }}>{f('obj', 'house', tr('Объекты'), nObj)}{f('cl', 'handshake', tr('Клиенты'), nCl)}</View>;
 }
 
+// как придёт ожидаемая сумма: «Վճար» или «Փոխանցում»; если и так и так — у каждого своя сумма
+const PAY_KIND = [['cash', 'Наличными', C.okSoft, C.ok], ['bank', 'Перевод', C.infoSoft, C.info], ['any', 'способ не указан', '#e6ebe8', C.muted]];
+function PayKinds({ k }) {
+  const L = k ? PAY_KIND.filter((x) => k[x[0]] > 0) : [];
+  if (!L.length) return null;
+  return (
+    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 4, marginTop: 3 }}>
+      {L.map(([id, t, bg, fg]) => (
+        <View key={id} style={{ backgroundColor: bg, borderRadius: 7, paddingHorizontal: 6, paddingVertical: 1, maxWidth: '100%' }}>
+          <Text style={{ color: fg, fontSize: 11.5, fontWeight: '800' }}>{tr(t)}{L.length > 1 ? ' ' + money(k[id]).replace(/ /g, '\u00a0') : ''}</Text>
+        </View>
+      ))}
+    </View>
+  );
+}
+
 export function DirObjects({ ctx, loading, onSignOut, reset = 0 }) {
   const { d } = ctx;
   const [side, setSide] = useState('obj');
@@ -103,7 +119,7 @@ export function DirObjects({ ctx, loading, onSignOut, reset = 0 }) {
   const pay = useMemo(() => {
     const o = {};
     if (!M || !M.exp) return o;
-    M.exp.forEach((e) => { if (e.place_id && e.status === 'open') { (o[e.place_id] || (o[e.place_id] = { w: 0, g: 0 })).w += +e.amount || 0; } });
+    M.exp.forEach((e) => { if (e.place_id && e.status === 'open') { const x = o[e.place_id] || (o[e.place_id] = { w: 0, g: 0 }), a = +e.amount || 0; x.w += a; const k = e.kind === 'cash' || e.kind === 'bank' ? e.kind : 'any'; (x.k || (x.k = {}))[k] = (x.k[k] || 0) + a; } });
     (M.log || []).forEach((l) => { if (l.place_id) { (o[l.place_id] || (o[l.place_id] = { w: 0, g: 0 })).g += +l.amount || 0; } });
     return o;
   }, [M]);
@@ -266,7 +282,7 @@ export function DirObjects({ ctx, loading, onSignOut, reset = 0 }) {
           ) : null}
           {pm && (pm.w || pm.g) ? (
             <View style={{ flexDirection: 'row', gap: 6 }}>
-              <View style={{ flex: 1, backgroundColor: '#f3f6f5', borderRadius: 12, paddingVertical: 5, paddingHorizontal: 8 }}><Text style={{ color: C.muted, fontSize: 10.5, fontWeight: '700' }}>{tr('Ожидается')}</Text><Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={{ color: pm.w ? C.warn : C.muted, fontSize: 13.5, fontWeight: '800' }}>{pm.w ? money(pm.w) + ' ֏' : '—'}</Text></View>
+              <View style={{ flex: 1, backgroundColor: '#f3f6f5', borderRadius: 12, paddingVertical: 5, paddingHorizontal: 8 }}><Text style={{ color: C.muted, fontSize: 10.5, fontWeight: '700' }}>{tr('Ожидается')}</Text><Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={{ color: pm.w ? C.warn : C.muted, fontSize: 13.5, fontWeight: '800' }}>{pm.w ? money(pm.w) + ' ֏' : '—'}</Text><PayKinds k={pm.w ? pm.k : null} /></View>
               <View style={{ flex: 1, backgroundColor: '#f3f6f5', borderRadius: 12, paddingVertical: 5, paddingHorizontal: 8 }}><Text style={{ color: C.muted, fontSize: 10.5, fontWeight: '700' }}>{tr('Получено')}</Text><Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={{ color: pm.g ? C.ok : C.muted, fontSize: 13.5, fontWeight: '800' }}>{pm.g ? money(pm.g) + ' ֏' : '—'}</Text></View>
             </View>
           ) : null}
