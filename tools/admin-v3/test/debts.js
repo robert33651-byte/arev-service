@@ -1,0 +1,1 @@
+const T=require('./t.js');(async()=>{const b=await T.launch(),p=await T.open(b,'v3');await p.goto('file://'+require('path').resolve(__dirname,'../../../admin/v3/debts.html'));await new Promise(r=>setTimeout(r,1500));console.log(p.errs,await p.evaluate(()=>[document.querySelector('main').innerText.slice(0,260),__w]));await p.screenshot({path:T.OUT+'debts.png'});await b.close()})()

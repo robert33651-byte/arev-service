@@ -1,0 +1,45 @@
+#!/usr/bin/env python3
+# Собирает admin/v3 из admin/v2: движок (загрузка, расчёты, действия, экраны) берётся как есть, меняется оболочка.
+# Правки движка делаются в admin/v2, потом запускается этот файл. Каждая замена обязана найтись ровно нужное число раз.
+import os,re,io
+from PIL import Image
+H=os.path.dirname(os.path.abspath(__file__)); ROOT=os.path.dirname(os.path.dirname(H)); A=ROOT+'/admin'; OUT=A+'/v3'
+rd=lambda p:open(p,encoding='utf-8').read()
+s=rd(A+'/v2/index.html')
+def rep(a,b,n=1):
+    global s
+    c=s.count(a)
+    if c!=n: raise SystemExit(f'замена: ожидалось {n}, найдено {c}: {a[:90]}')
+    s=s.replace(a,b)
+rep('<title>Arev Service · ադմին</title>','<title>Arev Service · նոր ադմին</title>')
+i=s.index('</style>')+8; s=s[:i]+'\n<style id="v3css">\n'+rd(H+'/shell.css')+'</style>'+s[i:]
+k='<script>\nconst DAY=864e5'
+assert s.count(k)==1; j=s.index(k)
+s=s[:j]+'<script>\n'+rd(H+'/guard.js')+'</script>\n'+s[j:]
+# незагрузившиеся деньги не равны нулю
+rep(' const bad=q.slice(0,6).find(','V3.begin();V3.all(q);\n const bad=q.slice(0,6).find(')
+rep('D.visits=vv.data||[];','vv.data=V3.one("place_visits",vv).data;hh.data=V3.one("place_cash_hand",hh).data;D.visits=vv.data||[];')
+rep('const r=await q;if(r.error)return out;out=out.concat','const r=await q;if(r.error){V3.part(table);return out}out=out.concat')
+rep(" R.d=D;R.at=now;render();"," V3.end();R.d=D;R.at=now;render();")
+rep("const r=await sb.from('debt_rows').select('*').eq('upload_id',last.id).order('id').range(0,9999);","const r=V3.one('debt_rows',await pages(()=>sb.from('debt_rows').select('*').eq('upload_id',last.id).order('id')));")
+rep("sb.from('debt_pays').select('*').order('paid_on',{ascending:false}).range(0,19999)","pages(()=>sb.from('debt_pays').select('*').order('paid_on',{ascending:false}).order('id'))")
+rep("const fm=n=>","const fm=n=>n!==n?'—':")
+rep("const sg=n=>(","const sg=n=>n!==n?'—':(")
+rep("delete R.form.ldnt;tact(()=>sb.rpc('lead_note',{p_id:id,p_text:v||null,p_photos:[{path,name:f.name}]}),'Ուղարկված է')","tact(()=>sb.rpc('lead_note',{p_id:id,p_text:v||null,p_photos:[{path,name:f.name}]}),'Ուղարկված է').then(k=>{if(k)clr3('ldnt')})")
+rep('const ico=(','let ico=(')
+rep('const V={today:vToday,','const V={dec:vDec,more:vMore,today:vToday,')
+# оболочка ставится до запуска движка: иначе вход может успеть отработать на старых экранах
+rep('render();sb.auth.getSession().then(',rd(H+'/shell.js')+'render();sb.auth.getSession().then(')
+os.makedirs(OUT+'/i3',exist_ok=True)
+open(OUT+'/index.html','w',encoding='utf-8').write(s)
+# страница файлов партнёров — та же, с режимом просмотра
+s=rd(A+'/v2/debts.html')
+rep('<script src="../hy.js"></script>','<script>\n'+rd(H+'/guard.js')+'</script>\n<script src="../hy.js"></script>')
+rep("window.ArevDebts.init({sb:sb,","if(!V3.live){var n=document.createElement('p');n.textContent='Միայն դիտում․ ֆայլ բեռնել և գումար փոխել հնարավոր չէ։';n.style.cssText='margin:0 0 12px;padding:12px 18px;border-radius:18px;background:#fdf1d8;color:#6b4300;font-weight:700';box.parentNode.insertBefore(n,box)}\n window.ArevDebts.init({sb:sb,")
+open(OUT+'/debts.html','w',encoding='utf-8').write(s)
+src=ROOT+'/mobile/assets/i3'
+for f in sorted(os.listdir(src)):
+    o=OUT+'/i3/'+f[:-4]+'.webp'
+    if f.endswith('.png') and not os.path.exists(o):
+        im=Image.open(src+'/'+f).convert('RGBA'); im.thumbnail((128,128)); im.save(o,'WEBP',quality=84)
+print('admin/v3 собрана:',os.path.getsize(OUT+'/index.html')//1024,'КБ')

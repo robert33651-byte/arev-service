@@ -1,0 +1,8 @@
+const T=require('./t.js'),z=ms=>new Promise(r=>setTimeout(r,ms));
+(async()=>{const b=await T.launch(),A=await T.open(b,'v2'),B=await T.open(b,'v3');let bad=0,acts=new Set();
+const get=async(pg,x)=>{await pg.evaluate(v=>{R.form={};R.tnew=false;R.ctop=false;R.view=v;render(true)},x.v);await z(250);if(x.pre)await pg.evaluate(x.pre);await pg.evaluate(()=>render());await z(200);
+ return pg.evaluate(()=>{const m=document.querySelector('main').cloneNode(true);m.querySelectorAll('header').forEach(e=>e.remove());return{t:m.textContent.replace(/\s+/g,' '),a:[...new Set([...m.querySelectorAll('[data-go],[data-act],[data-ch],[data-sel],[data-keep],[data-in]')].map(e=>JSON.stringify({...e.dataset})))].sort(),ov:document.documentElement.scrollWidth-innerWidth}})};
+for(const f of ['','ae','eb']){for(const p of [A,B])await p.evaluate(f=>{R.firm=f},f);
+for(const x of T.S){const u=await get(A,x),v=await get(B,x);v.a.forEach(q=>{const d=JSON.parse(q);if(d.act)acts.add(d.act)});if(u.t!==v.t||JSON.stringify(u.a)!==JSON.stringify(v.a)||v.ov>0){bad++;let i=0;while(u.t[i]===v.t[i]&&i<u.t.length)i++;console.log('РАЗНИЦА',f,x.id,u.a.length,v.a.length,'сдвиг',v.ov,'|',u.t.slice(i-20,i+60),'|',v.t.slice(i-20,i+60))}}}
+const m=await Promise.all([A,B].map(p=>p.evaluate(()=>['','ae','eb'].map(f=>{R.firm=f;const m=M();return[m.cash,m.bank,m.s3,m.s4,m.part,m.fore,m.fixed,m.unpl,m.left]}))));console.log('деньги совпали:',JSON.stringify(m[0])===JSON.stringify(m[1]),JSON.stringify(m[1]));
+console.log('экранов×3 фирмы:',T.S.length*3,'расхождений:',bad,'разных действий на экранах:',acts.size,'ошибки v2/v3:',A.errs.length,B.errs.slice(0,5));await b.close()})();
