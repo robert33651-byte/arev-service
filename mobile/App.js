@@ -18,7 +18,7 @@ import { Icon3 } from './src/icons3';
 import { ReqSheet } from './src/ObjMoney';
 import { ObjectsList, ObjectPage, MyObjects, loadObjData, placeTitle, deriveObjects, objWho, objSub } from './src/ObjectsScreen';
 import { setupNotify, planReminders, notifyGranted } from './src/notify';
-import { addToBox, flushBox, boxCount, isNetErr } from './src/outbox';
+import { addToBox, flushBox, boxCount, boxDead, boxRetry, boxDrop, isNetErr } from './src/outbox';
 import { pqFlush, pqCount, onPq } from './src/placeq';
 import TasksScreen from './src/TasksScreen';
 import RequestsScreen from './src/RequestsScreen';
@@ -199,6 +199,7 @@ function Main({ session }) {
   const [view, setView] = useState({ name: 'home' });
   const [refreshing, setRefreshing] = useState(false);
   const [boxN, setBoxN] = useState(0);
+  const [boxBad, setBoxBad] = useState([]);   // фото, которые сервер не принял: лежат в телефоне, решает работник
   const [openTask, setOpenTask] = useState(null);
   // пока открыта клавиатура, нижнее меню убираем: оно закрывало список и поле ввода
   const [kbd, setKbd] = useState(false);
@@ -310,6 +311,7 @@ function Main({ session }) {
       const r = await flushBox(uid);
       const q = await pqFlush(uid);
       setBoxN(r.left + q.left);
+      setBoxBad(await boxDead());
       if (r.sent || q.sent) load();
     } catch (e) {}
   }, [uid, load]);
@@ -368,7 +370,7 @@ function Main({ session }) {
   const secure = SECURE_VIEWS.includes(view.name) || (view.name === 'home' && tab === 'objects');
   useEffect(() => { try { if (secure) ScreenCapture.preventScreenCaptureAsync('arev').catch(() => {}); else ScreenCapture.allowScreenCaptureAsync('arev').catch(() => {}); } catch (e) {} }, [secure]);
   const goTab = (t) => { setTab(t); setView({ name: 'home' }); };
-  const ctx = { uid, setOpenTask, setNewTaskPlace, setNewTaskLead, phone: String(session.user.email || '').split('@')[0], st, load, nav, goTab, refreshing, refresh, boxN, setBoxN, syncBox };
+  const ctx = { uid, setOpenTask, setNewTaskPlace, setNewTaskLead, phone: String(session.user.email || '').split('@')[0], st, load, nav, goTab, refreshing, refresh, boxN, setBoxN, boxBad, setBoxBad, syncBox };
 
   if (st.loading) return <Splash />;
   if (!st.staff && st.offline) return <Offline ctx={ctx} />;
@@ -620,6 +622,7 @@ function Home({ ctx }) {
       <Page onRefresh={ctx.refresh} refreshing={ctx.refreshing}>
         <PermCard office={isOff} />
         <NotifyCard />
+        <BadPhotos ctx={ctx} />
         <View style={{ backgroundColor: C.pine, borderRadius: 28, padding: 20, gap: 12 }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
             {isOff ? (
@@ -683,6 +686,7 @@ function Home({ ctx }) {
         </View>
       </Card>
       {ctx.boxN ? <Flag kind="warn">{tr('Без интернета сохранено фото:')}{' '}{ctx.boxN}{tr('. Они отправятся сами, когда появится связь.')}</Flag> : null}
+      <BadPhotos ctx={ctx} />
       <Btn kind="dark" title={tr('Конец рабочего дня')} onPress={() => nav('shift')} />
       {isOff ? null : <FuelCard ctx={ctx} />}
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
@@ -1709,6 +1713,31 @@ function ObjectCard({ ctx, name }) {
 
 /* ---------------- фото работ ---------------- */
 const KINDS = [['before', 'До работы'], ['after', 'После работы'], ['other', 'Другое']];
+// Фото, которые сервер не принял после 8 попыток. Раньше они молча стирались; теперь работник видит причину и решает сам.
+function BadPhotos({ ctx }) {
+  const L = ctx.boxBad || [];
+  const [busy, setBusy] = useState(false);
+  if (!L.length) return null;
+  const again = async () => { setBusy(true); try { await boxRetry(); await ctx.syncBox(); } catch (e) { Alert.alert(tr('Не получилось'), errText(e)); } setBusy(false); };
+  const drop = () => Alert.alert(tr('Удалить эти фото из телефона?'), tr('Вернуть их будет нельзя.'), [
+    { text: tr('Отмена'), style: 'cancel' },
+    { text: tr('Удалить'), style: 'destructive', onPress: async () => { try { await boxDrop(); ctx.setBoxBad(await boxDead()); } catch (e) { Alert.alert(tr('Не получилось'), errText(e)); } } },
+  ]);
+  return (
+    <Card>
+      <T style={{ fontWeight: '700' }}>{tr('Фото не приняты:')}{' '}{L.length}</T>
+      <Muted>{errText(L[0].err)}</Muted>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+        {L.slice(0, 6).map((x) => <Image key={x.id} source={{ uri: x.uri }} style={{ width: 72, height: 72, borderRadius: 8 }} />)}
+      </View>
+      <View style={{ flexDirection: 'row', gap: 8 }}>
+        <View style={{ flex: 1 }}><Btn kind="dark" title={tr('Отправить снова')} disabled={busy} onPress={again} /></View>
+        <View style={{ flex: 1 }}><Btn kind="ghost" title={tr('Удалить')} disabled={busy} onPress={drop} /></View>
+      </View>
+    </Card>
+  );
+}
+
 function WorkScreen({ ctx, ticket }) {
   const { st, uid, load } = ctx;
   const tk = ticket ? st.mine.find((x) => x.id === ticket) : null;
@@ -1755,6 +1784,7 @@ function WorkScreen({ ctx, ticket }) {
     <Page>
       <H1>{tr('Фото работ')}</H1>
       <Muted>{tr('Снимайте каждую работу до и после. Место и время записываются автоматически, фото из галереи не принимаются.')}</Muted>
+      <BadPhotos ctx={ctx} />
       <Card>
         <Field label={tr('Объект: клиент или адрес')} value={object} onChangeText={setObject} placeholder={tr('Ашот, Абовян, ул. ...')} />
         <PlacePick places={st.places} value={object} onPick={setObject} />

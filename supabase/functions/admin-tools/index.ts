@@ -111,23 +111,53 @@ Deno.serve(async (req) => {
         await logIt('archive', 'staff', id, await staffName(id), null);
         return json({ ok: true, mode });
       }
-      // полное удаление: снять с заказов, удалить файлы, удалить вход (остальное удалится каскадом)
+      // полное удаление. Сначала проверяем, что база его разрешит, потом удаляем вход и только в конце — файлы:
+      // раньше файлы стирались первыми, и при отказе базы (за сотрудником клиент) фото пропадали, а сотрудник оставался.
+      // Отказ отдаём со статусом 200: иначе админка покажет общую ошибку вместо причины.
+      const ld = await admin.from('leads').select('id', { count: 'exact', head: true }).or(`staff_id.eq.${id},holder_id.eq.${id}`);
+      if (ld.error) return json({ error: ld.error.message });
+      if (ld.count) return json({ error: `Նրա վրա կա ${ld.count} հաճախորդ, դրա համար ամբողջությամբ չի ջնջվում։ Ոչինչ չի փոխվել։ Տեղափոխեք արխիվ։` });
+      const hd = await admin.from('place_cash_hand').select('id', { count: 'exact', head: true }).eq('staff_id', id).eq('status', 'held');
+      if (hd.error) return json({ error: hd.error.message });
+      if (hd.count) return json({ error: 'Նրա մոտ հաճախորդի գումար կա, որը դրամարկղ չի հանձնվել։ Ոչինչ չի փոխվել։' });
+
       const delName = await staffName(id);
-      await admin.from('tickets').update({ staff_id: null }).eq('staff_id', id);
-      await admin.from('ticket_photos').update({ staff_id: null }).eq('staff_id', id);
-      let removed = 0;
-      for (let i = 0; i < 50; i++) {
-        const { data: files } = await admin.storage.from('photos').list(id, { limit: 1000 });
-        if (!files || !files.length) break;
-        const paths = files.map((f: { name: string }) => id + '/' + f.name);
-        const r = await admin.storage.from('photos').remove(paths);
-        if (r.error) break;
-        removed += paths.length;
+      // список его файлов; то, что видно в ленте объекта, в запросах и оплатах, не трогаем: эти записи остаются
+      const paths: string[] = [];
+      for (let off = 0; off < 100000; off += 1000) {
+        const { data: files, error } = await admin.storage.from('photos').list(id, { limit: 1000, offset: off });
+        if (error) return json({ error: error.message });
+        (files || []).forEach((f: { name: string }) => paths.push(id + '/' + f.name));
+        if (!files || files.length < 1000) break;
       }
+      const keep = new Set<string>();
+      for (const [tbl, col] of [['place_msgs', 'path'], ['place_files', 'path'], ['cash_request_log', 'path'], ['cash_expected', 'photo'], ['cash_requests', 'photo']]) {
+        for (let off = 0; off < 100000; off += 1000) {
+          const { data, error } = await admin.from(tbl).select(col).like(col, id + '/%').order(col).range(off, off + 999);
+          if (error) return json({ error: error.message });
+          // deno-lint-ignore no-explicit-any
+          (data || []).forEach((x: any) => keep.add(x[col]));
+          if (!data || data.length < 1000) break;
+        }
+      }
+
+      const tk = await admin.from('tickets').update({ staff_id: null }).eq('staff_id', id).select('id');
+      const tp = await admin.from('ticket_photos').update({ staff_id: null }).eq('staff_id', id).select('id');
       const d = await admin.auth.admin.deleteUser(id);
-      if (d.error) return json({ error: d.error.message }, 400);
+      if (d.error) { // не удалился — возвращаем заказы на место, файлы целы
+        const back = async (tbl: string, rows: { id: string }[] | null) => { if (rows && rows.length) await admin.from(tbl).update({ staff_id: id }).in('id', rows.map((x) => x.id)); };
+        await back('tickets', tk.data); await back('ticket_photos', tp.data);
+        return json({ error: d.error.message });
+      }
       await admin.from('staff').delete().eq('id', id); // на случай, если каскад не сработал
-      await logIt('delete_full', 'staff', id, delName, { files: removed });
+      let removed = 0;
+      const drop = paths.filter((x) => !keep.has(x));
+      for (let i = 0; i < drop.length; i += 100) {
+        const r = await admin.storage.from('photos').remove(drop.slice(i, i + 100));
+        if (r.error) break;
+        removed += Math.min(100, drop.length - i);
+      }
+      await logIt('delete_full', 'staff', id, delName, { files: removed, kept: paths.length - drop.length });
       return json({ ok: true, mode, files: removed });
     }
 

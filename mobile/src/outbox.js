@@ -8,11 +8,20 @@ import { deviceId } from './device';
 const K = 'arev.outbox';
 const K_ERR = 'arev.outboxErr';
 const read = async () => { try { return JSON.parse((await AsyncStorage.getItem(K)) || '[]'); } catch (e) { return []; } };
-const write = async (q) => { try { await AsyncStorage.setItem(K, JSON.stringify(q)); } catch (e) {} };
+const write = (q) => AsyncStorage.setItem(K, JSON.stringify(q));   // ошибку записи не прячем: работник должен знать, что фото не сохранилось
 
 export const isNetErr = (e) => /Network request failed|network|fetch|timeout|Failed to fetch|Load failed/i.test(String((e && (e.message || e.error)) || e || ''));
 
-export async function boxCount() { return (await read()).length; }
+// Очередь меняем только целиком «прочитать → изменить → записать» и по одному: иначе фото, снятое во время отправки
+// других, терялось — отправка записывала поверх него свой старый список.
+let lock = Promise.resolve();
+const change = (fn) => { const p = lock.then(async () => { const q = await fn(await read()); await write(q); return q; }); lock = p.catch(() => {}); return p; };
+
+// dead — сервер отказал 8 раз: само больше не отправляется, но фото остаётся в телефоне, пока работник не решит
+export async function boxCount() { return (await read()).filter((x) => !x.dead).length; }
+export async function boxDead() { return (await read()).filter((x) => x.dead); }
+export async function boxDrop() { const d = await boxDead(); await change((q) => q.filter((x) => !d.some((y) => y.id === x.id))); for (const it of d) { try { await FileSystem.deleteAsync(it.uri, { idempotent: true }); } catch (e) {} } }
+export async function boxRetry() { await change((q) => q.map((x) => (x.dead ? { ...x, dead: false, n: 0 } : x))); }
 
 // item: {uri, kind, object, note, ticket, fix:{lat,lng,acc,mocked}, takenAt}
 export async function addToBox(item) {
@@ -21,10 +30,8 @@ export async function addToBox(item) {
   const id = String(Date.now()) + Math.floor(Math.random() * 1000);
   const dest = dir + id + '.jpg';
   await FileSystem.copyAsync({ from: item.uri, to: dest });
-  const q = await read();
-  q.push({ ...item, uri: dest, id });
-  await write(q);
-  return q.length;
+  const q = await change((x) => x.concat([{ ...item, uri: dest, id }]));
+  return q.filter((x) => !x.dead).length;
 }
 
 let running = false;
@@ -34,8 +41,8 @@ export async function flushBox(uid) {
   running = true;
   let sent = 0, failed = 0;
   try {
-    let q = await read();
-    for (const it of q.slice()) {
+    for (const it of await read()) {
+      if (it.dead) continue;
       try {
         const b64 = await FileSystem.readAsStringAsync(it.uri, { encoding: FileSystem.EncodingType.Base64 });
         // после неудачной попытки грузим под новым именем: старый файл на сервере мог «устареть» для проверки
@@ -50,16 +57,17 @@ export async function flushBox(uid) {
       } catch (e) {
         if (isNetErr(e)) break; // связи нет — попробуем позже
         failed++;
-        try { await AsyncStorage.setItem(K_ERR, String((e && e.message) || e)); } catch (x) {}
-        // фото не удаляем: оставляем в очереди и пробуем ещё (до 8 раз), только потом сдаёмся
+        const err = String((e && e.message) || e).slice(0, 200);
+        try { await AsyncStorage.setItem(K_ERR, err); } catch (x) {}
+        // фото не удаляем никогда: после 8 отказов только перестаём пробовать сами
         const n = (it.n || 0) + 1;
-        if (n < 8) { q = q.map((x) => (x.id === it.id ? { ...x, n, err: String((e && e.message) || e).slice(0, 200) } : x)); await write(q); continue; }
+        await change((q) => q.map((x) => (x.id === it.id ? { ...x, n, err, dead: n >= 8 } : x)));
+        continue;
       }
-      q = q.filter((x) => x.id !== it.id);
-      await write(q);
+      await change((q) => q.filter((x) => x.id !== it.id));
       try { await FileSystem.deleteAsync(it.uri, { idempotent: true }); } catch (e) {}
     }
-    return { sent, left: q.length, failed };
+    return { sent, left: await boxCount(), failed };
   } finally {
     running = false;
   }

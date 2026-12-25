@@ -83,7 +83,7 @@ export function objRank(defs, roles, unread, p, uid) {
 // Объекты работника: мои (я ответственный), где участвовал
 export function deriveObjects(st, uid) {
   const od = st.obj || { defs: { ae: [], eb: [] }, unread: {}, involved: {} };
-  const all = (st.places || []).filter((p) => (p.firm === 'ae' || p.firm === 'eb') && (p.stage != null || p.dir_own) && !p.client_at);
+  const all = (st.places || []).filter((p) => (p.firm === 'ae' || p.firm === 'eb') && (p.stage != null || p.dir_own || p.kind === 'client' || !p.kind) && !p.client_at);
   const mine = all.filter((p) => p.holder_id === uid && !p.stage_done);
   const other = all.filter((p) => p.holder_id !== uid && od.involved[p.id]);
   const byName = (a, b) => String(a.name).localeCompare(String(b.name));
@@ -126,7 +126,7 @@ const lastWhen = (m) => {
 
 export function ObjectCard({ p, defs, mine, unread, last, uid, onOpen, soon }) {
   const sc = p.stage == null || p.dir_own ? null : stageScope(defs, p);   // у «нашего объекта» стадий нет
-  if (!sc && !p.dir_own) return null;
+  const noSt = !sc && !p.dir_own;   // стадию ещё не указали: объект всё равно виден всем
   const num = !sc ? '' : sc.done ? sc.total + '/' + sc.total : (sc.at + 1) + '/' + sc.total;
   const sub = objSub(p);
   return (
@@ -154,7 +154,7 @@ export function ObjectCard({ p, defs, mine, unread, last, uid, onOpen, soon }) {
       ) : null}
       {sc && sc.groups ? <GroupChips sc={sc} /> : null}
       {sc ? <StageDots total={sc.total} at={sc.at} late={sc.late} done={sc.done} /> : null}
-      {!sc ? <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}><OwnChip /><View style={{ flex: 1 }} />{mine ? <View style={{ backgroundColor: C.sun, borderRadius: 7, paddingHorizontal: 7, paddingVertical: 2 }}><Text style={{ color: C.sunInk, fontWeight: '800', fontSize: 11.5 }}>{tr('у вас')}</Text></View> : null}</View> : null}
+      {!sc ? <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>{noSt ? <View style={{ backgroundColor: C.sunSoft, borderRadius: 7, paddingHorizontal: 7, paddingVertical: 2 }}><Text style={{ color: C.warn, fontWeight: '800', fontSize: 11.5 }}>{tr('Стадия не указана')}</Text></View> : <OwnChip />}<View style={{ flex: 1 }} />{mine ? <View style={{ backgroundColor: C.sun, borderRadius: 7, paddingHorizontal: 7, paddingVertical: 2 }}><Text style={{ color: C.sunInk, fontWeight: '800', fontSize: 11.5 }}>{tr('у вас')}</Text></View> : null}</View> : null}
       {!sc ? null : <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
         {p.dir_own ? <OwnChip /> : null}
         <Text numberOfLines={1} style={{ flex: 1, color: C.ink, fontWeight: '700', fontSize: 13 }}>{num}{' · '}{sc.done ? tr('Работа завершена') : sc.cur.name}{!sc.done && p.stage_at ? ' · ' + sc.daysIn + tr(' дн.') + (sc.lim ? ' / ' + sc.lim : '') : ''}</Text>

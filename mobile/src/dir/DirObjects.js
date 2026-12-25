@@ -4,7 +4,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { View, Text, TextInput, FlatList, Image, Alert, RefreshControl } from 'react-native';
 import { C, Tap, Icon, Muted, Skeleton } from '../ui';
 import { Icon3 } from '../icons3';
-import { ObjAvatar, objWho, stageScope } from '../ObjectsScreen';
+import { ObjAvatar, objWho, objSub, stageScope } from '../ObjectsScreen';
 import { DirDots, LateName, stageLine, stageWho, useBlink } from './DirStage';
 import { FIRM } from '../ui3';
 import { tr } from '../i18n';
@@ -248,6 +248,7 @@ export function DirObjects({ ctx, loading, onSignOut, reset = 0 }) {
             <ObjAvatar p={p} size={44} />
             <View style={{ flex: 1, minWidth: 0 }}>
               <Text style={{ color: C.ink, fontSize: 16, fontWeight: '800' }}>{objWho(p)}</Text>
+              {objSub(p) ? <Text style={{ color: C.ink, fontSize: 13.5, fontWeight: '600' }}>{objSub(p)}</Text> : null}
               <View style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 5 }}>
                 <Text style={{ color: C.muted, fontSize: 12.5 }}>{(FIRM[p.firm] || {}).name || ''}</Text>
                 {p.holder_name ? <Text style={{ color: C.muted, fontSize: 12.5 }}>· {String(p.holder_name).split(' ')[0]}</Text> : null}
