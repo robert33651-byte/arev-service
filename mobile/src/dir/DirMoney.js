@@ -390,6 +390,12 @@ export function DirMoney({ ctx, shown = true, nav }) {
           </Tap>
         ))}
       </View>
+      {!firm ? (() => {
+        // касса у директора — то, что останется после выдачи одобренного; рядом — сколько одобрено и сколько выдано без подтверждения
+        const rv = (D.reqs || []).filter((r) => r.status === 'approved').reduce((a, r) => a + (+r.amount_approved || +r.amount_asked || 0), 0);
+        const pd = (D.cash || []).filter((x) => x.kind === 'issue' && x.status === 'pending').reduce((a, x) => a + (+x.amount || 0), 0);
+        return <Muted style={{ paddingHorizontal: 4, fontSize: 12 }}>{'1 · ' + tr('Касса — после выдачи одобренного') + '։ ' + tr('Одобрено к выдаче') + '՝ ' + money(rv) + ' ֏' + (pd ? ' · ' + tr('получение не подтверждено') + '՝ ' + money(pd) + ' ֏' : '')}</Muted>;
+      })() : null}
       {D.debtAsOf ? <Muted style={{ paddingHorizontal: 4, fontSize: 12 }}>{tr('Остатки партнёров на') + ' ' + dmStr(D.debtAsOf)}</Muted> : null}
     </ScrollView>
     {tt.btn}

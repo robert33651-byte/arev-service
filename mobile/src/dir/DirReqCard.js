@@ -68,7 +68,8 @@ export function DirReqCard({ r, plus, onPlus, onChanged, hi , onOpen}) {
           if (k) Alert.alert(tr('Одобрено') + ' · ' + money(amt) + ' ֏', [
             tr('В кассе останется') + '՝ ' + money(k.left) + ' ֏',
             tr('Ждут выдачи кассиром') + '՝ ' + k.appr_n + ' · ' + money(k.appr_sum) + ' ֏',
-            k.pend_n ? tr('Выдано, получение не подтверждено') + '՝ ' + k.pend_n + ' · ' + money(k.pend_sum) + ' ֏' : '',
+            // до 32h оспоренные приходят внутри pend_*: тогда строку не показываем, чтобы старая оспоренная запись не путала
+            k.pend_n && k.disp_n != null ? tr('Выдано, получение не подтверждено') + '՝ ' + k.pend_n + ' · ' + money(k.pend_sum) + ' ֏' : '',
           ].filter(Boolean).join('\n'));
         } catch (e) {}
       }
