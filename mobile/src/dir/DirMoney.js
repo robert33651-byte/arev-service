@@ -198,6 +198,26 @@ function FirmList({ D, firm, mon, what, ctx, onBack }) {
 }
 
 // все запросы, ждущие решения, по всем объектам
+// одобрено директором, кассир ещё не выдал: из чего сложилась плитка «Հաստատված է տրման»
+const apprOf = (D) => ((D && D.reqs) || []).filter((r) => r.status === 'approved');
+const apprSum = (L) => L.reduce((a, r) => a + (+r.amount_approved || +r.amount_asked || 0), 0);
+function Approved({ D, ctx, onBack }) {
+  const L = apprOf(D).slice().sort((a, b) => String(a.decided_at || a.created_at).localeCompare(String(b.decided_at || b.created_at)));
+  const pn = (id) => { const p = (D.places || []).find((x) => x.id === id); return p ? String(p.client_name || '').trim() || p.name : ''; };
+  return (
+    <ScrollView style={{ flex: 1 }} contentContainerStyle={{ padding: 10, paddingBottom: 24, gap: 9 }}>
+      <Head title={tr('Одобрено к выдаче')} sub={tr('Кассир ещё не выдал')} onBack={onBack} />
+      <Total label={tr('Всего') + ' · ' + L.length} value={money(apprSum(L))} />
+      <View style={card}>
+        {L.length ? L.map((r, i) => (
+          <Line key={r.id} last={i === L.length - 1} icon="coins" title={String(sv(r.requester_name) || '—')} sub={[pn(r.place_id), String(sv(r.purpose) || '').split(' · ')[0], tr('одобрено') + ' ' + dmStr(r.decided_at || r.created_at)].filter(Boolean).join(' · ')}
+            value={money(+r.amount_approved || +r.amount_asked || 0) + ' ֏'} onPress={r.place_id ? () => ctx.openObj(r.place_id, null, 'omoney') : undefined} />
+        )) : <Empty t={tr('Всё одобренное уже выдано.')} />}
+      </View>
+    </ScrollView>
+  );
+}
+
 function Requests({ ctx, onBack, firm }) {
   const tt = useToTop();
   const [all, setAll] = useState(false);   // показать и запросы других фирм
@@ -276,6 +296,7 @@ export function DirMoney({ ctx, shown = true, nav }) {
   const fr = useMemo(() => (D && D.cash && firm ? firmResult(D, firm, mon) : null), [D, firm, mon]);
   const all = useMemo(() => (D && D.cash ? calc(D, '') : null), [D]);
   if (view === 'reqs') return <Requests ctx={ctx} firm={firm} onBack={() => setView(null)} />;
+  if (view === 'appr' && D) return <Approved D={D} ctx={ctx} onBack={() => setView(null)} />;
   if ((view === 'got' || view === 'sp') && D && firm) return <FirmList D={D} firm={firm} mon={mon} what={view} ctx={ctx} onBack={() => setView(null)} />;
   if (!D || !m || !all) return <View style={{ padding: 14, gap: 10 }}><Head title={tr('Деньги')} sub={tr('Все фирмы')} /><Skeleton rows={5} /></View>;
   // «Придёт» и «Уйдёт»: из каких окон сложилась цифра; строка открывает окно, «назад» из окна возвращает сюда
@@ -383,19 +404,19 @@ export function DirMoney({ ctx, shown = true, nav }) {
       </View>
       <TileMenu m={menu} onClose={() => setMenu(null)} />
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 7 }}>
-        {WIN.map(([n, t, f, c]) => (
-          <Tap key={n} onPress={() => setView(n)} accessibilityRole="button" style={{ width: '48.9%', backgroundColor: '#fff', borderRadius: 18, paddingHorizontal: 11, paddingVertical: 10, gap: 2, minHeight: 78 }}>
+        {WIN.map(([n, t, f, c]) => [(
+          <Tap key={n} onPress={() => setView(n)} accessibilityRole="button" style={{ width: n === 8 && !firm ? '100%' : '48.9%', backgroundColor: '#fff', borderRadius: 18, paddingHorizontal: 11, paddingVertical: 10, gap: 2, minHeight: 78 }}>
             <Text style={{ color: C.muted, fontSize: 11.5, fontWeight: '700', minHeight: 30 }}><Text style={{ color: C.ink, fontWeight: '800' }}>{n} · </Text>{tr(t)}</Text>
             <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={{ color: firm && (n === 1 || n === 2 || n === 5) ? C.muted : COL[c], fontSize: 16, fontWeight: '800' }}>{firm && (n === 1 || n === 2 || n === 5) ? '—' : n === 5 ? sg(f(m)) + ' ֏' : money(f(m)) + ' ֏'}</Text>
           </Tap>
-        ))}
+        ), n === 1 && !firm ? (
+          // рядом с кассой: сколько одобрено и ещё не выдано; нажатие — список этих запросов
+          <Tap key="appr" onPress={() => setView('appr')} accessibilityRole="button" style={{ width: '48.9%', backgroundColor: '#fff', borderRadius: 18, paddingHorizontal: 11, paddingVertical: 10, gap: 2, minHeight: 78 }}>
+            <Text style={{ color: C.muted, fontSize: 11.5, fontWeight: '700', minHeight: 30 }}>{tr('Одобрено к выдаче')}</Text>
+            <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={{ color: apprOf(D).length ? C.sun : C.muted, fontSize: 16, fontWeight: '800' }}>{money(apprSum(apprOf(D))) + ' ֏'}</Text>
+          </Tap>
+        ) : null])}
       </View>
-      {!firm ? (() => {
-        // касса у директора — то, что останется после выдачи одобренного; рядом — сколько одобрено и сколько выдано без подтверждения
-        const rv = (D.reqs || []).filter((r) => r.status === 'approved').reduce((a, r) => a + (+r.amount_approved || +r.amount_asked || 0), 0);
-        const pd = (D.cash || []).filter((x) => x.kind === 'issue' && x.status === 'pending').reduce((a, x) => a + (+x.amount || 0), 0);
-        return <Muted style={{ paddingHorizontal: 4, fontSize: 12 }}>{'1 · ' + tr('Касса — после выдачи одобренного') + '։ ' + tr('Одобрено к выдаче') + '՝ ' + money(rv) + ' ֏' + (pd ? ' · ' + tr('получение не подтверждено') + '՝ ' + money(pd) + ' ֏' : '')}</Muted>;
-      })() : null}
       {D.debtAsOf ? <Muted style={{ paddingHorizontal: 4, fontSize: 12 }}>{tr('Остатки партнёров на') + ' ' + dmStr(D.debtAsOf)}</Muted> : null}
     </ScrollView>
     {tt.btn}
