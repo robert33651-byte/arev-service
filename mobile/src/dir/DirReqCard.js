@@ -4,7 +4,7 @@
 import React, { useEffect, useState } from 'react';
 import { View, Text, TextInput, Image, Alert } from 'react-native';
 import { supabase, errText } from '../supabase';
-import { C, Tap, flash } from '../ui';
+import { C, Tap, flash, banner } from '../ui';
 import { IMG, stickerKey } from '../Stickers';
 import { Thumbs } from '../Thumbs';
 import { Icon } from '../ui';
@@ -14,6 +14,19 @@ import { hy } from './hyname';
 
 export const STEP = 1000;
 export const money = (n) => String(Math.round(+n || 0)).replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
+
+// Окно сверху после любого одобрения или выдачи от директора: что останется в кассе. Возвращает false, если база не ответила.
+export async function cashBanner(title) {
+  let k = null;
+  try { const c = await supabase.rpc('cash_state'); k = c && c.data && !c.data.error ? c.data : null; } catch (e) {}
+  if (!k) return false;
+  banner(title, [
+    tr('В кассе останется') + '՝ ' + money(k.left) + ' ֏',
+    tr('Ждут выдачи кассиром') + '՝ ' + k.appr_n + ' · ' + money(k.appr_sum) + ' ֏',
+    k.pend_n && k.disp_n != null ? tr('Выдано, получение не подтверждено') + '՝ ' + k.pend_n + ' · ' + money(k.pend_sum) + ' ֏' : '',
+  ]);
+  return true;
+}
 export const isWait = (r) => !!r && ['new', 'forwarded', 'waiting'].includes(r.status);
 const p2 = (n) => String(n).padStart(2, '0');
 const when = (at) => { const d = new Date(at), n = new Date(); return d.toDateString() === n.toDateString() ? p2(d.getHours()) + ':' + p2(d.getMinutes()) : p2(d.getDate()) + '.' + p2(d.getMonth() + 1); };
@@ -59,20 +72,9 @@ export function DirReqCard({ r, plus, onPlus, onChanged, hi , onOpen}) {
       const x = await supabase.rpc('req_decide', args);
       if (x.error) throw x.error;
       if (x.data && x.data.error) throw new Error(x.data.error === 'NOT_FOUND' ? tr('Запрос уже решён. Обновите экран.') : x.data.error === 'NEED_TASK' ? tr('Напишите задание за доплату.') : x.data.error);
-      flash(decision === 'reject' ? tr('Отклонено') : decision === 'wait' ? tr('Попросили подождать') : tr('Одобрено') + ' · ' + money(amt) + ' ֏');
-      // после одобрения — сразу что с кассой: сколько останется и сколько ждёт кассира (запись 690)
-      if (decision === 'approve') {
-        try {
-          const c = await supabase.rpc('cash_state');
-          const k = c && c.data && !c.data.error ? c.data : null;
-          if (k) Alert.alert(tr('Одобрено') + ' · ' + money(amt) + ' ֏', [
-            tr('В кассе останется') + '՝ ' + money(k.left) + ' ֏',
-            tr('Ждут выдачи кассиром') + '՝ ' + k.appr_n + ' · ' + money(k.appr_sum) + ' ֏',
-            // до 32h оспоренные приходят внутри pend_*: тогда строку не показываем, чтобы старая оспоренная запись не путала
-            k.pend_n && k.disp_n != null ? tr('Выдано, получение не подтверждено') + '՝ ' + k.pend_n + ' · ' + money(k.pend_sum) + ' ֏' : '',
-          ].filter(Boolean).join('\n'));
-        } catch (e) {}
-      }
+      // после одобрения — окно сверху: сколько останется в кассе и сколько ждёт кассира (записи 690, 705)
+      if (decision === 'approve') { if (!(await cashBanner(tr('Одобрено') + ' · ' + money(amt) + ' ֏'))) flash(tr('Одобрено') + ' · ' + money(amt) + ' ֏'); }
+      else flash(decision === 'reject' ? tr('Отклонено') : tr('Попросили подождать'));
       onPlus && onPlus(null);
       onChanged && onChanged();
     } catch (e) { Alert.alert(tr('Не получилось'), errText(e)); }

@@ -89,6 +89,38 @@ export function FlashHost() {
   );
 }
 
+// Окно сверху экрана: выезжает, держится несколько секунд, закрывается нажатием. banner('Одобрено · 3 000 ֏', ['В кассе останется՝ …'])
+let bannerFn = null;
+export const banner = (title, lines) => { if (bannerFn) bannerFn({ title: String(title || ''), lines: (lines || []).filter(Boolean).map(String) }); };
+export function BannerHost() {
+  const [b, setB] = useState(null);
+  const v = useRef(new Animated.Value(0)).current;
+  const t = useRef(null);
+  const hide = () => { clearTimeout(t.current); Animated.timing(v, { toValue: 0, duration: 220, useNativeDriver: true }).start(() => setB(null)); };
+  useEffect(() => {
+    bannerFn = (x) => {
+      clearTimeout(t.current); setB(x); buzz(25); v.setValue(0);
+      Animated.spring(v, { toValue: 1, useNativeDriver: true, speed: 14, bounciness: 6 }).start();
+      t.current = setTimeout(hide, 7000);
+    };
+    return () => { bannerFn = null; clearTimeout(t.current); };
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  if (!b) return null;
+  return (
+    <View pointerEvents="box-none" style={{ position: 'absolute', left: 0, right: 0, top: 0, paddingTop: 34, paddingHorizontal: 10, zIndex: 50, elevation: 50 }}>
+      <Animated.View style={{ opacity: v, transform: [{ translateY: v.interpolate({ inputRange: [0, 1], outputRange: [-90, 0] }) }] }}>
+        <Pressable onPress={hide} accessibilityRole="button" style={{ backgroundColor: C.pine, borderRadius: 22, paddingVertical: 13, paddingHorizontal: 15, flexDirection: 'row', alignItems: 'center', gap: 12, shadowColor: '#000', shadowOpacity: 0.25, shadowRadius: 10, shadowOffset: { width: 0, height: 6 }, elevation: 12 }}>
+          <View style={{ width: 40, height: 40, borderRadius: 20, backgroundColor: C.ok, alignItems: 'center', justifyContent: 'center' }}><Ionicons name="checkmark" size={25} color="#fff" /></View>
+          <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
+            {b.title ? <Text style={{ color: C.pineInk, fontSize: 15.5, fontWeight: '800' }}>{b.title}</Text> : null}
+            {b.lines.map((l, i) => <Text key={i} style={{ color: C.pineInk, fontSize: i === 0 ? 15 : 13.5, fontWeight: i === 0 ? '800' : '600', opacity: i === 0 ? 1 : 0.85 }}>{l}</Text>)}
+          </View>
+        </Pressable>
+      </Animated.View>
+    </View>
+  );
+}
+
 // Заглушка на время загрузки: мигающие контуры карточек
 export function Skeleton({ rows = 4 }) {
   const v = useRef(new Animated.Value(0.45)).current;

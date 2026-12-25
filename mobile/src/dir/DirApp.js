@@ -5,7 +5,7 @@ import { SafeAreaView, View, Text, TextInput, Keyboard, AppState, BackHandler, S
 import { StatusBar } from 'expo-status-bar';
 import * as LocalAuthentication from 'expo-local-authentication';
 import { supabase, errText } from '../supabase';
-import { C, Bg, Tap, Icon, Btn, Muted, FlashHost, Skeleton } from '../ui';
+import { C, Bg, Tap, Icon, Btn, Muted, FlashHost, BannerHost, Skeleton } from '../ui';
 import { Icon3 } from '../icons3';
 import { FileViewHost } from '../FileView';
 import { UpdateBar } from '../UpdateBar';
@@ -239,6 +239,7 @@ export default function DirApp() {
       <UpdateBar />
       {body}
       <FlashHost />
+      <BannerHost />
       <FileViewHost />
     </SafeAreaView>
   );

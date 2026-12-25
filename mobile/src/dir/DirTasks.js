@@ -4,6 +4,7 @@ import { View, Text, TextInput, ScrollView, Modal, Pressable, Image, Alert, Anim
 import * as DocumentPicker from 'expo-document-picker';
 import { supabase, errText } from '../supabase';
 import { C, Tap, Icon, Muted, Skeleton, flash } from '../ui';
+import { cashBanner } from './DirReqCard';
 import { Icon3 } from '../icons3';
 import { CameraSheet, preparePhoto, uploadPrepared } from '../photo';
 import { Thumbs } from '../Thumbs';
@@ -149,6 +150,7 @@ export async function createTask({ uid, p, lead, draft, title }) {
     if (u.error) warn = tr('Задание дано, но объект в нём не записался.');
     if (row.place_id) { const g = await supabase.rpc('req_set_place', { p_id: q.data.id, p_place: row.place_id, p_device: 'app' }); if (g.error || (g.data && g.data.error)) warn = tr('Запрос создан, но объект не записался.'); }
     else if (src.firm) { const g = await supabase.rpc('firm_set', { p_kind: 'req', p_id: q.data.id, p_firm: src.firm }); if (g.error || (g.data && g.data.error)) warn = tr('Запрос создан, но фирма не записалась.'); }
+    cashBanner(tr('Одобрено') + ' · ' + money(draft.sum) + ' ֏').catch(() => {});
   } else {
     r = await supabase.from('tasks').insert(row).select('id').single();
     if (r.error || !r.data) throw (r.error || new Error('insert'));

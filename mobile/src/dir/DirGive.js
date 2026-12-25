@@ -8,7 +8,7 @@ import { FIRM } from '../ui3';
 import { ObjectSelect } from '../ObjectSelect';
 import { tr } from '../i18n';
 import { hy } from './hyname';
-import { money } from './DirReqCard';
+import { money, cashBanner } from './DirReqCard';
 import { StaffPick } from './StaffPick';
 
 const ERR = { BAD_RECIPIENT: 'Этому работнику выдать нельзя.', BAD_AMOUNT: 'Проверьте сумму.', NEED_PURPOSE: 'Напишите, на что деньги.', FORBIDDEN: 'Нет прав.' };
@@ -40,7 +40,7 @@ export function DirGive({ ctx, visible, onClose, onDone, place0, who0 }) {
       // задание, которое база ставит работнику вместе с выдачей, тоже привязываем к объекту
       if (place && r.data && r.data.task_id) await supabase.from('tasks').update({ place_id: place }).eq('id', r.data.task_id);
       if (id && !place && firm) { const q = await supabase.rpc('firm_set', { p_kind: 'req', p_id: id, p_firm: firm }); if (q.error || (q.data && q.data.error)) warn = tr('Запрос создан, но фирма не записалась.'); }
-      if (warn) Alert.alert(tr('Внимание'), warn); else flash(tr('Отправлено кассиру'));
+      if (warn) Alert.alert(tr('Внимание'), warn); else if (!(await cashBanner(tr('Отправлено кассиру') + ' · ' + money(amt) + ' ֏'))) flash(tr('Отправлено кассиру'));
       reset(); onClose(); onDone && onDone();
     } catch (e) { Alert.alert(tr('Не получилось'), errText(e)); } finally { setBusy(false); }
   };
