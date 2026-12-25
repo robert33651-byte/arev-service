@@ -1,6 +1,6 @@
 // Главная директора: объекты и клиенты раздельно, свои фильтры, фирмы с логотипами, поиск.
 // Объекты, по которым ждут решения директора, стоят первыми и не прячутся фильтром по фирме.
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { View, Text, TextInput, FlatList, Image, Alert, RefreshControl } from 'react-native';
 import { C, Tap, Icon, Muted, Skeleton } from '../ui';
 import { Icon3 } from '../icons3';
@@ -83,7 +83,7 @@ function Big({ on, onPick, nObj, nCl }) {
   return <View style={{ flexDirection: 'row', gap: 8 }}>{f('obj', 'house', tr('Объекты'), nObj)}{f('cl', 'handshake', tr('Клиенты'), nCl)}</View>;
 }
 
-export function DirObjects({ ctx, loading, onSignOut }) {
+export function DirObjects({ ctx, loading, onSignOut, reset = 0 }) {
   const { d } = ctx;
   const [side, setSide] = useState('obj');
   const [flt, setFlt] = useState('cur');     // cur | wait | done | own
@@ -96,6 +96,8 @@ export function DirObjects({ ctx, loading, onSignOut }) {
   const [add, setAdd] = useState(false);       // новый объект
   const [menu, setMenu] = useState(null);      // меню объекта по долгому нажатию: вынести на главный экран
   const tt = useToTop();
+  // кнопка «Объекты» нижней панели: всегда начало — объекты, текущие, без поиска и отбора по работнику
+  useEffect(() => { if (reset) { setSide('obj'); setFlt('cur'); setClf('new'); setLsum(false); setWho(''); setQ(''); setAdd(false); setMenu(null); if (tt.up) tt.up(); } }, [reset]); // eslint-disable-line react-hooks/exhaustive-deps
   // «ожидается / получено» по объекту — из общего кэша денег (как на карточке объекта на сайте)
   const [M] = useMoney();
   const pay = useMemo(() => {
@@ -201,7 +203,7 @@ export function DirObjects({ ctx, loading, onSignOut }) {
         ) : null}
         <Tap onPress={profile} accessibilityLabel={tr('Профиль')} style={{ width: 42, height: 42, borderRadius: 21, backgroundColor: '#fff', alignItems: 'center', justifyContent: 'center' }}><Icon name="person-outline" size={21} color={C.pine} /></Tap>
       </View>
-      <HomeTiles go={ctx.go} count={(k) => (k.startsWith('obj:') ? (byPlace[k.slice(4)] || {}).n || 0 : (ctx.decCounts || {})[k] || 0)} objName={(id) => { const x = (d.places || []).find((y) => y.id === id); return x ? objWho(x) : ''; }} />
+      <HomeTiles go={ctx.go} count={(k) => (k === 'money:reqs' ? (d.reqs || []).length : k.startsWith('obj:') ? (byPlace[k.slice(4)] || {}).n || 0 : (ctx.decCounts || {})[k] || 0)} objName={(id) => { const x = (d.places || []).find((y) => y.id === id); return x ? objWho(x) : ''; }} />
       <View style={{ minHeight: 46, borderRadius: 24, backgroundColor: '#fff', flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 14 }}>
         <Icon name="search" size={19} color={C.muted} />
         <TextInput value={q} onChangeText={setQ} placeholder={tr('Имя, адрес или телефон')} placeholderTextColor={C.muted} style={{ flex: 1, color: C.ink, fontSize: 15, paddingVertical: 8 }} />

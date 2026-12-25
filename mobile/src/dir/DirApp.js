@@ -127,6 +127,9 @@ export default function DirApp() {
   const push = (x) => setStack((s) => s.concat([{ ...x, k: 's' + (nk.current += 1) }]));
   const pop = () => setStack((s) => s.slice(0, -1));
   const goTab = (t) => { setSeen((o) => (o[t] ? o : { ...o, [t]: true })); setTab(t); };
+  // нажатие на кнопку нижней панели всегда ведёт на главную раздела: и повторное, и возврат из другого раздела
+  const [rs, setRs] = useState({ obj: 0, team: 0, money: 0, alerts: 0 });
+  const barTab = (t) => { goTab(t); setRs((o) => ({ ...o, [t]: (o[t] || 0) + 1 })); };
   const [nav, setNav] = useState(null);                 // переход с плитки главного экрана: { to: 'dec' | 'team', k, n }
   const [mapSig, setMapSig] = useState(0);              // «кто где сейчас» с главного экрана: открыть раздел команды сразу на карте
   const [kbd, setKbd] = useState(false);
@@ -218,17 +221,17 @@ export default function DirApp() {
     body = (
       <View style={{ flex: 1 }}>
         <View style={{ flex: 1, display: stack.length ? 'none' : 'flex' }}>
-          <View style={{ flex: 1, display: tab === 'obj' ? 'flex' : 'none' }}><DirObjects ctx={ctx} loading={!d} onSignOut={signOut} /></View>
-          {seen.money ? <View style={{ flex: 1, display: tab === 'money' ? 'flex' : 'none' }}><DirMoney ctx={ctx} shown={tab === 'money' && !stack.length} nav={nav} /></View> : null}
-          {seen.team ? <View style={{ flex: 1, display: tab === 'team' ? 'flex' : 'none' }}><DirTeam ctx={ctx} shown={tab === 'team' && !stack.length} mapSig={mapSig} nav={nav} /></View> : null}
-          {seen.alerts ? <View style={{ flex: 1, display: tab === 'alerts' ? 'flex' : 'none' }}><DirDecide ctx={ctx} D={dec} reload={loadDec} shown={tab === 'alerts' && !stack.length} nav={nav} /></View> : null}
+          <View style={{ flex: 1, display: tab === 'obj' ? 'flex' : 'none' }}><DirObjects ctx={ctx} loading={!d} onSignOut={signOut} reset={rs.obj} /></View>
+          {seen.money ? <View style={{ flex: 1, display: tab === 'money' ? 'flex' : 'none' }}><DirMoney ctx={ctx} shown={tab === 'money' && !stack.length} nav={nav} reset={rs.money} /></View> : null}
+          {seen.team ? <View style={{ flex: 1, display: tab === 'team' ? 'flex' : 'none' }}><DirTeam ctx={ctx} shown={tab === 'team' && !stack.length} mapSig={mapSig} nav={nav} reset={rs.team} /></View> : null}
+          {seen.alerts ? <View style={{ flex: 1, display: tab === 'alerts' ? 'flex' : 'none' }}><DirDecide ctx={ctx} D={dec} reload={loadDec} shown={tab === 'alerts' && !stack.length} nav={nav} reset={rs.alerts} /></View> : null}
         </View>
         {stack.map((x, i) => (
           <View key={x.k} style={{ flex: 1, display: i === stack.length - 1 ? 'flex' : 'none' }}>
             {x.omap ? <ObjMap ctx={ctx} onBack={pop} /> : x.person ? <DirPerson ctx={ctx} id={x.person} tab0={x.tab} day0={x.day} onBack={pop} top={i === stack.length - 1} /> : x.lead ? <DirLead ctx={ctx} lead={x.lead} onBack={pop} /> : <DirObject ctx={ctx} id={x.id} focus={x.focus} tab0={x.tab} onBack={pop} top={i === stack.length - 1} />}
           </View>
         ))}
-        {kbd || stack.length ? null : <DirBar tab={tab} onTab={goTab} badges={{ obj: waitObj || 0, money: (ctx.d.reqs || []).length || 0, alerts: decideCount(dec, d) || 0 }} />}
+        {kbd || stack.length ? null : <DirBar tab={tab} onTab={barTab} badges={{ obj: waitObj || 0, money: (ctx.d.reqs || []).length || 0, alerts: decideCount(dec, d) || 0 }} />}
       </View>
     );
   }

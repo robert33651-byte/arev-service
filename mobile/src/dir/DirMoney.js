@@ -271,7 +271,7 @@ const RU_MON = ['Январь', 'Февраль', 'Март', 'Апрель', '�
 const monLabel = (m) => tr(RU_MON[+m.slice(5) - 1]) + ' ' + m.slice(0, 4);
 const shiftMon = (m, k) => { const d = new Date(+m.slice(0, 4), +m.slice(5) - 1 + k, 1); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0'); };
 
-export function DirMoney({ ctx, shown = true, nav }) {
+export function DirMoney({ ctx, shown = true, nav, reset = 0 }) {
   const prefs = usePrefs();
   const [menu, setMenu] = useState(null);       // меню плитки по долгому нажатию
   const tt = useToTop();
@@ -289,7 +289,9 @@ export function DirMoney({ ctx, shown = true, nav }) {
     ctx.inner.current = () => { if (!view) return false; if (typeof view === 'number' && from) { setView(from); setFrom(null); } else setView(null); return true; };
     return () => { ctx.inner.current = null; };
   }, [view, shown, from]);
-  useEffect(() => { if (nav && nav.to === 'money') { setFrom(null); setView(nav.k); } }, [nav && nav.n]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (nav && nav.to === 'money') { setFrom(null); if (nav.k === 'give') { setView(null); setGive(true); } else { setGive(false); setView(nav.k); } } }, [nav && nav.n]); // eslint-disable-line react-hooks/exhaustive-deps
+  // кнопка «Деньги» нижней панели: всегда главная раздела
+  useEffect(() => { if (reset) { setView(null); setFrom(null); setGive(false); setMenu(null); if (tt.up) tt.up(); } }, [reset]); // eslint-disable-line react-hooks/exhaustive-deps
   const m = useMemo(() => (D && D.cash ? calc(D, firm) : null), [D, firm]);
   // общий вид: настоящие деньги компании (касса, банк, долги партнёрам, общие расходы).
   // Фирма: только её собственный результат — без кассы, банка, партнёров и общих расходов.
@@ -375,19 +377,19 @@ export function DirMoney({ ctx, shown = true, nav }) {
         </View>
       </View>
       )}
-      <Tap onPress={() => setGive(true)} accessibilityRole="button" style={[card, { flexDirection: 'row', alignItems: 'center', gap: 10 }]}>
+      <Tap onPress={() => setGive(true)} onLongPress={() => setMenu({ key: 'money:give', def: tr('Выдать из кассы') })} delayLongPress={350} accessibilityRole="button" accessibilityHint={tr('Удерживайте, чтобы настроить')} style={[card, { flexDirection: 'row', alignItems: 'center', gap: 10 }]}>
         <Icon3 name="wallet" size={36} />
         <View style={{ flex: 1, minWidth: 0 }}>
-          <Text style={{ color: C.ink, fontSize: 14.5, fontWeight: '800' }}>{tr('Выдать из кассы')}</Text>
+          <Text style={{ color: C.ink, fontSize: 14.5, fontWeight: '800' }}>{tileName(prefs, 'money:give', tr('Выдать из кассы'))}</Text>
           <Text style={{ color: C.muted, fontSize: 12 }}>{tr('себе или работнику — сразу одобрено')}</Text>
         </View>
         <Icon name="chevron-forward" size={17} color="#8a9893" />
       </Tap>
       <DirGive ctx={ctx} visible={give} onClose={() => setGive(false)} onDone={reload} />
-      <Tap onPress={() => setView('reqs')} accessibilityRole="button" style={[card, { flexDirection: 'row', alignItems: 'center', gap: 10 }]}>
+      <Tap onPress={() => setView('reqs')} onLongPress={() => setMenu({ key: 'money:reqs', def: tr('Запросы денег') })} delayLongPress={350} accessibilityRole="button" accessibilityHint={tr('Удерживайте, чтобы настроить')} style={[card, { flexDirection: 'row', alignItems: 'center', gap: 10 }]}>
         <Icon3 name="coins" size={36} />
         <View style={{ flex: 1, minWidth: 0 }}>
-          <Text style={{ color: C.ink, fontSize: 14.5, fontWeight: '800' }}>{tr('Запросы денег')}</Text>
+          <Text style={{ color: C.ink, fontSize: 14.5, fontWeight: '800' }}>{tileName(prefs, 'money:reqs', tr('Запросы денег'))}</Text>
           <Text style={{ color: C.muted, fontSize: 12 }}>{wait ? tr('ждут вашего решения') + ' · ' + wait : tr('ждущих нет')}</Text>
         </View>
         {wait ? <View style={{ minWidth: 26, height: 26, borderRadius: 13, backgroundColor: C.bad, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 7 }}><Text style={{ color: '#fff', fontWeight: '800', fontSize: 13 }}>{wait}</Text></View> : null}

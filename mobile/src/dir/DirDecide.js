@@ -176,7 +176,7 @@ export function HandSheet({ h, pname, onClose, onDone }) {
   );
 }
 
-export function DirDecide({ ctx, D, reload, shown, nav }) {
+export function DirDecide({ ctx, D, reload, shown, nav, reset = 0 }) {
   const d = ctx.d;
   const prefs = usePrefs();
   const [menu, setMenu] = useState(null);   // меню плитки по долгому нажатию
@@ -185,6 +185,8 @@ export function DirDecide({ ctx, D, reload, shown, nav }) {
   const [hand, setHand] = useState(null);
   const [flt, setFlt] = useState('');      // '' — главная раздела с плитками, иначе открытая плитка (вид позиции)
   useEffect(() => { if (nav && nav.to === 'dec') setFlt(nav.k); }, [nav && nav.n]); // eslint-disable-line react-hooks/exhaustive-deps
+  // кнопка «Решения» нижней панели: всегда главная раздела с плитками
+  useEffect(() => { if (reset) { setFlt(''); setHand(null); setMenu(null); } }, [reset]);
   // «назад» из открытой плитки возвращает к плиткам
   useEffect(() => {
     if (!shown || !ctx.inner) return undefined;

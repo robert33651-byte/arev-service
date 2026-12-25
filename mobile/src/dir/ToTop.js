@@ -13,5 +13,5 @@ export function useToTop() {
       <Icon name="arrow-up" size={24} color="#fff" />
     </Tap>
   ) : null;
-  return { props: { ref, onScroll, scrollEventThrottle: 64 }, btn };
+  return { props: { ref, onScroll, scrollEventThrottle: 64 }, btn, up };
 }

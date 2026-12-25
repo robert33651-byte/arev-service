@@ -176,7 +176,7 @@ function MapBox({ data, onPick, height, webRef, onMsg, onTouch, onOpen }) {
 }
 
 // ---------- раздел «Թիմ» ----------
-export function DirTeam({ ctx, shown = true, mapSig = 0, nav }) {
+export function DirTeam({ ctx, shown = true, mapSig = 0, nav, reset = 0 }) {
   const prefs = usePrefs();
   const [menu, setMenu] = useState(null);   // меню плитки по долгому нажатию
   const [T, reload] = useTeam(shown);
@@ -187,6 +187,8 @@ export function DirTeam({ ctx, shown = true, mapSig = 0, nav }) {
   const [mon, setMon] = useState(monOf(Date.now()));
   useEffect(() => { if (mapSig) { setTab('map'); setPick(null); setMk(null); } }, [mapSig]);
   useEffect(() => { if (nav && nav.to === 'team') { setTaskF(null); setTab(nav.k); } }, [nav && nav.n]); // eslint-disable-line react-hooks/exhaustive-deps   // «кто где сейчас» с главного экрана
+  // кнопка «Команда» нижней панели: всегда главная раздела
+  useEffect(() => { if (reset) { setTaskF(null); setTab('now'); setPick(null); setMk(null); setMenu(null); } }, [reset]); // eslint-disable-line react-hooks/exhaustive-deps
   const [onlyLate, setOnlyLate] = useState(false);   // анализ: только те, у кого есть опоздания
   const [taskF, setTaskF] = useState(null);          // задания, открытые из анализа: 'over' | 'report' | null
   const [busy, setBusy] = useState(false);
