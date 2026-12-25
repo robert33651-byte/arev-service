@@ -632,11 +632,11 @@ function flowTiles(){
   var rows=S.cash.filter(function(x){var t=ms(x.at);return t>=from&&t<to&&!x.voided_at&&x.note!=='Начальный остаток'});
   var inn=rows.filter(function(x){return x.kind==='topup'}),out=rows.filter(function(x){return x.kind==='issue'});
   var sum=function(a){return a.reduce(function(m,x){return m+x.amount},0)};
-  var pend=S.cash.filter(function(x){return x.kind==='issue'&&x.status==='pending'&&!x.voided_at});
+  var pend=S.cash.filter(function(x){return x.kind==='issue'&&(x.status==='pending'||x.status==='disputed')&&!x.voided_at});
   return '<div class="kpis">'+
    '<div class="kpi"><span class="muted small">Приход за период</span><b style="color:var(--ok,#2e7d32)">'+money(sum(inn))+'</b><span class="tiny muted">записей: '+inn.length+'</span></div>'+
    '<div class="kpi"><span class="muted small">Расход за период</span><b>'+money(sum(out))+'</b><span class="tiny muted">записей: '+out.length+'</span></div>'+
-   '<div class="kpi'+(S.bal!=null&&S.bal<0?' neg':'')+'"><span class="muted small">Остаток в кассе сейчас</span>'+(function(){var rv=(S.reqs||[]).filter(function(r){return r.status==='approved'}).reduce(function(m,r){return m+(+r.amount_approved||+r.amount_asked||0)},0);return '<b>'+money(S.bal!=null?S.bal+rv:S.bal)+'</b>'+(rv&&S.bal!=null?'<span class="tiny muted">одобрено к выдаче: '+money(rv)+' · останется после выдачи: '+money(S.bal)+'</span>':'')})()+(pend.length?'<span class="tiny muted">ждут подтверждения: '+pend.length+' · '+money(sum(pend))+'</span>':'')+'</div></div>';
+   '<div class="kpi'+(S.bal!=null&&S.bal<0?' neg':'')+'"><span class="muted small">Остаток в кассе сейчас</span>'+(function(){var rv=(S.reqs||[]).filter(function(r){return r.status==='approved'}).reduce(function(m,r){return m+(+r.amount_approved||+r.amount_asked||0)},0);return '<b>'+money(S.bal!=null?S.bal+rv+sum(pend):S.bal)+'</b>'+(pend.length?'<span class="tiny muted">выдано, получатель ещё не подтвердил: '+pend.length+' · '+money(sum(pend))+'</span>':'')+(rv&&S.bal!=null?'<span class="tiny muted">одобрено к выдаче: '+money(rv)+'</span>':'')+((rv||pend.length)&&S.bal!=null?'<span class="tiny muted">останется после выдачи и подтверждений: '+money(S.bal)+'</span>':'')})()+'</div></div>';
 }
 
 function thread(x){
@@ -773,7 +773,7 @@ function cashSummary(){
   var rows=S.cash.filter(function(x){var t=ms(x.at);return t>=from&&t<to&&!x.voided_at&&x.note!=='Начальный остаток'&&firmOk(x)});
   var sum=function(a){return a.reduce(function(m,x){return m+x.amount},0)};
   var inn=rows.filter(function(x){return x.kind==='topup'}),out=rows.filter(function(x){return x.kind==='issue'});
-  var pend=S.cash.filter(function(x){return x.kind==='issue'&&x.status==='pending'&&!x.voided_at});
+  var pend=S.cash.filter(function(x){return x.kind==='issue'&&(x.status==='pending'||x.status==='disputed')&&!x.voided_at});
   var rv=(S.reqs||[]).filter(function(r){return r.status==='approved'}).reduce(function(m,r){return m+(+r.amount_approved||+r.amount_asked||0)},0);
   var q=S.reqs?reqSplit():{boss:[]};var boss=q.boss||[];
   var bsum=boss.reduce(function(a,r){return a+(+r.amount_asked||0)},0)+(S.bf||[]).filter(function(x){return x.status==='wait'&&x.kind!=='topup'}).reduce(function(a,x){return a+(+x.amount||0)},0);
@@ -807,7 +807,7 @@ function cashSummary(){
   var hot=function(l,n,s){return '<button class="dkpi '+(n?'hot':'calm')+'" data-a="nav" data-v="req"><span class="l">'+l+'</span><span class="n" data-noi18n>'+n+'</span>'+(s?'<span class="s" data-noi18n>'+s+'</span>':'')+'</button>'};
   return '<div class="dgrid"><div class="dcol">'+
    '<div class="dk2">'+hot('Новые запросы — ждут вас',nw.length,'')+hot('Одобрено — нужно выдать',pay.length,pay.length?money(rv):'')+'</div>'+
-   '<div class="khero'+(S.bal!=null&&S.bal<0?' neg':'')+'"><span class="hl">Остаток в кассе сейчас</span><b data-noi18n>'+money(S.bal!=null?S.bal+rv:S.bal)+'</b>'+firmMonth()+((rv||pend.length)?'<div class="sub">'+(rv&&S.bal!=null?'<span>одобрено к выдаче: <b data-noi18n style="display:inline;font-size:inherit">'+money(rv)+'</b></span><span>останется после выдачи: <b data-noi18n style="display:inline;font-size:inherit">'+money(S.bal)+'</b></span>':'')+(pend.length?'<span>ждут подтверждения работником: '+pend.length+' · <span data-noi18n>'+money(sum(pend))+'</span></span>':'')+'</div>':'')+'</div>'+
+   '<div class="khero'+(S.bal!=null&&S.bal<0?' neg':'')+'"><span class="hl">Остаток в кассе сейчас</span><b data-noi18n>'+money(S.bal!=null?S.bal+rv+sum(pend):S.bal)+'</b>'+firmMonth()+((rv||pend.length)?'<div class="sub">'+(pend.length?'<span>выдано, получатель ещё не подтвердил: '+pend.length+' · <b data-noi18n style="display:inline;font-size:inherit">'+money(sum(pend))+'</b></span>':'')+(rv&&S.bal!=null?'<span>одобрено к выдаче: <b data-noi18n style="display:inline;font-size:inherit">'+money(rv)+'</b></span>':'')+(S.bal!=null?'<span>останется после выдачи и подтверждений: <b data-noi18n style="display:inline;font-size:inherit">'+money(S.bal)+'</b></span>':'')+'</div>':'')+'</div>'+
    '<section class="dcard"><div class="fpanel">'+fg('Период',seg([['today','Сегодня'],['week','7 дней'],['prev','Прошлый месяц'],['all','Общий'],['range','Свой период']],S.flt.per,'per'))+(S.flt.per==='range'?fg('Начало',dateIn('from'))+fg('Конец',dateIn('to')):'')+'</div></section>'+
    '<div class="dk2">'+
    '<button class="dkpi" data-a="nav" data-v="log"><span class="l">Приход за период</span><span class="n g" data-noi18n>+'+money(sum(inn))+'</span><span class="s">записей: '+inn.length+'</span></button>'+

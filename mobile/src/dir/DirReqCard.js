@@ -60,6 +60,18 @@ export function DirReqCard({ r, plus, onPlus, onChanged, hi , onOpen}) {
       if (x.error) throw x.error;
       if (x.data && x.data.error) throw new Error(x.data.error === 'NOT_FOUND' ? tr('Запрос уже решён. Обновите экран.') : x.data.error === 'NEED_TASK' ? tr('Напишите задание за доплату.') : x.data.error);
       flash(decision === 'reject' ? tr('Отклонено') : decision === 'wait' ? tr('Попросили подождать') : tr('Одобрено') + ' · ' + money(amt) + ' ֏');
+      // после одобрения — сразу что с кассой: сколько останется и сколько ждёт кассира (запись 690)
+      if (decision === 'approve') {
+        try {
+          const c = await supabase.rpc('cash_state');
+          const k = c && c.data && !c.data.error ? c.data : null;
+          if (k) Alert.alert(tr('Одобрено') + ' · ' + money(amt) + ' ֏', [
+            tr('В кассе останется') + '՝ ' + money(k.left) + ' ֏',
+            tr('Ждут выдачи кассиром') + '՝ ' + k.appr_n + ' · ' + money(k.appr_sum) + ' ֏',
+            k.pend_n ? tr('Выдано, получение не подтверждено') + '՝ ' + k.pend_n + ' · ' + money(k.pend_sum) + ' ֏' : '',
+          ].filter(Boolean).join('\n'));
+        } catch (e) {}
+      }
       onPlus && onPlus(null);
       onChanged && onChanged();
     } catch (e) { Alert.alert(tr('Не получилось'), errText(e)); }

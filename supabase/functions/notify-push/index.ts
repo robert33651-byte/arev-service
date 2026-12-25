@@ -12,8 +12,8 @@
 //   Каждая новая запись уходит сразу; заодно досылаются все неотправленные.
 //
 // Куда уходит:
-//   работнику  → Expo push (staff.push_token), плюс Telegram, если у него указан telegram_id
-//   менеджерам → Telegram (admins.telegram_id) и/или push (admins.push_token)
+//   работнику  → Expo push на все его телефоны (push_devices; если таблицы нет — staff.push_token), плюс Telegram
+//   менеджерам → Telegram (admins.telegram_id) и/или push на все телефоны (push_devices; иначе admins.push_token)
 import { createClient } from 'jsr:@supabase/supabase-js@2';
 
 const URL_ = Deno.env.get('SUPABASE_URL')!;
@@ -23,6 +23,15 @@ const TG = Deno.env.get('TG_BOT_TOKEN') || '';
 
 type Item = { id: number; to_staff: string | null; to_admins: boolean; title: string; body: string | null; task_id: string | null; link: string | null };
 type Target = { push?: string | null; tg?: number | null };
+
+// телефоны одного входа: все из push_devices; если таблицы ещё нет или она пуста для этого входа — прежняя колонка push_token
+function fan(id: string, old: string | null, tg: number | null, dev: Map<string, string[]>): Target[] {
+  const list = dev.get(id) || [];
+  const toks = list.length ? list : (old ? [old] : []);
+  const out: Target[] = toks.map((t) => ({ push: t }));
+  if (tg) out.push({ tg });
+  return out;
+}
 
 async function sendExpo(msgs: { to: string; title: string; body: string; data: unknown }[]) {
   const errors: string[] = [];
@@ -63,23 +72,35 @@ Deno.serve(async (req) => {
   if (!items || !items.length) return Response.json({ sent: 0 });
 
   const staffIds = [...new Set((items as Item[]).map((i) => i.to_staff).filter(Boolean))] as string[];
-  const staffMap = new Map<string, Target>();
+  const needAdmins = (items as Item[]).some((i) => i.to_admins);
+  let staffRows: { id: string; push_token: string | null; telegram_id: number | null }[] = [];
+  let adminRows: { user_id: string; push_token: string | null; telegram_id: number | null }[] = [];
   if (staffIds.length) {
     const { data } = await db.from('staff').select('id,push_token,telegram_id').in('id', staffIds);
-    (data || []).forEach((s: { id: string; push_token: string | null; telegram_id: number | null }) => staffMap.set(s.id, { push: s.push_token, tg: s.telegram_id }));
+    staffRows = data || [];
   }
-  let admins: Target[] = [];
-  if ((items as Item[]).some((i) => i.to_admins)) {
-    const { data } = await db.from('admins').select('push_token,telegram_id');
-    admins = (data || []).map((a: { push_token: string | null; telegram_id: number | null }) => ({ push: a.push_token, tg: a.telegram_id }));
+  if (needAdmins) {
+    const { data } = await db.from('admins').select('user_id,push_token,telegram_id');
+    adminRows = data || [];
   }
+  const dev = new Map<string, string[]>();
+  const uids = [...new Set([...staffIds, ...adminRows.map((a) => a.user_id)])];
+  if (uids.length) {
+    const { data } = await db.from('push_devices').select('token,user_id').in('user_id', uids);
+    (data || []).forEach((d: { token: string; user_id: string }) => { const l = dev.get(d.user_id) || []; l.push(d.token); dev.set(d.user_id, l); });
+  }
+  const staffMap = new Map<string, Target[]>();
+  staffRows.forEach((s) => staffMap.set(s.id, fan(s.id, s.push_token, s.telegram_id, dev)));
+  const admins: Target[] = adminRows.flatMap((a) => fan(a.user_id, a.push_token, a.telegram_id, dev));
 
   let sent = 0;
   for (const it of items as Item[]) {
-    const targets: Target[] = it.to_admins ? admins : (it.to_staff && staffMap.get(it.to_staff) ? [staffMap.get(it.to_staff)!] : []);
+    const targets: Target[] = it.to_admins ? admins : ((it.to_staff && staffMap.get(it.to_staff)) || []);
     const text = it.body ? `${it.title}\n${it.body}` : it.title;
     const errs: string[] = [];
-    const pushes = targets.filter((t) => t.push).map((t) => ({ to: t.push!, title: it.title, body: it.body || '', data: { taskId: it.task_id, link: it.link } }));
+    // один телефон — одно уведомление, даже если он записан у двух входов
+    const toks = [...new Set(targets.filter((t) => t.push).map((t) => t.push!))];
+    const pushes = toks.map((to) => ({ to, title: it.title, body: it.body || '', data: { taskId: it.task_id, link: it.link } }));
     if (pushes.length) errs.push(...await sendExpo(pushes));
     if (TG) {
       for (const t of targets) {

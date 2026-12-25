@@ -12,7 +12,7 @@ import { UpdateBar } from '../UpdateBar';
 import { tr, loadLang } from '../i18n';
 import * as Notifications from 'expo-notifications';
 import Constants from 'expo-constants';
-import { registerPush } from '../tasks';
+import { registerPush, signOutHere } from '../tasks';
 import { ObjMap } from './DirMore3';
 import { DirObjects } from './DirObjects';
 import { DirObject } from './DirObject';
@@ -205,7 +205,7 @@ export default function DirApp() {
 
   const ctx = { uid, d: d || { places: [], leads: [], reqs: [], staff: [], defs: {}, late: [] }, load, openObj: (id, focus, tab) => push({ id, focus: focus || null, tab: tab || null }), openLead: (l) => push({ lead: l }), openPerson: (id, tab, day) => push({ person: id, tab: tab || null, day: day || null }), inner, goMoney: () => goTab('money'), loadDec, dec, decCounts: decCounts(dec, d), go: (key) => { const [to, k] = String(key).split(':'); if (to === 'obj') push({ id: k, focus: null, tab: null }); else if (to === 'dec') { goTab('alerts'); setNav({ to, k, n: Date.now() }); } else if (to === 'team') { goTab('team'); setNav({ to, k, n: Date.now() }); } else if (to === 'money') { goTab('money'); setNav({ to, k, n: Date.now() }); } else if (to === 'scr' && k === 'omap') push({ omap: true }); else if (to === 'tab') goTab(k); }, openMap: () => { goTab('team'); setMapSig((n) => n + 1); }, st: { open: true }, syncBox: null };
   goRef.current = ctx.go;
-  const signOut = () => supabase.auth.signOut({ scope: 'local' }).catch(() => {});
+  const signOut = () => signOutHere();
 
   let body;
   if (session === undefined || lang == null) body = <View style={{ padding: 16 }}><Skeleton rows={4} /></View>;

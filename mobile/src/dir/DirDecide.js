@@ -35,7 +35,7 @@ export async function loadDecide() {
     one(() => supabase.from('place_cash_hand').select('id,place_id,staff_id,staff_name,amount,how,note,at,status').eq('status', 'held').order('at', { ascending: true }).limit(200)),
     one(() => supabase.from('cash_expected').select('id,place_id,source,amount,due,kind,firm').eq('status', 'open').lt('due', td).order('due', { ascending: true }).limit(200)),
     one(() => supabase.from('staff').select('id,name,phone,kind,car_model,norm_claimed,norm_approved,fuel_type,created_at').eq('status', 'pending').order('created_at', { ascending: true }).limit(50)),
-    one(() => supabase.from('cash_ledger').select('id,at,amount,staff_id,staff_name,purpose,note,status,dispute_note,place_id').eq('kind', 'issue').is('voided_at', null).not('staff_id', 'is', null).in('status', ['pending', 'disputed']).gte('at', d60).order('at', { ascending: true }).limit(200)),
+    one(() => supabase.from('cash_ledger').select('id,at,amount,staff_id,staff_name,purpose,note,status,dispute_note,place_id').eq('kind', 'issue').is('voided_at', null).in('status', ['pending', 'disputed']).gte('at', d60).order('at', { ascending: true }).limit(200)),
     one(() => supabase.from('shifts').select('id,staff_id,start_at,end_at,start_odo,end_odo,start_dist,start_lat,start_lng,start_photo,end_photo,no_car,ride_with').gte('start_at', d30).order('start_at', { ascending: false }).limit(2000)),
     one(() => supabase.from('alerts').select('id,staff_id,at,level,kind,message').eq('level', 'bad').gte('at', d7).order('at', { ascending: false }).limit(500)),
     (async () => { try { const r = await supabase.from('config').select('office_radius,cash_confirm_hours').eq('id', 1).maybeSingle(); return r.data || {}; } catch (e) { return {}; } })(),
@@ -43,7 +43,8 @@ export async function loadDecide() {
   // задания на приём и вопросы по заданиям сюда не входят: они уже есть в «Թիմ» → задания (решение пользователя 24.12)
   // выдачи: оспоренные — всегда; неподтверждённые — когда прошёл срок из настроек (как напоминание на сайте)
   const lim = (+cf.cash_confirm_hours || 24) * 36e5;
-  const cash = ci.filter((x) => x.status === 'disputed' || Date.now() - new Date(x.at).getTime() > lim).map((x) => ({ ...x, staff_name: sv(x.staff_name), purpose: sv(x.purpose) }));
+  // выдача на имя директора (получателя-работника нет) — сразу: подтвердить должен он сам
+  const cash = ci.filter((x) => !x.staff_id || x.status === 'disputed' || Date.now() - new Date(x.at).getTime() > lim).map((x) => ({ ...x, staff_name: sv(x.staff_name), purpose: sv(x.purpose) }));
   // проверки фото одометра ИИ — только по дням последней недели
   const ai = {}, ph = [];
   sh.forEach((x) => { if (x.start_at >= d7) { if (x.start_photo) ph.push(x.start_photo); if (x.end_photo) ph.push(x.end_photo); } });
@@ -280,6 +281,14 @@ export function DirDecide({ ctx, D, reload, shown, nav }) {
 
         {show('ci') && CI.map((x) => {
           const dis = x.status === 'disputed';
+          // деньги на имя директора: подтверждает он сам
+          if (!x.staff_id) return (
+            <Card key={'ci' + x.id} i3="coins" title={tr('Вам выдали из кассы')} sub={[pn(x.place_id), String(x.purpose || '').split(' · ')[0], tr('выдано') + ' ' + dt(x.at)].filter(Boolean).join(' · ')} amount={x.amount}>
+              <Row>
+                <Pill flex kind="ok" title={tr('Я получил')} disabled={!!busy} onPress={() => ask(tr('Подтвердить получение?'), money(x.amount) + ' ֏', tr('Подтвердить'), () => act('ci' + x.id, () => rpc('cash_admin_confirm', { p_id: x.id, p_note: '' }), tr('Получение подтверждено')))} />
+              </Row>
+            </Card>
+          );
           return (
             <Card key={'ci' + x.id} i3="coins" tone={dis ? 'bad' : null} title={who1(x.staff_name) + ' · ' + (dis ? tr('оспорил выдачу') : tr('не подтвердил получение'))} sub={[pn(x.place_id), String(x.purpose || '').split(' · ')[0], tr('выдано') + ' ' + dt(x.at)].filter(Boolean).join(' · ')} amount={x.amount} amountColor={C.bad}>
               {dis && x.dispute_note ? <Text style={{ color: C.ink, fontSize: 14.5 }}>«{String(x.dispute_note)}»</Text> : null}

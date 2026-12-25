@@ -30,7 +30,7 @@ import { FuelCard } from './src/FuelCard';
 import { tr, loc, getLang, setLang, loadLang, onLang } from './src/i18n';
 import { startTalk, stopTalk, uploadTalk, requestTalkAi, talkRecording, TALK_MAX_MS, saveTalkPending, loadTalkPending, clearTalkPending } from './src/talk';
 import { talkFgOn } from './src/talkfg';
-import { registerPush, onTap, lastTap } from './src/tasks';
+import { registerPush, onTap, lastTap, signOutHere } from './src/tasks';
 import { FileViewHost, openGallery } from './src/FileView';
 
 const CATS = { inverter: 'Не работает инвертор', output: 'Упала выработка', panel: 'Повреждена панель', wiring: 'Проводка и разъёмы', battery: 'Аккумулятор', cleaning: 'Чистка панелей', checkup: 'Плановый техосмотр', expand: 'Расширение или чужая станция', other: 'Другое' };
@@ -172,7 +172,7 @@ function PinGate({ session, name, onOk }) {
         <Muted>{tr('Для офисных сотрудников PIN-код нужен при каждом входе в приложение.')}</Muted>
         <Field label={tr('PIN-код')} value={pin} onChangeText={setPin} keyboardType="number-pad" secureTextEntry maxLength={12} placeholder="••••••" autoFocus onSubmitEditing={go} />
         <Btn title={tr('Войти')} onPress={go} busy={busy} big />
-        <Btn kind="ghost" title={tr('Выйти из аккаунта')} onPress={() => supabase.auth.signOut({ scope: 'local' })} />
+        <Btn kind="ghost" title={tr('Выйти из аккаунта')} onPress={() => signOutHere()} />
       </Page>
     </>
   );
@@ -541,7 +541,7 @@ function Register({ ctx }) {
           <Muted style={{ flex: 1 }}>{tr('Согласен, что во время рабочего дня записывается моё местоположение, а фото одометра, чеков и работ сохраняются с координатами и временем и сверяются с выпиской по топливной карте.')}</Muted>
         </Pressable>
         <Btn title={tr('Отправить')} onPress={send} busy={busy} big />
-        <Btn kind="ghost" title={tr('Выйти')} onPress={() => { stopTrack().catch(() => {}); supabase.auth.signOut({ scope: 'local' }); }} />
+        <Btn kind="ghost" title={tr('Выйти')} onPress={() => { stopTrack().catch(() => {}); signOutHere(); }} />
       </Page>
     </>
   );
@@ -590,7 +590,7 @@ function Waiting({ ctx }) {
         <Flag kind={s.status === 'pending' ? 'note' : 'warn'}>{txt}</Flag>
         {s.status === 'pending' ? <PermCard always office={s.kind === 'office'} /> : null}
         <Btn kind="ghost" title={tr('Проверить ещё раз')} onPress={ctx.refresh} />
-        <Btn kind="ghost" title={tr('Выйти')} onPress={() => { stopTrack().catch(() => {}); supabase.auth.signOut({ scope: 'local' }); }} />
+        <Btn kind="ghost" title={tr('Выйти')} onPress={() => { stopTrack().catch(() => {}); signOutHere(); }} />
       </Page>
     </>
   );
@@ -2210,7 +2210,7 @@ function Profile({ ctx }) {
           </View>
         )) : <Muted>{tr('Рабочих дней пока нет.')}</Muted>}
       </Card>
-      {!st.open ? <Btn kind="ghost" title={tr('Выйти из аккаунта')} onPress={() => supabase.auth.signOut({ scope: 'local' })} /> : <Muted style={{ textAlign: 'center' }}>{tr('Выйти можно после окончания рабочего дня.')}</Muted>}
+      {!st.open ? <Btn kind="ghost" title={tr('Выйти из аккаунта')} onPress={() => signOutHere()} /> : <Muted style={{ textAlign: 'center' }}>{tr('Выйти можно после окончания рабочего дня.')}</Muted>}
       <Muted style={{ textAlign: 'center', fontSize: 12 }}>{tr('Arev Service · версия')}{' '}{Application.nativeApplicationVersion || '—'}{updateLabel() ? ' · ' + tr('обновление от') + ' ' + updateLabel() : ''}</Muted>
     </Page>
   );

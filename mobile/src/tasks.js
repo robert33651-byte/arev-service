@@ -88,6 +88,14 @@ export async function playVoice(url, onDone) {
 }
 
 // ---------- push-уведомления ----------
+let lastPush = null;
+// Выход из приложения: сначала этот телефон снимается с уведомлений этого входа, потом сам выход (только на этом устройстве).
+// Не дольше 3 секунд ждём сервер: без связи выход всё равно должен сработать.
+export async function signOutHere() {
+  const t = lastPush; lastPush = null;
+  if (t) { try { await Promise.race([supabase.rpc('drop_push_token', { p_token: t }), new Promise((r) => setTimeout(r, 3000))]); } catch (e) {} }
+  try { await supabase.auth.signOut({ scope: 'local' }); } catch (e) {}
+}
 // Вызвать один раз после входа сотрудника. Возвращает токен или null, если разрешения нет.
 export async function registerPush() {
   try {
@@ -101,6 +109,7 @@ export async function registerPush() {
     const projectId = (Constants.expoConfig && Constants.expoConfig.extra && Constants.expoConfig.extra.eas && Constants.expoConfig.extra.eas.projectId) || (Constants.easConfig && Constants.easConfig.projectId);
     const token = (await Notifications.getExpoPushTokenAsync(projectId ? { projectId } : undefined)).data;
     await rpc('save_push_token', { p_token: token });
+    lastPush = token;
     return token;
   } catch (e) { return null; }
 }
