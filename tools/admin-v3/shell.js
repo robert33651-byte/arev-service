@@ -20,6 +20,7 @@ tabs=function(){return `<nav class="tabs t6">${NAV3.map(([k,t,i])=>`<button clas
 const F3=[
  {t:'Նոր առաջադրանք',i:'tasks',add:1,go:()=>A.tnew()},
  {t:'Նոր օբյեկտ',i:'house',add:1,go:()=>A.objnew()},
+ {t:'Տալ դրամարկղից',i:'coins',add:1,go:()=>A.give3('')},
  {t:'Համալրել դրամարկղը',i:'walletin',add:1,pc:1,g:'m',w:'пополнить кассу',go:()=>{R.ctop=true;go({n:'cash'})}},
  {t:'Կանոնավոր առաջադրանք',i:'calendar',add:1,go:()=>go({n:'team',id:'r'})},
  {t:'Նոր գործընկեր',i:'handshake',add:1,pc:1,g:'m',go:()=>go({n:'partners'})},

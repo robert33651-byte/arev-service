@@ -30,8 +30,11 @@ rep('const ico=(','let ico=(')
 # карта объектов показывает то же, что список слева
 rep("((R.mapf||'all')==='all'||((R.mapf==='fin')===!!p.stage_done))","((R.mapf||'all')==='all'||((R.mapf==='fin')===!!p.stage_done))&&(!R.mapOk||R.mapOk(p))")
 rep('const V={today:vToday,','const V={dec:vDec,more:vMore,today:vToday,')
+# касса: ещё и последние 30 дней (раньше был отдельный список на главной денег)
+rep("from=per==='today'?d0(Date.now()):per==='month'?m0():d0(Date.now())-6*864e5;\n const all=D.cash.concat","from=per==='today'?d0(Date.now()):per==='month'?m0():per==='d30'?Date.now()-30*864e5:d0(Date.now())-6*864e5;\n const all=D.cash.concat")
+rep("[['today','Այսօր'],['week','7 օր'],['month','Այս ամիս']].map(([k,t])=>`<button class=\"${per===k?'on':''}\" data-act=\"dper\"","[['today','Այսօր'],['week','7 օր'],['month','Այս ամիս'],['d30','30 օր']].map(([k,t])=>`<button class=\"${per===k?'on':''}\" data-act=\"dper\"")
 # оболочка ставится до запуска движка: иначе вход может успеть отработать на старых экранах
-rep('render();sb.auth.getSession().then(',rd(H+'/shell.js')+rd(H+'/screens.js')+rd(H+'/team.js')+'render();sb.auth.getSession().then(')
+rep('render();sb.auth.getSession().then(',rd(H+'/shell.js')+rd(H+'/screens.js')+rd(H+'/team.js')+rd(H+'/money.js')+'render();sb.auth.getSession().then(')
 os.makedirs(OUT+'/i3',exist_ok=True)
 open(OUT+'/index.html','w',encoding='utf-8').write(s)
 # страница файлов партнёров — та же, с режимом просмотра

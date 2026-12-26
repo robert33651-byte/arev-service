@@ -172,7 +172,12 @@ document.addEventListener('input',e=>{const t=e.target;if(!t.dataset||t.dataset.
 const NERR={BAD_RECIPIENT:'Գանձապահին գումար տալ հնարավոր չէ․ ընտրեք այլ աշխատակցի',BAD_AMOUNT:'Ստուգեք գումարը',NEED_PURPOSE:'Գրեք՝ ինչ է պետք անել',FORBIDDEN:'Թույլատրված չէ'};
 const NTL='Կապն ընդհատվեց, և հնարավոր չեղավ ստուգել՝ գումարը տրվե՞լ է։ Կրկին «Տալ» սեղմելիս նախ կստուգվի';
 // կապի խզումից հետո՝ ստեղծվե՞լ է արդյոք վճարումը, որ նույն գումարը երկու անգամ չտրվի
-async function ntfind(u){const q=await sb.from('cash_requests').select('id,task_id,created_at').eq('origin','boss').eq('requester_id',u.w).eq('amount_asked',u.s).eq('purpose',u.t).gte('created_at',new Date(u.at-6e5).toISOString()).limit(20);if(q.error)throw new Error(NTL);return (q.data||[]).find(x=>x.task_id&&!u.known.has(x.id))||null}
+async function ntfind(u){const b=sb.from('cash_requests').select('id,task_id,created_at').eq('origin',u.w?'boss':'self'),q=await (u.w?b.eq('requester_id',u.w):b).eq('amount_asked',u.s).eq('purpose',u.t).gte('created_at',new Date(u.at-6e5).toISOString()).limit(20);if(q.error)throw new Error(NTL);return (q.data||[]).find(x=>(x.task_id||!u.w)&&!u.known.has(x.id))||null}
+// հաստատված վճարում գանձապահին (w=null՝ տնօրենն իր համար). կրկնակի չի տրվում. կապի խզումից հետո նախ ստուգվում է նախորդ փորձը
+async function mkreq3(k,w,s,title){const old=NTU[k];if(old){const r=await ntfind(old);if(r&&!(old.w===w&&old.s===s&&old.t===title)){delete NTU[k];await load();throw new Error(`նախորդ փորձը ստացվել էր՝ ${fm(old.s)} արդեն տրված է։ Ստուգեք ցուցակը, հետո նոր տվեք`)}delete NTU[k];if(r)return r}
+ const u={w,s,t:title,at:Date.now(),known:new Set(R.d.reqs.map(x=>x.id))};let q;try{q=await sb.rpc('req_admin_create',{p_staff:w,p_amount:s,p_purpose:title,p_note:null,p_voice:null})}catch(e){q={error:{message:String(e.message||e)}}}
+ if(q.error){if(!V3.live||q.error.code)throw new Error(q.error.message);NTU[k]=u;const r=await ntfind(u);delete NTU[k];if(!r)throw new Error('կապ չկա, ոչինչ չի տրվել։ Փորձեք նորից');return r}
+ if(q.data&&q.data.error)throw new Error(NERR[q.data.error]||q.data.error);return q.data}
 async function ntput(tid,a){const ty=a.blob.type||'',m=/\.([a-z0-9]{1,5})$/i.exec(a.name||''),ext=a.kind==='file'?(m?m[1].toLowerCase():'bin'):ty.includes('mp4')?'m4a':ty.includes('webm')?'webm':ty.includes('ogg')?'ogg':ty.includes('png')?'png':'jpg',path=R.uid+'/task-'+a.kind+'-'+Date.now()+'-'+Math.floor(Math.random()*1000)+'.'+ext;
  const up=await sb.storage.from('photos').upload(path,a.blob,{contentType:ty||(a.kind==='file'?'application/octet-stream':undefined),upsert:false});if(up.error)throw up.error;
  const q=a.kind==='file'?await sb.rpc('task_reply_file',{p_id:tid,p_path:path,p_name:a.name,p_body:null}):await sb.rpc('task_reply',{p_id:tid,p_kind:a.kind,p_body:null,p_path:path});if(q.error||(q.data&&q.data.error))throw new Error('reply')}
@@ -185,10 +190,7 @@ A.tq3=async k=>{if(R.busy)return;const D=R.d,title=ntv(k,'t').trim(),w=ntw(k),w2
  const c=[src.client_name,src.phone].filter(Boolean).join(' · '),note=[c?'👤 '+c:'',src.address?'📍 '+src.address:'',ntv(k,'n').trim()].filter(Boolean).join('\n')||null,geo=src.lat!=null;
  const link={due,note,place_id:pl?pl.id:(ld&&ld.place_id)||null,lead_id:ld?ld.id:null,lat:geo?src.lat:null,lng:geo?src.lng:null,staff2_id:w2,priority:ntv(k,'pr')||'normal'},att=nta(k).slice(),W=[];let bad=0,made=false;
  const ok=await tact(async()=>{let tid;
-  if(s){let r=null;const old=NTU[k];if(old){r=await ntfind(old);if(r&&!(old.w===w&&old.s===s&&old.t===title)){delete NTU[k];await load();throw new Error(`նախորդ փորձը ստացվել էր՝ ${fm(old.s)} արդեն տրված է։ Ստուգեք ցուցակը, հետո նոր տվեք`)}delete NTU[k]}
-   if(!r){const u={w,s,t:title,at:Date.now(),known:new Set(D.reqs.map(x=>x.id))};let q;try{q=await sb.rpc('req_admin_create',{p_staff:w,p_amount:s,p_purpose:title,p_note:null,p_voice:null})}catch(e){q={error:{message:String(e.message||e)}}}
-    if(q.error){if(!V3.live||q.error.code)return q;NTU[k]=u;r=await ntfind(u);delete NTU[k];if(!r)return{error:{message:'կապ չկա, ոչինչ չի տրվել։ Փորձեք նորից'}}}
-    else if(q.data&&q.data.error)return{error:{message:NERR[q.data.error]||q.data.error}};else r=q.data}
+  if(s){const r=await mkreq3(k,w,s,title);
    tid=r&&r.task_id;if(!tid)return{error:{message:'առաջադրանքը չստեղծվեց'}};made=true;
    const no=async f=>{try{const q=await f();return !!(q.error||(q.data&&q.data.error))}catch(e){return true}};
    if(await no(()=>sb.from('tasks').update(link).eq('id',tid)))W.push('օբյեկտն ու ժամկետը չգրանցվեցին առաջադրանքում');
@@ -240,5 +242,5 @@ const scr3=()=>[...document.querySelectorAll('#root [data-scr]')].map(e=>[e.data
 {const r1=render;render=function(nav){scr3().forEach(([k,e])=>{SCR3[k]={t:e.scrollTop,b:e.scrollHeight-e.scrollTop-e.clientHeight<40}});const was=document.querySelector('#root .ow.on'),wid=was&&was.dataset.id;r1(nav);
   scr3().forEach(([k,e])=>{const o=SCR3[k];if(k[0]==='c'&&k[1]===':'&&(!o||o.b))e.scrollTop=e.scrollHeight;else if(o)e.scrollTop=o.t});
   const on=document.querySelector('#root .ow.on');if(on&&on.dataset.id!==wid){const b=on.closest('.scr');if(b){const y=on.offsetTop-b.offsetTop;if(y<b.scrollTop||y+on.offsetHeight>b.scrollTop+b.clientHeight)b.scrollTop=y-b.clientHeight/3}}}}
-const in3=v=>v.n==='objs'||v.n==='obj'?1:['team','person','task'].includes(v.n)?2:0;
+const in3=v=>v.n==='objs'||v.n==='obj'?1:['team','person','task'].includes(v.n)?2:MV3.includes(v.n)?3:0;
 {const g0=go;go=function(v){if(in3(v)&&in3(v)===in3(R.view)&&innerWidth>999){hst(0);R.view=v;hst(1);render();return}return g0(v)}}
