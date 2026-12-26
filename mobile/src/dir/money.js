@@ -93,14 +93,16 @@ export function calc(D, firm) {
   const cashAll = D.bal != null ? D.bal : sum(D.cash, sg1) - reqResv(D.reqs);
   // касса одна на обе фирмы: крупные расходы записаны как общие, поэтому деление по фирме давало бессмысленные числа
   const cash = cashAll;
-  const accs = D.bank || [], bank = sum(accs);
+  // число кассира (in_box в cash_state): касса без вычета одобренного и выданного, но ещё не подтверждённого
+  const nowBox = cashAll + reqResv(D.reqs) + sum(D.cash.filter((x) => x.kind === 'issue' && x.status === 'pending' && !x.voided_at));
+  const accs = D.bank || [], bank = sum(accs), bankNo = !bank && !accs.some((x) => x.t);   // остатки ни разу не вписаны — это не ноль
   const open = D.exp.filter((e) => e.status === 'open'), E = (k) => open.filter((e) => e.kind === k && fok(e));
   const ec = E('cash'), eb = E('bank'), ea = E('any');
   const pa = firm ? 0 : sum(D.debts.filter((x) => x.g !== 'Սոլար'), (x) => x.debt), ps = firm ? 0 : sum(D.debts.filter((x) => x.g === 'Սոլար'), (x) => x.debt);
   const un = (D.unpl || []).filter(fok), unpl = sum(un);
   const fx = (D.fix || []).filter(fok), fc = fcRows(D).filter(fok), fixed = sum(fx), fore = sum(fc);
   const s3 = sum(ec), s4 = sum(eb);
-  return { firm: firm || '', fok, cash, cashAll, accs, bank, have: cash + bank, ec, eb, ea, s3, s4, s34: s3 + s4, pa, ps, part: pa + ps, fx, fc, fixed, fore, un, unpl,
+  return { firm: firm || '', fok, cash, cashAll, nowBox, accs, bank, bankNo, have: cash + bank, ec, eb, ea, s3, s4, s34: s3 + s4, pa, ps, part: pa + ps, fx, fc, fixed, fore, un, unpl,
     exp: pa + ps + fixed + fore + unpl, left: cash + bank + s3 + s4 - (pa + ps) - fore - fixed - unpl };
 }
 
@@ -117,7 +119,10 @@ export function firmRows(D, firm, mon, what) {
 export function firmResult(D, firm, mon) {
   const got = sum(firmRows(D, firm, mon, 'got'));
   const sp = sum(firmRows(D, firm, mon, 'sp'), (r) => +r.amount_approved || +r.amount_asked || 0);
-  return { got, spent: sp, res: got - sp };
+  // с какого дня вообще есть записи этой фирмы и что в её цифру не входит (общие расходы и запросы без фирмы)
+  const ts = [...firmRows(D, firm, mon, 'got').map((l) => l.t), ...firmRows(D, firm, mon, 'sp').map((r) => r.pt)].filter((x) => x > 0);
+  const out = (k) => sum(D.reqs.filter((r) => r.status === 'paid' && (k ? r.firm === k : !r.firm) && (!mon || monOf(ms(r.paid_at || r.decided_at || r.created_at)) === mon)), (r) => +r.amount_approved || +r.amount_asked || 0);
+  return { got, spent: sp, res: got - sp, since: ts.length ? Math.min(...ts) : 0, common: out('common'), noFirm: out('') };
 }
 
 // деньги одного объекта: ожидается, получено, потрачено, план

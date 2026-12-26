@@ -90,7 +90,7 @@ const Empty = ({ t }) => <Muted style={{ textAlign: 'center', padding: 18 }}>{t}
 
 // восемь окон: номер, название (как на сайте), откуда берётся сумма
 const WIN = [
-  [1, 'Касса', (m) => m.cash, 'ink'], [2, 'В банке', (m) => m.bank, 'ink'],
+  [1, 'В кассе останется', (m) => m.cash, 'ink'], [2, 'В банке', (m) => m.bank, 'ink'],
   [3, 'Ожидаемая оплата', (m) => m.s3, 'ok'], [4, 'Ожидаемый перевод', (m) => m.s4, 'ok'],
   [5, 'Остатки партнёров', (m) => m.part, 'bad'], [6, 'Расход по объектам', (m) => m.fore, 'bad'],
   [7, 'Ежемесячные постоянные', (m) => m.fixed, 'bad'], [8, 'Непредвиденные', (m) => m.unpl, 'bad'],
@@ -345,7 +345,7 @@ export function DirMoney({ ctx, shown = true, nav, reset = 0 }) {
       {fr ? (
       <View style={[card, { gap: 8 }]}>
         <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 8 }}>
-          <Text style={{ flex: 1, color: C.muted, fontWeight: '700', fontSize: 12.5 }}>{tr('Результат фирмы')}</Text>
+          <Text style={{ flex: 1, color: C.muted, fontWeight: '700', fontSize: 12.5 }}>{tr('Получено − потрачено') + (!mon && fr.since ? ' · ' + tr('с {d}').replace('{d}', dm(fr.since)) : '')}</Text>
           <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={{ color: fr.res < 0 ? C.bad : C.ok, fontSize: 24, fontWeight: '800' }}>{sg(fr.res)} ֏</Text>
         </View>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
@@ -365,6 +365,7 @@ export function DirMoney({ ctx, shown = true, nav, reset = 0 }) {
         </View>
         )}
         <Text style={{ color: C.muted, fontSize: 11.5 }}>{tr('Только деньги этой фирмы. Касса, банк, партнёры и общие расходы — в общем виде.')}</Text>
+        {fr.common || fr.noFirm ? <Text style={{ color: C.muted, fontSize: 11.5 }}>{tr('В эту цифру не вошло') + '՝ ' + [fr.common ? tr('общие расходы') + ' ' + money(fr.common) + ' ֏' : '', fr.noFirm ? tr('расходы без фирмы') + ' ' + money(fr.noFirm) + ' ֏' : ''].filter(Boolean).join(', ')}</Text> : null}
       </View>
       ) : (
       <View style={[card, { gap: 8 }]}>
@@ -373,8 +374,9 @@ export function DirMoney({ ctx, shown = true, nav, reset = 0 }) {
           <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={{ color: C.ink, fontSize: 24, fontWeight: '800' }}>{money(all.have)} ֏</Text>
         </View>
         <View style={{ flexDirection: 'row', gap: 6 }}>
-          {cell(tr('Придёт'), '+ ' + money(all.s34), C.ok, () => setView('in'))}{cell(tr('Уйдёт'), '− ' + money(all.exp), C.bad, () => setView('out'))}{cell(tr('Останется'), sg(all.left), all.left < 0 ? C.bad : C.ink)}
+          {cell(tr('Придёт'), '+ ' + money(all.s34), C.ok, () => setView('in'))}{cell(tr('Уйдёт'), '− ' + money(all.exp), C.bad, () => setView('out'))}{cell(tr('Всего останется'), sg(all.left), all.left < 0 ? C.bad : C.ink)}
         </View>
+        {all.bankNo ? <Text style={{ color: C.muted, fontSize: 11.5 }}>{tr('Без денег в банке: остатки счетов не вписаны.')}</Text> : null}
       </View>
       )}
       <Tap onPress={() => setGive(true)} onLongPress={() => setMenu({ key: 'money:give', def: tr('Выдать из кассы') })} delayLongPress={350} accessibilityRole="button" accessibilityHint={tr('Удерживайте, чтобы настроить')} style={[card, { flexDirection: 'row', alignItems: 'center', gap: 10 }]}>
@@ -409,7 +411,8 @@ export function DirMoney({ ctx, shown = true, nav, reset = 0 }) {
         {WIN.map(([n, t, f, c]) => [(
           <Tap key={n} onPress={() => setView(n)} accessibilityRole="button" style={{ width: n === 8 && !firm ? '100%' : '48.9%', backgroundColor: '#fff', borderRadius: 18, paddingHorizontal: 11, paddingVertical: 10, gap: 2, minHeight: 78 }}>
             <Text style={{ color: C.muted, fontSize: 11.5, fontWeight: '700', minHeight: 30 }}><Text style={{ color: C.ink, fontWeight: '800' }}>{n} · </Text>{tr(t)}</Text>
-            <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={{ color: firm && (n === 1 || n === 2 || n === 5) ? C.muted : COL[c], fontSize: 16, fontWeight: '800' }}>{firm && (n === 1 || n === 2 || n === 5) ? '—' : n === 5 ? sg(f(m)) + ' ֏' : money(f(m)) + ' ֏'}</Text>
+            <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={{ color: firm && (n === 1 || n === 2 || n === 5) ? C.muted : COL[c], fontSize: 16, fontWeight: '800' }}>{firm && (n === 1 || n === 2 || n === 5) ? '—' : n === 2 && all.bankNo ? tr('не заполнено') : n === 5 ? sg(f(m)) + ' ֏' : money(f(m)) + ' ֏'}</Text>
+            {n === 1 && !firm ? <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75} style={{ color: C.muted, fontSize: 11.5, fontWeight: '600' }}>{all.nowBox === all.cash ? tr('сейчас столько же') : tr('сейчас') + '՝ ' + money(all.nowBox) + ' ֏'}</Text> : null}
           </Tap>
         ), n === 1 && !firm ? (
           // рядом с кассой: сколько одобрено и ещё не выдано; нажатие — список этих запросов

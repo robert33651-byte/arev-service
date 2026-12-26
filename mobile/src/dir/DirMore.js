@@ -42,7 +42,7 @@ const Row = ({ title, sub, value, color = C.ink, onPress, last }) => {
 
 // «Откуда это число»: из чего складывается общий бюджет (как «Որտեղից է այս թիվը» на сайте)
 export function Why({ m, onBack, onWin }) {
-  const L = [['+', 1, 'Касса', m.cash], ['+', 2, 'В банке', m.bank], ['+', 3, 'Ожидаемая оплата', m.s3], ['+', 4, 'Ожидаемый перевод', m.s4], ['−', 5, 'Остатки партнёров', m.part], ['−', 6, 'Расход по объектам', m.fore], ['−', 7, 'Ежемесячные постоянные', m.fixed], ['−', 8, 'Непредвиденные', m.unpl]];
+  const L = [['+', 1, 'В кассе останется', m.cash], ['+', 2, 'В банке', m.bank], ['+', 3, 'Ожидаемая оплата', m.s3], ['+', 4, 'Ожидаемый перевод', m.s4], ['−', 5, 'Остатки партнёров', m.part], ['−', 6, 'Расход по объектам', m.fore], ['−', 7, 'Ежемесячные постоянные', m.fixed], ['−', 8, 'Непредвиденные', m.unpl]];
   return (
     <ScrollView contentContainerStyle={{ padding: 14, gap: 8 }}>
       <Back title={tr('Откуда это число')} sub={tr('Вся компания')} onBack={onBack} />
@@ -57,7 +57,7 @@ export function Why({ m, onBack, onWin }) {
         ))}
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 12 }}>
           <Text style={{ width: 18, color: C.ink, fontSize: 18, fontWeight: '800' }}>=</Text>
-          <Text style={{ flex: 1, color: C.ink, fontSize: 15, fontWeight: '800' }}>{tr('Останется')}</Text>
+          <Text style={{ flex: 1, color: C.ink, fontSize: 15, fontWeight: '800' }}>{tr('Всего останется')}</Text>
           <Text style={{ color: m.left < 0 ? C.bad : C.ink, fontSize: 17, fontWeight: '800' }}>{sg(m.left)} ֏</Text>
         </View>
       </View>
