@@ -1,0 +1,21 @@
+-- задание с деньгами с сайта (admin/v3, форма на объекте): та же цепочка вызовов, что в A.tq3. Всё откатывается.
+begin;
+insert into auth.users(id) values ('99999999-9999-9999-9999-999999999999') on conflict do nothing;
+insert into public.admins(user_id,name) values ('99999999-9999-9999-9999-999999999999','Տնօրեն Թեստ') on conflict do nothing;
+insert into auth.users(id) values ('88888888-0000-0000-0000-000000000001'),('88888888-0000-0000-0000-000000000002'),('88888888-0000-0000-0000-000000000003') on conflict do nothing;
+insert into public.staff(id,name,phone,status,is_cashier) values ('88888888-0000-0000-0000-000000000001','Ա Թեստ','+37400000001','approved',false),('88888888-0000-0000-0000-000000000002','Բ Թեստ','+37400000002','approved',false),('88888888-0000-0000-0000-000000000003','Գ Գանձապահ','+37400000003','approved',true) on conflict (id) do update set status=excluded.status,is_cashier=excluded.is_cashier;
+insert into public.places(id,name,firm,kind,active,lat,lng) values ('bbbbbbbb-0000-0000-0000-000000000009','Թեստ օբյեկտ','eb','client',true,40.2,44.5);
+create temp table r(j jsonb); grant all on r to authenticated;
+set local role authenticated;
+select set_config('request.jwt.claim.sub','99999999-9999-9999-9999-999999999999',true);
+insert into r select public.req_admin_create('88888888-0000-0000-0000-000000000001', 20000, 'Գնել մալուխ', null, null);
+select 'выдача', j->>'status', j->>'origin', j->>'amount_approved', j->>'task_id' is not null, j->>'error' from r;
+with u as (update public.tasks set due=current_date+1, note='x', place_id='bbbbbbbb-0000-0000-0000-000000000009', lat=40.2, lng=44.5, staff2_id='88888888-0000-0000-0000-000000000002', priority='important' where id=(select (j->>'task_id')::uuid from r) returning 1) select 'задание дополнено', count(*) from u;
+select 'к объекту', public.req_set_place((select (j->>'id')::uuid from r),'bbbbbbbb-0000-0000-0000-000000000009','pc')->>'error';
+select 'итог', q.firm, q.place_id is not null, t.money, t.priority, t.staff2_id is not null, t.status from cash_requests q join tasks t on t.id=q.task_id where q.id=(select (j->>'id')::uuid from r);
+select 'поиск после обрыва', count(*) from public.cash_requests where origin='boss' and requester_id='88888888-0000-0000-0000-000000000001' and amount_asked=20000 and purpose='Գնել մալուխ' and created_at>=now()-interval '10 min';
+select 'документ без файла', public.task_reply_file((select (j->>'task_id')::uuid from r),null,'a.pdf',null)->>'error';
+select 'кассиру', public.req_admin_create('88888888-0000-0000-0000-000000000003', 100, 'x', null, null)->>'error';
+select set_config('request.jwt.claim.sub','88888888-0000-0000-0000-000000000001',true);
+select 'работник не может', public.req_admin_create('88888888-0000-0000-0000-000000000002', 100, 'x', null, null)->>'error', public.task_reply_file((select (j->>'task_id')::uuid from r),'a/b.pdf','a',null)->>'error';
+rollback;
