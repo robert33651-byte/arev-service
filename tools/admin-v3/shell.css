@@ -156,3 +156,4 @@ button.chip{border:0}.rw3 .pcpin{background:#fff;border:0;border-radius:22px;pad
 @media(max-width:1280px){.tk3{grid-template-columns:minmax(0,1fr) 320px}.wt3{grid-template-columns:1fr}}@media(max-width:999px){.tk3,.rt3{grid-template-columns:minmax(0,1fr)}.sd3{order:-1}.rt3 .mp3{min-height:56vh}}
 .tm3 .rw3 .g4{grid-template-columns:repeat(4,minmax(0,1fr))}.tm3 .dayc .fl{display:flex;align-items:flex-start;gap:9px;flex-wrap:wrap}.tm3 .dayc .fl>span{flex:1 1 120px;min-width:0}.tm3 .dayc .fl .i3{width:22px;height:22px;flex:none}@media(max-width:1280px){.tm3 .rw3 .g4{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:1160px){.tm3 .tb3{grid-template-columns:repeat(4,minmax(0,1fr))}.tm3 .tb3 .tz{grid-column:span 1}}
+.mpin{color:#fff!important}
