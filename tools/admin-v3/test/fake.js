@@ -25,6 +25,7 @@ tasks.forEach((t,i)=>{t.by_name='Տնօրեն';t.priority=i%6===0?2:i%4===0?1:0;
 tasks[0].status='report';tasks[0].reported_at=iso(now-2*H);tasks[1].disc_status='open';
 const pos=[];
 leads.forEach((l,i)=>{l.client_name='Հաճախորդ '+(i+1)});
+T.cash_expected_log=Array.from({length:14},(_,i)=>({id:'lg'+i,exp_id:'e'+i,place_id:'p'+(i%18),firm:i%6===0?null:(i%4===3?'eb':'ae'),how:i%3===1?'bank':'cash',amount:60000+i*15000,at:iso(now-(i*4+1)*D),by_name:'Թամարա',source:'Պայմանագիր'}));
 T.debt_uploads=[{id:'u1',as_of:day(now-10*D),uploaded_at:iso(now-10*D),file_name:'partners.xlsx'}];
 T.debt_rows=['Սոլար Մարկետ','Էլեկտրո Տրեյդ','Կաբել Պլյուս','Ինվերտ Սնաբ','Մետաղ Գրուպ','Պանել Իմպորտ'].map((n,i)=>({id:i,upload_id:'u1',firm:i%2?'Սոլար':'Արև',name:n,amount:1200000-i*150000,plan:i%3?0:200000}));
 T.debt_pays=[{id:'dp1',firm:'Արև',name:'Սոլար Մարկետ',amount:200000,paid_on:day(now-2*D),created_at:iso(now-2*D)}];
