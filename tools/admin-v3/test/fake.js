@@ -57,9 +57,9 @@ const mk=(t)=>{let rows=T[t]||[],one=false,a=0,b=1e9;const p=new Proxy(function(
  if(k==='eq')return (c,v)=>{if(Array.isArray(rows))rows=rows.filter(r=>!(c in r)||r[c]===v);return p};
  if(k==='in')return (c,v)=>{if(Array.isArray(rows))rows=rows.filter(r=>v.includes(r[c]));return p};
  return ()=>p}});return p};
-const rpc={place_members:[{name:'Վիգեն Փորձյան',holder:true},{name:'Արմեն Փորձյան'}],is_admin:true,cash_balance:319000,last_positions:staff.slice(0,6).map((s,i)=>({staff_id:s.id,lat:40.18+i/100,lng:44.5+i/100,at:iso(now-i*600e3)})),fuel_bal_all:[]};
+const rpc={place_members:[{name:'Վիգեն Փորձյան',holder:true},{name:'Արմեն Փորձյան'}],is_admin:true,cash_balance:319000,last_positions:staff.slice(0,6).map((s,i)=>({staff_id:s.id,lat:40.18+i/100,lng:44.5+i/100,at:iso(now-i*600e3)})),fuel_bal_all:[],place_chain:q=>{const n=+String(q.p_place||'').slice(1),x=i=>NM(i);if(n!==1)return{created_at:iso(now-90*D),hands:[],stages:[]};return{created_at:iso(now-31*D),hands:[{at:iso(now-28*D),from:null,to:x(2),by:'Թամարա Փորձյան',role:'cashier'},{at:iso(now-19*D),from:x(2),to:x(0),by:'Տնօրեն',role:'admin',note:'Սարգիսն այլ օբյեկտում է'},{at:iso(now-3*D),from:x(0),to:x(1),by:x(0),role:'worker',note:'Չափերը ճշտված են'}],stages:[{at:iso(now-3*D),from:0,to:1,done:false,by:x(0),note:'Չափագրումն ավարտված է'}]}}};
 const client={auth:{getSession:()=>Promise.resolve({data:{session:{user:{id:'a',email:'a@x'}}}}),onAuthStateChange:()=>({data:{subscription:{unsubscribe(){}}}}),signOut:()=>Promise.resolve({})},
- rpc:n=>Promise.resolve({data:n in rpc?rpc[n]:[],error:null}),from:mk,channel:()=>({on(){return this},subscribe(){return this}}),removeChannel(){},
+ rpc:(n,q)=>Promise.resolve({data:n in rpc?(typeof rpc[n]==='function'?rpc[n](q||{}):rpc[n]):[],error:null}),from:mk,channel:()=>({on(){return this},subscribe(){return this}}),removeChannel(){},
  storage:{from:()=>({createSignedUrl:()=>Promise.resolve({data:null}),createSignedUrls:()=>Promise.resolve({data:[]})})}};
 window.supabase={createClient:()=>client};
 })();
