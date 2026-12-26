@@ -596,6 +596,8 @@ button.chip{border:0}.rw3 .pcpin{background:#fff;border:0;border-radius:22px;pad
 @media(max-width:1440px){.stp button{font-size:11px;padding:0 1px}.cl3 .h3{font-size:15.5px;gap:7px}}
 @media(max-width:1160px){.tb3{grid-auto-flow:row;grid-template-columns:repeat(6,minmax(0,1fr))}.tb3 .tz{grid-column:span 2;min-height:58px}.tb3 .tz .i3{width:24px;height:24px}}
 @media(max-height:860px) and (min-width:1000px){.kp3{padding:8px 16px}.kp3 .i3{width:46px;height:46px}.kp3 b{font-size:21px}.full,.app:has(.full) main{gap:12px}.t4d .tz{min-height:56px;gap:2px;padding:5px 3px}.t4d .i3{width:22px;height:22px}.t4d .bd{min-width:18px;height:18px;line-height:18px;font-size:11px;padding:0 4px;top:3px;right:4px}.oh3{margin:8px 0 7px!important;padding-top:9px}.cdf{padding:13px 15px!important}.h3{margin-bottom:9px}.pps{grid-template-columns:none;grid-auto-flow:column;grid-auto-columns:minmax(48px,1fr);padding-top:9px;overflow-x:auto}.pps .av{width:36px;height:36px}.rqi{padding-top:5px}.rq{padding:11px 0}.b3{padding-top:9px}.b3 .bt,.rn.s3{min-height:38px;height:38px}.tb3 .tz{min-height:62px}.tb3 .i3{width:25px;height:25px}.he3{padding:11px 15px!important}.stp{padding-top:9px}.lst3{gap:7px}.big,.nq{min-height:50px}.ow{min-height:56px;padding-top:7px;padding-bottom:7px}}
+.scr{overflow-x:hidden}.tt3{margin-left:auto;display:flex;flex-wrap:wrap;justify-content:flex-end;gap:2px 18px;font-size:13.5px;font-weight:600;color:var(--s)}.tt3 b{color:var(--t);font-weight:800;font-size:15px;white-space:nowrap}.tt3 b.am{color:var(--am)}.tt3 b.gr{color:var(--gr)}
+.nq3.n4{grid-template-columns:repeat(4,minmax(0,1fr))}.nq3.n4 .nq{font-size:10.8px}
 </style>
 </head>
 <body>
@@ -1285,7 +1287,7 @@ function mapInit(){const el=document.getElementById('map');
  const k=el.dataset.k,vk=k+(el.dataset.seg?'#'+el.dataset.seg:''),D=R.d,B=[];MAP=L.map(el,{zoomControl:true});MAP._k=vk;
  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'&copy; OpenStreetMap'}).addTo(MAP);
  const pin=(cls,txt)=>L.divIcon({className:'',html:`<span class="mpin ${cls}">${txt}</span>`,iconSize:[34,34],iconAnchor:[17,17]});
- if(el.dataset.kind==='objs'){D.places.filter(p=>(p.kind==='client'||!p.kind)&&p.lat!=null&&(fok(p)||!p.firm)&&((R.mapf||'all')==='all'||((R.mapf==='fin')===!!p.stage_done))).forEach(p=>{const st=stg(p),o=ost(p),fin=!!p.stage_done,c=fin?'s':st&&st.late?'rd':o.wait>0?'am':'gr';B.push([p.lat,p.lng]);
+ if(el.dataset.kind==='objs'){D.places.filter(p=>(p.kind==='client'||!p.kind)&&p.lat!=null&&(fok(p)||!p.firm)&&((R.mapf||'all')==='all'||((R.mapf==='fin')===!!p.stage_done))&&(!R.mapOk||R.mapOk(p))).forEach(p=>{const st=stg(p),o=ost(p),fin=!!p.stage_done,c=fin?'s':st&&st.late?'rd':o.wait>0?'am':'gr';B.push([p.lat,p.lng]);
    L.marker([p.lat,p.lng],{icon:pin(c,fin?'✓':'●'),title:pfull(p)}).addTo(MAP).bindPopup(`<b>${esc(pcl(p)||p.name)}</b>${pcl(p)?'<br>'+esc(p.name):''}${st&&!st.done?`<br>${st.i+1}/${st.n} · ${esc(st.d.name)}${st.late?' · ուշանում է':''}`:''}${o.wait?'<br>սպասվում է՝ '+fm(o.wait):''}<br><button class="lk" data-go="obj" data-id="${p.id}">Բացել օբյեկտը</button>`)});
   if(D.cfg.office_lat!=null)L.circleMarker([D.cfg.office_lat,D.cfg.office_lng],{radius:7,color:'#14211d',fillColor:'#fff',fillOpacity:1,weight:3}).addTo(MAP).bindTooltip('Գրասենյակ')}
  else if(el.dataset.kind==='pick'){const ll=parseLL(R.form.of_ll),put=(la,ln)=>{setKeep('of_ll',la.toFixed(6)+', '+ln.toFixed(6));render()};
@@ -2015,33 +2017,33 @@ function vDay3(){const D=R.d,x=dec3(),H=hands3(),N=newStaff3(),T=team(),on=T.fil
 vToday=vDay3;
 const DS3={hand:'Գումար աշխ. մոտ',er:'Պատվերի գումար',due:'Ուշացած վճար.',trep:'Առաջադր.',leave:'Բացակայ.',appeal:'Դիմումներ',dn:'Հիշեցումներ',late:'Ուշացող փուլեր',staff:'Նոր աշխ.',bf:'Հետին ամսաթիվ',disp:'Առարկված'};
 A.dkgo=k=>go({n:'dec',k});
-A.late3=()=>{LS3.of='late';go({n:'objs'})};
+A.late3=()=>{LS3.of='cur';go({n:'objs'})};
 
 // ---------- ՕԲՅԵԿՏՆԵՐ. ցուցակը ----------
 const LS3={of:'cur',lf:'new',who:'',more:false};
 const objBase=()=>objsAll().filter(p=>fok(p)||!p.firm).map(p=>({p,s:ost(p),g:stg(p)}));
 const reqAt=()=>{const S={};reqWait().forEach(r=>{if(r.place_id)S[r.place_id]=(S[r.place_id]||0)+1});return S};
 const OF3={cur:['Ընթացիկ',(x,Q)=>!x.p.stage_done&&!x.p.dir_own],req:['Հայտեր',(x,Q)=>!!Q[x.p.id]],fin:['Ավարտված',x=>!!x.p.stage_done&&!x.p.dir_own],own:['Մեր',x=>!!x.p.dir_own],
- all:['Բոլորը',()=>true],late:['Ուշացած',x=>!!(x.g&&x.g.late)],nost:['Փուլը նշված չէ',x=>x.p.stage==null&&!x.p.dir_own],wait:['Սպասվող վճարումով',x=>x.s.wait>0],got:['Վճար ստացված',x=>x.s.got>0],paid:['Վճարված, աշխ. շարունակվում է',x=>x.s.paid]};
+ wait:['Սպասվող վճարումով',x=>x.s.wait>0],got:['Վճար ստացված',x=>x.s.got>0],paid:['Վճարված, աշխ. շարունակվում է',x=>x.s.paid],all:['Բոլորը',()=>true]};
 const LL3=()=>R.d.leads.filter(l=>l.stage!=='object'&&(fok(l)||!l.firm)),lv=l=>l.stage!=='closed';
 const LF3={new:['Նոր',l=>lv(l)&&!l.hold_until&&!l.need_meas],meas:['Չափագրում',l=>lv(l)&&!l.hold_until&&!!l.need_meas],hold:['Հետաձգված',l=>lv(l)&&!!l.hold_until],closed:['Մերժված',l=>!lv(l)],
- live:['Բոլոր ընթացիկները',lv],office:['Գրասենյակում',l=>l.stage==='new'||l.stage==='fix'],bank:['Բանկում',l=>l.stage==='bank'],confirm:['Սպասում է աշխատողին',l=>l.stage==='confirm'],miss:['Փաստաթուղթ է պակասում',l=>ldMiss(l).length>0]};
-A.of=id=>{if(id==='leads')return go({n:'objs',id:'leads'});if(id==='map')return go({n:'objs'});LS3.of=id==='stage'?'cur':OF3[id]?id:'cur';R.view.n==='obj'||(R.view.n==='objs'&&!R.view.id)?render():go({n:'objs'})};
-A.lf3=id=>{if(LF3[id])LS3.lf=id;render()};A.lsort=id=>A.lf3(id==='new'?'office':id);
+ office:['Գրասենյակում',l=>l.stage==='new'||l.stage==='fix'],bank:['Բանկում',l=>l.stage==='bank'],confirm:['Սպասում է աշխատողին',l=>l.stage==='confirm'],miss:['Պակասում է փաստաթուղթ',l=>ldMiss(l).length>0],live:['Բոլոր ընթացիկները',lv]};
+A.of=id=>{if(id==='leads')return go({n:'objs',id:'leads'});if(id==='map'){LS3.of='all';return go({n:'objs'})}LS3.of=OF3[id]?id:'cur';R.view.n==='obj'||(R.view.n==='objs'&&!R.view.id)?render():go({n:'objs'})};
+A.lf3=id=>{if(LF3[id])LS3.lf=id;R.view.n==='objs'&&R.view.id==='leads'?render():go({n:'objs',id:'leads'})};A.lsort=id=>A.lf3(id==='new'?'office':id);
 A.more3=()=>{LS3.more=!LS3.more;render()};
 A.leadall=()=>go({n:'objs',id:'leads'});
 document.addEventListener('change',e=>{if(e.target.dataset&&e.target.dataset.ch==='who3'){LS3.who=e.target.value;render()}});
 const who3=()=>`<select data-ch="who3" data-sel3 aria-label="Աշխատակից"><option value="">Բոլոր աշխատակիցները</option>${team().map(m=>`<option value="${m.id}" ${LS3.who===m.id?'selected':''}>${esc(m.name)}</option>`).join('')}</select>`;
 const nq3=(act1,cur,k,n,t)=>`<button class="nq ${cur===k?'on':''}" data-act="${act1}" data-id="${k}" aria-pressed="${cur===k}"><b>${n}</b><span>${t}</span></button>`;
-function list3(){const D=R.d,ld=R.view.n==='objs'&&R.view.id==='leads',q=nz(R.form.q||'').trim(),B=objBase(),LA=LL3(),Q=reqAt(),hit=(...x)=>!q||nz(x.join(' ')).includes(q);
- const top=`<div class="g2"><button class="big ${ld?'':'on'}" data-act="of" data-id="${LS3.of}">${i3('house')}<span>Օբյեկտներ</span><b>${B.length}</b></button><button class="big ${ld?'on':''}" data-act="of" data-id="leads">${i3('client')}<span>Հաճախորդներ</span><b>${LA.filter(lv).length}</b></button></div>`;
- const F=ld?LF3:OF3,cur=ld?LS3.lf:LS3.of,ac=ld?'lf3':'of',cnt=k=>ld?LA.filter(LF3[k][1]).length:B.filter(x=>OF3[k][1](x,Q)).length,K=Object.keys(F),mo=LS3.more||K.indexOf(cur)>3;
- const flt=`<div class="nq4">${K.slice(0,4).map(k=>nq3(ac,cur,k,cnt(k),F[k][0])).join('')}</div>${mo?`<div class="nq3">${K.slice(4).map(k=>nq3(ac,cur,k,cnt(k),F[k][0])).join('')}</div>`:''}<div class="lrow">${who3()}<button class="bt w3" data-act="more3" aria-expanded="${mo}">${mo?'Պակաս':'Ավելին'}</button><button class="rn" data-go="objs" title="Ընդհանուր պատկերը և քարտեզը" aria-label="Ընդհանուր պատկերը և քարտեզը">${ic('map')}</button></div><input type="search" data-in="q" class="ls3" value="${esc(R.form.q||'')}" placeholder="Որոնում այս ցուցակում" aria-label="Որոնում այս ցուցակում">`;
+function list3(){const D=R.d,ld=R.view.n==='objs'&&R.view.id==='leads',B=objBase(),LA=LL3(),Q=reqAt();
+ const top=`<div class="g2"><button class="big ${ld?'':'on'}" data-act="of" data-id="${ld?LS3.of:'all'}" title="Բոլոր օբյեկտները">${i3('house')}<span>Օբյեկտներ</span><b>${B.length}</b></button><button class="big ${ld?'on':''}" data-act="${ld?'lf3':'of'}" data-id="${ld?'live':'leads'}" title="Բոլոր ընթացիկ հաճախորդները">${i3('client')}<span>Հաճախորդներ</span><b>${LA.filter(lv).length}</b></button></div>`;
+ const F=ld?LF3:OF3,cur=ld?LS3.lf:LS3.of,ac=ld?'lf3':'of',cnt=k=>ld?LA.filter(LF3[k][1]).length:B.filter(x=>OF3[k][1](x,Q)).length,K=Object.keys(F).filter(k=>k!=='all'&&k!=='live'),mo=LS3.more||K.indexOf(cur)>3;
+ const flt=`<div class="nq4">${K.slice(0,4).map(k=>nq3(ac,cur,k,cnt(k),F[k][0])).join('')}</div>${mo?`<div class="nq3 n${K.length-4}">${K.slice(4).map(k=>nq3(ac,cur,k,cnt(k),F[k][0])).join('')}</div>`:''}<div class="lrow">${who3()}<button class="bt w3" data-act="more3" aria-expanded="${mo}">${mo?'Պակաս':'Ավելին'}</button>${R.view.n==='obj'||R.view.lead?`<button class="rn" ${ld?'data-act="leadall"':'data-go="objs"'} title="${ld?'Ըստ աշխատակիցների':'Քարտեզ'}" aria-label="${ld?'Ըստ աշխատակիցների':'Քարտեզ'}">${ic(ld?'users':'map')}</button>`:''}</div><input type="search" data-in="q" class="ls3" value="${esc(R.form.q||'')}" placeholder="Որոնում այս ցուցակում" aria-label="Որոնում այս ցուցակում">`;
  let body='';
- if(ld){const L=LA.filter(LF3[LS3.lf][1]).filter(l=>(!LS3.who||l.staff_id===LS3.who||l.holder_id===LS3.who)&&hit(l.client_name,l.phone,l.address,l.staff_name)).sort((a,b)=>LS3.lf==='closed'?ms(b.closed_at||b.created_at)-ms(a.closed_at||a.created_at):ms(a.created_at)-ms(b.created_at));
+ if(ld){const L=pick3l().sort((a,b)=>LS3.lf==='closed'?ms(b.closed_at||b.created_at)-ms(a.closed_at||a.created_at):ms(a.created_at)-ms(b.created_at));
   body=L.map(l=>{const dy=Math.floor((Date.now()-ms(l.stage==='bank'&&l.bank_at?l.bank_at:l.created_at))/864e5),c=LDS[l.stage]||LDS.new,bad=lv(l)&&(l.stage==='fix'||dy>=3&&!l.hold_until);
    return `<button class="ow ${R.view.lead===l.id?'on':''}" data-act="golead" data-id="${l.id}">${i3(l.need_meas?'tape':'client')}<span class="a"><b>${esc(l.client_name||l.phone||'—')}</b><small class="${bad?'rd':''}">${esc(n1(l.holder_name&&lv(l)?l.holder_name:l.staff_name)||'—')}, ${!lv(l)?'մերժված է':l.hold_until?'մինչև '+dmy(l.hold_until):l.need_meas?'պետք է չափագրել':c[0]}${lv(l)&&dy>0&&!l.hold_until?', '+dy+' օր':''}</small></span><span class="rt">${l.price?`<b>${fm(l.price).replace(/\s?֏/,'')}</b>`:''}${fb3(l.firm)}</span></button>`}).join('');
- }else{const L=B.filter(x=>OF3[LS3.of][1](x,Q)).filter(x=>(!LS3.who||x.p.holder_id===LS3.who)&&hit(x.p.name,x.p.client_name,x.p.address,x.p.phone));
+ }else{const L=pick3o();
   const row=({p,s,g})=>{const lt=g&&g.late,v=LS3.of==='got'?s.got:s.wait;return `<button class="ow ${R.view.n==='obj'&&R.view.id===p.id?'on':''}" data-go="obj" data-id="${p.id}">${i3(oic(p))}<span class="a"><b>${esc(pcl(p)||p.name)}</b><small class="${lt?'rd':''}">${lt?esc(g.d.name)+', ուշանում է '+(g.days-g.lim)+' օր':[pcl(p)?esc(p.name):p.dir_own&&p.client_name&&p.client_name!==p.name?esc(p.client_name):'',p.holder_name||stf(p.holder_id)?esc(n1(p.holder_name||stf(p.holder_id).name)):''].filter(Boolean).join(', ')||esc(p.address||'')}</small>${p.lat==null?'<small class="am">տեղը նշված չէ</small>':''}</span><span class="rt">${v?`<b class="${LS3.of==='got'?'gr':''}">${fm(v).replace(/\s?֏/,'')}</b>`:''}<span class="rt2">${Q[p.id]?`<em class="fb rq0" title="Գումարի հայտ է սպասում">${Q[p.id]} հայտ</em>`:''}${fb3(p.firm)}</span></span></button>`};
   const nm=(a,b)=>pfull(a.p).localeCompare(pfull(b.p),'hy');
   if(LS3.of==='got')body=L.sort((a,b)=>b.s.got-a.s.got).map(row).join('');
@@ -2051,15 +2053,19 @@ function list3(){const D=R.d,ld=R.view.n==='objs'&&R.view.id==='leads',q=nz(R.fo
    if(lt.length)G.push(['Ուշացող','rd',lt]);Object.keys(by).sort().forEach(k=>{const X=by[k].sort((a,b)=>b.s.wait-a.s.wait||nm(a,b)),g=X[0].g;G.push([k==='z8'?'Ավարտված':k==='z7'?'Մեր օբյեկտները':k==='z9'?'Փուլը նշված չէ':`${g.i+1}/${g.n} · ${esc(g.d.name)}`,'',X])});
    body=G.map(([t,c,X])=>`<div class="gh3 ${c}">${t}<span>${X.length}</span></div>${X.map(row).join('')}`).join('')}}
  return `<aside class="lst3">${top}${flt}<div class="scr lsc" data-scr="lst${ld?'l'+LS3.lf:'o'+LS3.of}">${body||'<p class="emp">Այստեղ դատարկ է</p>'}</div></aside>`}
+const pick3o=()=>{const q=nz(R.form.q||'').trim(),Q=reqAt();return objBase().filter(x=>OF3[LS3.of][1](x,Q)&&(!LS3.who||x.p.holder_id===LS3.who)&&(!q||nz([x.p.name,x.p.client_name,x.p.address,x.p.phone].join(' ')).includes(q)))};
+const pick3l=()=>{const q=nz(R.form.q||'').trim();return LL3().filter(l=>LF3[LS3.lf][1](l)&&(!LS3.who||l.staff_id===LS3.who||l.holder_id===LS3.who)&&(!q||nz([l.client_name,l.phone,l.address,l.staff_name].join(' ')).includes(q)))};
+R.mapOk=p=>R.view.n!=='objs'||pick3o().some(x=>x.p.id===p.id);
 const two3=(title,right,open)=>hdr(title)+oth3()+`<div class="full tw3 ${open?'op':''}">${list3()}<div class="det3">${right}</div></div>`;
 
 // ---------- ընդհանուր պատկերը, երբ ոչինչ բացված չէ ----------
-function over3(){const D=R.d,B=objBase(),all=objsAll(),lo=leadsOpen().filter(l=>fok(l)||!l.firm),no=D.exp.filter(e=>e.status==='open'&&!e.place_id&&(fok(e)||!e.firm)),k=(i,t,v,s,id)=>`<button class="kp3" data-act="of" data-id="${id}">${i3(i)}<span class="a"><small>${t}</small><b>${v}</b><small>${s}</small></span></button>`;
- return `<div class="k4 k2">${k('house','Օբյեկտներ',B.length,firmName(),'all')}${k('clock','Սպասվող վճարումով',B.filter(x=>x.s.wait>0).length,fm(sum(B,x=>x.s.wait)),'wait')}${k('coins','Ստացված',fm(sum(B,x=>x.s.got)),B.filter(x=>x.s.got>0).length+' օբյեկտից','got')}${k('client','Նոր հաճախորդներ',lo.length,lo.length?fm(sum(lo,x=>+x.price||0)):'ընթացիկ հաճախորդ չկա','leads')}</div>${lost(all,'օբյեկտ')}${D.sdef?'':'<p class="note">Փուլերը բազայում դեռ ավելացված չեն։</p>'}
- <section class="card cdf mpo"><h2 class="h3">Օբյեկտների քարտեզ<span class="sg3">${[['all','Բոլորը'],['live','Ընթացիկ'],['fin','Ավարտված']].map(([q,t])=>`<button class="${(R.mapf||'all')===q?'on':''}" data-act="mapf" data-id="${q}">${t}</button>`).join('')}</span></h2><div class="mp3"><div id="map" data-kind="objs" data-k="objs|${R.firm}|${R.mapf||'all'}"></div></div><p class="lg4"><span><i class="g"></i>ժամկետում է</span><span><i class="y"></i>սպասվող վճարում կա</span><span><i class="r"></i>փուլն ուշանում է</span><span><i class="s"></i>ավարտված է</span><span>քարտեզում չկա՝ ${B.filter(x=>x.p.lat==null).length}</span></p></section>
+const tot3=L=>`<span class="tt3">${L.map(([t,v,c])=>`<span>${t} <b class="${c||''}">${v}</b></span>`).join('')}</span>`;
+function over3(){const D=R.d,X=pick3o(),all=objsAll(),no=D.exp.filter(e=>e.status==='open'&&!e.place_id&&(fok(e)||!e.firm)),off=X.filter(x=>x.p.lat==null).length;
+ return `${lost(all,'օբյեկտ')}${D.sdef?'':'<p class="note">Փուլերը բազայում դեռ ավելացված չեն։</p>'}
+ <section class="card cdf mpo"><h2 class="h3">Քարտեզում՝ ${LS3.of==='all'?'բոլոր օբյեկտները':'«'+OF3[LS3.of][0]+'»'}${tot3([['Սպասվում է',fm(sum(X,x=>x.s.wait)),'am'],['Ստացված',fm(sum(X,x=>x.s.got)),'gr']])}</h2><div class="mp3"><div id="map" data-kind="objs" data-k="objs|${esc([R.firm,LS3.of,LS3.who,nz(R.form.q||'').trim()].join('|'))}"></div></div><p class="lg4"><span><i class="g"></i>ժամկետում է</span><span><i class="y"></i>սպասվող վճարում կա</span><span><i class="r"></i>փուլն ուշանում է</span><span><i class="s"></i>ավարտված է</span>${off?`<span>տեղը նշված չէ՝ ${off}</span>`:''}</p></section>
  ${no.length?`<section class="card cdf nob"><h2 class="h3">Սպասվող մուտքեր՝ առանց օբյեկտի <span class="chip am">${no.length}</span><small>${fm(sum(no))}</small></h2><div class="scr" data-scr="nob">${no.map(e=>`<div class="li lnk" data-go="exp" data-id="${e.id}" role="button" tabindex="0"><span class="a"><b style="display:inline">${esc(e.partner||e.source||'—')}</b> ${fb3(e.firm)}<br><small class="mu">${e.partner&&e.source&&e.partner!==e.source?esc(e.source)+' · ':''}${(e.origin||'worker')==='worker'?'աշխատակցի պատվեր':'գրանցել է'}${e.by_name?'՝ '+esc(e.by_name):''} · ${dm(ms(e.created_at))}</small></span><b class="v">${fm(e.amount)}</b></div>`).join('')}</div></section>`:''}`}
-function overL3(){const h=vLeadsOld.call(null);return cut3(h,F=>{const by=hOf(F,/^Ըստ աշխատակիցների/),sec=by&&by.nextElementSibling,LA=LL3(),st=k=>LA.filter(LF3[k][1]),k=(i,t,id)=>`<button class="kp3 ${LS3.lf===id?'sel3':''}" data-act="lf3" data-id="${id}">${i3(i)}<span class="a"><small>${t}</small><b>${st(id).length}</b><small>${fm(sum(st(id),x=>+x.price||0))}</small></span></button>`;
- return `<div class="k4 k2">${k('doc','Մշակվում է գրասենյակում','office')}${k('walletin','Բանկում','bank')}${k('clock','Սպասում է աշխատողին','confirm')}${k('warn','Չի կայացել','closed')}</div><div class="scr g1" data-scr="ovl">${by?take3(by)+take3(sec):'<p class="emp">Հաճախորդ դեռ չկա</p>'}</div>`})}
+function overL3(){const X=pick3l();return cut3(vLeadsOld(),F=>{const by=hOf(F,/^Ըստ աշխատակիցների/),sec=by&&by.nextElementSibling;
+ return `<section class="card cdf mpo"><h2 class="h3">Հաճախորդներն ըստ աշխատակիցների${tot3([[LS3.lf==='live'?'Բոլոր ընթացիկների արժեքը':'«'+LF3[LS3.lf][0]+'» խմբի արժեքը',fm(sum(X,x=>+x.price||0))]])}</h2><div class="scr" data-scr="ovl">${sec?sec.innerHTML:'<p class="emp">Հաճախորդ դեռ չկա</p>'}</div></section>`})}
 
 // ---------- օբյեկտի էջը ----------
 const OT3=[['tasks','Առաջադր.','tasks'],['money','Գումար','wallet'],['files','Ֆայլեր','folders'],['hist','Պատմություն','clock'],['info','Տվյալներ','doc']];
@@ -2100,7 +2106,7 @@ function lead3(l){const h=vLeadsOld(),g=LDS[l.stage]||LDS.new,rt=relTasks(l.plac
   const right=`<section class="card he3"><div class="hd3"><button class="rn bk3" data-act="leadall" aria-label="Հետ">${ic('left')}</button>${i3('o_newclient','xl3')}<span class="a"><b class="nm3">${esc(l.client_name||'—')}</b><small>${[l.address,l.phone,l.price?fm(l.price):''].filter(Boolean).map(esc).join(', ')}</small></span>${l.phone?`<a class="rn" href="tel:${esc(l.phone)}" aria-label="Զանգել" title="Զանգել">${ic('phone')}</a>`:''}${star3('l:'+l.id)}</div>${cl?'':steps3(S.map((t,k)=>({n:k+1,t,c:k<i||o?'dn':k===i?(l.stage==='fix'?'lt':'nw1'):''})))}<div class="row al3">${chips}</div><div class="row la3">${acts}</div></section>
   <div class="ob3">${chat3(chat,'l'+l.id)}<div class="rc3">${tabs3([['info','Տվյալներ','doc',ldMiss(l).length,1],['tasks','Առաջադրանքներ','tasks',rt.length,rt.some(tLate)]],ot)}<div class="scr rw3" data-scr="lt${l.id}${ot}">${ot==='tasks'?(cl||o?'':quick3('l:'+l.id))+TK.join(''):`<section class="card">${inf}</section>${rest3(F)}`}</div></div></div>`;
   return right})}
-vObjs=function(){const v=R.view;if(v.of){const o=v.of;delete v.of;LS3.of=o==='stage'||o==='map'?'cur':OF3[o]?o:LS3.of;if(o==='leads'){v.id='leads'}}
+vObjs=function(){const v=R.view;if(v.of){const o=v.of;delete v.of;LS3.of=o==='map'?'all':OF3[o]?o:'cur';if(o==='leads'){v.id='leads'}}
  if(v.id==='leads'){const l=v.lead&&R.d.leads.find(x=>x.id===v.lead);return two3('Հաճախորդներ',l?lead3(l):overL3(),!!l)}
  return two3('Օբյեկտներ',over3(),false)};
 

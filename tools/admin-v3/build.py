@@ -27,6 +27,8 @@ rep("const fm=n=>","const fm=n=>n!==n?'—':")
 rep("const sg=n=>(","const sg=n=>n!==n?'—':(")
 rep("delete R.form.ldnt;tact(()=>sb.rpc('lead_note',{p_id:id,p_text:v||null,p_photos:[{path,name:f.name}]}),'Ուղարկված է')","tact(()=>sb.rpc('lead_note',{p_id:id,p_text:v||null,p_photos:[{path,name:f.name}]}),'Ուղարկված է').then(k=>{if(k)clr3('ldnt')})")
 rep('const ico=(','let ico=(')
+# карта объектов показывает то же, что список слева
+rep("((R.mapf||'all')==='all'||((R.mapf==='fin')===!!p.stage_done))","((R.mapf||'all')==='all'||((R.mapf==='fin')===!!p.stage_done))&&(!R.mapOk||R.mapOk(p))")
 rep('const V={today:vToday,','const V={dec:vDec,more:vMore,today:vToday,')
 # оболочка ставится до запуска движка: иначе вход может успеть отработать на старых экранах
 rep('render();sb.auth.getSession().then(',rd(H+'/shell.js')+rd(H+'/screens.js')+'render();sb.auth.getSession().then(')
