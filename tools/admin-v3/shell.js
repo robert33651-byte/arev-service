@@ -18,13 +18,13 @@ tabs=function(){return `<nav class="tabs t6">${NAV3.map(([k,t,i])=>`<button clas
 // ---------- ինչ կարելի է անել. որոնումը, «Ավելացնել»-ը և «Այլ»-ը նույն ցուցակից են ----------
 // pc:1 — есть только на компьютере, в приложении директора нет
 const F3=[
- {t:'Նոր առաջադրանք',i:'tasks',add:1,go:()=>{R.tnew=true;R.tnewAt=Date.now();go({n:'team',id:'w'})}},
+ {t:'Նոր առաջադրանք',i:'tasks',add:1,go:()=>A.tnew()},
  {t:'Նոր օբյեկտ',i:'house',add:1,go:()=>A.objnew()},
  {t:'Համալրել դրամարկղը',i:'walletin',add:1,pc:1,g:'m',w:'пополнить кассу',go:()=>{R.ctop=true;go({n:'cash'})}},
  {t:'Կանոնավոր առաջադրանք',i:'calendar',add:1,go:()=>go({n:'team',id:'r'})},
  {t:'Նոր գործընկեր',i:'handshake',add:1,pc:1,g:'m',go:()=>go({n:'partners'})},
  {t:'Գործընկերների ֆայլ, պլան, վճարումներ',s:'Գործընկերների ֆայլ',i:'doc',add:1,pc:1,g:'m',go:()=>{location.href='debts.html'}},
- {t:'Աշխ. օր՝ առանց մեքենայի',i:'walk',add:1,pc:1,g:'t',go:()=>{go({n:'team'});at3('ncSel')}},
+ {t:'Աշխ. օր՝ առանց մեքենայի',i:'walk',add:1,pc:1,g:'t',go:()=>{go({n:'team',id:'x'});at3('ncSel')}},
  {t:'Չեղարկել դրամարկղի գրառում',i:'coins',pc:1,g:'m',go:()=>go({n:'cash',per:'month'})},
  {t:'Գնումներ',i:'cart',pc:1,g:'m',go:()=>go({n:'buys'})},
  {t:'Գումարի հայտերի պատմություն',i:'clock',pc:1,g:'m',go:()=>go({n:'reqs'})},

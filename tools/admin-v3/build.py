@@ -31,7 +31,7 @@ rep('const ico=(','let ico=(')
 rep("((R.mapf||'all')==='all'||((R.mapf==='fin')===!!p.stage_done))","((R.mapf||'all')==='all'||((R.mapf==='fin')===!!p.stage_done))&&(!R.mapOk||R.mapOk(p))")
 rep('const V={today:vToday,','const V={dec:vDec,more:vMore,today:vToday,')
 # оболочка ставится до запуска движка: иначе вход может успеть отработать на старых экранах
-rep('render();sb.auth.getSession().then(',rd(H+'/shell.js')+rd(H+'/screens.js')+'render();sb.auth.getSession().then(')
+rep('render();sb.auth.getSession().then(',rd(H+'/shell.js')+rd(H+'/screens.js')+rd(H+'/team.js')+'render();sb.auth.getSession().then(')
 os.makedirs(OUT+'/i3',exist_ok=True)
 open(OUT+'/index.html','w',encoding='utf-8').write(s)
 # страница файлов партнёров — та же, с режимом просмотра
