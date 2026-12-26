@@ -31,6 +31,9 @@ export function logPhrase(text, by) {
 // То же для старых строк ленты объекта: «Փոխանցվել է՝ Վիգեն · Թամարա · …» → «Թամարան օբյեկտը փոխանցել է Վիգենին · …»
 export function feedPhrase(text) {
   const p = String(text || '').split(' · ');
+  // «Փուլն ավարտված է · փոխանցվել է՝ Վիգեն · Թամարա · …» → «Փուլն ավարտված է · Թամարան օբյեկտը փոխանցել է Վիգենին · …»
+  const s = p[0] === 'Փուլն ավարտված է' && /^փոխանցվել է՝\s*(.+)$/.exec(p[1] || '');
+  if (s && p[2]) return [p[0], hy(f1(p[2]), 'nomv') + ' օբյեկտը փոխանցել է ' + hy(f1(s[1]), 'dat')].concat(p.slice(3)).join(' · ');
   const m = /^Փոխանցվել է՝\s*(.+)$/.exec(p[0] || '');
   if (!m || !p[1]) return String(text || '');
   return [hy(f1(p[1]), 'nomv') + ' օբյեկտը փոխանցել է ' + hy(f1(m[1]), 'dat')].concat(p.slice(2)).join(' · ');

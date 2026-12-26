@@ -253,7 +253,7 @@ export function NotesFeed({ ctx, place, canWrite, msgs, reads, reload, onSeen, e
 
   const flush = async () => { try { const r = await pqFlush(uid); if (r.sent) await reload(); } catch (e) {} ctx.syncBox && ctx.syncBox(); };
   const add = async (item) => {
-    const virt = !!(reply && reply.virt), rid = reply && reply.id && !virt ? reply.id : null;
+    const virt = !!(reply && reply.virt), rid = reply && reply.id ? (virt ? reply.ref_id || null : reply.id) : null;   // у запроса без стикера — номер запроса: об ответе узнаёт его автор (32j)
     if (virt) { item = { ...item, body: mkQuote(reply.by_name, quoteText(reply)) + (item.body || '') }; setReply(null); }
     try { await pqAdd({ place: place.id, ...item, reply: rid }); } catch (e) { return Alert.alert(tr('Не получилось'), tr('Не удалось сохранить. Попробуйте ещё раз.')); }
     if (rid) setReply(null);
@@ -372,7 +372,7 @@ export function NotesFeed({ ctx, place, canWrite, msgs, reads, reload, onSeen, e
         <View style={{ backgroundColor: '#fff', borderTopWidth: 1, borderTopColor: C.line, paddingHorizontal: 12, paddingTop: 8, paddingBottom: 2, flexDirection: 'row', alignItems: 'center', gap: 10 }}>
           <Icon name="arrow-undo" size={18} color={C.pine} />
           <View style={{ flex: 1, minWidth: 0, borderLeftWidth: 3, borderLeftColor: C.pine, paddingLeft: 8 }}>
-            <Text numberOfLines={1} style={{ color: C.pine, fontWeight: '800', fontSize: 12.5 }}>{tr('Ответ')} · {String(reply.by_name || '').split(' ')[0]}</Text>
+            <Text numberOfLines={1} style={{ color: C.pine, fontWeight: '800', fontSize: 12.5 }}>{tr('Ответ')}{reply.nop ? ' · ' + String(reply.by_name || '') : ' ' + hy(String(reply.by_name || '').split(' ')[0], 'dat')}</Text>
             <Text numberOfLines={1} style={{ color: C.muted, fontSize: 13 }}>{quoteText(reply)}</Text>
           </View>
           <Tap onPress={() => setReply(null)} hitSlop={10} accessibilityLabel={tr('Отмена')}><Icon name="close" size={22} color={C.muted} /></Tap>

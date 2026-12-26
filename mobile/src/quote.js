@@ -5,6 +5,7 @@ import React from 'react';
 import { View, Text } from 'react-native';
 import { C, Tap, Icon } from './ui';
 import { tr } from './i18n';
+import { hy } from './dir/hyname';
 
 const MARK = '↪ ';
 const one = (t, n) => { const s = String(t || '').replace(/\s+/g, ' ').trim(); return s.length > n ? s.slice(0, n - 1) + '…' : s; };
@@ -32,7 +33,7 @@ export function ReplyStrip({ by, text, onClose, plain }) {
     <View style={{ backgroundColor: plain ? 'transparent' : '#fff', borderTopWidth: plain ? 0 : 1, borderTopColor: C.line, paddingHorizontal: plain ? 0 : 12, paddingTop: plain ? 0 : 8, paddingBottom: 2, flexDirection: 'row', alignItems: 'center', gap: 10 }}>
       <Icon name="arrow-undo" size={18} color={C.pine} />
       <View style={{ flex: 1, minWidth: 0, borderLeftWidth: 3, borderLeftColor: C.pine, paddingLeft: 8 }}>
-        <Text numberOfLines={1} style={{ color: C.pine, fontWeight: '800', fontSize: 12.5 }}>{tr('Ответ')}{by ? ' · ' + String(by).split(' ')[0] : ''}</Text>
+        <Text numberOfLines={1} style={{ color: C.pine, fontWeight: '800', fontSize: 12.5 }}>{tr('Ответ')}{by ? ' ' + hy(String(by).split(' ')[0], 'dat') : ''}</Text>
         <Text numberOfLines={1} style={{ color: C.muted, fontSize: 13 }}>{text}</Text>
       </View>
       <Tap onPress={onClose} hitSlop={10} accessibilityLabel={tr('Отмена')}><Icon name="close" size={22} color={C.muted} /></Tap>
