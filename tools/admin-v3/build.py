@@ -34,7 +34,7 @@ rep('const V={today:vToday,','const V={dec:vDec,more:vMore,today:vToday,')
 rep("from=per==='today'?d0(Date.now()):per==='month'?m0():d0(Date.now())-6*864e5;\n const all=D.cash.concat","from=per==='today'?d0(Date.now()):per==='month'?m0():per==='d30'?Date.now()-30*864e5:d0(Date.now())-6*864e5;\n const all=D.cash.concat")
 rep("[['today','Այսօր'],['week','7 օր'],['month','Այս ամիս']].map(([k,t])=>`<button class=\"${per===k?'on':''}\" data-act=\"dper\"","[['today','Այսօր'],['week','7 օր'],['month','Այս ամիս'],['d30','30 օր']].map(([k,t])=>`<button class=\"${per===k?'on':''}\" data-act=\"dper\"")
 # оболочка ставится до запуска движка: иначе вход может успеть отработать на старых экранах
-rep('render();sb.auth.getSession().then(',rd(H+'/shell.js')+rd(H+'/screens.js')+rd(H+'/team.js')+rd(H+'/money.js')+'render();sb.auth.getSession().then(')
+rep('render();sb.auth.getSession().then(',rd(H+'/shell.js')+rd(H+'/screens.js')+rd(H+'/feed.js')+rd(H+'/team.js')+rd(H+'/money.js')+'render();sb.auth.getSession().then(')
 os.makedirs(OUT+'/i3',exist_ok=True)
 open(OUT+'/index.html','w',encoding='utf-8').write(s)
 # страница файлов партнёров — та же, с режимом просмотра
@@ -47,4 +47,10 @@ for f in sorted(os.listdir(src)):
     o=OUT+'/i3/'+f[:-4]+'.webp'
     if f.endswith('.png') and not os.path.exists(o):
         im=Image.open(src+'/'+f).convert('RGBA'); im.thumbnail((128,128)); im.save(o,'WEBP',quality=84)
+# стикеры ленты объекта — те же картинки, что в приложении
+src=ROOT+'/mobile/assets/stickers'
+for f in sorted(os.listdir(src)):
+    o=OUT+'/i3/st_'+f[:-4]+'.webp'
+    if f.endswith('.png') and not os.path.exists(o):
+        im=Image.open(src+'/'+f).convert('RGBA'); im.thumbnail((260,260)); im.save(o,'WEBP',quality=86)
 print('admin/v3 собрана:',os.path.getsize(OUT+'/index.html')//1024,'КБ')

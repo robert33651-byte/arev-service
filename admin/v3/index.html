@@ -639,6 +639,15 @@ b.gr{color:var(--gr)}b.rd{color:var(--rd)}b.am{color:var(--am)}
 @media(max-width:1380px){.mt4{padding:12px 13px}.mt4 b{font-size:17.5px}.mt4 .t{font-size:12.6px}.mbd{grid-template-columns:264px minmax(0,1fr)}}
 @media(max-width:1180px){.mtop{grid-template-columns:repeat(3,minmax(0,1fr))}.rl3 .rq{grid-template-columns:minmax(0,1fr)}.rl3 .rq>.b3{grid-column:1;grid-row:auto;padding-top:8px}}
 @media(max-width:999px){.mny3.op .mtop{display:none}.mtop{grid-template-columns:repeat(2,minmax(0,1fr))}.mbd{grid-template-columns:minmax(0,1fr)}.mct{padding:14px 14px 10px!important}#root .mct .rw3{padding-right:0}.mct .gv3{grid-template-columns:minmax(0,1fr)}.mt4 b{font-size:18px}.mh33{padding:0}.mh33 h2{flex:1}.mh33 p{flex:1 1 100%}}
+/* лента объекта: стикеры запросов и ответ на сообщение */
+.ch3 .m{position:relative;margin-right:34px}.ch3 .m.me{margin:0 0 0 34px}.rpb{position:absolute;right:-34px;top:50%;transform:translateY(-50%);width:30px;height:30px;border:0;border-radius:15px;background:#e8efeb;color:var(--t);display:grid;place-items:center;opacity:.6;cursor:pointer}.m.me .rpb{right:auto;left:-34px}.m:hover>.rpb,.rpb:focus-visible{opacity:1}.rpb:hover{background:#123a33;color:#fff}
+.ch3 .sk33{display:flex;gap:12px;align-items:flex-start;width:min(100% - 34px,430px);max-width:none;padding:10px 14px 8px 10px}.ch3 .sk33.wt{background:#fff;box-shadow:0 0 0 2px #e9a11b}.sk33>.i3{width:92px;height:76px;flex:none}.sb3{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px}.sb3 .ti{font-size:14.5px;font-weight:700;overflow-wrap:anywhere}.sb3 .nt{font-size:13.5px;overflow-wrap:anywhere}.sb3 .am3{font-size:19px;font-weight:800;white-space:nowrap}.sb3 .am3 s{font-size:12.5px;font-weight:600;color:var(--s)}.sb3 .sr3{display:flex;align-items:center;gap:6px;padding-top:2px}.sb3 .b3{padding:5px 0 3px;flex-wrap:wrap;gap:5px}.sb3 .b3 .bt{min-height:38px;padding:0 6px;font-size:13px;flex:1 1 auto}
+.st3s{font-size:12.5px;font-weight:700;display:flex;align-items:center;gap:6px}.st3s:before{content:'';width:9px;height:9px;border-radius:5px;background:currentColor;flex:none}.st3s.am{color:var(--am)}.st3s.gr{color:#1f7a49}.st3s.rd{color:var(--rd)}.st3s.bl{color:var(--bl)}.st3s.s{color:var(--s)}
+.qb3{display:block;width:100%;text-align:left;font:inherit;color:inherit;border:0;border-left:3px solid #123a33;background:rgba(18,58,51,.07);border-radius:8px;padding:5px 9px;margin:3px 0 4px}button.qb3{cursor:pointer}.qb3 b{display:block;font-size:12px}.qb3 span{display:block;font-size:12.8px;color:var(--s);overflow-wrap:anywhere}.hit3{outline:3px solid #e9a11b}
+.rps3{flex:none;display:flex;align-items:center;gap:10px;padding:8px 12px 0;border-top:1px solid var(--line)}.rps3 .a{flex:1;min-width:0;border-left:3px solid #123a33;padding-left:9px}.rps3 b,.rps3 small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.rps3 b{font-size:13px}.rps3 .rn{width:36px;height:36px;background:#e8efeb}.rps3+.cbar{border-top:0!important}
+.rsy3{display:flex;gap:8px;align-items:center;margin-top:8px}.rsy3 .rnt{flex:1;min-width:0;margin:0}
+@media(max-width:1380px){.sk33>.i3{width:70px;height:60px}}
+.ch3{container-type:inline-size}@container (max-width:400px){.ch3 .sk33{gap:8px;padding:9px 10px 7px 8px}.sk33>.i3{width:52px;height:46px}.sb3 .am3{font-size:17px}}
 </style>
 </head>
 <body>
@@ -2020,16 +2029,17 @@ async function cashBan(t){let k=null;try{const c=await sb.rpc('cash_state');k=c&
 
 // ---------- գումարի հայտ ----------
 const amt3=id=>parseInt(String((document.getElementById('ra_'+id)||{}).value||'').replace(/\D/g,''),10)||0,rnote3=id=>((document.getElementById('rn_'+id)||{}).value||'').trim()||null;
-function rq3(r){const M=(R.d.msgs[r.id]||[]).filter(m=>m.actor_role==='cashier'||m.actor_role==='worker'),P=R.d.pics[r.id]||[],o=r.place_id&&olk(r.place_id),nt=!!(R.so||{})['rn'+r.id];
+function rq3(r){const M=(R.d.msgs[r.id]||[]).filter(m=>['cashier','worker','admin'].includes(m.actor_role)),P=R.d.pics[r.id]||[],o=r.place_id&&olk(r.place_id),nt=!!(R.so||{})['rn'+r.id];
  return `<article class="rq" data-rq="${r.id}"><div class="hd3">${i3(FUEL_RE.test(r.purpose||'')?'fuel':'coins')}<span class="a"><b>${plk(r.requester_id)||esc(r.requester_name||'—')}</b><small>${esc(r.purpose||'')}</small></span><input class="ram" type="text" inputmode="numeric" id="ra_${r.id}" value="${+r.amount_approved||+r.amount_asked||0}" aria-label="Հաստատվող գումար"><span class="dr">֏</span></div>
  <div class="rqi">${fb3(r.firm)}<span>${dm(r.t)} ${hm(r.t)}</span>${r.status==='waiting'?'<span class="am">խնդրել եք սպասել</span>':r.status==='new'?'<span>դեռ դրամարկղում է</span>':'<span>փոխանցել է դրամարկղը</span>'}${o?`<span>${o}</span>`:''}</div>
  ${M.map(m=>`<p class="rqm"><b>${esc(n1(m.actor_name))}՝</b> ${esc(m.body)}</p>`).join('')}
  ${P.length?`<div class="rqp">${P.map(m=>R.urls&&R.urls[m.path]?`<a href="${esc(R.urls[m.path])}" target="_blank" rel="noopener" title="Կտրոն"><img src="${esc(R.urls[m.path])}" alt="Կտրոն"></a>`:'<span class="chip">կտրոն</span>').join('')}</div>`:''}
  ${r.firm?'':`<div class="rqi"><span>Նշել ընկերությունը՝</span><button class="bt s ae3" data-act="fset" data-k="req" data-id="${r.id}" data-v="ae">Arev</button><button class="bt s eb3" data-act="fset" data-k="req" data-id="${r.id}" data-v="eb">Energo</button></div>`}
- ${nt?`<input type="text" id="rn_${r.id}" placeholder="Նշում աշխատակցին" aria-label="Նշում" class="rnt">`:''}
- <div class="b3"><button class="bt g" data-act="reqok" data-id="${r.id}">Հաստատել</button><button class="bt o" data-act="reqwt" data-id="${r.id}">Սպասել</button><button class="bt r" data-act="reqno" data-id="${r.id}">Մերժել</button><button class="rn s3" data-act="sopen" data-id="rn${r.id}" aria-pressed="${nt}" title="Ավելացնել նշում" aria-label="Ավելացնել նշում">${ic('chat')}</button></div></article>`}
+ ${nt?`<div class="rsy3"><input type="text" id="rn_${r.id}" maxlength="500" placeholder="Պատասխանել աշխատակցին" aria-label="Պատասխան աշխատակցին" class="rnt"><button class="bt" data-act="rnsay" data-id="${r.id}">Ուղարկել</button></div>`:''}
+ <div class="b3"><button class="bt g" data-act="reqok" data-id="${r.id}">Հաստատել</button><button class="bt o" data-act="reqwt" data-id="${r.id}">Սպասել</button><button class="bt r" data-act="reqno" data-id="${r.id}">Մերժել</button><button class="rn s3" data-act="sopen" data-id="rn${r.id}" aria-pressed="${nt}" title="Պատասխանել" aria-label="Պատասխանել">${ic('chat')}</button></div></article>`}
 const dec1=async(id,a,m)=>{let ok=false;await act(async()=>{const x=await sb.rpc('req_decide',{p_id:id,p_amount:null,p_note:rnote3(id),p_extra:null,p_task:null,...a});ok=!rpcErr(x);return x},m);return ok};
-A.reqok=async id=>{const r=R.d.reqs.find(x=>x.id===id);if(!r)return;const v=amt3(id);if(!v)return toast('Գրեք գումարը');const w=stf(r.requester_id);if(!confirm(`Հաստատե՞լ ${fm(v)}${w?' '+hyN(n1(w.name),'dat'):r.requester_name?' · '+r.requester_name:''}`))return;if(await dec1(id,{p_decision:'approve',p_amount:v},'Հաստատված է'))cashBan('Հաստատված է · '+fm(v))};
+const reqok3=async(id,v,done)=>{const r=R.d.reqs.find(x=>x.id===id);if(!r)return;if(!v)return toast('Գրեք գումարը');const w=stf(r.requester_id);if(!confirm(`Հաստատե՞լ ${fm(v)}${w?' '+hyN(n1(w.name),'dat'):r.requester_name?' · '+r.requester_name:''}`))return;if(await dec1(id,{p_decision:'approve',p_amount:v},'Հաստատված է')){if(done)done();cashBan('Հաստատված է · '+fm(v))}};
+A.reqok=id=>reqok3(id,amt3(id));
 A.reqwt=async id=>{const r=R.d.reqs.find(x=>x.id===id);if(!r||!confirm(`Խնդրե՞լ սպասել · ${r.requester_name||''} · ${fm(r.amount_asked)}\n\nՀայտը կմնա ցուցակում, աշխատակիցը ծանուցում կստանա։`))return;dec1(id,{p_decision:'wait'},'Խնդրել եք սպասել')};
 decCard=x=>x.k==='req'?rq3(x.r):decCardOld(x);
 A.gonotes=()=>go({n:'dec',k:'dn'});
@@ -2206,7 +2216,7 @@ vObj=function(){const D=R.d,p=D.places.find(x=>x.id===R.view.id);if(!p)return tw
  if(STP3&&(STP3.id!==p.id||STP3.at!==p.stage+'|'+p.stage_done))STP3=null;
  const X=cut3(oldObj('main'),F=>{const o={};F.querySelectorAll('header.top3,.otl,.wb3').forEach(e=>e.remove());
   const ph=F.querySelector('#pchat'),cs=ph&&ph.nextElementSibling;if(ph)ph.remove();
-  if(cs){o.miss=take3(...cs.querySelectorAll('.ldmiss'));const pn=cs.querySelector('.pcpin');if(pn)pn.setAttribute('open','');o.pin=take3(pn);cs.querySelectorAll('[data-act=pcmode]').forEach(e=>{const r=e.closest('.row');if(r)r.remove()});o.chat=cs.innerHTML;cs.remove()}
+  if(cs){o.miss=take3(...cs.querySelectorAll('.ldmiss'));const pn=cs.querySelector('.pcpin');if(pn)pn.setAttribute('open','');o.pin=take3(pn);cs.querySelectorAll('[data-act=pcmode]').forEach(e=>{const r=e.closest('.row');if(r)r.remove()});const fh=feed3(p),pt=cs.querySelector('.pcth');if(fh&&pt)pt.innerHTML=`<div class="chat">${fh}</div>`;const cb=cs.querySelector('.cbar');if(cb)cb.insertAdjacentHTML('beforebegin',rps3(p));o.chat=cs.innerHTML;cs.remove()}
   const sh=hOf(F,/^Փուլ(\s|$)/);if(sh){const dt=sh.nextElementSibling.querySelector('details');if(dt)dt.remove()}o.stage=sh?take3(sh.nextElementSibling):'';if(sh)sh.remove();const nof=[...F.querySelectorAll('p.note')].find(e=>e.querySelector('[data-go=nofirm]'));o.nof=take3(nof);
   const ad=top3(F,'p.note').find(e=>p.address&&e.textContent.trim()===String(p.address).trim());if(ad)ad.remove();o.del=take3([...F.querySelectorAll('p.note')].find(e=>e.querySelector('[data-act=objdel]')));top3(F,'.row').forEach(e=>e.remove());o.rest=rest3(F);return o});
  const body=()=>{if(ot==='hist'){const okc=R.ch3&&R.ch3.id===p.id&&R.ch3.d,H=objHist(p).filter(x=>!okc||!CH_DUP.test(x.tx));let pd='';return chain3(p)+`<h2 class="h">Մյուս գործողությունները</h2><section class="card hs3">${H.map(x=>{const d=ymd(x.t),h=d!==pd?`<div class="gh3">${dmy(d)}</div>`:'';pd=d;return h+`<div class="hx3">${ico(x.ic,x.c?'var(--'+x.c+')':'var(--p)',1)}<span>${x.tx}<small>${x.by&&x.by!=='—'?esc(x.by)+', ':''}${hm(x.t)}</small></span></div>`}).join('')||'<p class="emp">Գրառում դեռ չկա</p>'}</section>`}
@@ -2242,6 +2252,57 @@ const scr3=()=>[...document.querySelectorAll('#root [data-scr]')].map(e=>[e.data
   const on=document.querySelector('#root .ow.on');if(on&&on.dataset.id!==wid){const b=on.closest('.scr');if(b){const y=on.offsetTop-b.offsetTop;if(y<b.scrollTop||y+on.offsetHeight>b.scrollTop+b.clientHeight)b.scrollTop=y-b.clientHeight/3}}}}
 const in3=v=>v.n==='objs'||v.n==='obj'?1:['team','person','task'].includes(v.n)?2:MV3.includes(v.n)?3:0;
 {const g0=go;go=function(v){if(in3(v)&&in3(v)===in3(R.view)&&innerWidth>999){hst(0);R.view=v;hst(1);render();return}return g0(v)}}
+// ================= ЛЕНТА ОБЪЕКТА (запись 757) =================
+// Прежняя лента показывала запрос денег одним словом («Այլ»). Здесь, как в приложении директора (DirObject, DirReqCard, Stickers):
+// стикер с картинкой, суммой, состоянием и решением; запросы без стикера (их создаёт касса или директор) тоже в ленте;
+// ответить можно на любое сообщение, файл или запрос. Ссылка на исходное — place_msg_reply (32e), у запроса без стикера — цитата первой строкой.
+const SK3={crew:'Շին. խումբ',mech:'Մեխանիզմ',mat:'Նյութ է պակասում',cash:'Ստացել է հաճախորդից',extra:'Լրացուցիչ աշխատանք'};
+const sk3=(k,c)=>k==='hand'?'cash':k==='extra'?'extra':c==='crew'?'crew':c==='machinery'?'mech':'mat';
+const RS3={new:['դեռ գանձապահի մոտ է','bl'],forwarded:['սպասում է ձեր որոշմանը','am'],waiting:['խնդրել եք սպասել','am'],approved:['հաստատված է, գանձապահը դեռ չի տվել','gr'],rejected:['մերժված է','rd'],paid:['տրված է','gr'],cancelled:['չեղարկված է','s'],noted:['գրանցված է օբյեկտի պլանում','bl']};
+const XS3={request:['հայտ','am'],doing:['կատարվում է','bl'],done:['հանձնված է','gr']},HS3={held:['դեռ չի հանձնվել դրամարկղ','am'],accepted:['դրամարկղն ընդունել է','gr']};
+const CAT3={materials:'Նյութեր',machinery:'Մեքենամեխանիզմ',crew:'Շին. խումբ',tool:'Գործիք',fuel:'Վառելիք',other:'Այլ'};
+const one3=(t,n)=>{const s=String(t||'').replace(/\s+/g,' ').trim();return s.length>n?s.slice(0,n-1)+'…':s};
+const mkq3=(by,t)=>'↪ '+(one3(n1(by),24)||'—')+': '+one3(t,90)+'\n';
+const spq3=t=>{const s=String(t||''),m=/^↪ ([^:\n]{0,40}): ?([^\n]*)(?:\n([\s\S]*))?$/.exec(s);return m?{q:{by:m[1],t:m[2]},t:(m[3]||'').trim()}:{q:null,t:s}};
+const rq33=id=>R.d.reqs.find(r=>r.id===id);
+// на что деньги: слова автора; если он ничего не написал — вид расхода. Название объекта не повторяем
+const rti3=(r,b,p)=>{const V=Object.values(CAT3),u=String((r&&r.purpose)||'').trim(),cut=u.replace(' · '+p.name,'').trim(),x=String(b||'').trim(),t=x&&!V.includes(x)?x:cut||x||CAT3[r&&r.cat]||'Գումարի հայտ';return t==='Այլ'?'Այլ ծախս':t};
+const msgs3=p=>{const P=R.pc&&R.pc.id===p.id?R.pc.msgs:null;if(!P)return null;const has=new Set(P.filter(m=>m.kind==='sticker'&&m.ref_kind==='req').map(m=>m.ref_id));
+ return P.concat(R.d.reqs.filter(r=>r.place_id===p.id&&!has.has(r.id)&&r.status!=='cancelled').map(r=>({id:'vr'+r.id,kind:'sticker',ref_kind:'req',ref_id:r.id,at:r.created_at,by_name:r.requester_name,role:'worker',body:''}))).sort((a,b)=>ms(a.at)-ms(b.at))};
+const qt3=(m,p)=>{if(m.kind==='sticker'){const r=m.ref_kind==='req'&&rq33(m.ref_id);return r?`Գումարի հայտ · ${fm(ra3(r))} · ${rti3(r,m.body,p)}`:SK3[sk3(m.ref_kind)]+(m.body&&m.ref_kind!=='hand'?' · '+m.body:'')}const t=spq3(m.body).t;return t||(m.kind==='voice'?'Ձայնային հաղորդագրություն':m.kind==='photo'||LD_IMG.test(m.path||'')?'Լուսանկար':m.fname||'Ֆայլ')};
+const qb3=(by,t,id)=>`<${id?'button':'span'} class="qb3" ${id?`data-act="rpgo" data-id="${id}" title="Ցույց տալ"`:''}><b>${esc(n1(by)||'—')}</b><span>${esc(one3(t,140))}</span></${id?'button':'span'}>`;
+const rb3=m=>`<button class="rpb" data-act="rp3" data-id="${m.id}" title="Պատասխանել" aria-label="Պատասխանել՝ ${esc(n1(m.by_name))}"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 7 4 12l5 5"/><path d="M4 12h9a7 7 0 0 1 7 7"/></svg></button>`;
+function card33(m,p){const D=R.d,k=m.ref_kind,r=k==='req'?rq33(m.ref_id):null,x=k==='extra'?D.exp.find(e=>e.id===m.ref_id):null,h=k==='hand'?(D.hands||[]).find(e=>e.id===m.ref_id):null,key=sk3(k,r&&r.cat);
+ let t=k==='req'?rti3(r,m.body,p):SK3[key]+(k==='extra'&&m.body?'՝ '+m.body:''),st=null,sm=null,old=null,ex='',dc='';
+ if(r){st=RS3[r.status];const a=+r.amount_asked||0,w=['new','forwarded','waiting'].includes(r.status);sm=ra3(r);if(!w&&sm!==a)old=a;
+  ex=(D.msgs[r.id]||[]).map(n=>`<span class="nt">${n.actor_role==='worker'?'':`<b>${esc(n1(n.actor_name))}՝</b> `}${esc(n.body)}</span>`).join('');const P=D.pics[r.id]||[];
+  if(P.length)ex+=`<span class="rqp">${P.map(f=>(R.urls||{})[f.path]?`<a href="${esc(R.urls[f.path])}" target="_blank" rel="noopener" title="Կտրոն"><img src="${esc(R.urls[f.path])}" alt="Կտրոն"></a>`:'<span class="chip">կտրոն</span>').join('')}</span>`;
+  if(w)dc=`<span class="sr3"><input class="ram" type="text" inputmode="numeric" data-keep="rf_${r.id}" value="${esc(R.form['rf_'+r.id]!=null&&R.form['rf_'+r.id]!==''?R.form['rf_'+r.id]:String(sm))}" aria-label="Հաստատվող գումար"><span class="dr">֏</span></span><span class="b3"><button class="bt g" data-act="fqok" data-id="${r.id}">Հաստատել</button>${r.status==='waiting'?'':`<button class="bt o" data-act="reqwt" data-id="${r.id}">Սպասել</button>`}<button class="bt r" data-act="reqno" data-id="${r.id}">Մերժել</button></span>`}
+ else if(x){st=XS3[x.work_state||'request'];sm=+x.amount_total||+x.amount||0}else if(h){st=HS3[h.status];sm=+h.amount||0;t+=h.how==='bank'?' · փոխանցում':' · վճար';if(h.note)ex=`<span class="nt">${esc(h.note)}</span>`}
+ return `<div class="m sk33 ${dc?'wt':''}" id="fm_${m.id}"><span class="i3" style="background-image:url(${STK3(key)})" role="img" aria-label="${SK3[key]}"></span><div class="sb3"><small class="w">${esc(m.by_name||'')}</small><b class="ti">${esc(t)}</b>${ex}${dc||(sm!=null?`<b class="am3">${fm(sm)}${old?` <s>${fm(old)}</s>`:''}</b>`:'')}${st?`<span class="st3s ${st[1]}">${st[0]}</span>`:''}<span class="tm">${hm(ms(m.at))}</span></div>${rb3(m)}</div>`}
+const STK3=k=>{const e=i3('st_'+k);return e.slice(e.indexOf('url(')+4,e.lastIndexOf(')'))};
+function feed3(p){const L=msgs3(p);if(!L)return null;const SD=sdefs(p),sn=i=>i==null?'':(SD.find(x=>x.idx===i)?sno(i)+'. '+SD.find(x=>x.idx===i).name:'Փուլ '+sno(i)),HO=/[Փփ]ոխանցվել է|օբյեկտը փոխանցել է|Պատասխանատուն հանվել է|հանել է պատասխանատուին/,U=R.urls||{},by=new Map(L.map(m=>[m.id,m]));let pd='';
+ return L.map(m=>{const t=ms(m.at),d=ymd(t),h=d!==pd?`<span class="d">${dmy(d)}</span>`:'';pd=d;
+  if(m.kind==='sticker')return h+card33(m,p);
+  if(m.kind==='sys'||m.role==='system')return h+(HO.test(m.body||'')?`<span class="ev ho">${ic('users')}<span>${esc(fixHy(m.body))} · ${hm(t)}</span></span>`:`<span class="ev">${esc(fixHy(m.body))} · ${hm(t)}</span>`);
+  const me=m.role==='admin',u=m.path&&U[m.path],q=m.reply_to&&by.get(m.reply_to),s=spq3(m.body),md=!m.path?'':m.kind==='voice'?(u?`<audio controls preload="none" src="${esc(u)}"></audio>`:'<span class="mu">ձայնային հաղորդագրություն</span>'):`<div class="ldf" style="padding-top:2px">${pcTile({path:m.path,name:m.fname||''})}</div>`+srcL(m,p);
+  return h+`<div class="m ${me?'me':''}" id="fm_${m.id}"><small class="w">${esc(m.by_name||'')}${m.stage!=null&&m.kind==='photo'?' · '+esc(sn(m.stage)):''}</small>${q?qb3(q.by_name,qt3(q,p),q.id):s.q?qb3(s.q.by,s.q.t):''}${md}${s.t?`<span class="tx">${esc(s.t)}</span>`:''}<span class="tm">${hm(t)}</span>${rb3(m)}</div>`}).join('')}
+const rpm3=p=>R.rp3&&R.rp3.p===p.id?(msgs3(p)||[]).find(m=>m.id===R.rp3.id):null;
+const rps3=p=>{const m=rpm3(p);return m?`<div class="rps3"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 7 4 12l5 5"/><path d="M4 12h9a7 7 0 0 1 7 7"/></svg><span class="a"><b>Պատասխան՝ ${esc(hyN(n1(m.by_name),'dat'))}</b><small>${esc(one3(qt3(m,p),120))}</small></span><button class="rn" data-act="rp3" data-id="" aria-label="Չեղարկել պատասխանը" title="Չեղարկել">${ic('x')}</button></div>`:''};
+A.rp3=id=>{keepForm();R.rp3=id?{p:R.view.id,id}:null;render();const t=document.getElementById('pc-text');if(t&&id)t.focus({preventScroll:true})};
+A.rpgo=id=>{const e=document.getElementById('fm_'+id);if(!e)return;e.scrollIntoView({block:'center',behavior:'smooth'});e.classList.add('hit3');setTimeout(()=>e.classList.remove('hit3'),1600)};
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&R.rp3&&document.activeElement&&document.activeElement.id==='pc-text')A.rp3('')});
+A.fqok=id=>{keepForm();reqok3(id,parseInt(String(R.form['rf_'+id]||'').replace(/\D/g,''),10)||0,()=>{delete R.form['rf_'+id]})};
+// отправка: тот же place_msg_send, затем отметка, на что это ответ
+pcSend=async function(id,kind,body,path,name,size){if(R.pcSending)return false;const p=R.d.places.find(x=>x.id===id),to=p&&rpm3(p),vr=to&&String(to.id).startsWith('vr'),cl=crypto.randomUUID();R.pcSending=1;let r,bad=false;
+ if(vr)body=mkq3(to.by_name,qt3(to,p))+(body||'');
+ try{r=await sb.rpc('place_msg_send',{p_place:id,p_client:cl,p_kind:kind,p_body:body||null,p_path:path||null,p_name:name||null,p_size:size||null})}catch(e){r={error:e}}
+ const e=r.error?(r.error.message||String(r.error)):(r.data&&r.data.error?(PCERR[r.data.error]||r.data.error):'');
+ if(!e&&to&&!vr){try{const q=await sb.rpc('place_msg_reply',{p_place:id,p_client:cl,p_to:to.id});bad=!!(q.error||(q.data&&q.data.error))}catch(x){bad=true}}
+ R.pcSending=0;if(e){toast('Չհաջողվեց՝ '+e);return false}
+ R.rp3=null;R.form.pc_tx='';const t=document.getElementById('pc-text');if(t)t.value='';toast(bad?'Ուղարկված է, բայց առանց մեջբերման':'Ուղարկված է');R.pcAt=0;await loadPChat(id);return true};
+// из списка запросов: написать автору, не принимая решения. Автор и кассир получают уведомление (req_say)
+A.rnsay=async id=>{const e=document.getElementById('rn_'+id),v=e?e.value.trim():'';if(!v)return toast('Գրեք պատասխանը');if(await tact(()=>sb.rpc('req_say',{p_id:id,p_body:v,p_voice:null,p_device:'web'}),'Ուղարկված է աշխատակցին')){const n=document.getElementById('rn_'+id);if(n)n.value='';if(R.so)delete R.so['rn'+id];render()}};
 // ================= ԹԻՄ (шаг 3) =================
 // Слева один список людей, он же единственный отбор. Выбраны все — вкладки про всех, выбран человек — те же вкладки про него.
 // Содержимое берётся из прежних экранов (vWork, vDays, vFuel, vPhotos, vTpl, staffHome, vPerson, vTask), заново собраны только карта дня и список.
