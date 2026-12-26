@@ -21,30 +21,36 @@ const F3=[
  {t:'Նոր առաջադրանք',i:'tasks',add:1,go:()=>A.tnew()},
  {t:'Նոր օբյեկտ',i:'house',add:1,go:()=>A.objnew()},
  {t:'Տալ դրամարկղից',i:'coins',add:1,go:()=>A.give3('')},
- {t:'Համալրել դրամարկղը',i:'walletin',add:1,pc:1,g:'m',w:'пополнить кассу',go:()=>{R.ctop=true;go({n:'cash'})}},
+ {t:'Համալրել դրամարկղը',p:'Գումար, Դրամարկղ',i:'walletin',add:1,pc:1,g:'m',w:'пополнить кассу',go:()=>{R.ctop=true;go({n:'cash'})}},
  {t:'Կանոնավոր առաջադրանք',i:'calendar',add:1,go:()=>go({n:'team',id:'r'})},
- {t:'Նոր գործընկեր',i:'handshake',add:1,pc:1,g:'m',go:()=>go({n:'partners'})},
- {t:'Գործընկերների ֆայլ, պլան, վճարումներ',s:'Գործընկերների ֆայլ',i:'doc',add:1,pc:1,g:'m',go:()=>{location.href='debts.html'}},
- {t:'Աշխ. օր՝ առանց մեքենայի',i:'walk',add:1,pc:1,g:'t',go:()=>{go({n:'team',id:'x'});at3('ncSel')}},
- {t:'Չեղարկել դրամարկղի գրառում',i:'coins',pc:1,g:'m',go:()=>go({n:'cash',per:'month'})},
- {t:'Գնումներ',i:'cart',pc:1,g:'m',go:()=>go({n:'buys'})},
- {t:'Գումարի հայտերի պատմություն',i:'clock',pc:1,g:'m',go:()=>go({n:'reqs'})},
- {t:'Չեղարկված գրառումներ',i:'warn',pc:1,g:'m',go:()=>go({n:'cash',cf:'void',per:'month'})},
- {t:'Աշխատակցի կարգավորումներ',i:'wrench',pc:1,g:'t',s:'Աշխատակցի կարգավորումներ',go:()=>pick3()},
- {t:'PIN, Authenticator, նոր հեռախոս',i:'warn',pc:1,g:'t',go:()=>pick3()},
- {t:'Արխիվ, կասեցում, վերադարձ',i:'folders',pc:1,g:'t',go:()=>pick3()},
- {t:'Աշխ. օրեր և շեղումներ',i:'calendar',pc:1,g:'t',go:()=>go({n:'team',id:'d'})},
- {t:'Օդոմետրի ստուգում AI-ով',i:'speedo',pc:1,g:'t',go:()=>go({n:'team',id:'d'})},
- {t:'Բոլոր լուսանկարները',i:'camera',pc:1,g:'t',go:()=>go({n:'team',id:'p'})},
- {t:'Ով ինչով է զբաղված',i:'helmet',pc:1,g:'t',go:()=>go({n:'team',id:'w'})},
- {t:'Ուղևոր ուրիշի մեքենայում',i:'car',pc:1,g:'t',go:()=>go({n:'team',id:'d'})},
- {t:'Հաստատել հաճախորդին աշխատակցի փոխարեն',s:'Հաստատել հաճախորդին',i:'client',pc:1,g:'o',go:()=>go({n:'objs',id:'leads'})},
- {t:'Հետաձգել կամ մերժել հաճախորդին',i:'o_newclient',pc:1,g:'o',go:()=>go({n:'objs',id:'leads'})},
- {t:'Ջնջել օբյեկտը',i:'house',pc:1,g:'o',go:()=>go({n:'objs'})},
+ {t:'Նոր գործընկեր',p:'Գումար, Կգնա',i:'handshake',add:1,pc:1,g:'m',go:()=>go({n:'partners'})},
+ {t:'Գործընկերների ֆայլ, պլան, վճարումներ',p:'Գումար, Կգնա',s:'Գործընկերների ֆայլ',i:'doc',add:1,pc:1,g:'m',go:()=>{location.href='debts.html'}},
+ {t:'Աշխ. օր՝ առանց մեքենայի',p:'Թիմ',i:'walk',add:1,pc:1,g:'t',go:()=>{go({n:'team',id:'x'});at3('ncSel')}},
+ {t:'Չեղարկել դրամարկղի գրառում',p:'Գումար, Դրամարկղ',i:'coins',pc:1,g:'m',go:()=>go({n:'cash',per:'month'})},
+ {t:'Գնումներ',p:'Գումար, Դրամարկղ',i:'cart',pc:1,g:'m',go:()=>go({n:'buys'})},
+ {t:'Գումարի հայտերի պատմություն',p:'Գումար, Վճարված և Մերժված',i:'clock',pc:1,g:'m',go:()=>go({n:'reqs'})},
+ {t:'Չեղարկված գրառումներ',p:'Գումար, Դրամարկղ',i:'warn',pc:1,g:'m',go:()=>go({n:'cash',cf:'void',per:'month'})},
+ {t:'Աշխատակցի կարգավորումներ',p:'Այլ, Մուտքեր և իրավունքներ',i:'wrench',pc:1,g:'t',s:'Աշխատակցի կարգավորումներ',go:()=>pick3()},
+ {t:'PIN, Authenticator, նոր հեռախոս',p:'Այլ, Մուտքեր և իրավունքներ',i:'warn',pc:1,g:'t',go:()=>pick3()},
+ {t:'Արխիվ, կասեցում, վերադարձ',p:'Այլ, Մուտքեր և իրավունքներ',i:'folders',pc:1,g:'t',go:()=>pick3()},
+ {t:'Աշխ. օրեր և շեղումներ',p:'Թիմ, Աշխ. օրեր',i:'calendar',pc:1,g:'t',go:()=>go({n:'team',id:'d'})},
+ {t:'Օդոմետրի ստուգում AI-ով',p:'Թիմ, Աշխ. օրեր',i:'speedo',pc:1,g:'t',go:()=>go({n:'team',id:'d'})},
+ {t:'Բոլոր լուսանկարները',p:'Թիմ, Լուսանկար',i:'camera',pc:1,g:'t',go:()=>go({n:'team',id:'p'})},
+ {t:'Ով ինչով է զբաղված',p:'Թիմ, Առաջադր.',i:'helmet',pc:1,g:'t',go:()=>go({n:'team',id:'w'})},
+ {t:'Ուղևոր ուրիշի մեքենայում',p:'Թիմ, օրվա քարտում',i:'car',pc:1,g:'t',go:()=>go({n:'team',id:'d'})},
+ {t:'Հաստատել հաճախորդին աշխատակցի փոխարեն',p:'Օբյեկտներ, հաճախորդի էջում',s:'Հաստատել հաճախորդին',i:'client',pc:1,g:'o',go:()=>go({n:'objs',id:'leads'})},
+ {t:'Հետաձգել կամ մերժել հաճախորդին',p:'Օբյեկտներ, հաճախորդի էջում',i:'o_newclient',pc:1,g:'o',go:()=>go({n:'objs',id:'leads'})},
+ {t:'Ջնջել օբյեկտը',p:'Օբյեկտներ, օբյեկտի տվյալների խմբագրում',i:'house',pc:1,g:'o',go:()=>go({n:'objs'})},
  {t:'Մատյան՝ ով ինչ է արել',i:'folders',pc:1,g:'s',go:()=>go({n:'log',tab:'log'})},
  {t:'Ամսվա ամփոփում',i:'doc',pc:1,g:'s',go:()=>go({n:'log',tab:'an'})},
- {t:'Ընկերության կարգավորումներ',i:'wrench',pc:1,g:'s',w:'настройки գրասենյակ վառելիք գին ժամեր',go:()=>A.setopen()},
- {t:'Իմ անունը և բոլոր սարքերից ելք',i:'bell',pc:1,g:'s',go:()=>A.setopen()},
+ {t:'Ընկերության կարգավորումներ',i:'wrench',pc:1,g:'s',w:'настройки',go:()=>A.setopen()},
+ {t:'Իմ անունը և բոլոր սարքերից ելք',i:'bell',pc:1,g:'s',w:'դուրս գալ выйти',go:()=>go({n:'more',id:'me'})},
+ {t:'Գրասենյակի տեղը և Wi-Fi-ը',i:'pin',w:'կարգավորում',go:()=>go({n:'set',id:'office'})},
+ {t:'Աշխ. ժամեր և ուշացման չափ',i:'clock',w:'կարգավորում',go:()=>go({n:'set',id:'hours'})},
+ {t:'Կանգառի և լուսանկարի ժամկետներ',i:'calendar',w:'կարգավորում երթուղի',go:()=>go({n:'set',id:'route'})},
+ {t:'Վառելիքի գինը',i:'fuel',w:'կարգավորում բենզին մեթան պրոպան դիզել',go:()=>go({n:'set',id:'fuel'})},
+ {t:'Դոլարի փոխարժեքը, տրամադրման նպատակներ',i:'coins',w:'կարգավորում դրամարկղ курс',go:()=>go({n:'set',id:'kassa'})},
+ {t:'Մուտքեր և իրավունքներ',i:'helmet',w:'գանձապահ արխիվ PIN',go:()=>go({n:'more',id:'acc'})},
  {t:'Ով որտեղ է',i:'pin',go:()=>go({n:'team',id:'m'})},
  {t:'Օբյեկտների քարտեզ',i:'o_solar',go:()=>go({n:'objs',of:'map'})},
  {t:'Վառելիք',i:'fuel',go:()=>go({n:'team',id:'f'})},
@@ -54,9 +60,8 @@ const F3=[
  {t:'Գործընկերների մնացորդներ',i:'handover',go:()=>go({n:'debts'})},
  {t:'Առանց ընկերության',i:'docwarn',go:()=>go({n:'nofirm'})}];
 const at3=id=>setTimeout(()=>{const e=document.getElementById(id);if(e){e.scrollIntoView({block:'center'});e.focus({preventScroll:true})}},450);
-let PICK3=false;const pick3=()=>{PICK3=true;go({n:'more'});setTimeout(()=>{const e=document.getElementById('pick3');if(e)e.scrollIntoView({block:'center'})},450)};
+const pick3=()=>go({n:'more',id:'acc'});
 A.f3=i=>{const f=F3[+i];ADD3=false;R.form.v3q='';if(f)f.go()};
-A.pick3x=()=>{PICK3=false;render()};
 const ftile=(f,cls='')=>`<button class="tz ${cls}" data-act="f3" data-id="${F3.indexOf(f)}">${i3(f.i)}<span>${f.s||f.t}</span></button>`;
 
 // ---------- վերնագիր ----------
@@ -100,12 +105,7 @@ function vDec(){const x=dec3(),H=hands3(),N=newStaff3(),n=k=>k==='hand'?H.length
  const body=k==='hand'?(H.length?`<section class="card" style="padding:4px 16px">${H.map(h=>handLine(h,D.exp.filter(e=>e.place_id===h.place_id&&e.status==='open'),true)).join('')}</section>`:''):k==='staff'?N.map(m=>`<article class="dec">${i3('helmet','md')}<div class="tx"><b>${esc(m.name)}</b><span>${esc(m.phone||'')} ուզում է մտնել հավելված</span></div><div class="row"><button class="bt" data-act="stok" data-id="${m.id}">Ընդունել</button><button class="bt r" data-act="stno" data-id="${m.id}">Մերժել</button></div></article>`).join(''):x.d.filter(y=>y.k===k).map(decCard).join('');
  return hdr('Որոշումներ')+`<div class="dsp3"><div class="t2 dkt">${DK3.map(([q,t,i])=>`<button class="tz ${q===k?'on':''}" data-act="dk3" data-id="${q}" aria-pressed="${q===k}">${i3(i)}<span>${t}</span>${n(q)?`<i class="bd">${n(q)}</i>`:`<i class="okk">${ic('check')}</i>`}</button>`).join('')}</div><div class="dl3"><h2 class="h3">${nm}${n(k)?` <span class="bdg">${n(k)}</span>`:''}</h2>${body||`<div class="allok">${i3('ok')}<b>Այստեղ որոշում պետք չէ</b></div>`}</div></div>`}
 
-// ---------- ԱՅԼ ----------
-const G3={m:'Գումար',t:'Թիմ',o:'Օբյեկտներ և հաճախորդներ',s:'Ընկերություն'};
-function vMore(){const D=R.d,P=D.staff.filter(m=>m.status!=='rejected'&&m.status!=='pending').sort((a,b)=>String(a.name).localeCompare(String(b.name),'hy'));
- return hdr('Այլ')+(PICK3?`<section class="card" id="pick3"><h2 class="h3">Ո՞ր աշխատակցի կարգավորումները բացել<button class="lk" data-act="pick3x">փակել</button></h2><div class="pp3">${P.map(m=>`<button class="tz" data-act="mopen" data-id="${m.id}|set"><span class="av">${esc((m.name||'?')[0])}</span><span>${esc(m.name)}</span></button>`).join('')}</div></section>`:'')+
- `<p class="cap3">Այստեղ այն գործողություններն են, որոնք հեռախոսի հավելվածում չկան կամ կան միայն մասամբ</p><div class="mo3">${Object.keys(G3).map(g=>`<section class="card"><h2 class="h3">${G3[g]}</h2><div class="t4">${F3.filter(f=>f.pc&&f.g===g).map(f=>ftile(f)).join('')}</div></section>`).join('')}</div>
- <section class="card ft3"><span class="a"><b>${esc(R.myName||R.me||'')}</b><small>${esc(R.me||'')}</small></span><a class="bt" href="../v2/">Բացել նախկին ադմինը</a><button class="bt no" data-act="logout">${ic('out')}Դուրս գալ</button></section>`}
+function vMore(){return ''} // экран — в more.js
 
 // ---------- գումար, որը չի բեռնվել, զրո չէ ----------
 {const M0=M;M=function(){const m=M0(),N=NaN,no=V3.no;if(!V3.miss.length)return m;

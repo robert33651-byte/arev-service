@@ -247,5 +247,5 @@ const scr3=()=>[...document.querySelectorAll('#root [data-scr]')].map(e=>[e.data
 {const r1=render;render=function(nav){scr3().forEach(([k,e])=>{SCR3[k]={t:e.scrollTop,b:e.scrollHeight-e.scrollTop-e.clientHeight<40}});const was=document.querySelector('#root .ow.on'),wid=was&&was.dataset.id;r1(nav);
   scr3().forEach(([k,e])=>{const o=SCR3[k];if(k[0]==='c'&&k[1]===':'&&(!o||o.b))e.scrollTop=e.scrollHeight;else if(o)e.scrollTop=o.t});
   const on=document.querySelector('#root .ow.on');if(on&&on.dataset.id!==wid){const b=on.closest('.scr');if(b){const y=on.offsetTop-b.offsetTop;if(y<b.scrollTop||y+on.offsetHeight>b.scrollTop+b.clientHeight)b.scrollTop=y-b.clientHeight/3}}}}
-const in3=v=>v.n==='objs'||v.n==='obj'?1:['team','person','task'].includes(v.n)?2:MV3.includes(v.n)?3:0;
+const in3=v=>v.n==='objs'||v.n==='obj'?1:['team','person','task'].includes(v.n)?2:MV3.includes(v.n)?3:['more','set','log'].includes(v.n)?4:0;
 {const g0=go;go=function(v){if(in3(v)&&in3(v)===in3(R.view)&&innerWidth>999){hst(0);R.view=v;hst(1);render();return}return g0(v)}}

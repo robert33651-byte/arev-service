@@ -2,7 +2,7 @@
 // Слева один список людей, он же единственный отбор. Выбраны все — вкладки про всех, выбран человек — те же вкладки про него.
 // Содержимое берётся из прежних экранов (vWork, vDays, vFuel, vPhotos, vTpl, staffHome, vPerson, vTask), заново собраны только карта дня и список.
 const vPersonOld=vPerson,vTaskOld=vTask;
-const TM3=[['m','Քարտեզ','pin'],['w','Առաջադր.','tasks'],['d','Աշխ. օրեր','calendar'],['f','Վառելիք','fuel'],['p','Լուսանկար','camera'],['r','Կանոնավոր','clock'],['x','Այլ','folders']];
+const TM3=[['m','Քարտեզ','pin'],['w','Առաջադր.','tasks'],['d','Աշխ. օրեր','calendar'],['f','Վառելիք','fuel'],['p','Լուսանկար','camera'],['r','Կանոնավոր','clock'],['x','Առանց մեքենայի','walk']];
 const PM3=[['route','Օրը','pin'],['work','Գործեր','tasks'],['days','Աշխ. օրեր','calendar'],['pay','Տրված','walletin'],['req','Հայտեր','coins'],['ph','Լուսանկար','camera'],['set','Կարգավոր.','wrench']];
 const T2P={m:'route',w:'work',d:'days',f:'days',p:'ph',r:'work',x:'set'},P2T={route:'m',work:'w',days:'d',pay:'m',req:'m',ph:'p',set:'m'};
 const ptab3=()=>{const t=R.view.tab||'route';return t==='hrs'||t==='km'?'days':PM3.some(x=>x[0]===t)?t:'route'},ttab3=()=>TM3.some(x=>x[0]===R.view.id)?R.view.id:'m';
@@ -38,7 +38,7 @@ A.tfor=id=>{R.form['nt:g::o']=id;go({n:'team',id:'w'});foc3('g:')};A.tnew=()=>{g
 function days3(){if(R.view.lf==null)R.view.lf='bad';return cut3(vDays(),F=>{F.querySelectorAll('select[data-ch=dwho]').forEach(e=>e.remove());return rest3(F)})}
 const phs3=()=>cut3(vPhotos(),F=>{F.querySelectorAll('select[data-ch=phwho]').forEach(e=>e.remove());return rest3(F)});
 function tpl3(){return cut3(vTpl(),F=>{top3(F,'.row').forEach(e=>e.remove());const f=F.querySelector('section'),h=f.outerHTML;f.remove();return `<div class="tk3">${sc3('tpl',rest3(F))}${sc3('tplf',h,'sd3')}</div>`})}
-const oth33=()=>cut3(staffHome(team()),F=>{const n=hOf(F,/^Նոր հայտեր/);if(n){n.nextElementSibling.remove();n.remove()}top3(F,'.swb,.g4').forEach(e=>e.remove());return rest3(F)});
+const oth33=()=>cut3(staffHome(team()),F=>{const n=hOf(F,/^Նոր հայտեր/);if(n){n.nextElementSibling.remove();n.remove()}const o=hOf(F,/^Արխիվ/);if(o){o.nextElementSibling.remove();o.remove()}top3(F,'.swb,.g4').forEach(e=>e.remove());return rest3(F)});
 const mapNow3=()=>`<section class="card cdf mpo"><h2 class="h3">Ով որտեղ է հիմա<small>սեղմեք նշանին՝ օրվա ճանապարհը բացելու համար</small></h2><div class="mp3"><div id="map" data-kind="now" data-k="now"></div></div><p class="lg4"><span><i class="g"></i>աշխատում է</span><span><i class="b"></i>ավարտել է</span><span><i class="s"></i>դեռ չի սկսել</span></p></section>`;
 vTeam=function(){const t=ttab3(),x=t==='m'?mapNow3():t==='w'?work3():t==='r'?tpl3():sc3('tm'+t,t==='d'?days3():t==='f'?vFuel():t==='p'?phs3():oth33());R.tnew=false;
  const all=team().flatMap(m=>topen3(m.id)),late=new Set(all.filter(tLate).map(z=>z.id)).size;
