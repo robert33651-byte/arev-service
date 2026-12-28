@@ -44,7 +44,7 @@ rep("'Ընդունե՞լ '+fm(h.amount)+' · '+(h.staff_name||'')","'Ընդու�
 # настройки: сохраняется только открытый раздел, после сохранения остаёмся на месте
 rep("sb.from('config').update(p).eq('id',1),'Կարգավորումները պահպանված են'))go({n:'today'})}","sb.from('config').update(cfp3(p)).eq('id',1),'Կարգավորումները պահպանված են'))CFOK3=true}")
 # оболочка ставится до запуска движка: иначе вход может успеть отработать на старых экранах
-rep('render();sb.auth.getSession().then(',rd(H+'/shell.js')+rd(H+'/screens.js')+rd(H+'/feed.js')+rd(H+'/team.js')+rd(H+'/money.js')+rd(H+'/more.js')+'render();sb.auth.getSession().then(')
+rep('render();sb.auth.getSession().then(',rd(H+'/shell.js')+rd(H+'/screens.js')+rd(H+'/plan.js')+rd(H+'/feed.js')+rd(H+'/team.js')+rd(H+'/money.js')+rd(H+'/more.js')+'render();sb.auth.getSession().then(')
 os.makedirs(OUT+'/i3',exist_ok=True)
 open(OUT+'/index.html','w',encoding='utf-8').write(s)
 # страница файлов партнёров — та же, с режимом просмотра
