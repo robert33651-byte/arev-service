@@ -5,6 +5,7 @@ import { SafeAreaView, View, Text, TextInput, Keyboard, AppState, BackHandler, S
 import { StatusBar } from 'expo-status-bar';
 import * as LocalAuthentication from 'expo-local-authentication';
 import { supabase, errText } from '../supabase';
+import { withEarly } from '../early';
 import { C, Bg, Tap, Icon, Btn, Muted, FlashHost, BannerHost, Skeleton } from '../ui';
 import { Icon3 } from '../icons3';
 import { FileViewHost } from '../FileView';
@@ -46,7 +47,7 @@ async function loadAll() {
   const defs = { ae: [], eb: [], hh: [] };
   (df.data || []).forEach((x) => { if (defs[x.firm]) defs[x.firm].push(x); });
   return {
-    places: pl.data || [], leads: ld.data || [], reqs: (rq.data || []).map((x) => ({ ...x, requester_name: sv(x.requester_name), purpose: sv(x.purpose) })), staff: sf.data || [], defs, late: tk.data || [], roles,
+    places: await withEarly(pl.data || []), leads: ld.data || [], reqs: (rq.data || []).map((x) => ({ ...x, requester_name: sv(x.requester_name), purpose: sv(x.purpose) })), staff: sf.data || [], defs, late: tk.data || [], roles,
     err: pl.error ? errText(pl.error) : '',
   };
 }

@@ -4,7 +4,7 @@ import { View, Text, ScrollView, Image, RefreshControl } from 'react-native';
 import { supabase } from '../supabase';
 import { C, Tap, Icon, Muted, Skeleton } from '../ui';
 import { Icon3 } from '../icons3';
-import { FIRM } from '../ui3';
+import { FIRM, FirmLogo } from '../ui3';
 import { tr } from '../i18n';
 import { DirReqCard, money, isWait } from './DirReqCard';
 import { loadMoney, calc, shares, objMoney, sum, firmResult, firmRows, monOf } from './money';
@@ -19,7 +19,6 @@ import { Partners } from './DirMore3';
 import { Why, SpentMonth, NoObj, NoFirm, noObjList, noFirmCount } from './DirMore';
 import { usePrefs, tileName, TileMenu } from './tiles';
 
-const FIRM_LOGO = { ae: require('../../assets/firm-ae.png'), eb: require('../../assets/firm-eb.png') };
 const p2 = (n) => String(n).padStart(2, '0');
 const dm = (t) => { const d = new Date(t); return p2(d.getDate()) + '.' + p2(d.getMonth() + 1); };
 const dmStr = (s) => { const a = String(s || '').slice(0, 10).split('-'); return a.length === 3 ? a[2] + '.' + a[1] : ''; };
@@ -42,13 +41,13 @@ export function useMoney() {
 function FirmSwitch({ on, onPick }) {
   const b = (k, inner) => (
     <Tap key={k || 'all'} onPress={() => onPick(k)} accessibilityRole="button" accessibilityState={{ selected: on === k }} accessibilityLabel={k ? FIRM[k].name : tr('Все')}
-      style={{ flex: 1, height: 44, borderRadius: 19, backgroundColor: '#fff', alignItems: 'center', justifyContent: 'center', borderWidth: 2.5, borderColor: on === k ? C.sun : 'transparent', opacity: on === k ? 1 : 0.75 }}>{inner}</Tap>
+      style={{ flex: k === 'ae' ? 1.3 : k ? 1 : 0.8, height: 44, borderRadius: 19, backgroundColor: '#fff', alignItems: 'center', justifyContent: 'center', borderWidth: 2.5, borderColor: on === k ? C.sun : 'transparent', opacity: on === k ? 1 : 0.75 }}>{inner}</Tap>
   );
   return (
     <View style={{ flexDirection: 'row', gap: 6, padding: 5, borderRadius: 24, backgroundColor: 'rgba(18,58,51,0.09)' }}>
       {b('', <Text style={{ color: C.pine, fontWeight: '800', fontSize: 13.5 }}>{tr('Все')}</Text>)}
-      {b('ae', <Image source={FIRM_LOGO.ae} style={{ height: 26, width: 78 }} resizeMode="contain" />)}
-      {b('eb', <Image source={FIRM_LOGO.eb} style={{ height: 26, width: 78 }} resizeMode="contain" />)}
+      {b('ae', <FirmLogo firm="ae" />)}
+      {b('eb', <FirmLogo firm="eb" />)}
     </View>
   );
 }
@@ -90,11 +89,11 @@ const Empty = ({ t }) => <Muted style={{ textAlign: 'center', padding: 18 }}>{t}
 
 // доли компаний мелко под общей суммой; третья строка — то, что не отнесено ни к одной
 function Split({ v, c, tiny }) {
-  const L = [['Arev', v.a], ['Energo', v.b]].concat(Math.abs(v.c) >= 1 ? [[tr('Общ.'), v.c]] : []);
+  const L = [['Solar', v.a], ['Energo', v.b]].concat(Math.abs(v.c) >= 1 ? [[tr('Общ.'), v.c]] : []);
   return L.map(([t, x]) => (
     <View key={t} style={{ flexDirection: 'row', alignItems: 'baseline', gap: tiny ? 3 : 6, alignSelf: 'stretch' }}>
       <Text style={{ flex: tiny ? undefined : 1, color: C.muted, fontSize: tiny ? 9.5 : 11.5, fontWeight: '700' }}>{t}</Text>
-      <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={{ flex: tiny ? 1 : undefined, textAlign: 'right', color: x < 0 ? C.bad : t === 'Arev' || t === 'Energo' ? c : C.muted, fontSize: tiny ? 10 : 12.5, fontWeight: '800' }}>{(x < 0 ? '− ' : '') + money(Math.abs(x)) + (tiny ? '' : ' ֏')}</Text>
+      <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={{ flex: tiny ? 1 : undefined, textAlign: 'right', color: x < 0 ? C.bad : t === 'Solar' || t === 'Energo' ? c : C.muted, fontSize: tiny ? 10 : 12.5, fontWeight: '800' }}>{(x < 0 ? '− ' : '') + money(Math.abs(x)) + (tiny ? '' : ' ֏')}</Text>
     </View>
   ));
 }
@@ -131,7 +130,7 @@ function Window({ n, D, m, firm, ctx, onBack, onPrt }) {
     return G.map(([k, t, l], gi) => (
       <View key={'g' + k}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: gi ? 10 : 6, marginHorizontal: -5, paddingHorizontal: 10, minHeight: 40, borderRadius: 14, backgroundColor: '#eef3f0' }}>
-          {FIRM_LOGO[k] ? <Image source={FIRM_LOGO[k]} style={{ width: 24, height: 24, borderRadius: 6 }} resizeMode="contain" /> : null}
+          {FIRM[k] ? <Image source={FIRM[k].logo} style={{ width: k === 'ae' ? 62 : 24, height: 24, borderRadius: 6 }} resizeMode="contain" /> : null}
           <Text numberOfLines={1} style={{ flex: 1, color: C.pine, fontWeight: '800', fontSize: 13.5 }}>{t}</Text>
           <Text style={{ color: C.pine, fontWeight: '800', fontSize: 13.5 }}>{money(sum(l))} ֏</Text>
         </View>

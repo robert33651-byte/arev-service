@@ -2,7 +2,7 @@
 // Запись 770: восемь кубиков двумя блоками, как в прежней админке («Առկա միջոցներ» 1–4 и «Ծախս» 5–8), от этого вида не уходить.
 // Слева постоянный список остальных функций, под кубиками одна карточка с записями выбранного кубика.
 // «Բոլորը» — всё как есть; выбрана компания — в каждом кубике только её доля, под ней общая сумма (доли компаний и «ընդհանուր» складываются в общую).
-// Партнёры: Arev Energy — лист «Սոլար», EnergoBuild — лист «Արև» (сказал пользователь). Банк делится так же — это моё допущение, спрошено.
+// Партнёры: ae (Solar Technologies) — лист «Սոլար», eb (EnergoBuild, «Արև Էներջի ՍՊԸ») — лист «Արև» (сказал пользователь). Банк делится так же — это моё допущение, спрошено.
 const vMoneyOld=vMoney,vExpOld=vExp,vDebtsOld=vDebts,vNoFirmOld=vNoFirm,vCashOld=vCashL,vBuysOld=vBuys,vPartnersOld=vPartners;
 const MV3=['money','exp','reqs','debts','nofirm','cash','buys','partners'],EK3={cash:'ec',bank:'eb',any:'ea'};
 const appr3=()=>R.d.reqs.filter(r=>r.status==='approved'&&(fok(r)||!r.firm)),ra3=r=>+r.amount_approved||+r.amount_asked||0,wait3=()=>dec3().d.filter(y=>y.k==='req').map(y=>y.r).sort((a,b)=>(a.status==='waiting')-(b.status==='waiting')||a.t-b.t);
@@ -32,8 +32,8 @@ function sh5(f){const o=R.firm;R.firm=f;let m;try{m=M()}finally{R.firm=o}
  const pt=f&&isFinite(m.part)?sum(R.d.debts.filter(x=>gd5(x)===GF5[f]),x=>x.debt):m.part,bk=f&&isFinite(m.bank)&&m.hasBank?sum(m.accs.filter(x=>gb5(x)===GF5[f])):m.bank,cs=f?csh5(f).v:m.cash,inn=cs+bk+m.s3+m.s4,out=pt+m.fore+m.fixed+m.unpl;
  return{cash:cs,bank:bk,ec:m.s3,eb:m.s4,pt,fc:m.fore,fx:m.fixed,un:m.unpl,inn,out,left:inn-out}}
 // под общей суммой — доли компаний мелко, как под кассой (запись 783); «Ընդհ.» — то, что не отнесено ни к одной
-const fl5=(a,b,all,cl='',t='')=>{const c=all-a-b,l=(n,v,k='')=>`<span class="w5 ${k}"><i>${n}</i><b class="${v<0?'rd':cl}">${mn5(v)}</b></span>`;return isFinite(all)&&isFinite(a)&&isFinite(b)?l('Arev'+(t?`<u> · ${GN5.s}</u>`:''),a)+l('Energo'+(t?`<u> · ${GN5.a}</u>`:''),b)+(Math.abs(c)>=1?l('Ընդհ.',c,'cm'):''):''};
-const fi5=(k,T=sh5(''),x=sh5('ae'),y=sh5('eb'))=>{const g=typeof k==='function'?k:o=>o[k],c=g(T)-g(x)-g(y);return isFinite(g(T))?`<small class="fi5"><span>Arev <b>${mn5(g(x))}</b></span><span>Energo <b>${mn5(g(y))}</b></span>${Math.abs(c)>=1?`<span>Ընդհ. <b>${mn5(c)}</b></span>`:''}</small>`:''};
+const fl5=(a,b,all,cl='',t='')=>{const c=all-a-b,l=(n,v,k='')=>`<span class="w5 ${k}"><i>${n}</i><b class="${v<0?'rd':cl}">${mn5(v)}</b></span>`;return isFinite(all)&&isFinite(a)&&isFinite(b)?l('Solar'+(t?`<u> · ${GN5.s}</u>`:''),a)+l('Energo'+(t?`<u> · ${GN5.a}</u>`:''),b)+(Math.abs(c)>=1?l('Ընդհ.',c,'cm'):''):''};
+const fi5=(k,T=sh5(''),x=sh5('ae'),y=sh5('eb'))=>{const g=typeof k==='function'?k:o=>o[k],c=g(T)-g(x)-g(y);return isFinite(g(T))?`<small class="fi5"><span>Solar <b>${mn5(g(x))}</b></span><span>Energo <b>${mn5(g(y))}</b></span>${Math.abs(c)>=1?`<span>Ընդհ. <b>${mn5(c)}</b></span>`:''}</small>`:''};
 function mtop3(cur){const m=M(),f=R.firm,T=sh5(''),S=f?sh5(f):T,ae=sh5('ae'),eb=sh5('eb'),ap=appr3(),nb=(L,w)=>L.length?L.length+' '+w:'գրառում չկա',nob=bkno3(m);
  // «общее 1000 = 550 + 450»: под долей — вся сумма и то, что не отнесено ни к одной компании
  const tt=k=>{if(!f)return '';const c=T[k]-ae[k]-eb[k];return `<small class="tt5">${k==='cash'?'ամբողջ դրամարկղում':'ընդամենը'}՝ ${mn5(T[k])}${Math.abs(c)>=1?`<br>ընդհանուր՝ ${mn5(c)}`:''}</small>`};
@@ -49,13 +49,13 @@ function mside3(cur){const m=M(),f=R.firm,row=(k,t,v,s,cl)=>`<button class="ml3 
  ${nf||so||m.ea.length||cur==='ea'||cur==='nofirm'||cur==='sort'?`<h2 class="h3">Պետք է լրացնել</h2>${so||cur==='sort'?row('sort','Հին գրառումներ՝ օբյեկտ, տեսակ',so||'0','','am'):''}${m.ea.length||cur==='ea'?row('ea','Վճարման ձևը նշված չէ',m.ea.length||'0','','am'):''}${row('nofirm','Առանց ընկերության',nf||'0','','am')}`:''}</aside>`}
 // из чего сложилась касса: общий вид — от числа кассира к прогнозу, компания — доли до общей суммы
 function eq5(){const m=M(),f=R.firm,P=pend3(),a=reqResv(R.d.reqs),X=R.d.cash.filter(x=>x.kind==='issue'&&x.status==='disputed'),it=(s,t,v,c='')=>`<span class="${c}">${s?`<i>${s}</i>`:''}<small>${t}</small><b>${fm(Math.abs(v))}</b></span>`;
- if(f){const c=csh5(f),A5=csh5('ae').v,B5=csh5('eb').v,sn=v=>v<0?'−':'+';return `<div class="eq5">${it('','մուտք է արել',c.i)}${it('−','տրվել է',c.o)}${c.a?it('−','հաստատված, դեռ չտրված',c.a):''}${c.h?it(sn(c.h),c.h<0?'ընդհանուր ծախսերի կեսը':'ընդհանուր մուտքի կեսը',c.h):''}${it(c.v<0?'= −':'=',firmName()+'-ի մասը',c.v,'t')}</div><div class="eq5">${it(A5<0?'−':'','Arev Energy',A5)}${it(sn(B5),'EnergoBuild',B5)}${it(m.cashAll<0?'= −':'=','ամբողջ դրամարկղում կմնա',m.cashAll,'t')}</div>`}
+ if(f){const c=csh5(f),A5=csh5('ae').v,B5=csh5('eb').v,sn=v=>v<0?'−':'+';return `<div class="eq5">${it('','մուտք է արել',c.i)}${it('−','տրվել է',c.o)}${c.a?it('−','հաստատված, դեռ չտրված',c.a):''}${c.h?it(sn(c.h),c.h<0?'ընդհանուր ծախսերի կեսը':'ընդհանուր մուտքի կեսը',c.h):''}${it(c.v<0?'= −':'=',firmName()+'-ի մասը',c.v,'t')}</div><div class="eq5">${it(A5<0?'−':'',FN.ae,A5)}${it(sn(B5),'EnergoBuild',B5)}${it(m.cashAll<0?'= −':'=','ամբողջ դրամարկղում կմնա',m.cashAll,'t')}</div>`}
  return `<div class="eq5">${it('','հիմա, տեսնում է նաև գանձապահը',now3(m))}${P.length?it('−','տրված, բայց չհաստատված',sum(P)):''}${a?it('−','հաստատված, դեռ չտրված',a):''}${P.length||a?it('=','կմնա',m.cash,'t'):''}${X.length?it('','ստացողն առարկել է, արդեն հանված է',sum(X),'rd'):''}</div>`}
 A.top3=()=>{R.ctop=true;go({n:'cash'})};
 const mm33=(cur,right,open=true)=>hdr('Գումար')+oth3()+`<div class="full mny3 tm3 m5 ${open?'op':''}">${mside3(cur)}<div class="mr5">${mtop3(cur)}<section class="card mct">${right}</section></div></div>`;
 const mhd3=(i,t,s,v,c,x='')=>`<header class="mh33"><button class="rn bk3" data-go="money" aria-label="Հետ">${ic('left')}</button><h2>${t}</h2>${s?`<p>${s}</p>`:''}${x}</header>`;
 // строки по компаниям с итогом каждой (как в приложении); выбрана компания — просто список
-const FG3=[['ae','Arev Energy'],['eb','EnergoBuild'],['common','Ընդհանուր'],['','Ընկերությունը նշված չէ']];
+const FG3=[['ae',FN.ae],['eb',FN.eb],['common','Ընդհանուր'],['','Ընկերությունը նշված չէ']];
 function grp3(L,H,key=x=>x.firm||'',G=FG3,val=x=>x.amount){if(!L.length)return '<section class="card"><p class="emp">Գրառում չկա</p></section>';const X=G.map(([k,t])=>({t,i:L.map((x,i)=>i).filter(i=>key(L[i])===k)})).filter(g=>g.i.length);if(!X.length)return '<section class="card"><p class="emp">Գրառում չկա</p></section>';
  return X.map(g=>`<section class="card gs3">${X.length>1?`<h2 class="h3">${g.t}<b>${fm(sum(g.i.map(i=>L[i]),val))}</b></h2>`:''}${g.i.map(i=>X.length>1?H[i].replace(fchip(L[i].firm),'').replace(/<span class="chip (am|ae)">(Սոլար|Արև)<\/span>/,''):H[i]).join('')}</section>`).join('')}
 const WN3={ec:['Սպասվող վճարներ','clock','gr'],eb:['Սպասվող փոխանցումներ','clock','gr'],ea:['Սպասվող մուտք՝ ձևը նշված չէ','clock','am'],bank:['Բանկում առկա','walletin','gr'],fc:['Կանխատեսվող ծախսեր՝ ըստ օբյեկտների','o_solar','rd'],fx:['Ամսական ֆիքսված ծախսեր','calendar','rd'],un:['Չնախատեսված ծախսեր','warn','rd'],out:['Ծախսված այս ամիս','cart','rd']};

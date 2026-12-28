@@ -1,15 +1,28 @@
 // Элементы версии 3.0: цвета фирм, точки стадий, нижняя панель с кнопкой «+» и меню «+».
 import React from 'react';
-import { View, Text, Modal, Pressable, ScrollView, StyleSheet, useWindowDimensions } from 'react-native';
+import { View, Text, Image, Modal, Pressable, ScrollView, StyleSheet, useWindowDimensions } from 'react-native';
 import { C, Tap, Icon } from './ui';
 import { tr } from './i18n';
+import { EARLY } from './early';
 import { Icon3 } from './icons3';
 
 export const FIRM = {
-  ae: { name: 'Arev Energy', bg: '#e2ecf7', fg: '#1d4f8a' },
-  eb: { name: 'EnergoBuild', bg: '#fbe9dc', fg: '#a4470d' },
+  ae: { name: 'Solar Technologies', short: 'Solar', legal: 'Սոլար Թեխնոլոջիս ՍՊԸ', logo: require('../assets/firm-ae.png'), bg: '#e2ecf7', fg: '#1d4f8a' },
+  eb: { name: 'EnergoBuild', short: 'Energo', legal: 'Արև Էներջի ՍՊԸ', logo: require('../assets/firm-eb.png'), bg: '#fbe9dc', fg: '#a4470d' },
 };
 export const GREEN = '#4f9d1a';
+
+// Логотип и под ним мелко юридическое название — в переключателях и при выборе компании
+export function FirmLogo({ firm }) {
+  const f = FIRM[firm];
+  if (!f) return null;
+  return (
+    <View style={{ alignSelf: 'stretch', alignItems: 'center', gap: 1, paddingHorizontal: 2 }}>
+      <Image source={f.logo} style={{ height: 24, width: 76 }} resizeMode="contain" />
+      <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6} style={{ alignSelf: 'stretch', textAlign: 'center', color: C.ink, fontSize: 9, fontWeight: '600' }}>{f.legal}</Text>
+    </View>
+  );
+}
 
 export function FirmChip({ firm }) {
   const f = FIRM[firm];
@@ -22,15 +35,16 @@ export function FirmChip({ firm }) {
 }
 
 // Линия стадий: пройденные — заливка, текущая — кольцо, будущие — пустые. at: номер текущей (с нуля), total: сколько всего.
-export function StageDots({ total, at, late, done }) {
+// er[i] — стадия сделана заранее: голубая
+export function StageDots({ total, at, late, done, er }) {
   const col = late ? C.sun : GREEN;
   const out = [];
   for (let i = 0; i < total; i++) {
     const past = done || i < at;
-    const cur = !done && i === at;
+    const cur = !done && i === at, ea = !cur && er && er[i];
     out.push(
       <View key={'d' + i} style={cur ? { width: 22, height: 22, borderRadius: 11, backgroundColor: late ? 'rgba(233,161,27,0.22)' : 'rgba(79,157,26,0.2)', alignItems: 'center', justifyContent: 'center' } : { width: 14, height: 14, alignItems: 'center', justifyContent: 'center' }}>
-        <View style={cur ? { width: 14, height: 14, borderRadius: 7, backgroundColor: '#fff', borderWidth: 4, borderColor: col } : { width: 12, height: 12, borderRadius: 6, backgroundColor: past ? col : '#fff', borderWidth: 2, borderColor: past ? col : 'rgba(18,58,51,0.28)' }} />
+        <View style={cur ? { width: 14, height: 14, borderRadius: 7, backgroundColor: '#fff', borderWidth: 4, borderColor: col } : { width: 12, height: 12, borderRadius: 6, backgroundColor: ea ? EARLY : past ? col : '#fff', borderWidth: 2, borderColor: ea ? EARLY : past ? col : 'rgba(18,58,51,0.28)' }} />
       </View>
     );
     if (i < total - 1) out.push(<View key={'l' + i} style={{ flexGrow: 1, flexShrink: 1, flexBasis: 0, minWidth: 2, height: 3, borderRadius: 2, backgroundColor: past ? col : 'rgba(18,58,51,0.16)' }} />);

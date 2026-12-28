@@ -2,7 +2,6 @@
 // сверху клиент и закреплённая полоска стадии, ниже лента; «Дела» и «Данные» открываются поверх.
 import React, { useCallback, useEffect, useState } from 'react';
 import { View, Text, Image, ScrollView, RefreshControl, Linking, Modal, Pressable, Alert, TextInput, useWindowDimensions } from 'react-native';
-const FIRM_LOGO = { ae: require('../assets/firm-ae.png'), eb: require('../assets/firm-eb.png') };
 import { supabase, rpc, errText } from './supabase';
 import { deviceId, getFix } from './device';
 import { MapPicker } from './MapPicker';
@@ -15,7 +14,8 @@ import * as DocumentPicker from 'expo-document-picker';
 import { CameraSheet, preparePhoto, uploadPhoto } from './photo';
 import { pqAdd, pqFlush } from './placeq';
 import { C, Card, Tap, Icon, Ring, Muted, T, Row, Skeleton, Btn, Flag, flash } from './ui';
-import { FirmChip, StageDots, GREEN, FIRM } from './ui3';
+import { FirmChip, FirmLogo, StageDots, GREEN, FIRM } from './ui3';
+import { isEarly, nextStage } from './early';
 import { tr, loc } from './i18n';
 import { Icon3 } from './icons3';
 import { ChainLink } from './Chain';
@@ -61,7 +61,7 @@ export function stageScope(defsAll, p) {
   const groups = grp ? defs.map((d) => d.grp).filter((g, i, a) => a.indexOf(g) === i) : null;
   const daysIn = p.stage_at ? Math.max(0, Math.floor((Date.now() - new Date(p.stage_at).getTime()) / 86400000)) : 0;
   const lim = cur.lim_days || 0;
-  return { defs, list, at, total: list.length, cur, groups, gi: groups ? groups.indexOf(grp) : 0, daysIn, lim, late: lim > 0 && daysIn > lim && !done, done };
+  return { defs, list, at, total: list.length, cur, groups, gi: groups ? groups.indexOf(grp) : 0, daysIn, lim, late: lim > 0 && daysIn > lim && !done, done, er: list.map((d) => isEarly(p, d.idx)) };
 }
 
 // Придёт ли объект ко мне по моей роли: 'now' — стадия уже моего отдела, но объект у другого; 'next' — моя стадия следующая
@@ -70,7 +70,7 @@ export function soonMine(defs, roles, p, uid) {
   const r = roles[p.hh || p.stage >= 100 ? 'hh' : p.firm]; if (!r) return '';
   const sc = stageScope(defs, p); if (!sc) return '';
   if (sc.cur.role && r[sc.cur.role]) return 'now';
-  const next = sc.defs.find((d) => d.idx > sc.cur.idx);
+  const next = nextStage(sc.defs, p, sc.cur.idx);
   return next && next.role && r[next.role] ? 'next' : '';
 }
 // Важность объекта для работника: мои просроченные → мои с непрочитанным → мои → скоро мои → чужие просроченные → остальные
@@ -140,7 +140,7 @@ export function ObjectCard({ p, defs, mine, unread, last, uid, onOpen, soon }) {
             {last ? <Text style={{ color: C.muted, fontSize: 12 }}>{lastWhen(last)}</Text> : null}
           </View>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-            <View style={{ backgroundColor: FIRM[p.firm] ? FIRM[p.firm].bg : '#eee', borderRadius: 7, paddingHorizontal: 6, paddingVertical: 1 }}><Text style={{ color: FIRM[p.firm] ? FIRM[p.firm].fg : C.ink, fontWeight: '700', fontSize: 11.5 }}>{p.firm === 'eb' ? 'Energo' : 'Arev'}</Text></View>
+            <View style={{ backgroundColor: FIRM[p.firm] ? FIRM[p.firm].bg : '#eee', borderRadius: 7, paddingHorizontal: 6, paddingVertical: 1 }}><Text style={{ color: FIRM[p.firm] ? FIRM[p.firm].fg : C.ink, fontWeight: '700', fontSize: 11.5 }}>{p.firm === 'eb' ? 'Energo' : 'Solar'}</Text></View>
             {sub ? <Text numberOfLines={1} style={{ flex: 1, color: C.muted, fontSize: 13 }}>{sub}</Text> : null}
           </View>
           {p.lat == null ? <View style={{ alignSelf: 'flex-start', backgroundColor: C.badSoft, borderRadius: 9, paddingHorizontal: 8, paddingVertical: 2 }}><Text style={{ color: C.bad, fontWeight: '800', fontSize: 12 }}>{tr('Место не указано')}</Text></View> : null}
@@ -154,7 +154,7 @@ export function ObjectCard({ p, defs, mine, unread, last, uid, onOpen, soon }) {
         </View>
       ) : null}
       {sc && sc.groups ? <GroupChips sc={sc} /> : null}
-      {sc ? <StageDots total={sc.total} at={sc.at} late={sc.late} done={sc.done} /> : null}
+      {sc ? <StageDots total={sc.total} at={sc.at} late={sc.late} done={sc.done} er={sc.er} /> : null}
       {!sc ? <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>{noSt ? <View style={{ backgroundColor: C.sunSoft, borderRadius: 7, paddingHorizontal: 7, paddingVertical: 2 }}><Text style={{ color: C.warn, fontWeight: '800', fontSize: 11.5 }}>{tr('Стадия не указана')}</Text></View> : <OwnChip />}<View style={{ flex: 1 }} />{mine ? <View style={{ backgroundColor: C.sun, borderRadius: 7, paddingHorizontal: 7, paddingVertical: 2 }}><Text style={{ color: C.sunInk, fontWeight: '800', fontSize: 11.5 }}>{tr('у вас')}</Text></View> : null}</View> : null}
       {!sc ? null : <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
         {p.dir_own ? <OwnChip /> : null}
@@ -294,7 +294,7 @@ export function ObjectsList({ ctx }) {
   const leadCard = (l) => {
     const lg = Array.isArray(l.log) && l.log.length ? l.log[l.log.length - 1] : null;
     const wait = daysAgo(l.touched_at || l.created_at);
-    return <MiniCard key={'l' + l.id} icon={l.need_meas ? 'o_meas' : l.need === 'project' ? 'o_project' : 'o_newclient'} who={l.client_name || '—'} sub={l.address || (l.firm === 'eb' ? 'EnergoBuild' : l.firm === 'ae' ? 'Arev Energy' : '')}
+    return <MiniCard key={'l' + l.id} icon={l.need_meas ? 'o_meas' : l.need === 'project' ? 'o_project' : 'o_newclient'} who={l.client_name || '—'} sub={l.address || (l.firm === 'eb' ? 'EnergoBuild' : l.firm === 'ae' ? 'Solar Technologies' : '')}
       line={l.stage === 'closed' && l.closed_reason ? String(l.closed_reason) : l.hold_until && l.hold_reason ? String(l.hold_reason) : lg ? String(lg.by || '').split(' ')[0] + '՝ ' + String(lg.body || lg.text || '') : (!myL(l) && l.holder_name ? tr('Ответственный') + ': ' + String(l.holder_name).split(' ')[0] : '')} when={dm2(l.created_at)} mine={l.holder_id === uid}
       chip={l.stage === 'closed' ? tr('Отклонён') : l.hold_until ? tr('Отложена до') + ' ' + String(l.hold_until).slice(8, 10) + '.' + String(l.hold_until).slice(5, 7) : (l.need_meas ? tr('Замер') : tr('Новый клиент')) + (wait ? ' · ' + wait + tr(' дн.') : '')}
       chipKind={l.stage === 'closed' ? 'bad' : l.hold_until ? 'info' : wait >= 3 ? 'bad' : 'warn'} onOpen={() => ctx.nav('leadchat', { id: l.id })} />;
@@ -333,9 +333,9 @@ export function ObjectsList({ ctx }) {
           </Tap>); })}
       </View>
       <View style={{ flexDirection: 'row', gap: 6, padding: 5, borderRadius: 24, backgroundColor: 'rgba(18,58,51,0.09)' }}>
-        {[['', null, tr('Все')], ['ae', FIRM_LOGO.ae, 'Arev Energy'], ['eb', FIRM_LOGO.eb, 'EnergoBuild']].map(([k, logo, l]) => { const on = firm === k; return (
-          <Tap key={k || 'all'} onPress={() => setFirm(k)} accessibilityRole="radio" accessibilityState={{ selected: on }} accessibilityLabel={l} style={{ flex: 1, height: 44, borderRadius: 19, backgroundColor: '#fff', alignItems: 'center', justifyContent: 'center', borderWidth: 2.5, borderColor: on ? C.sun : 'transparent', opacity: on ? 1 : 0.75 }}>
-            {logo ? <Image source={logo} style={{ height: 26, width: 78 }} resizeMode="contain" /> : <Text style={{ color: C.pine, fontWeight: '800', fontSize: 13.5 }}>{l}</Text>}
+        {[['', tr('Все')], ['ae', FIRM.ae.name + ', ' + FIRM.ae.legal], ['eb', FIRM.eb.name + ', ' + FIRM.eb.legal]].map(([k, l]) => { const on = firm === k; return (
+          <Tap key={k || 'all'} onPress={() => setFirm(k)} accessibilityRole="radio" accessibilityState={{ selected: on }} accessibilityLabel={l} style={{ flex: k === 'ae' ? 1.3 : k ? 1 : 0.8, height: 44, borderRadius: 19, backgroundColor: '#fff', alignItems: 'center', justifyContent: 'center', borderWidth: 2.5, borderColor: on ? C.sun : 'transparent', opacity: on ? 1 : 0.75 }}>
+            {k ? <FirmLogo firm={k} /> : <Text style={{ color: C.pine, fontWeight: '800', fontSize: 13.5 }}>{l}</Text>}
           </Tap>); })}
       </View>
       </>)}
@@ -374,7 +374,7 @@ function LeadInfo({ l, onClose }) {
               <Text style={{ color: C.ink, fontWeight: '800', fontSize: 21 }}>{l.client_name || '—'}</Text>
               {row(tr('Телефон'), l.phone)}
               {row(tr('Адрес'), l.address)}
-              {row(tr('Фирма'), l.firm === 'eb' ? 'EnergoBuild' : l.firm === 'ae' ? 'Arev Energy' : '')}
+              {row(tr('Фирма'), l.firm === 'eb' ? 'EnergoBuild' : l.firm === 'ae' ? 'Solar Technologies' : '')}
               {row(tr('Что нужно'), l.need_meas ? tr('Замер') : l.need === 'project' ? tr('Проект') : tr('Новый клиент'))}
               {row(tr('Ответственный'), l.holder_name || l.staff_name)}
               {row(tr('Привёл'), l.found_name || l.staff_name)}
@@ -403,7 +403,7 @@ function StageBar({ p, sc, isMine, msgs, onMain, onOpen }) {
   const have = fileOk ? tr('файл или фото этапа есть') : tr('фото этапа есть');
   return (
     <View style={{ backgroundColor: '#fff', paddingHorizontal: 14, paddingTop: 10, paddingBottom: 10, gap: 8, borderBottomWidth: 1, borderBottomColor: C.line }}>
-      <StageDots total={sc.total} at={sc.at} late={sc.late} done={sc.done} />
+      <StageDots total={sc.total} at={sc.at} late={sc.late} done={sc.done} er={sc.er} />
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
         <Tap onPress={onOpen} accessibilityRole="button" accessibilityLabel={tr('Дела по этапу')} style={{ flex: 1, gap: 2, minHeight: 44, justifyContent: 'center' }}>
           <Text numberOfLines={1} style={{ color: C.ink, fontWeight: '800', fontSize: 14.5 }}>{sc.done ? tr('Работа завершена') : (sc.at + 1) + '/' + sc.total + ' · ' + sc.cur.name}</Text>
@@ -602,7 +602,7 @@ function StageCard({ sc }) {
         </View>
         {!sc.done ? <View style={{ backgroundColor: sc.late ? C.sunSoft : '#eef3f0', borderRadius: 14, paddingHorizontal: 10, paddingVertical: 5 }}><Text style={{ color: sc.late ? C.warn : C.ink, fontWeight: '800', fontSize: 13 }}>{sc.daysIn}{tr(' дн.')}{sc.lim ? ' / ' + sc.lim : ''}</Text></View> : null}
       </View>
-      <StageDots total={sc.total} at={sc.at} late={sc.late} done={sc.done} />
+      <StageDots total={sc.total} at={sc.at} late={sc.late} done={sc.done} er={sc.er} />
     </View>
   );
 }
@@ -624,7 +624,7 @@ function PassSheet({ open, onClose, p, sc, ctx, onDone }) {
     try { await rpc('place_pass', { p_place: p.id, p_to: pick.id, p_note: note.trim() || null, p_device: deviceId() }); onClose(); flash(tr('Передано')); onDone(); }
     catch (e) { Alert.alert(tr('Не получилось'), errText(e)); } finally { setBusy(false); }
   };
-  const next = sc.defs.find((d) => d.idx > sc.cur.idx);
+  const next = nextStage(sc.defs, p, sc.cur.idx);
   return (
     <Modal visible={!!open} transparent animationType="fade" onRequestClose={onClose}>
       <Pressable style={{ flex: 1, backgroundColor: 'rgba(8,30,26,0.45)', justifyContent: 'flex-end' }} onPress={onClose}>
@@ -718,7 +718,7 @@ function TodoTab({ part, ctx, p, sc, msgs, isMine, reload, onNotes }) {
       await reload(); flash(isProj ? tr('Файл проекта добавлен') : tr('Файл добавлен'));
     } catch (e) { Alert.alert(tr('Не получилось'), errText(e)); }
   };
-  const last = !!sc.defs.length && sc.defs[sc.defs.length - 1].idx === sc.cur.idx;
+  const last = !!sc.defs.length && !nextStage(sc.defs, p, sc.cur.idx);
   const done = () => { ctx.load(); ctx.goTab('objects'); };
   const finish = () => {
     Alert.alert(tr('Завершить работу по объекту?'), '', [

@@ -7,7 +7,7 @@ import { Icon3 } from './icons3';
 import { tr } from './i18n';
 import { objWho, objSub } from './ObjectsScreen';
 
-const firmName = (p) => (p.firm === 'eb' ? 'EnergoBuild' : p.firm === 'ae' ? 'Arev Energy' : p.firm === 'common' ? tr('Общее') : '');
+const firmName = (p) => (p.firm === 'eb' ? 'EnergoBuild' : p.firm === 'ae' ? 'Solar Technologies' : p.firm === 'common' ? tr('Общее') : '');
 const subOf = (p) => [objSub(p), firmName(p)].filter(Boolean).join(' · ');
 const norm = (s) => String(s || '').toLowerCase();
 

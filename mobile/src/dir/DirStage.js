@@ -4,6 +4,7 @@ import { View, Text, Animated } from 'react-native';
 import { C } from '../ui';
 import { GREEN } from '../ui3';
 import { tr } from '../i18n';
+import { EARLY } from '../early';
 
 // одно общее мигание на весь экран: все просроченные мигают в такт
 export function useBlink(on) {
@@ -22,13 +23,13 @@ export function useBlink(on) {
 
 export function DirDots({ sc, blink }) {
   if (!sc) return null;
-  const { total, at, late, done } = sc;
+  const { total, at, late, done, er } = sc;
   const col = late ? C.bad : GREEN;
   const out = [];
   const n = Math.min(total, 30);
   for (let i = 0; i < n; i++) {
-    const past = done || i < at, cur = !done && i === at;
-    const dot = <View style={{ width: cur ? 12 : 7, height: cur ? 12 : 7, borderRadius: 6, backgroundColor: cur ? col : past ? col : 'rgba(18,58,51,0.18)', opacity: past && !cur ? 0.75 : 1 }} />;
+    const past = done || i < at, cur = !done && i === at, ea = !cur && er && er[i];   // ea — сделана заранее, голубая
+    const dot = <View style={{ width: cur ? 12 : 7, height: cur ? 12 : 7, borderRadius: 6, backgroundColor: cur ? col : ea ? EARLY : past ? col : 'rgba(18,58,51,0.18)', opacity: past && !cur && !ea ? 0.75 : 1 }} />;
     out.push(cur && late && blink ? <Animated.View key={i} style={{ opacity: blink }}>{dot}</Animated.View> : <View key={i}>{dot}</View>);
   }
   return <View style={{ flexDirection: 'row', alignItems: 'center', gap: 3, flexWrap: 'wrap' }}>{out}</View>;

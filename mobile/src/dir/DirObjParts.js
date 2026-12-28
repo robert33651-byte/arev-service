@@ -5,6 +5,7 @@ import { View, Text, TextInput, Modal, ScrollView, Alert, SafeAreaView } from 'r
 import { supabase, rpc, errText } from '../supabase';
 import { C, Tap, Icon, Muted, Skeleton, flash } from '../ui';
 import { FIRM } from '../ui3';
+import { EARLY, isEarly } from '../early';
 import { tr } from '../i18n';
 import { getFix } from '../device';
 import { MapPicker } from '../MapPicker';
@@ -54,7 +55,10 @@ export function StageSheet({ open, p, defs, onClose, onDone }) {
             {head ? <Text style={{ color: C.muted, fontSize: 12, fontWeight: '800', paddingTop: 4 }}>{String(head).toUpperCase()}</Text> : null}
             <Tap disabled={busy || cur} onPress={() => set(x.idx, false, (i + 1) + '. ' + x.name)} accessibilityRole="button" accessibilityState={{ selected: cur }} style={{ minHeight: 48, borderRadius: 16, backgroundColor: cur ? C.pine : '#f3f6f5', paddingHorizontal: 12, paddingVertical: 8, flexDirection: 'row', alignItems: 'center', gap: 10 }}>
               <Text style={{ width: 26, color: cur ? '#fff' : C.muted, fontWeight: '800', fontSize: 13.5 }}>{i + 1}</Text>
-              <Text style={{ flex: 1, color: cur ? '#fff' : C.ink, fontWeight: '700', fontSize: 14 }}>{String(x.name || '')}</Text>
+              <View style={{ flex: 1, gap: 3 }}>
+                <Text style={{ color: cur ? '#fff' : C.ink, fontWeight: '700', fontSize: 14 }}>{String(x.name || '')}</Text>
+                {!cur && isEarly(p, x.idx) ? <View style={{ alignSelf: 'flex-start', backgroundColor: EARLY, borderRadius: 9, paddingHorizontal: 7, paddingVertical: 2 }}><Text style={{ color: '#08324a', fontSize: 11.5, fontWeight: '800' }}>{tr('Сделана заранее')}</Text></View> : null}
+              </View>
               {x.lim_days ? <Text style={{ color: cur ? '#fff' : C.muted, fontSize: 12 }}>{x.lim_days} {tr('дн.')}</Text> : null}
             </Tap>
           </View>

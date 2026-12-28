@@ -1,0 +1,10 @@
+import React from 'react';
+import { createRoot } from 'react-dom/client';
+import { DirDots } from '../arev-service/mobile/src/dir/DirStage.js';
+import { StageSheet } from '../arev-service/mobile/src/dir/DirObjParts.js';
+import { stageScope } from '../arev-service/mobile/src/ObjectsScreen.js';
+import { loadLang } from '../arev-service/mobile/src/i18n';
+import { AlertHost } from './shim/rn.js';
+const defs = { ae: window.__FX.stage_defs.filter((x) => x.firm === 'ae'), eb: [], hh: [] };
+const p = { ...window.__FX.places[0], stages_early: { 7: { by: 'Թամարա' } } };
+loadLang().then(() => createRoot(document.getElementById('root')).render(<div style={{ position: 'absolute', inset: 0, display: 'flex', flexDirection: 'column', background: '#fff' }}><div id="dots"><DirDots sc={stageScope(defs, p)} /></div><StageSheet open p={p} defs={defs} onClose={() => {}} onDone={() => {}} /><AlertHost /></div>));

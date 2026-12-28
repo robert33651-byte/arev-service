@@ -6,7 +6,7 @@ import { C, Tap, Icon, Muted, Skeleton } from '../ui';
 import { Icon3 } from '../icons3';
 import { ObjAvatar, objWho, objSub, stageScope } from '../ObjectsScreen';
 import { DirDots, LateName, stageLine, stageWho, useBlink } from './DirStage';
-import { FIRM } from '../ui3';
+import { FIRM, FirmLogo } from '../ui3';
 import { tr } from '../i18n';
 import { supabase } from '../supabase';
 import { useToTop } from './ToTop';
@@ -17,7 +17,6 @@ import { ObjEdit } from './DirObjParts';
 import { HomeTiles, TileMenu } from './tiles';
 import { LeadSum } from './DirMore2';
 
-const FIRM_LOGO = { ae: require('../../assets/firm-ae.png'), eb: require('../../assets/firm-eb.png') };
 const low = (v) => String(v || '').toLowerCase();
 
 const Chip = ({ t, bg = '#eef2f0', fg = C.muted }) => (
@@ -59,13 +58,13 @@ function Tiles({ items, on, onPick }) {
 function FirmSwitch({ on, onPick }) {
   const b = (k, inner) => (
     <Tap key={k || 'all'} onPress={() => onPick(k)} accessibilityRole="button" accessibilityState={{ selected: on === k }} accessibilityLabel={k ? FIRM[k].name : tr('Все')}
-      style={{ flex: 1, height: 44, borderRadius: 19, backgroundColor: '#fff', alignItems: 'center', justifyContent: 'center', borderWidth: 2.5, borderColor: on === k ? C.sun : 'transparent', opacity: on === k ? 1 : 0.75 }}>{inner}</Tap>
+      style={{ flex: k === 'ae' ? 1.3 : k ? 1 : 0.8, height: 44, borderRadius: 19, backgroundColor: '#fff', alignItems: 'center', justifyContent: 'center', borderWidth: 2.5, borderColor: on === k ? C.sun : 'transparent', opacity: on === k ? 1 : 0.75 }}>{inner}</Tap>
   );
   return (
     <View style={{ flexDirection: 'row', gap: 6, padding: 5, borderRadius: 24, backgroundColor: 'rgba(18,58,51,0.09)' }}>
       {b('', <Text style={{ color: C.pine, fontWeight: '800', fontSize: 13.5 }}>{tr('Все')}</Text>)}
-      {b('ae', <Image source={FIRM_LOGO.ae} style={{ height: 26, width: 78 }} resizeMode="contain" />)}
-      {b('eb', <Image source={FIRM_LOGO.eb} style={{ height: 26, width: 78 }} resizeMode="contain" />)}
+      {b('ae', <FirmLogo firm="ae" />)}
+      {b('eb', <FirmLogo firm="eb" />)}
     </View>
   );
 }
@@ -250,7 +249,7 @@ export function DirObjects({ ctx, loading, onSignOut, reset = 0 }) {
       return (
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 38, borderRadius: 14, paddingHorizontal: 12, marginTop: 6, backgroundColor: bad ? C.badSoft : '#e3efe9' }}>
           {bad ? <Icon name="alert-circle" size={17} color={C.bad} /> : null}
-          {h.firm && FIRM[h.firm] && !firm ? <View style={{ backgroundColor: FIRM[h.firm].bg, borderRadius: 7, paddingHorizontal: 6, paddingVertical: 1 }}><Text style={{ color: FIRM[h.firm].fg, fontWeight: '800', fontSize: 11 }}>{h.firm === 'eb' ? 'Energo' : 'Arev'}</Text></View> : null}
+          {h.firm && FIRM[h.firm] && !firm ? <View style={{ backgroundColor: FIRM[h.firm].bg, borderRadius: 7, paddingHorizontal: 6, paddingVertical: 1 }}><Text style={{ color: FIRM[h.firm].fg, fontWeight: '800', fontSize: 11 }}>{h.firm === 'eb' ? 'Energo' : 'Solar'}</Text></View> : null}
           <Text numberOfLines={1} style={{ flex: 1, color: bad ? C.bad : C.pine, fontWeight: '800', fontSize: 13.5 }}>{(h.num ? h.num + ' · ' : '') + h.t}</Text>
           <Text style={{ color: bad ? C.bad : C.pine, fontWeight: '800', fontSize: 13.5 }}>{h.n}</Text>
         </View>

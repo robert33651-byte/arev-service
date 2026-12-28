@@ -570,7 +570,7 @@ export default function TasksScreen({ userId, embedded, openTaskId, onOpenedTask
                   <TextInput style={st.input} value={newCl.name} onChangeText={(v) => setNewCl({ ...newCl, name: v })} placeholder={tr('Имя клиента')} placeholderTextColor={P.muted} accessibilityLabel={tr('Имя клиента')} />
                   <TextInput style={st.input} value={newCl.phone} onChangeText={(v) => setNewCl({ ...newCl, phone: v })} placeholder={tr('Телефон')} placeholderTextColor={P.muted} keyboardType="phone-pad" accessibilityLabel={tr('Телефон')} />
                   <View style={{ flexDirection: 'row', gap: 8 }}>
-                    {[['ae', 'Arev Energy'], ['eb', 'EnergoBuild']].map(([k, t]) => (
+                    {[['ae', 'Solar Technologies'], ['eb', 'EnergoBuild']].map(([k, t]) => (
                       <Pressable key={k} onPress={() => setNewCl({ ...newCl, firm: k })} accessibilityRole="radio" accessibilityState={{ selected: newCl.firm === k }} style={[st.seg, { flex: 1, minHeight: 46, alignItems: 'center', justifyContent: 'center' }, newCl.firm === k && st.segOn]}><Text style={[st.segT, newCl.firm === k && { color: P.sunInk, fontWeight: '700' }]}>{t}</Text></Pressable>))}
                   </View>
                   <Btn label={tr('Создать клиента')} onPress={makeClient} disabled={!newCl.name.trim() || !newCl.firm || busy} />
