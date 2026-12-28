@@ -1,8 +1,7 @@
-// «Թիմ»: логотип Arev Energy вместо Solar, в остальных разделах — Solar (запись 793)
+// шапка: у компании ae везде Solar, в свободном месте — логотип Arev Energy (запись 795)
 const T=require('./t.js');let BAD=0;const ok=(n,c,x='')=>{if(!c)BAD++;console.log(c?'ok ':'ПЛОХО',n,x)};
-(async()=>{const b=await T.launch();for(const W of [1568,1100]){const p=await T.open(b,'v3',W,772,{});
-for(const [n,v] of [['today',0],['team',1],['objs',0],['money',0],['dec',0],['more',0],['team',1]]){const r=await p.evaluate(async n=>{go({n});await new Promise(z=>setTimeout(z,500));const i=document.querySelector('.fw [data-firm=ae] img');return{s:i.getAttribute('src'),w:i.naturalWidth,c:document.querySelectorAll('.fw small').length,o:document.documentElement.scrollWidth-innerWidth}},n);
-ok(W+' '+n,/arev-energy/.test(r.s)===!!v&&r.w>0&&r.c===(v?0:2)&&r.o<=0,JSON.stringify(r))}
-await p.evaluate(async()=>{go({n:'person',id:R.d.staff[0].id});await new Promise(z=>setTimeout(z,600))});ok(W+' страница работника',await p.evaluate(()=>/arev-energy/.test(document.querySelector('.fw [data-firm=ae] img').src)));
-await p.screenshot({path:T.OUT+`tlogo_${W}.png`});await p.close()}
+(async()=>{const b=await T.launch();for(const W of [1920,1568,1440,1366,1280,1100,760,390]){const p=await T.open(b,'v3',W,772,{});
+for(const n of ['today','team','objs','money','dec','more','person','obj']){const r=await p.evaluate(async n=>{go(n==='person'?{n,id:R.d.staff[0].id}:n==='obj'?{n,id:R.d.places[0].id}:{n});await new Promise(z=>setTimeout(z,350));const i=document.querySelector('.fw [data-firm=ae] img'),L=document.querySelector('.lg8 img'),q=L.getBoundingClientRect(),h=document.querySelector('.top3 h1'),k=document.createRange();k.selectNodeContents(h);const H=k.getBoundingClientRect(),o=document.querySelector('.top3 .ro').getBoundingClientRect();return{s:i.getAttribute('src'),c:document.querySelectorAll('.fw small').length,vis:q.width>0,hit:q.width>0&&(q.left<H.right+4||q.right>o.left-2),w:L.naturalWidth,ov:document.documentElement.scrollWidth-innerWidth,cut:h.scrollHeight>h.clientHeight+2,hw:Math.round(q.width)}},n);
+ok(W+' '+n,/firm-ae/.test(r.s)&&r.c===2&&!r.hit&&r.w>0&&r.ov<=0&&!r.cut&&(W<1200||r.vis),JSON.stringify(r))}
+await p.evaluate(async()=>{go({n:'objs'});await new Promise(z=>setTimeout(z,400))});await p.screenshot({path:T.OUT+`tlogo_${W}.png`});await p.close()}
 console.log(BAD?'ПЛОХО '+BAD:'всё хорошо');await b.close()})()
