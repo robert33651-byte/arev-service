@@ -24,7 +24,7 @@ const F3=[
  {t:'Համալրել դրամարկղը',p:'Գումար, Դրամարկղ',i:'walletin',add:1,pc:1,g:'m',w:'пополнить кассу',go:()=>{R.ctop=true;go({n:'cash'})}},
  {t:'Կանոնավոր առաջադրանք',i:'calendar',add:1,go:()=>go({n:'team',id:'r'})},
  {t:'Նոր գործընկեր',p:'Գումար, Կգնա',i:'handshake',add:1,pc:1,g:'m',go:()=>go({n:'partners'})},
- {t:'Գործընկերների ֆայլ, պլան, վճարումներ',p:'Գումար, Կգնա',s:'Գործընկերների ֆայլ',i:'doc',add:1,pc:1,g:'m',go:()=>{location.href='debts.html'}},
+ {t:'Գործընկերների ֆայլ, պլան, վճարումներ',p:'Գումար, Կգնա',s:'Գործընկերների ֆայլ',i:'doc',add:1,pc:1,g:'m',go:()=>A.dxo()},
  {t:'Աշխ. օր՝ առանց մեքենայի',p:'Թիմ',i:'walk',add:1,pc:1,g:'t',go:()=>{go({n:'team',id:'x'});at3('ncSel')}},
  {t:'Չեղարկել դրամարկղի գրառում',p:'Գումար, Դրամարկղ',i:'coins',pc:1,g:'m',go:()=>go({n:'cash',per:'month'})},
  {t:'Գնումներ',p:'Գումար, Դրամարկղ',i:'cart',pc:1,g:'m',go:()=>go({n:'buys'})},
@@ -66,6 +66,17 @@ const ftile=(f,cls='')=>`<button class="tz ${cls}" data-act="f3" data-id="${F3.i
 
 // ---------- վերնագիր ----------
 let ADD3=false;
+// ---------- գործընկերների ֆայլ (запись 775): та же страница поверх админки; под ней ничего не закрывается ----------
+let DXB=null;
+const dxfit=()=>{const b=document.getElementById('dxw');if(!b)return;const m=document.querySelector('main'),w=innerWidth<900,q=m&&!w?m.getBoundingClientRect():null;b.style.left=(q?Math.max(8,q.left-8):0)+'px';b.style.right=(q?Math.max(8,innerWidth-q.right-8):0)+'px'};
+A.dxo=()=>{if(document.getElementById('dxw'))return;DXB=document.activeElement;const b=document.createElement('section');b.id='dxw';b.setAttribute('role','dialog');b.setAttribute('aria-label','Գործընկերների ֆայլ');
+ b.innerHTML=`<header><h2>Գործընկերների ֆայլ</h2><button type="button" aria-label="Փակել" title="Փակել">${ic('x')}</button></header><iframe src="debts.html?in=1" title="Գործընկերների ֆայլ"></iframe>`;
+ b.querySelector('button').onclick=()=>dxc();document.body.appendChild(b);dxfit();b.querySelector('button').focus()};
+const dxc=fresh=>{const b=document.getElementById('dxw');if(!b)return;b.remove();const e=DXB;DXB=null;if(e&&e.isConnected)e.focus();if(fresh!==false&&R.auth==='ok')load()};
+addEventListener('resize',dxfit);
+addEventListener('message',e=>{const f=document.querySelector('#dxw iframe');if(!f||e.source!==f.contentWindow)return;if(e.data==='arev-dx:act'){if(window.__idle)window.__idle.set(Date.now())}else if(e.data==='arev-dx:close')dxc();else if(e.data==='arev-dx:out')dxc(false)});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&document.getElementById('dxw')){e.preventDefault();dxc()}});
+document.addEventListener('click',e=>{if(e.target.closest&&e.target.closest('.rail'))dxc()},true);
 A.add3=()=>{ADD3=!ADD3;render()};
 const RO=()=>V3.live?`<button class="bt ro on" data-act="ro3">${ic('check')}Որոշումներն ուղարկվում են</button>`:`<button class="bt ro" data-act="ro3">${ic('eye')}Միայն դիտում</button>`;
 A.ro3=()=>{if(V3.live){if(!confirm('Անցնե՞լ միայն դիտման։\n\nՈրոշումները չեն ուղարկվի, մինչև նորից չմիացնեք։'))return;V3.setLive(false);toast('Միացված է միայն դիտումը');return}

@@ -677,6 +677,7 @@ b.gr{color:var(--gr)}b.rd{color:var(--rd)}b.am{color:var(--am)}
 @media(max-width:1180px){.q5.n5{grid-template-columns:repeat(3,minmax(0,1fr))}.q5{grid-template-columns:repeat(2,minmax(0,1fr))}.mr5 .mct{flex:none}}
 @media(max-height:719px) and (min-width:1000px){.mr5 .mct{flex:none;height:360px}}
 @media(max-width:999px){.m5{grid-template-columns:minmax(0,1fr)}.m5.op>.ms3,.m5.op .pr5,.m5.op .bg5{display:none}.m5:not(.op){display:flex!important;flex-direction:column}.m5:not(.op)>.ms3{order:2;max-height:none;align-self:stretch}.q5,.q5.n5{grid-template-columns:repeat(2,minmax(0,1fr))}.mr5 .mct{min-height:0}.bg5 small{display:block;margin:0}.eq5{margin-right:0}}
+#dxw{position:fixed;top:12px;bottom:12px;z-index:40;background:#e7eeea;border-radius:26px;box-shadow:0 30px 70px -20px rgba(16,48,42,.55);display:flex;flex-direction:column;overflow:hidden}#dxw header{flex:none;display:flex;align-items:center;gap:12px;padding:12px 14px 10px 24px}#dxw h2{flex:1;margin:0;font-size:20px;font-weight:800;color:#10302a}#dxw header button{width:44px;height:44px;border:0;border-radius:22px;background:#fff;color:#123a33;display:grid;place-items:center;cursor:pointer}#dxw header button:hover{background:#123a33;color:#fff}#dxw svg{width:20px;height:20px}#dxw iframe{flex:1;width:100%;border:0;background:transparent}@media(max-width:899px){#dxw{top:0;bottom:0;border-radius:0}}
 </style>
 </head>
 <body>
@@ -1927,7 +1928,7 @@ const F3=[
  {t:'Համալրել դրամարկղը',p:'Գումար, Դրամարկղ',i:'walletin',add:1,pc:1,g:'m',w:'пополнить кассу',go:()=>{R.ctop=true;go({n:'cash'})}},
  {t:'Կանոնավոր առաջադրանք',i:'calendar',add:1,go:()=>go({n:'team',id:'r'})},
  {t:'Նոր գործընկեր',p:'Գումար, Կգնա',i:'handshake',add:1,pc:1,g:'m',go:()=>go({n:'partners'})},
- {t:'Գործընկերների ֆայլ, պլան, վճարումներ',p:'Գումար, Կգնա',s:'Գործընկերների ֆայլ',i:'doc',add:1,pc:1,g:'m',go:()=>{location.href='debts.html'}},
+ {t:'Գործընկերների ֆայլ, պլան, վճարումներ',p:'Գումար, Կգնա',s:'Գործընկերների ֆայլ',i:'doc',add:1,pc:1,g:'m',go:()=>A.dxo()},
  {t:'Աշխ. օր՝ առանց մեքենայի',p:'Թիմ',i:'walk',add:1,pc:1,g:'t',go:()=>{go({n:'team',id:'x'});at3('ncSel')}},
  {t:'Չեղարկել դրամարկղի գրառում',p:'Գումար, Դրամարկղ',i:'coins',pc:1,g:'m',go:()=>go({n:'cash',per:'month'})},
  {t:'Գնումներ',p:'Գումար, Դրամարկղ',i:'cart',pc:1,g:'m',go:()=>go({n:'buys'})},
@@ -1969,6 +1970,17 @@ const ftile=(f,cls='')=>`<button class="tz ${cls}" data-act="f3" data-id="${F3.i
 
 // ---------- վերնագիր ----------
 let ADD3=false;
+// ---------- գործընկերների ֆայլ (запись 775): та же страница поверх админки; под ней ничего не закрывается ----------
+let DXB=null;
+const dxfit=()=>{const b=document.getElementById('dxw');if(!b)return;const m=document.querySelector('main'),w=innerWidth<900,q=m&&!w?m.getBoundingClientRect():null;b.style.left=(q?Math.max(8,q.left-8):0)+'px';b.style.right=(q?Math.max(8,innerWidth-q.right-8):0)+'px'};
+A.dxo=()=>{if(document.getElementById('dxw'))return;DXB=document.activeElement;const b=document.createElement('section');b.id='dxw';b.setAttribute('role','dialog');b.setAttribute('aria-label','Գործընկերների ֆայլ');
+ b.innerHTML=`<header><h2>Գործընկերների ֆայլ</h2><button type="button" aria-label="Փակել" title="Փակել">${ic('x')}</button></header><iframe src="debts.html?in=1" title="Գործընկերների ֆայլ"></iframe>`;
+ b.querySelector('button').onclick=()=>dxc();document.body.appendChild(b);dxfit();b.querySelector('button').focus()};
+const dxc=fresh=>{const b=document.getElementById('dxw');if(!b)return;b.remove();const e=DXB;DXB=null;if(e&&e.isConnected)e.focus();if(fresh!==false&&R.auth==='ok')load()};
+addEventListener('resize',dxfit);
+addEventListener('message',e=>{const f=document.querySelector('#dxw iframe');if(!f||e.source!==f.contentWindow)return;if(e.data==='arev-dx:act'){if(window.__idle)window.__idle.set(Date.now())}else if(e.data==='arev-dx:close')dxc();else if(e.data==='arev-dx:out')dxc(false)});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&document.getElementById('dxw')){e.preventDefault();dxc()}});
+document.addEventListener('click',e=>{if(e.target.closest&&e.target.closest('.rail'))dxc()},true);
 A.add3=()=>{ADD3=!ADD3;render()};
 const RO=()=>V3.live?`<button class="bt ro on" data-act="ro3">${ic('check')}Որոշումներն ուղարկվում են</button>`:`<button class="bt ro" data-act="ro3">${ic('eye')}Միայն դիտում</button>`;
 A.ro3=()=>{if(V3.live){if(!confirm('Անցնե՞լ միայն դիտման։\n\nՈրոշումները չեն ուղարկվի, մինչև նորից չմիացնեք։'))return;V3.setLive(false);toast('Միացված է միայն դիտումը');return}
@@ -2459,14 +2471,15 @@ function sh5(f){const o=R.firm;R.firm=f;let m;try{m=M()}finally{R.firm=o}
 function mtop3(cur){const m=M(),f=R.firm,T=sh5(''),S=f?sh5(f):T,ae=f?sh5('ae'):0,eb=f?sh5('eb'):0,ap=appr3(),nb=(L,w)=>L.length?L.length+' '+w:'գրառում չկա',nob=bkno3(m);
  // «общее 1000 = 550 + 450»: под долей — вся сумма и то, что не отнесено ни к одной компании
  const tt=k=>{if(!f)return '';const c=T[k]-ae[k]-eb[k];return `<small class="tt5">${k==='cash'?'ամբողջ դրամարկղում':'ընդամենը'}՝ ${mn5(T[k])}${Math.abs(c)>=1?`<br>ընդհանուր՝ ${mn5(c)}`:''}</small>`};
+ const csp=f||!isFinite(T.cash)?'':[['Arev','ae'],['Energo','eb']].map(([t,k])=>{const v=csh5(k).v;return `<span class="w5"><i>${t}</i><b class="${v<0?'rd':'gr'}">${mn5(v)}</b></span>`}).join('');
  const q=(n,k,t,v,cl,s,x='')=>`<button class="qb5 ${cur===k?'on':''}" data-act="mk3" data-id="${k}" aria-pressed="${cur===k}"><span class="t">${n?n+'․ ':''}${t}</span>${x||`<b class="${cl}">${v}</b>`}${s?`<small>${s}</small>`:''}${n?tt(k):''}</button>`,two=(a,b,cl)=>`<span class="w5"><i>Արև</i><b class="${cl}">${fm(a)}</b></span><span class="w5"><i>Սոլար</i><b class="${cl}">${fm(b)}</b></span>`;
  const hd=(t,k,cl)=>`<div class="ph5 ${cl}"><span>${t}${f?', '+firmName():''}</span><b>${mn5(S[k])}</b></div>`,sg0=v=>v<0?'rd':'gr';
- return `<div class="pr5 in">${hd('Առկա միջոցներ','inn','gr')}<div class="q5 ${f?'':'n5'}">${q(1,'cash',f?'Դրամարկղ, '+firmName()+'-ի մասը':'Դրամարկղում կմնա',mn5(S.cash),sg0(S.cash),f?(S.cash<0?'ծախսել է ավելի, քան մուտք արել':''):now3(m)===m.cash?'հիմա էլ նույնքան է':'հիմա՝ '+fm(now3(m)))}${f?'':q(0,'appr','Հաստատված է տրման',fm(sum(ap,ra3)),'am',ap.length?ap.length+' հայտ':'ամեն ինչ տրված է')}${q(2,'bank','Բանկում առկա',nob?'լրացված չէ':fm(S.bank),nob?'am':'gr',nob?'մնացորդները գրված չեն':f?GN5[GF5[f]]+' խմբի հաշիվները':m.bankAt?dm(m.bankAt)+' '+hm(m.bankAt)+'-ի դրությամբ':'',!f&&!nob?two(m.ba,m.bs,'gr'):'')}${q(3,'ec','Սպասվող վճարներ',fm(S.ec),'gr',nb(m.ec,'գրառում'))}${q(4,'eb','Սպասվող փոխանցումներ',fm(S.eb),'gr',nb(m.eb,'գրառում'))}</div></div>
+ return `<div class="pr5 in">${hd('Առկա միջոցներ','inn','gr')}<div class="q5 ${f?'':'n5'}">${q(1,'cash',f?'Դրամարկղ, '+firmName()+'-ի մասը':'Դրամարկղում կմնա',mn5(S.cash),sg0(S.cash),f?(S.cash<0?'ծախսել է ավելի, քան մուտք արել':''):now3(m)===m.cash?'':'հիմա՝ '+fm(now3(m)),f?'':`<b class="${sg0(S.cash)}">${mn5(S.cash)}</b>${csp}`)}${f?'':q(0,'appr','Հաստատված է տրման',fm(sum(ap,ra3)),'am',ap.length?ap.length+' հայտ':'ամեն ինչ տրված է')}${q(2,'bank','Բանկում առկա',nob?'լրացված չէ':fm(S.bank),nob?'am':'gr',nob?'մնացորդները գրված չեն':f?GN5[GF5[f]]+' խմբի հաշիվները':m.bankAt?dm(m.bankAt)+' '+hm(m.bankAt)+'-ի դրությամբ':'',!f&&!nob?two(m.ba,m.bs,'gr'):'')}${q(3,'ec','Սպասվող վճարներ',fm(S.ec),'gr',nb(m.ec,'գրառում'))}${q(4,'eb','Սպասվող փոխանցումներ',fm(S.eb),'gr',nb(m.eb,'գրառում'))}</div></div>
  <div class="pr5 out">${hd('Ծախս','out','rd')}<div class="q5">${q(5,'pt','Գործընկերների մնացորդներ',fm(S.pt),'rd',f?'«'+GN5[GF5[f]]+'» թերթը':R.d.debtAsOf?dmy(R.d.debtAsOf)+'-ի ֆայլով':'ֆայլ բեռնված չէ',f?'':two(m.pa,m.ps,'rd'))}${q(6,'fc','Կանխատեսվող ծախսեր ըստ օբյեկտների',fm(S.fc),'rd',nb(m.fc,'օբյեկտ'))}${q(7,'fx','Ամսական ֆիքսված ծախսեր',fm(S.fx),'rd',nb(m.fx.filter(x=>!x.skip),'տող'))}${q(8,'un','Չնախատեսված ծախսեր',fm(S.un),'rd',m.un.length?m.un.length+' ծախս':'չկա')}</div></div>
  <div class="bg5"><span>Ընդհանուր բյուջե${f?', '+firmName():''}<small>1–4-ից հանած 5–8${nob?', առանց բանկի գումարի':''}${f?`, ընդամենը՝ ${mn5(T.left)}`:''}</small></span><b class="${S.left<0?'rd':'gr'}">${mn5(S.left)}</b></div>`}
 function mside3(cur){const m=M(),f=R.firm,row=(k,t,v,s,cl)=>`<button class="ml3 ${cur===k?'on':''}" ${RQ3.includes(k)?`data-act="rst" data-id="${k}"`:`data-act="mk3" data-id="${k}"`} aria-pressed="${cur===k}"><span class="a">${t}${s?`<small>${s}</small>`:''}</span>${v?`<b class="${cl||''}">${v}</b>`:''}</button>`,all=R.d.reqs.filter(fok),cnt=s=>all.filter(r=>r.status===s).length||'0',nf=nf3();
  return `<aside class="card ms3 sd5"><h2 class="h3">Գումարի հայտեր</h2>${row('wait','Սպասում են ձեզ',wait3().length||'0','','am')}${f?row('appr','Հաստատված է տրման',appr3().length||'0'):''}${row('paid','Վճարված',cnt('paid'))}${row('no','Մերժված',cnt('rejected'))}<button class="bt mgv ${cur==='give'?'on':''}" data-act="give3" data-id="">Տալ դրամարկղից</button>
- <h2 class="h3">Գրառումներ</h2>${f?row('got','Ստացվել է հաճախորդներից')+row('fsp','Ծախսվել է հայտերով'):''}${row('out','Ծախսված այս ամիս')}${row('buys','Գնումներ')}${row('partners','Գործընկերների ցանկ')}<a class="ml3" href="debts.html"><span class="a">Գործընկերների ֆայլ</span></a>
+ <h2 class="h3">Գրառումներ</h2>${f?row('got','Ստացվել է հաճախորդներից')+row('fsp','Ծախսվել է հայտերով'):''}${row('out','Ծախսված այս ամիս')}${row('buys','Գնումներ')}${row('partners','Գործընկերների ցանկ')}<button class="ml3" data-act="dxo"><span class="a">Գործընկերների ֆայլ</span></button>
  ${nf||m.ea.length||cur==='ea'||cur==='nofirm'?`<h2 class="h3">Պետք է լրացնել</h2>${m.ea.length||cur==='ea'?row('ea','Վճարման ձևը նշված չէ',m.ea.length||'0','','am'):''}${row('nofirm','Առանց ընկերության',nf||'0','','am')}`:''}</aside>`}
 // из чего сложилась касса: общий вид — от числа кассира к прогнозу, компания — доли до общей суммы
 function eq5(){const m=M(),f=R.firm,P=pend3(),a=reqResv(R.d.reqs),X=R.d.cash.filter(x=>x.kind==='issue'&&x.status==='disputed'),it=(s,t,v,c='')=>`<span class="${c}">${s?`<i>${s}</i>`:''}<small>${t}</small><b>${fm(Math.abs(v))}</b></span>`;

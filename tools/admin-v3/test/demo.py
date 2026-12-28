@@ -8,7 +8,7 @@ s=re.sub(r'<script src="[^"]*supabase\.js"></script>',lambda m:'<script>window.c
 s=s.replace('<script src="../config.js"></script>','').replace('<script src="../datefmt.js"></script>','<script>'+rd(A+'/datefmt.js')+'</script>')
 ic={f[:-5]:b(A+'/v3/i3/'+f,'webp') for f in os.listdir(A+'/v3/i3')}
 s=s.replace('url(i3/${n}.webp)','url(${I3D[n]})').replace("const I3={cash:","const I3D="+repr(ic)+";\nconst I3={cash:",1)
-s=s.replace("location.href='debts.html'","toast('Ցուցադրական տվյալներ․ այս էջը կբացվի իրական կայքում')").replace('href="../v2/"','href="#" onclick="return false"').replace('href="debts.html"','href="#" onclick="return false"')
+a='A.dxo=()=>{';assert s.count(a)==1;s=s.replace(a,a+"return toast('Ցուցադրական տվյալներ․ այս էջը կբացվի իրական կայքում');").replace('href="../v2/"','href="#" onclick="return false"').replace('href="debts.html"','href="#" onclick="return false"')
 for f in ('firm-ae','firm-eb'): s=s.replace(f'../icons/{f}.png',b(A+f'/icons/{f}.png','png'))
 s=s.replace('<link rel="icon" href="../icons/icon-192.png">','').replace('(function(){if(location.protocol===\'file:\')return;let base','(function(){return;let base')
 assert '../' not in re.sub(r'data:[^)"\']+','',s) or print('остались пути:',set(re.findall(r'\.\./[\w./-]+',s)))

@@ -108,6 +108,13 @@ export function calc(D, firm) {
     exp: pa + ps + fixed + fore + unpl, left: cash + bank + s3 + s4 - (pa + ps) - fore - fixed - unpl };
 }
 
+// доли компаний в кассе — то же, что csh5() новой админки: внесено − выдано − одобрено − половина общих трат; две доли дают всю кассу
+export function cashShare(D, cashAll) {
+  const own = (f) => sum(D.cash.filter((x) => x.firm === f), sg1) - reqResv(D.reqs.filter((r) => r.firm === f));
+  const a = own('ae'), b = own('eb'), c = cashAll - a - b, h = Math.round(c / 2);
+  return { ae: a + h, eb: b + (c - h) };
+}
+
 // результат фирмы: только её собственные деньги — получено от клиентов и потрачено по её запросам.
 // Общие расходы, касса, банк и долги партнёрам сюда не входят: они считаются только в общем виде.
 // mon — null (всё на данный момент) или 'ГГГГ-ММ' (только этот месяц: оплаты клиентов по дате прихода, расходы по дате выдачи).

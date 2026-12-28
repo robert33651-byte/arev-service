@@ -7,7 +7,7 @@ import { Icon3 } from '../icons3';
 import { FIRM } from '../ui3';
 import { tr } from '../i18n';
 import { DirReqCard, money, isWait } from './DirReqCard';
-import { loadMoney, calc, objMoney, sum, firmResult, firmRows, monOf } from './money';
+import { loadMoney, calc, cashShare, objMoney, sum, firmResult, firmRows, monOf } from './money';
 import { RecSheet, recOut, recIn, recCash } from './DirRec';
 import { sv, who1 } from './sv';
 import { useToTop } from './ToTop';
@@ -327,7 +327,7 @@ export function DirMoney({ ctx, shown = true, nav, reset = 0 }) {
   if (view === 'nofirm') return <NoFirm D={D} ctx={ctx} reload={reload} onBack={() => setView(null)} />;
   if (view === 'prt') return <Partners ctx={ctx} D={D} onBack={() => { setView(from === 5 ? 5 : null); setFrom(null); }} />;
   if (view) return <Window n={view} D={D} m={m} firm={firm} ctx={ctx} onPrt={() => { setFrom(5); setView('prt'); }} onBack={() => { setView(from); setFrom(null); }} />;
-  const wait = (ctx.d.reqs || []).length;
+  const wait = (ctx.d.reqs || []).length, share = firm ? null : cashShare(D, all.cash);
   const cell = (l, v, c, go) => {
     const box = { flex: 1, backgroundColor: '#f3f6f5', borderRadius: 14, paddingVertical: 7, paddingHorizontal: 4, alignItems: 'center', minHeight: go ? 48 : 0, justifyContent: 'center' };
     const inner = (<>
@@ -412,7 +412,13 @@ export function DirMoney({ ctx, shown = true, nav, reset = 0 }) {
           <Tap key={n} onPress={() => setView(n)} accessibilityRole="button" style={{ width: n === 8 && !firm ? '100%' : '48.9%', backgroundColor: '#fff', borderRadius: 18, paddingHorizontal: 11, paddingVertical: 10, gap: 2, minHeight: 78 }}>
             <Text style={{ color: C.muted, fontSize: 11.5, fontWeight: '700', minHeight: 30 }}><Text style={{ color: C.ink, fontWeight: '800' }}>{n} · </Text>{tr(t)}</Text>
             <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={{ color: firm && (n === 1 || n === 2 || n === 5) ? C.muted : COL[c], fontSize: 16, fontWeight: '800' }}>{firm && (n === 1 || n === 2 || n === 5) ? '—' : n === 2 && all.bankNo ? tr('не заполнено') : n === 5 ? sg(f(m)) + ' ֏' : money(f(m)) + ' ֏'}</Text>
-            {n === 1 && !firm ? <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75} style={{ color: C.muted, fontSize: 11.5, fontWeight: '600' }}>{all.nowBox === all.cash ? tr('сейчас столько же') : tr('сейчас') + '՝ ' + money(all.nowBox) + ' ֏'}</Text> : null}
+            {n === 1 && !firm && all.nowBox !== all.cash ? <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75} style={{ color: C.muted, fontSize: 11.5, fontWeight: '600' }}>{tr('сейчас') + '՝ ' + money(all.nowBox) + ' ֏'}</Text> : null}
+            {n === 1 && !firm ? [['Arev', share.ae], ['Energo', share.eb]].map(([t2, v]) => (
+              <View key={t2} style={{ flexDirection: 'row', alignItems: 'baseline', gap: 6 }}>
+                <Text style={{ flex: 1, color: C.muted, fontSize: 11.5, fontWeight: '700' }}>{t2}</Text>
+                <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75} style={{ color: v < 0 ? C.bad : C.ok, fontSize: 12.5, fontWeight: '800' }}>{(v < 0 ? '− ' : '') + money(Math.abs(v)) + ' ֏'}</Text>
+              </View>
+            )) : null}
           </Tap>
         ), n === 1 && !firm ? (
           // рядом с кассой: сколько одобрено и ещё не выдано; нажатие — список этих запросов

@@ -20,6 +20,7 @@ header h1 small{display:block;font-size:12.5px;font-weight:600;opacity:.6}
 #dx{overflow-wrap:anywhere}
 #toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);max-width:92vw;background:#123a33;color:#fff;border-radius:18px;padding:12px 18px;font-weight:600;box-shadow:0 10px 26px rgba(0,0,0,.25);z-index:50}
 #toast:empty{display:none}
+.in body{background:none}.in main{max-width:none;padding:4px 16px 24px}.in main>header{display:none}
 </style>
 </head>
 <body>
@@ -77,18 +78,20 @@ var __lang=null;try{__lang=localStorage.getItem('arevadm.lang');localStorage.set
 <script>try{if(__lang===null)localStorage.removeItem('arevadm.lang');else localStorage.setItem('arevadm.lang',__lang)}catch(e){}</script>
 <script src="../debts.js?v=186"></script>
 <script>
+var DXIN=/[?&]in=1/.test(location.search)&&window.parent!==window;
+if(DXIN){document.documentElement.className='in';var dxp=function(m){window.parent.postMessage('arev-dx:'+m,location.protocol==='file:'?'*':location.origin)};['pointerdown','keydown','wheel'].forEach(function(n){addEventListener(n,function(e){dxp(e.key==='Escape'&&!/^(INPUT|SELECT)$/.test(e.target.tagName)?'close':'act')},{passive:true})})}
 (function(){
 var CFG=window.AREV_CONFIG||{},sb=window.supabase.createClient(CFG.SUPABASE_URL,CFG.SUPABASE_ANON_KEY),box=document.getElementById('dx'),tt=null;
 function msg(h){box.innerHTML='<div class="msg" data-noi18n>'+h+'</div>'}
 function toast(t){var e=document.getElementById('toast');e.textContent=t;clearTimeout(tt);tt=setTimeout(function(){e.textContent=''},3200)}
 function render(){box.innerHTML=window.ArevDebts.view()}
 async function start(){var s=null;try{s=(await sb.auth.getSession()).data.session}catch(e){}
- if(!s)return msg('Մուտք գործված չէ։ <a href="./">Բացել ադմինը և մուտք գործել</a>');
+ if(!s)return msg('Մուտք գործված չէ։ <a href="./" target="_top">Բացել ադմինը և մուտք գործել</a>');
  var r;try{r=await sb.rpc('is_admin')}catch(e){r={data:false}}
- if(!r.data)return msg('Այս էջը միայն տնօրենի համար է։ <a href="./">Հետ</a>');
+ if(!r.data)return msg('Այս էջը միայն տնօրենի համար է։ <a href="./" target="_top">Հետ</a>');
  if(!V3.live){var n=document.createElement('p');n.textContent='Միայն դիտում․ ֆայլ բեռնել և գումար փոխել հնարավոր չէ։';n.style.cssText='margin:0 0 12px;padding:12px 18px;border-radius:18px;background:#fdf1d8;color:#6b4300;font-weight:700';box.parentNode.insertBefore(n,box)}
  window.ArevDebts.init({sb:sb,render:render,toast:toast});render()}
-sb.auth.onAuthStateChange(function(ev){if(ev==='SIGNED_OUT')location.href='./'});
+sb.auth.onAuthStateChange(function(ev){if(ev==='SIGNED_OUT'){if(DXIN)dxp('out');else location.href='./'}});
 start();
 })();
 </script>

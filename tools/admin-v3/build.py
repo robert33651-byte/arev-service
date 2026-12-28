@@ -50,6 +50,11 @@ open(OUT+'/index.html','w',encoding='utf-8').write(s)
 s=rd(A+'/v2/debts.html')
 rep('<script src="../hy.js"></script>','<script>\n'+rd(H+'/guard.js')+'</script>\n<script src="../hy.js"></script>')
 rep("window.ArevDebts.init({sb:sb,","if(!V3.live){var n=document.createElement('p');n.textContent='Միայն դիտում․ ֆայլ բեռնել և գումար փոխել հնարավոր չէ։';n.style.cssText='margin:0 0 12px;padding:12px 18px;border-radius:18px;background:#fdf1d8;color:#6b4300;font-weight:700';box.parentNode.insertBefore(n,box)}\n window.ArevDebts.init({sb:sb,")
+# открыта внутри админки (?in=1): без своей шапки, действия продлевают вход админки, Esc закрывает окно
+rep("(function(){\nvar CFG=","var DXIN=/[?&]in=1/.test(location.search)&&window.parent!==window;\nif(DXIN){document.documentElement.className='in';var dxp=function(m){window.parent.postMessage('arev-dx:'+m,location.protocol==='file:'?'*':location.origin)};['pointerdown','keydown','wheel'].forEach(function(n){addEventListener(n,function(e){dxp(e.key==='Escape'&&!/^(INPUT|SELECT)$/.test(e.target.tagName)?'close':'act')},{passive:true})})}\n(function(){\nvar CFG=")
+rep("if(ev==='SIGNED_OUT')location.href='./'","if(ev==='SIGNED_OUT'){if(DXIN)dxp('out');else location.href='./'}")
+rep("</style>",".in body{background:none}.in main{max-width:none;padding:4px 16px 24px}.in main>header{display:none}\n</style>")
+rep('<a href="./">','<a href="./" target="_top">',2)
 open(OUT+'/debts.html','w',encoding='utf-8').write(s)
 src=ROOT+'/mobile/assets/i3'
 for f in sorted(os.listdir(src)):
