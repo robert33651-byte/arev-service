@@ -51,7 +51,7 @@ map.on('click',function(){if(cur)cur.getElement().classList.remove('on');cur=nul
 export function ObjMap({ ctx, onBack }) {
   const [only, setOnly] = useState('');     // отбор по состоянию — плиткой
   const [sel, setSel] = useState(null);
-  const all = useMemo(() => (ctx.d.places || []).filter((p) => (p.kind === 'client' || !p.kind) && (p.firm === 'ae' || p.firm === 'eb')).map((p) => ({ p, st: objState(ctx.d.defs, p) })), [ctx.d.places, ctx.d.defs]);
+  const all = useMemo(() => (ctx.d.places || []).filter((p) => (p.kind === 'client' || !p.kind) && (p.firm === 'ae' || p.firm === 'eb' || p.dir_own)).map((p) => ({ p, st: objState(ctx.d.defs, p) })), [ctx.d.places, ctx.d.defs]);
   const withLoc = all.filter((x) => x.p.lat != null && x.p.lng != null), noLoc = all.length - withLoc.length;
   const shown = withLoc.filter((x) => !only || x.st === only);
   const html = useMemo(() => page(shown.map((x) => ({ id: x.p.id, lat: +x.p.lat, lng: +x.p.lng, c: ST[x.st][0] })), tr('Карта не загрузилась. Проверьте интернет.')), [only, withLoc.length]);   // eslint-disable-line react-hooks/exhaustive-deps

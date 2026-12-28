@@ -16,6 +16,8 @@ import { StaffPick } from './StaffPick';
 import { startVoice, stopVoice, uploadVoice, playVoice, signedUrls } from './voice';
 import { PlusTiles, pickFiles, uploadRaw, isImg } from './files';
 import { Sheet, DayGrid, Pill } from './Sheet';
+import { KindRow } from '../Stickers';
+import { isOffice, needKind } from '../office';
 
 const p2 = (n) => String(n).padStart(2, '0');
 export const ymd = (ms) => { const d = new Date(ms); return d.getFullYear() + '-' + p2(d.getMonth() + 1) + '-' + p2(d.getDate()); };
@@ -41,7 +43,7 @@ const Chip = ({ t, tone = 'note' }) => (
 // draft: { staff, due: 'ГГГГ-ММ-ДД' | null (без срока), photos: [{ uri, base64 }] }
 const WD = ['Вс', 'Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб'];
 export const dueLabel = (due) => (!due ? tr('Без срока') : due === ymd(Date.now()) ? tr('Сегодня') : due === ymd(Date.now() + 864e5) ? tr('Завтра') : dm(due));
-export function TaskBar({ ctx, draft, setDraft, onClose }) {
+export function TaskBar({ ctx, draft, setDraft, onClose, p, lead }) {
   const [pick, setPick] = useState(false);
   const [cam, setCam] = useState(false);
   const [whenOpen, setWhenOpen] = useState(false);
@@ -81,6 +83,7 @@ export function TaskBar({ ctx, draft, setDraft, onClose }) {
         <TextInput value={draft.sum ? money(draft.sum) : ''} onChangeText={(v) => setDraft((d) => (d ? { ...d, sum: Math.min(parseInt(String(v).replace(/\D/g, ''), 10) || 0, 100000000) } : d))} keyboardType="number-pad" placeholder={tr('Деньги на задание — если нужны')} placeholderTextColor={C.muted} style={{ flex: 1, color: C.ink, fontSize: 14.5, fontWeight: '700', paddingVertical: 6 }} />
         {draft.sum ? <Text style={{ color: C.ink, fontSize: 14.5, fontWeight: '800' }}>֏</Text> : null}
       </View>
+      {draft.sum ? <KindRow small p={moneyPlace(p, lead, ctx.d.places)} value={draft.kind} onChange={(k) => setDraft((d) => (d ? { ...d, kind: k } : d))} /> : null}
       {draft.photos && draft.photos.length ? (
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, paddingTop: 2 }}>
           {draft.photos.map((im, i) => (
@@ -130,7 +133,9 @@ export function TaskBar({ ctx, draft, setDraft, onClose }) {
 
 // Создать задание по объекту. Вложения — фото; загрузка каждого отдельно, неудачные считаем и говорим честно.
 // p — объект, lead — клиент (хотя бы одно из двух)
-export async function createTask({ uid, p, lead, draft, title }) {
+// у клиента ещё нет объекта — деньги идут через офис
+export const moneyPlace = (p, lead, places) => p || (places || []).find((x) => lead && x.id === lead.place_id) || (places || []).find(isOffice) || null;
+export async function createTask({ uid, p, lead, draft, title, places }) {
   const src = p || lead || {};
   if (!draft.staff) throw new Error(tr('Выберите, кому дать задание.'));
   const due = draft.due || null;
@@ -140,16 +145,16 @@ export async function createTask({ uid, p, lead, draft, title }) {
   let r, warn = '';
   if (draft.sum > 0) {
     // задание с деньгами: база сама ставит задание работнику и одобренную выдачу кассиру (req_admin_create)
-    const q = await supabase.rpc('req_admin_create', { p_staff: draft.staff, p_amount: draft.sum, p_purpose: title, p_note: null, p_voice: null });
+    const pay = moneyPlace(p, lead, places);
+    if (!pay) throw new Error(tr('Выберите объект.'));
+    const q = await supabase.rpc('req_admin_create2', { p_staff: draft.staff, p_amount: draft.sum, p_purpose: title, p_place: pay.id, p_cat: draft.kind || null, p_note: null, p_voice: null });
     if (q.error) throw q.error;
     if (q.data && q.data.error) throw new Error(tr(GIVE_ERR[q.data.error] || q.data.error));
     const tid = q.data && q.data.task_id;
     if (!tid) throw new Error('task');
     r = { data: { id: tid } };
     const u = await supabase.from('tasks').update({ due, note, place_id: row.place_id, lead_id: row.lead_id, lat: row.lat, lng: row.lng }).eq('id', tid);
-    if (u.error) warn = tr('Задание дано, но объект в нём не записался.');
-    if (row.place_id) { const g = await supabase.rpc('req_set_place', { p_id: q.data.id, p_place: row.place_id, p_device: 'app' }); if (g.error || (g.data && g.data.error)) warn = tr('Запрос создан, но объект не записался.'); }
-    else if (src.firm) { const g = await supabase.rpc('firm_set', { p_kind: 'req', p_id: q.data.id, p_firm: src.firm }); if (g.error || (g.data && g.data.error)) warn = tr('Запрос создан, но фирма не записалась.'); }
+    if (u.error) warn = tr('Задание дано, но срок в нём не записался.');
     cashBanner(tr('Одобрено') + ' · ' + money(draft.sum) + ' ֏').catch(() => {});
   } else {
     r = await supabase.from('tasks').insert(row).select('id').single();
@@ -166,11 +171,12 @@ export async function createTask({ uid, p, lead, draft, title }) {
   return { id: r.data.id, bad, warn, sum: draft.sum || 0 };
 }
 
-const GIVE_ERR = { BAD_RECIPIENT: 'Кассиру деньги выдать нельзя: выберите другого работника.', BAD_AMOUNT: 'Проверьте сумму.', NEED_PURPOSE: 'Напишите, что сделать.', FORBIDDEN: 'Нет доступа.' };
+const GIVE_ERR = { BAD_RECIPIENT: 'Кассиру деньги выдать нельзя: выберите другого работника.', BAD_AMOUNT: 'Проверьте сумму.', NEED_PURPOSE: 'Напишите, что сделать.', NEED_PLACE: 'Выберите объект.', NEED_KIND: 'Выберите вид расхода.', FUEL_OFFICE: 'Топливо оформляется только через офис.', NOT_FOUND: 'Объект не найден.', FORBIDDEN: 'Нет доступа.' };
 
 // Перед заданием с деньгами — подтверждение: это сразу одобренная выдача из кассы
-export function askMoney(draft, staff, title) {
+export function askMoney(draft, staff, title, pay) {
   if (!(draft && draft.sum > 0)) return Promise.resolve(true);
+  if (needKind(pay) && !draft.kind) { flash(tr('Выберите вид расхода.')); return Promise.resolve(false); }
   const w = (staff || []).find((x) => x.id === draft.staff);
   return new Promise((res) => Alert.alert(tr('Выдать') + ' ' + money(draft.sum) + ' ֏ ' + (w ? hy(first(w.name), 'dat') : '—') + '՞', title + '\n\n' + tr('Кассир увидит одобренную выдачу.'), [{ text: tr('Отмена'), style: 'cancel', onPress: () => res(false) }, { text: tr('Выдать'), onPress: () => res(true) }], { cancelable: true, onDismiss: () => res(false) }));
 }

@@ -10,6 +10,7 @@ import { Icon3 } from '../icons3';
 import { FileViewHost } from '../FileView';
 import { UpdateBar } from '../UpdateBar';
 import { tr, loadLang } from '../i18n';
+import { setOffice } from '../office';
 import * as Notifications from 'expo-notifications';
 import Constants from 'expo-constants';
 import { registerPush, signOutHere } from '../tasks';
@@ -29,7 +30,7 @@ const REQ_WAIT = ['new', 'forwarded', 'waiting'];   // запрос ждёт р�
 
 // Все данные главного экрана одним заходом. Ошибка любой части не роняет остальные.
 async function loadAll() {
-  const [pl, ld, rq, sf, df, tk, rs] = await Promise.all([
+  const [pl, ld, rq, sf, df, tk, rs, cf] = await Promise.all([
     supabase.from('places').select(PLACE_COLS).order('name'),
     supabase.from('leads').select(LEAD_COLS).neq('stage', 'object').order('created_at', { ascending: false }).limit(500),
     supabase.from('cash_requests').select('id,place_id,requester_id,requester_name,amount_asked,amount_approved,status,purpose,cat,created_at').in('status', REQ_WAIT).order('created_at', { ascending: false }).limit(300),
@@ -37,7 +38,9 @@ async function loadAll() {
     supabase.from('stage_defs').select('firm,idx,name,grp,lim_days,role,kind').order('idx'),
     supabase.from('tasks').select('id,place_id,staff_id,due').eq('status', 'new').is('archived_at', null).lt('due', today()).not('place_id', 'is', null).limit(500),
     supabase.from('stage_role_staff').select('firm,role,staff_id').limit(500),   // таблицы может ещё не быть (миграция 32b) — тогда пусто
+    supabase.from('config').select('*').eq('id', 1).maybeSingle(),
   ]);
+  setOffice(cf && cf.data);
   const roles = {};
   ((rs && !rs.error && rs.data) || []).forEach((x) => { const f = roles[x.firm] || (roles[x.firm] = {}); (f[x.role] || (f[x.role] = [])).push(x.staff_id); });
   const defs = { ae: [], eb: [], hh: [] };

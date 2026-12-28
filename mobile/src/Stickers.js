@@ -8,6 +8,7 @@ import { supabase, rpc, errText } from './supabase';
 import { deviceId } from './device';
 import { C, Tap, Icon, Muted, Btn, flash } from './ui';
 import { tr } from './i18n';
+import { kindsOf } from './office';
 
 const p2 = (n) => String(n).padStart(2, '0');
 const hm = (ts) => { const d = new Date(ts); return p2(d.getHours()) + ':' + p2(d.getMinutes()); };
@@ -17,16 +18,16 @@ const digits = (t) => parseInt(String(t).replace(/\D/g, ''), 10) || 0;
 // картинки стикеров (подпись уже нарисована на картинке)
 export const IMG = {
   crew: require('../assets/stickers/crew.png'), mech: require('../assets/stickers/mech.png'), mat: require('../assets/stickers/mat.png'),
-  cash: require('../assets/stickers/cash.png'), extra: require('../assets/stickers/extra.png'),
+  cash: require('../assets/stickers/cash.png'), extra: require('../assets/stickers/extra.png'), fuel: require('../assets/stickers/fuel.png'),
 };
 // пропорции картинок заданы числами: на телефоне расчёт по файлу давал картинку во весь экран
-const RATIO = { crew: 1.62, mech: 1.241, mat: 1.07, cash: 1.218, extra: 1.07 };
+const RATIO = { crew: 1.62, mech: 1.241, mat: 1.07, cash: 1.218, extra: 1.07, fuel: 1.34 };
 const SW = 190;
 // какой стикер у записи ленты
-export const stickerKey = (refKind, cat) => (refKind === 'hand' ? 'cash' : refKind === 'extra' ? 'extra' : cat === 'crew' ? 'crew' : cat === 'machinery' ? 'mech' : 'mat');
+export const stickerKey = (refKind, cat) => (refKind === 'hand' ? 'cash' : refKind === 'extra' ? 'extra' : cat === 'crew' ? 'crew' : cat === 'machinery' ? 'mech' : cat === 'fuel' ? 'fuel' : 'mat');
 // порядок в панели
 export const PANEL = ['crew', 'mech', 'mat', 'cash', 'extra'];
-const PANEL_CAP = { crew: 'Строительная бригада', mech: 'Механизм', mat: 'Не хватает материала', cash: 'Получил деньги', extra: 'Дополнительная работа' };
+const PANEL_CAP = { fuel: 'Топливо', crew: 'Строительная бригада', mech: 'Механизм', mat: 'Не хватает материала', cash: 'Получил деньги', extra: 'Дополнительная работа' };
 
 // состояния: [подпись, цвет точки]
 const ST_REQ = {
@@ -58,7 +59,8 @@ export function StickerCard({ m, st, cat, me, onOpen }) {
 }
 
 /* ---------- панель выбора стикера ---------- */
-export function StickerPanel({ open, onClose, onPick }) {
+// fuel: топливо просят только через офис, поэтому стикер есть только в нём и стоит первым
+export function StickerPanel({ open, onClose, onPick, fuel }) {
   return (
     <Modal visible={!!open} transparent animationType="slide" onRequestClose={onClose}>
       <Pressable style={{ flex: 1, backgroundColor: 'rgba(16,48,42,0.45)', justifyContent: 'flex-end' }} onPress={onClose}>
@@ -66,7 +68,7 @@ export function StickerPanel({ open, onClose, onPick }) {
           <View style={{ alignSelf: 'center', width: 40, height: 4, borderRadius: 2, backgroundColor: 'rgba(18,58,51,0.2)', marginBottom: 8 }} />
           <Text style={{ color: C.ink, fontWeight: '800', fontSize: 18, paddingHorizontal: 4, paddingBottom: 6 }}>{tr('Стикеры')}</Text>
           <ScrollView contentContainerStyle={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', gap: 8, paddingBottom: 6 }}>
-            {PANEL.map((k) => (
+            {(fuel ? ['fuel', ...PANEL] : PANEL).map((k) => (
               <Tap key={k} onPress={() => onPick(k)} accessibilityRole="button" accessibilityLabel={tr(PANEL_CAP[k])} style={{ width: '48.5%', backgroundColor: '#fff', borderRadius: 20, padding: 8, alignItems: 'center', justifyContent: 'center', minHeight: 130 }}>
                 <Image source={IMG[k]} style={{ width: '100%', height: 118 }} resizeMode="contain" />
               </Tap>
@@ -75,6 +77,25 @@ export function StickerPanel({ open, onClose, onPick }) {
         </Pressable>
       </Pressable>
     </Modal>
+  );
+}
+
+/* ---------- вид расхода теми же картинками: выдача из кассы и задание с деньгами (директор) ---------- */
+const KCAP = { crew: 'Работа бригады', machinery: 'Техника', materials: 'Материалы', fuel: 'Топливо', '': 'Другое' };
+// подпись нарисована на самой картинке: в маленькой плитке показываем только рисунок (PART — его доля по высоте)
+const PART = { crew: 0.655, mech: 0.76, mat: 0.66, fuel: 0.79 };
+const Pic = ({ k, w }) => { const h = w / RATIO[k], q = Math.min(1, (w * 0.59) / (h * PART[k])); return <View style={{ height: h * PART[k] * q, overflow: 'hidden' }}><Image source={IMG[k]} style={{ width: w * q, height: h * q }} resizeMode="contain" /></View>; };
+export function KindRow({ p, value, onChange, small }) {
+  const L = kindsOf(p);
+  if (!L.length) return null;
+  return (
+    <View style={{ flexDirection: 'row', gap: 6 }}>
+      {L.map((k) => { const on = (value || '') === k && (value != null); return (
+        <Tap key={k || 'x'} onPress={() => onChange(k)} accessibilityRole="radio" accessibilityState={{ selected: on }} accessibilityLabel={tr(KCAP[k])} style={{ flex: 1, minWidth: 0, minHeight: small ? 74 : 92, borderRadius: 18, borderWidth: 2, borderColor: on ? C.pine : 'transparent', backgroundColor: on ? '#e3f0e8' : '#f3f6f5', alignItems: 'center', justifyContent: 'center', padding: 6, gap: 3 }}>
+          <View style={{ height: small ? 38 : 52, justifyContent: 'center', alignItems: 'center' }}>{k ? <Pic k={stickerKey('req', k)} w={small ? 66 : 88} /> : <Icon name="ellipsis-horizontal" size={small ? 24 : 30} color={C.pine} />}</View>
+          <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75} style={{ color: C.ink, fontWeight: '800', fontSize: 12.5 }}>{tr(KCAP[k])}</Text>
+        </Tap>); })}
+    </View>
   );
 }
 
@@ -121,7 +142,8 @@ const HowRow = ({ how, setHow }) => (
 const FORM = {
   crew: { cat: 'crew', who: 'Кто бригада', more: 'Какие работы', how: true },
   mech: { cat: 'machinery', who: 'Какая техника', more: 'Сколько дней или часов', how: true },
-  mat: { cat: 'materials', who: 'Что нужно', more: null, how: false },
+  mat: { cat: 'materials', who: 'Что нужно', more: null, how: true },
+  fuel: { cat: 'fuel', who: null, more: null, how: false },
 };
 export function StickerForm({ kind, p, onClose, onDone }) {
   const cfg = FORM[kind];
@@ -137,7 +159,7 @@ export function StickerForm({ kind, p, onClose, onDone }) {
   const sum = digits(amount);
   const go = async () => {
     if (busy) return;
-    if (!who.trim()) return Alert.alert(tr(cfg.who), tr('Заполните это поле'));
+    if (cfg.who && !who.trim()) return Alert.alert(tr(cfg.who), tr('Заполните это поле'));
     if (!sum) return Alert.alert(tr('Сумма'), tr('Укажите сумму'));
     setBusy(true);
     try {
@@ -150,13 +172,13 @@ export function StickerForm({ kind, p, onClose, onDone }) {
   return (
     <Sheet open={!!kind} onClose={onClose}>
       <Head k={kind} sub={p.name} />
-      <Fld label={tr(cfg.who)} value={who} onChangeText={setWho} multiline={kind === 'mat'} />
+      {cfg.who ? <Fld label={tr(cfg.who)} value={who} onChangeText={setWho} multiline={kind === 'mat'} /> : null}
       {cfg.more ? <Fld label={tr(cfg.more)} value={more} onChangeText={setMore} /> : null}
-      <Fld label={tr(kind === 'mat' ? 'Сколько денег нужно' : 'Планируемая сумма')} value={amount} onChangeText={setAmount} numeric suffix={'֏'} />
+      <Fld label={tr(kind === 'mat' || kind === 'fuel' ? 'Сколько денег нужно' : 'Планируемая сумма')} value={amount} onChangeText={setAmount} numeric suffix={'֏'} />
       {cfg.how ? <HowRow how={how} setHow={setHow} /> : null}
       <Fld label={tr('Комментарий')} value={note} onChangeText={setNote} />
       <PhotoPick items={pics} setItems={setPics} busy={busy} />
-      <Btn big title={tr('Отправить')} onPress={go} busy={busy} disabled={!who.trim() || !sum} />
+      <Btn big title={tr('Отправить')} onPress={go} busy={busy} disabled={(!!cfg.who && !who.trim()) || !sum} />
       <Muted style={{ textAlign: 'center' }}>{cfg.how && how === 'transfer' ? tr('Перевод записывается в план объекта, подтверждение не нужно.') : tr('Запрос идёт кассиру, затем директору. Вы увидите каждый этап и получите уведомление.')}</Muted>
     </Sheet>
   );
@@ -165,7 +187,7 @@ export function StickerForm({ kind, p, onClose, onDone }) {
 /* ---------- окно стикера из ленты ---------- */
 const XERR = { FORBIDDEN: 'Изменить может ответственный, кассир или директор', BAD_STATE: 'Неверное состояние', BAD_COST: 'Проверьте сумму', BAD_AMOUNT: 'Проверьте сумму', NOT_FOUND: 'Запись не найдена', NOT_EDITABLE: 'Эту запись уже нельзя менять' };
 const xText = (e) => { const t = (e && (e.error || e.message)) || ''; for (const k of Object.keys(XERR)) if (t.includes(k)) return tr(XERR[k]); return errText(e); };
-const CATN = { crew: 'Строительная бригада', machinery: 'Механизм', materials: 'Не хватает материала' };
+const CATN = { crew: 'Строительная бригада', machinery: 'Механизм', materials: 'Не хватает материала', fuel: 'Топливо' };
 
 export function StickerSheet({ m, cat, onClose, onChanged }) {
   const [d, setD] = useState(null);

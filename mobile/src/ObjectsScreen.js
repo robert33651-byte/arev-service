@@ -10,6 +10,7 @@ import { NotesFeed, FileRow, isImgMsg } from './NotesFeed';
 import { Thumbs } from './Thumbs';
 import { ObjMoney, QcCard, ExtraSheet, HandSheet } from './ObjMoney';
 import { StickerPanel, StickerForm } from './Stickers';
+import { isOffice } from './office';
 import * as DocumentPicker from 'expo-document-picker';
 import { CameraSheet, preparePhoto, uploadPhoto } from './photo';
 import { pqAdd, pqFlush } from './placeq';
@@ -83,7 +84,7 @@ export function objRank(defs, roles, unread, p, uid) {
 // Объекты работника: мои (я ответственный), где участвовал
 export function deriveObjects(st, uid) {
   const od = st.obj || { defs: { ae: [], eb: [] }, unread: {}, involved: {} };
-  const all = (st.places || []).filter((p) => (p.firm === 'ae' || p.firm === 'eb') && (p.stage != null || p.dir_own || p.kind === 'client' || !p.kind) && !p.client_at);
+  const all = (st.places || []).filter((p) => (p.firm === 'ae' || p.firm === 'eb' || p.dir_own) && (p.stage != null || p.dir_own || p.kind === 'client' || !p.kind) && !p.client_at);
   const mine = all.filter((p) => p.holder_id === uid && !p.stage_done);
   const other = all.filter((p) => p.holder_id !== uid && od.involved[p.id]);
   const byName = (a, b) => String(a.name).localeCompare(String(b.name));
@@ -442,7 +443,7 @@ function Over({ open, title, onClose, children, plain }) {
   );
 }
 
-export function ObjectPage({ ctx, id, onBack }) {
+export function ObjectPage({ ctx, id, onBack, form0 }) {
   const { st, uid } = ctx;
   const p = (st.places || []).find((x) => x.id === id);
   const [locMap, setLocMap] = useState(null);   // указать место объекта на карте: { gps, start }
@@ -463,7 +464,7 @@ export function ObjectPage({ ctx, id, onBack }) {
   const [todo, setTodo] = useState(false);
   const [sheet, setSheet] = useState(null);   // 'hand' | 'extra': окна стикеров «Получил деньги» и «Доп. работа»
   const [panel, setPanel] = useState(false);  // панель стикеров
-  const [form, setForm] = useState(null);     // 'crew' | 'mech' | 'mat': окно нового стикера
+  const [form, setForm] = useState(form0 || null);     // 'crew' | 'mech' | 'mat': окно нового стикера
   const [info, setInfo] = useState(false);
   const [camSig, setCamSig] = useState(0);
   const [msgs, setMsgs] = useState(null);
@@ -564,7 +565,7 @@ export function ObjectPage({ ctx, id, onBack }) {
           ) : <Card><T style={{ fontWeight: '700' }}>{msgs ? tr('Файлов и фото пока нет') : tr('Загрузка…')}</T></Card>}
         </ScrollView>
       )}
-      <StickerPanel open={panel} onClose={() => setPanel(false)} onPick={(k) => { setPanel(false); if (k === 'cash') setSheet('hand'); else if (k === 'extra') setSheet('extra'); else setTimeout(() => setForm(k), 250); }} />
+      <StickerPanel fuel={isOffice(p)} open={panel} onClose={() => setPanel(false)} onPick={(k) => { setPanel(false); if (k === 'cash') setSheet('hand'); else if (k === 'extra') setSheet('extra'); else setTimeout(() => setForm(k), 250); }} />
       <StickerForm kind={form} p={p} onClose={() => setForm(null)} onDone={reload} />
       <HandSheet open={sheet === 'hand'} onClose={() => setSheet(null)} p={p} onDone={reload} />
       <ExtraSheet open={sheet === 'extra'} onClose={() => setSheet(null)} p={p} onDone={reload} />

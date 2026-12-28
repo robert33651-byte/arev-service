@@ -10,6 +10,7 @@ import { pqAdd, pqAll, pqFlush, onPq } from './placeq';
 import { C, Card, Tap, Icon, Muted, Btn, Chip, flash } from './ui';
 import { GREEN } from './ui3';
 import { tr, loc } from './i18n';
+import { isOffice } from './office';
 
 const money = (n) => (n == null ? '—' : Math.round(n).toLocaleString('ru-RU') + ' ֏');
 const p2 = (n) => String(n).padStart(2, '0');
@@ -20,7 +21,7 @@ export const CATS = [
   ['tool', 'Инструмент', 'hammer'], ['fuel', 'Топливо', 'water'], ['other', 'Другое', 'ellipsis-horizontal'],
 ];
 const catName = (k) => { const c = CATS.find((x) => x[0] === k); return c ? tr(c[1]) : ''; };
-const ASKS_HOW = { machinery: 1, crew: 1 }; // способ выдачи спрашиваем только тут
+const ASKS_HOW = { machinery: 1, crew: 1, materials: 1 }; // способ выдачи спрашиваем только тут
 const ST = {
   new: ['У кассира', 'info'], forwarded: ['У директора', 'warn'], waiting: ['Директор просит подождать', 'warn'],
   approved: ['Одобрено: получите у кассира', 'ok'], rejected: ['Отклонено директором', 'bad'], paid: ['Деньги выданы', 'ok'], cancelled: ['Отменено', 'note'],
@@ -56,7 +57,7 @@ export function ReqSheet({ open, onClose, p, onDone }) {
             <Text style={{ color: C.ink, fontWeight: '800', fontSize: 19 }}>{tr('На что нужны деньги')}</Text>
             <Muted>{p.name}</Muted>
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-              {CATS.map(([k, l, ic]) => {
+              {CATS.filter(([k]) => (k === 'fuel' ? isOffice(p) : p.dir_own || k !== 'tool' && k !== 'other')).map(([k, l, ic]) => {
                 const on = cat === k;
                 return (
                   <Tap key={k} onPress={() => setCat(k)} accessibilityRole="button" accessibilityState={{ selected: on }} style={{ width: narrow ? '100%' : '48%', flexGrow: 1, minHeight: narrow ? 50 : 56, borderRadius: 20, paddingHorizontal: 12, flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: on ? C.pine : '#fff' }}>

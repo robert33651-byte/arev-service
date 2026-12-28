@@ -11,7 +11,7 @@ import { FIRM } from '../ui3';
 import { tr } from '../i18n';
 import { PlusTiles, pickFiles, uploadRaw, isImg } from './files';
 import { flash } from '../ui';
-import { DirTasks, TaskBar, createTask, askMoney, ymd } from './DirTasks';
+import { DirTasks, TaskBar, createTask, askMoney, moneyPlace, ymd } from './DirTasks';
 import { startVoice, stopVoice, uploadVoice } from './voice';
 import { InfoDrop, InfoChevron } from './InfoDrop';
 import { SetLoc } from '../SetLoc';
@@ -77,9 +77,9 @@ export function DirLead({ ctx, lead, onBack }) {
     const t = text.trim(); if (!t) return;
     if (draft) {
       if (busy) return;
-      if (!(await askMoney(draft, ctx.d.staff, t))) return;
+      if (!(await askMoney(draft, ctx.d.staff, t, moneyPlace(null, x, ctx.d.places)))) return;
       setBusy(true);
-      try { const r = await createTask({ uid: ctx.uid, lead: x, draft, title: t }); setText(''); setDraft(null); setTsig((n) => n + 1); if (r.warn) Alert.alert(tr('Внимание'), r.warn); else flash(r.bad ? tr('Задание дано, но не все фото загрузились.') : r.sum ? tr('Задание дано, выдача отправлена кассиру') : tr('Задание дано')); }
+      try { const r = await createTask({ uid: ctx.uid, lead: x, draft, title: t, places: ctx.d.places }); setText(''); setDraft(null); setTsig((n) => n + 1); if (r.warn) Alert.alert(tr('Внимание'), r.warn); else flash(r.bad ? tr('Задание дано, но не все фото загрузились.') : r.sum ? tr('Задание дано, выдача отправлена кассиру') : tr('Задание дано')); }
       catch (e) { Alert.alert(tr('Не получилось'), errText(e)); } finally { setBusy(false); }
       return;
     }
@@ -220,7 +220,7 @@ export function DirLead({ ctx, lead, onBack }) {
           <Icon3 name="house" size={26} /><Text style={{ flex: 1, color: C.pine, fontWeight: '800', fontSize: 14 }}>{tr('Открыть объект')}</Text><Icon name="chevron-forward" size={18} color="#8a9893" />
         </Tap>
       ) : null}
-      {closed || tab !== 'notes' || !draft ? null : <TaskBar ctx={ctx} draft={draft} setDraft={setDraft} onClose={() => setDraft(null)} />}
+      {closed || tab !== 'notes' || !draft ? null : <TaskBar lead={x} ctx={ctx} draft={draft} setDraft={setDraft} onClose={() => setDraft(null)} />}
       {closed || tab !== 'notes' || draft || !plus ? null : (
         <View style={{ paddingHorizontal: 12, paddingTop: 8, backgroundColor: 'rgba(255,255,255,0.7)' }}>
           <PlusTiles items={[['tasks', tr('Задание'), () => { setPlus(false); newTask(); }], ['folders', tr('Файл'), () => { setPlus(false); gallery(); }]]} />

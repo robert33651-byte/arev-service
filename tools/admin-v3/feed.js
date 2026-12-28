@@ -2,8 +2,8 @@
 // Прежняя лента показывала запрос денег одним словом («Այլ»). Здесь, как в приложении директора (DirObject, DirReqCard, Stickers):
 // стикер с картинкой, суммой, состоянием и решением; запросы без стикера (их создаёт касса или директор) тоже в ленте;
 // ответить можно на любое сообщение, файл или запрос. Ссылка на исходное — place_msg_reply (32e), у запроса без стикера — цитата первой строкой.
-const SK3={crew:'Շին. խումբ',mech:'Մեխանիզմ',mat:'Նյութ է պակասում',cash:'Ստացել է հաճախորդից',extra:'Լրացուցիչ աշխատանք'};
-const sk3=(k,c)=>k==='hand'?'cash':k==='extra'?'extra':c==='crew'?'crew':c==='machinery'?'mech':'mat';
+const SK3={fuel:'Վառելիք',coins:'Գումարի հայտ',crew:'Շին. խումբ',mech:'Մեխանիզմ',mat:'Նյութ է պակասում',cash:'Ստացել է հաճախորդից',extra:'Լրացուցիչ աշխատանք'};
+const sk3=(k,c)=>k==='hand'?'cash':k==='extra'?'extra':c==='crew'?'crew':c==='machinery'?'mech':c==='fuel'?'fuel':k==='req'&&!c?'coins':'mat';
 // старые служебные строки хранят имя в именительном: «Փուլն ավարտված է · փոխանցվել է՝ Վիգեն … · Թամարա …»
 const sy3=t=>{t=String(t||'');let m=/^Փուլն ավարտված է · փոխանցվել է՝\s*([^·]+?)\s*·\s*([^·]+?)(\s*·.*)?$/.exec(t);if(m)return `Փուլն ավարտված է · ${hyN(n1(m[2]),'nomv')} օբյեկտը փոխանցել է ${hyN(n1(m[1]),'dat')}${m[3]||''}`;m=/^Օբյեկտը փոխանցվել է՝\s*([^·]+?)(\s*·.*)?$/.exec(t);return m?`Օբյեկտը փոխանցվել է ${hyN(n1(m[1]),'dat')}${m[2]||''}`:fixHy(t)};
 const RS3={new:['դեռ գանձապահի մոտ է','bl'],forwarded:['սպասում է ձեր որոշմանը','am'],waiting:['խնդրել եք սպասել','am'],approved:['հաստատված է, գանձապահը դեռ չի տվել','gr'],rejected:['մերժված է','rd'],paid:['տրված է','gr'],cancelled:['չեղարկված է','s'],noted:['գրանցված է օբյեկտի պլանում','bl']};
@@ -28,7 +28,7 @@ function card33(m,p){const D=R.d,k=m.ref_kind,r=k==='req'?rq33(m.ref_id):null,x=
   if(w)dc=`<span class="sr3"><input class="ram" type="text" inputmode="numeric" data-keep="rf_${r.id}" value="${esc(R.form['rf_'+r.id]!=null&&R.form['rf_'+r.id]!==''?R.form['rf_'+r.id]:String(sm))}" aria-label="Հաստատվող գումար"><span class="dr">֏</span></span><span class="b3">${dcb3(r,'fqok')}</span>`}
  else if(x){st=XS3[x.work_state||'request'];sm=+x.amount_total||+x.amount||0}else if(h){st=HS3[h.status];sm=+h.amount||0;t+=h.how==='bank'?' · փոխանցում':' · վճար';if(h.note)ex=`<span class="nt">${esc(h.note)}</span>`}
  return `<div class="m sk33 ${dc?'wt':''}" id="fm_${m.id}"><span class="i3" style="background-image:url(${STK3(key)})" role="img" aria-label="${SK3[key]}"></span><div class="sb3"><small class="w">${esc(m.by_name||'')}</small><b class="ti">${esc(t)}</b>${ex}${dc||(sm!=null?`<b class="am3">${fm(sm)}${old?` <s>${fm(old)}</s>`:''}</b>`:'')}${st?`<span class="st3s ${st[1]}">${st[0]}</span>`:''}<span class="tm">${hm(ms(m.at))}</span></div>${rb3(m)}</div>`}
-const STK3=k=>{const e=i3('st_'+k);return e.slice(e.indexOf('url(')+4,e.lastIndexOf(')'))};
+const STK3=k=>{const e=i3(k==='coins'?k:'st_'+k);return e.slice(e.indexOf('url(')+4,e.lastIndexOf(')'))};
 function feed3(p){const L=msgs3(p);if(!L)return null;const SD=sdefs(p),sn=i=>i==null?'':(SD.find(x=>x.idx===i)?sno(i)+'. '+SD.find(x=>x.idx===i).name:'Փուլ '+sno(i)),HO=/[Փփ]ոխանցվել է|օբյեկտը փոխանցել է|Պատասխանատուն հանվել է|հանել է պատասխանատուին/,U=R.urls||{},by=new Map(L.map(m=>[m.id,m]));let pd='';
  return L.map(m=>{const t=ms(m.at),d=ymd(t),h=d!==pd?`<span class="d">${dmy(d)}</span>`:'';pd=d;
   if(m.kind==='sticker')return h+card33(m,p);

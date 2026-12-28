@@ -6,6 +6,7 @@ import { View, Text, TextInput, Image, Alert } from 'react-native';
 import { supabase, errText } from '../supabase';
 import { C, Tap, flash, banner } from '../ui';
 import { IMG, stickerKey } from '../Stickers';
+import { Icon3 } from '../icons3';
 import { Thumbs } from '../Thumbs';
 import { Icon } from '../ui';
 import { tr } from '../i18n';
@@ -110,7 +111,7 @@ export function DirReqCard({ r, plus, onPlus, onChanged, hi , onOpen}) {
   return (
     <View style={{ alignSelf: 'flex-start', width: '92%', maxWidth: 330, borderRadius: 22, padding: hi ? 5 : 0, backgroundColor: hi ? 'rgba(233,161,27,0.28)' : 'transparent' }}>
       <View style={{ backgroundColor: '#fff', borderRadius: 20, padding: 10, flexDirection: 'row', alignItems: 'flex-start', gap: 10 }}>
-        <Tap quiet disabled={!onOpen} onPress={onOpen} accessibilityRole={onOpen ? 'button' : undefined} accessibilityLabel={onOpen ? tr('Открыть объект') : undefined}><Image source={IMG[key]} style={{ width: 70, height: 70 }} resizeMode="contain" /></Tap>
+        <Tap quiet disabled={!onOpen} onPress={onOpen} accessibilityRole={onOpen ? 'button' : undefined} accessibilityLabel={onOpen ? tr('Открыть объект') : undefined}>{r.cat ? <Image source={IMG[key]} style={{ width: 70, height: 70 }} resizeMode="contain" /> : <View style={{ width: 70, height: 70, alignItems: 'center', justifyContent: 'center' }}><Icon3 name="coins" size={54} /></View>}</Tap>
         <View style={{ flex: 1, minWidth: 0, gap: 6 }}>
           <Text numberOfLines={1} onPress={onOpen || undefined} style={{ color: C.info, fontSize: 12.5, fontWeight: '800' }}>{String(sv(r.requester_name) || '—')} · {when(r.created_at)}{onOpen ? '  ›' : ''}</Text>
           {/* на что деньги — словами того, кто создал запрос (работник или касса) */}

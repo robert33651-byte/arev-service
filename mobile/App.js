@@ -16,6 +16,7 @@ import { cap, C, Btn, Card, H1, H2, Label, Muted, T, Field, Flag, Chip, Icon, Ti
 import { BottomBar, PlusSheet } from './src/ui3';
 import { Icon3 } from './src/icons3';
 import { ReqSheet } from './src/ObjMoney';
+import { setOffice, officeId } from './src/office';
 import { ObjectsList, ObjectPage, MyObjects, loadObjData, placeTitle, deriveObjects, objWho, objSub } from './src/ObjectsScreen';
 import { setupNotify, planReminders, notifyGranted } from './src/notify';
 import { addToBox, flushBox, boxCount, boxDead, boxRetry, boxDrop, isNetErr } from './src/outbox';
@@ -243,6 +244,7 @@ function Main({ session }) {
         }
         let snap = null;
         try { snap = JSON.parse((await AsyncStorage.getItem('arev.snap.' + uid)) || 'null'); } catch (e) {}
+        if (snap) setOffice(snap.cfg);
         setSt((p) => (p.staff ? { ...p, loading: false, err: errText(staffR.error) } : { ...p, ...(snap || {}), loading: false, offline: !snap, err: errText(staffR.error) }));
         return;
       }
@@ -251,7 +253,7 @@ function Main({ session }) {
         offline: false,
         loading: false,
         staff: staffR.data || null,
-        cfg: cfgR.data || {},
+        cfg: (setOffice(cfgR.data), cfgR.data || {}),
         shifts,
         open: shifts.find((x) => !x.end_at) || null,
         mine: myR.data || [],
@@ -401,7 +403,7 @@ function Main({ session }) {
     else if (view.name === 'day') body = <MyDay ctx={ctx} />;
     else if (view.name === 'history') body = <History ctx={ctx} />;
     else if (view.name === 'service') body = <ServiceScreen ctx={ctx} />;
-    else if (view.name === 'obj') body = <ObjectPage ctx={ctx} id={view.id} onBack={() => nav('home')} />;
+    else if (view.name === 'obj') body = <ObjectPage key={view.id + (view.form || '')} ctx={ctx} id={view.id} form0={view.form} onBack={() => nav('home')} />;
     else if (view.name === 'help') body = <Help ctx={ctx} />;
     else if (view.name === 'talk') body = <TalkScreen ctx={ctx} />;
     else if (view.name === 'perms') body = <Page><PermCard always office={st.staff.kind === 'office'} /><NotifyCard /></Page>;
@@ -1099,7 +1101,7 @@ function FuelScreen({ ctx }) {
           <Icon3 name="fuel" size={72} />
           <Text style={{ color: C.ink, fontWeight: '800', fontSize: 19, textAlign: 'center' }}>{tr('Нужны деньги на топливо?')}</Text>
         </View>
-        <Btn big title={tr('Запросить деньги на топливо')} onPress={() => nav('req', { fuel: 1 })} />
+        <Btn big title={tr('Запросить деньги на топливо')} onPress={() => (officeId() ? nav('obj', { id: officeId(), form: 'fuel' }) : nav('req', { fuel: 1 }))} />
       </Card>
       <Btn kind="ghost" icon="receipt-outline" title={tr('Добавить чек заправки')} onPress={() => setRcpt(true)} />
     </Page>

@@ -9,6 +9,7 @@ import { Audio } from 'expo-av';
 import { deviceId } from './device';
 import { C, Btn, Card, H2, Label, Muted, T, Field, Chip, flash } from './ui';
 import { tr, loc } from './i18n';
+import { officeId } from './office';
 import { startVoice, stopVoice, uploadVoice } from './tasks';
 
 const money = (n) => (n == null ? '—' : Math.round(n).toLocaleString('ru-RU') + ' ֏');
@@ -155,8 +156,8 @@ export default function RequestsScreen({ ctx, fuel }) {
       ) : (
         <View style={{ gap: 10 }}>
           <Btn title={tr('Деньги на объект')} onPress={() => ctx.nav && ctx.nav('objexp')} big />
-          <Btn title={tr('Деньги на топливо')} kind="ghost" onPress={() => setShowForm(true)} />
-          <Muted>{tr('Все запросы, кроме топлива, оформляются на конкретный объект.')}</Muted>
+          <Btn title={tr('Деньги на топливо')} kind="ghost" onPress={() => (officeId() && ctx.nav ? ctx.nav('obj', { id: officeId(), form: 'fuel' }) : setShowForm(true))} />
+          <Muted>{tr('Каждый запрос оформляется на объект. Топливо — через офис.')}</Muted>
         </View>
       )}
       <H2>{tr('Мои запросы денег')}</H2>

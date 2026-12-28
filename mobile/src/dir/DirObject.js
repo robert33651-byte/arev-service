@@ -160,7 +160,7 @@ export function DirObject({ ctx, id, focus, tab0, onBack, top = true }) {
   const newTask = () => { setPlus(null); setDraft({ staff: p.holder_id || null, due: ymd(Date.now()), photos: [] }); setTab('notes'); };
   const sendTask = async (title) => {
     try {
-      if (!(await askMoney(draft, ctx.d.staff, title))) return;
+      if (!(await askMoney(draft, ctx.d.staff, title, p))) return;
       const r = await createTask({ uid: ctx.uid, p, draft, title });
       setDraft(null); setTsig((n) => n + 1);
       if (r.sum) reload();
@@ -235,7 +235,7 @@ export function DirObject({ ctx, id, focus, tab0, onBack, top = true }) {
         <NotesFeed ctx={ctx} place={p} canWrite free msgs={feed} reads={reads} reload={reload} onSeen={() => {}} stk={stk}
           renderSticker={renderSticker}
           extra={[{ i3: 'tasks', title: tr('Задание'), onPress: newTask }]}
-          replyBar={draft ? <TaskBar ctx={ctx} draft={draft} setDraft={setDraft} onClose={() => setDraft(null)} /> : plus ? <ReplyBar plus={plus} onClose={cancelPlus} /> : null}
+          replyBar={draft ? <TaskBar p={p} ctx={ctx} draft={draft} setDraft={setDraft} onClose={() => setDraft(null)} /> : plus ? <ReplyBar plus={plus} onClose={cancelPlus} /> : null}
           onReplyText={draft ? sendTask : plus && !plus.task ? (t) => setPlus((x) => (x ? { ...x, task: t } : x)) : null} />
       ) : tab === 'tasks' ? <DirTasks ctx={ctx} p={p} sig={tsig} onCount={setTreport} />
         : tab === 'files' ? <DirFiles msgs={(feed || []).concat(extraFiles(H))} />
