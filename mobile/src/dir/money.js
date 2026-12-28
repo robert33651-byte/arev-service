@@ -115,6 +115,19 @@ export function cashShare(D, cashAll) {
   return { ae: a + h, eb: b + (c - h) };
 }
 
+// доли компаний под каждой общей суммой (как sh5 новой админки): партнёры и банк — по своему листу (Arev — «Սոլար», Energo — «Արև»),
+// остальное по отметке компании; c — то, что не отнесено ни к одной. key — номер окна 1…8 | 'appr' | 'have' | 'in' | 'out' | 'left'
+export function shares(D, all) {
+  const cs = cashShare(D, all.cash), one = (f) => {
+    const m = calc(D, f), sol = f === 'ae';
+    const bank = sum(all.accs.filter((x) => (x.grp === 'solar') === sol)), part = sol ? all.ps : all.pa;
+    const o = { 1: cs[f], 2: bank, 3: m.s3, 4: m.s4, 5: part, 6: m.fore, 7: m.fixed, 8: m.unpl, appr: reqResv(D.reqs.filter((r) => r.firm === f)) };
+    o.have = o[1] + o[2]; o.in = o[3] + o[4]; o.out = o[5] + o[6] + o[7] + o[8]; o.left = o.have + o.in - o.out; return o;
+  };
+  const a = one('ae'), b = one('eb'), t = { 1: all.cash, 2: all.bank, 3: all.s3, 4: all.s4, 5: all.part, 6: all.fore, 7: all.fixed, 8: all.unpl, appr: reqResv(D.reqs), have: all.have, in: all.s34, out: all.exp, left: all.left };
+  return (k) => ({ a: a[k], b: b[k], c: t[k] - a[k] - b[k] });
+}
+
 // результат фирмы: только её собственные деньги — получено от клиентов и потрачено по её запросам.
 // Общие расходы, касса, банк и долги партнёрам сюда не входят: они считаются только в общем виде.
 // mon — null (всё на данный момент) или 'ГГГГ-ММ' (только этот месяц: оплаты клиентов по дате прихода, расходы по дате выдачи).

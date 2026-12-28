@@ -1,8 +1,8 @@
 // вид расхода стикером и обязательный объект; разбор старых записей; офис (записи 779–782)
 const T=require('./t.js'),z=ms=>new Promise(r=>setTimeout(r,ms));let BAD=0;const ok=(n,c,x='')=>{if(!c)BAD++;console.log(c?'ok ':'ПЛОХО',n,x)};
 (async()=>{const b=await T.launch(),p=await T.open(b,'v3',1568,900,{'arev.v3.live':'1'}),ev=(f,...a)=>p.evaluate(f,...a);
-const seed=()=>ev(()=>{if(R.d.places.some(x=>x.id==='of'))return;R.d.places.push({id:'of',name:'Գրասենյակ',firm:'common',dir_own:true,kind:'client',active:true,lat:40.18,lng:44.5},{id:'ow',name:'Հող',firm:'ae',dir_own:true,kind:'client',active:true,lat:40.2,lng:44.5});R.d.cfg={...R.d.cfg,office_place:'of'};
- const q=(id,o)=>({id,requester_id:'s1',requester_name:'Վիգեն Փորձյան',purpose:'փորձ',place_id:'of',firm:'common',status:'paid',t:Date.now()-864e5,created_at:new Date().toISOString(),amount_asked:10000,amount_approved:10000,...o});
+const seed=()=>ev(()=>{if(R.d.places.some(x=>x.id==='of'))return;R.d.places.push({id:'of',name:'Գրասենյակ',firm:'ae',dir_own:true,kind:'client',active:true,lat:40.18,lng:44.5},{id:'ow',name:'Հող',firm:'ae',dir_own:true,kind:'client',active:true,lat:40.2,lng:44.5});R.d.cfg={...R.d.cfg,office_place:'of'};
+ const q=(id,o)=>({id,requester_id:'s1',requester_name:'Վիգեն Փորձյան',purpose:'փորձ',place_id:'of',firm:'ae',status:'paid',t:Date.now()-864e5,created_at:new Date().toISOString(),amount_asked:10000,amount_approved:10000,...o});
  R.d.reqs.push(q('f1',{cat:'fuel',purpose:'Վառելիք · Գրասենյակ'}),q('f2',{requester_id:null,requester_name:'Տնօրեն',purpose:'Անձնական',amount_asked:50000,amount_approved:50000}))});await seed();await ev(()=>{
  window.L=[];const r=sb.rpc;sb.rpc=(n,a)=>{if(/^req_|firm_set/.test(n)){L.push([n,a]);return Promise.resolve({data:{ok:true,id:'x'},error:null})}return r(n,a)};window.confirm=()=>true});
 // разбор
@@ -11,7 +11,7 @@ let r=await ev(()=>({t:document.querySelector('.mct h2').textContent,n:document.
 const id=await ev(()=>L3S().find(r=>!r.place_id).id),row=`.so3 select[data-id=${id}]`;
 await p.select(row,'p3');await z(300);r=await ev(id=>{const q=rq33(id);return[L.length,L[0]&&L[0][0],L[0]&&L[0][1].p_place,q.place_id,q.firm,!!document.querySelector(`.so3 select[data-id=${id}]`)]},id);ok('объект выбран: компания взята у объекта, запись ждёт вид',r.join()==='1,req_set_place,p3,p3,eb,true',r.join());
 await ev(id=>[...document.querySelectorAll('[data-act=srk3]')].find(e=>e.dataset.id===id+'|crew').click(),id);await z(300);r=await ev((id,n)=>[L[1]&&L[1][0],L[1]&&L[1][1].p_cat,rq33(id).cat,!!document.querySelector(`.so3 select[data-id=${id}]`),L3S().length-n],id,n0);ok('вид выбран: запись ушла из списка',r.join()==='req_cat_set,crew,crew,false,-1',r.join());
-const id2=await ev(()=>L3S().find(r=>!r.place_id).id);await p.select(`.so3 select[data-id=${id2}]`,'of');await z(300);ok('в офис: вид не нужен, компания общая',await ev(id=>rq33(id).firm==='common'&&!document.querySelector(`.so3 select[data-id=${id}]`),id2));
+const id2=await ev(()=>L3S().find(r=>!r.place_id).id);await p.select(`.so3 select[data-id=${id2}]`,'of');await z(300);ok('в офис: вид не нужен, компания Arev',await ev(id=>rq33(id).firm==='ae'&&!document.querySelector(`.so3 select[data-id=${id}]`),id2));
 // виды по объектам
 r=await ev(()=>['p1','of','ow'].map(x=>kl3(R.d.places.find(p=>p.id===x)).join('+')));ok('виды: стройка три, офис топливо, прочие «наши» без вида',r.join('|')==='crew+machinery+materials|fuel+|',r.join('|'));
 await ev(()=>{R.form['nt:give::o']='p:p1';R.form['nt:give::s']='20 000';go({n:'money',id:'give'})});await z(300);r=await ev(()=>[...document.querySelectorAll('.ktl3 .tz')].map(e=>e.innerText.trim()+(getComputedStyle(e.querySelector('.i3')).backgroundImage.includes('st_')?'+':'-')));ok('стикеры в выдаче',r.join()==='Աշխատանք+,Մեքենամեխանիզմ+,Նյութեր+',r.join());await ev(()=>document.querySelectorAll('.ktl3 .tz')[1].click());await z(150);await p.screenshot({path:T.OUT+'give_kind.png'});

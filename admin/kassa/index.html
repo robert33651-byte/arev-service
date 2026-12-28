@@ -1705,7 +1705,7 @@ var A={
   disp:function(d){return run(async function(){var r=await sb.rpc('cash_confirm',{p_id:d.id,p_ok:false,p_note:S.form.dn||'',p_device:'web'});var e=errOf(r);if(e)return toast(e);S.dispute=null;toast('Администратор увидит ваше замечание');await load()})},
   issue:function(){var f=S.form,a=parseInt(String(f.ia||'').replace(/\D/g,''),10);
     var kd=kindsOf(f.io).indexOf(f.ik)>=0?f.ik:null;if(!f.io)return toast('Выберите объект');if(needKind(f.io)&&!kd)return toast('Выберите вид расхода');if(!f.is)return toast('Выберите получателя или «Офис»');if(!a)return toast('Введите сумму');if(!String(f.ip||'').trim()&&kd!=='fuel')return toast('Впишите, за что выданы деньги');
-    var na=NOAPP.find(function(c){return c[0]===f.is});S.step={staff:na?null:f.is,boss:f.is==='__boss',cat:na&&f.is!=='__office'&&f.is!=='__boss'?f.is.slice(2):null,catName:na?na[1]:null,amount:a,purpose:String(f.ip||'').trim()||'Վառելիք',note:'',kind:kd,firm:f.io===officeId()?'common':firmOf(f.io),place:f.io};render()},
+    var na=NOAPP.find(function(c){return c[0]===f.is});S.step={staff:na?null:f.is,boss:f.is==='__boss',cat:na&&f.is!=='__office'&&f.is!=='__boss'?f.is.slice(2):null,catName:na?na[1]:null,amount:a,purpose:String(f.ip||'').trim()||'Վառելիք',note:'',kind:kd,firm:firmOf(f.io),place:f.io};render()},
   ikind:function(d){S.form.ik=S.form.ik===d.v?null:d.v;render()},
   rkind:function(d){return run(async function(){var r=await sb.rpc('req_cat_set',{p_id:d.id,p_cat:d.v,p_device:'web'});var e=errOf(r);if(e)return toast(e);toast('Сохранено');await load()})},
   topup:function(){return run(async function(){var f=S.form,a=parseInt(String(f.ta||'').replace(/\D/g,''),10);

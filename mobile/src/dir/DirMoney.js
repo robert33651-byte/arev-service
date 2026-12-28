@@ -7,7 +7,7 @@ import { Icon3 } from '../icons3';
 import { FIRM } from '../ui3';
 import { tr } from '../i18n';
 import { DirReqCard, money, isWait } from './DirReqCard';
-import { loadMoney, calc, cashShare, objMoney, sum, firmResult, firmRows, monOf } from './money';
+import { loadMoney, calc, shares, objMoney, sum, firmResult, firmRows, monOf } from './money';
 import { RecSheet, recOut, recIn, recCash } from './DirRec';
 import { sv, who1 } from './sv';
 import { useToTop } from './ToTop';
@@ -88,6 +88,16 @@ function Line({ icon, title, sub, value, color = C.ink, onPress, last, bar, over
 }
 const Empty = ({ t }) => <Muted style={{ textAlign: 'center', padding: 18 }}>{t}</Muted>;
 
+// доли компаний мелко под общей суммой; третья строка — то, что не отнесено ни к одной
+function Split({ v, c, tiny }) {
+  const L = [['Arev', v.a], ['Energo', v.b]].concat(Math.abs(v.c) >= 1 ? [[tr('Общ.'), v.c]] : []);
+  return L.map(([t, x]) => (
+    <View key={t} style={{ flexDirection: 'row', alignItems: 'baseline', gap: tiny ? 3 : 6, alignSelf: 'stretch' }}>
+      <Text style={{ flex: tiny ? undefined : 1, color: C.muted, fontSize: tiny ? 9.5 : 11.5, fontWeight: '700' }}>{t}</Text>
+      <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={{ flex: tiny ? 1 : undefined, textAlign: 'right', color: x < 0 ? C.bad : t === 'Arev' || t === 'Energo' ? c : C.muted, fontSize: tiny ? 10 : 12.5, fontWeight: '800' }}>{(x < 0 ? '− ' : '') + money(Math.abs(x)) + (tiny ? '' : ' ֏')}</Text>
+    </View>
+  ));
+}
 // восемь окон: номер, название (как на сайте), откуда берётся сумма
 const WIN = [
   [1, 'В кассе останется', (m) => m.cash, 'ink'], [2, 'В банке', (m) => m.bank, 'ink'],
@@ -327,12 +337,13 @@ export function DirMoney({ ctx, shown = true, nav, reset = 0 }) {
   if (view === 'nofirm') return <NoFirm D={D} ctx={ctx} reload={reload} onBack={() => setView(null)} />;
   if (view === 'prt') return <Partners ctx={ctx} D={D} onBack={() => { setView(from === 5 ? 5 : null); setFrom(null); }} />;
   if (view) return <Window n={view} D={D} m={m} firm={firm} ctx={ctx} onPrt={() => { setFrom(5); setView('prt'); }} onBack={() => { setView(from); setFrom(null); }} />;
-  const wait = (ctx.d.reqs || []).length, share = firm ? null : cashShare(D, all.cash);
-  const cell = (l, v, c, go) => {
+  const wait = (ctx.d.reqs || []).length, share = firm ? null : shares(D, all);
+  const cell = (l, v, c, go, k) => {
     const box = { flex: 1, backgroundColor: '#f3f6f5', borderRadius: 14, paddingVertical: 7, paddingHorizontal: 4, alignItems: 'center', minHeight: go ? 48 : 0, justifyContent: 'center' };
     const inner = (<>
       <Text style={{ color: C.muted, fontSize: 10.5, fontWeight: '700' }}>{l}{go ? '  ›' : ''}</Text>
       <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6} style={{ color: c, fontSize: 13, fontWeight: '800' }}>{v}</Text>
+      {k && share ? <Split v={share(k)} c={C.ink} tiny /> : null}
     </>);
     return go ? <Tap key={l} onPress={go} accessibilityRole="button" style={box}>{inner}</Tap> : <View key={l} style={box}>{inner}</View>;
   };
@@ -373,8 +384,9 @@ export function DirMoney({ ctx, shown = true, nav, reset = 0 }) {
           <Text style={{ flex: 1, color: C.muted, fontWeight: '700', fontSize: 12.5 }}>{tr('Касса и банк')}</Text>
           <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={{ color: C.ink, fontSize: 24, fontWeight: '800' }}>{money(all.have)} ֏</Text>
         </View>
+        <Split v={share('have')} c={C.ink} />
         <View style={{ flexDirection: 'row', gap: 6 }}>
-          {cell(tr('Придёт'), '+ ' + money(all.s34), C.ok, () => setView('in'))}{cell(tr('Уйдёт'), '− ' + money(all.exp), C.bad, () => setView('out'))}{cell(tr('Всего останется'), sg(all.left), all.left < 0 ? C.bad : C.ink)}
+          {cell(tr('Придёт'), '+ ' + money(all.s34), C.ok, () => setView('in'), 'in')}{cell(tr('Уйдёт'), '− ' + money(all.exp), C.bad, () => setView('out'), 'out')}{cell(tr('Всего останется'), sg(all.left), all.left < 0 ? C.bad : C.ink, null, 'left')}
         </View>
         {all.bankNo ? <Text style={{ color: C.muted, fontSize: 11.5 }}>{tr('Без денег в банке: остатки счетов не вписаны.')}</Text> : null}
       </View>
@@ -413,18 +425,14 @@ export function DirMoney({ ctx, shown = true, nav, reset = 0 }) {
             <Text style={{ color: C.muted, fontSize: 11.5, fontWeight: '700', minHeight: 30 }}><Text style={{ color: C.ink, fontWeight: '800' }}>{n} · </Text>{tr(t)}</Text>
             <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={{ color: firm && (n === 1 || n === 2 || n === 5) ? C.muted : COL[c], fontSize: 16, fontWeight: '800' }}>{firm && (n === 1 || n === 2 || n === 5) ? '—' : n === 2 && all.bankNo ? tr('не заполнено') : n === 5 ? sg(f(m)) + ' ֏' : money(f(m)) + ' ֏'}</Text>
             {n === 1 && !firm && all.nowBox !== all.cash ? <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75} style={{ color: C.muted, fontSize: 11.5, fontWeight: '600' }}>{tr('сейчас') + '՝ ' + money(all.nowBox) + ' ֏'}</Text> : null}
-            {n === 1 && !firm ? [['Arev', share.ae], ['Energo', share.eb]].map(([t2, v]) => (
-              <View key={t2} style={{ flexDirection: 'row', alignItems: 'baseline', gap: 6 }}>
-                <Text style={{ flex: 1, color: C.muted, fontSize: 11.5, fontWeight: '700' }}>{t2}</Text>
-                <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75} style={{ color: v < 0 ? C.bad : C.ok, fontSize: 12.5, fontWeight: '800' }}>{(v < 0 ? '− ' : '') + money(Math.abs(v)) + ' ֏'}</Text>
-              </View>
-            )) : null}
+            {firm || (n === 2 && all.bankNo) || !f(m) ? null : <Split v={share(n)} c={COL[c]} />}
           </Tap>
         ), n === 1 && !firm ? (
           // рядом с кассой: сколько одобрено и ещё не выдано; нажатие — список этих запросов
           <Tap key="appr" onPress={() => setView('appr')} accessibilityRole="button" style={{ width: '48.9%', backgroundColor: '#fff', borderRadius: 18, paddingHorizontal: 11, paddingVertical: 10, gap: 2, minHeight: 78 }}>
             <Text style={{ color: C.muted, fontSize: 11.5, fontWeight: '700', minHeight: 30 }}>{tr('Одобрено к выдаче')}</Text>
             <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={{ color: apprOf(D).length ? C.sun : C.muted, fontSize: 16, fontWeight: '800' }}>{money(apprSum(apprOf(D))) + ' ֏'}</Text>
+            {apprOf(D).length ? <Split v={share('appr')} c={C.ink} /> : null}
           </Tap>
         ) : null])}
       </View>

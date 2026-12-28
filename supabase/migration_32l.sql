@@ -1,5 +1,6 @@
--- 32l: каждый расход привязан к объекту, вид расхода = стикер (записи 779–782).
--- Компанию запрос берёт у объекта; офис (config.office_place) — общий. Топливо просят только в офисе.
+-- 32l: каждый расход привязан к объекту, вид расхода = стикер (записи 779–783).
+-- Компанию запрос берёт у объекта. Офис (config.office_place) записан на Arev Energy: топливо, расходы офиса и деньги директора идут с неё.
+-- Топливо просят только в офисе.
 -- Запрет «без объекта» здесь есть, но ВЫКЛЮЧЕН (config.req_strict = false): включает 32m, когда обновятся все телефоны.
 alter table public.config add column if not exists office_place uuid references public.places(id);
 alter table public.config add column if not exists req_strict boolean not null default false;
@@ -28,7 +29,7 @@ begin
   if new.place_id is null and off is not null and new.origin = 'worker' and coalesce(new.kind, '') <> 'reimb' and public._is_fuel(new.purpose) then new.place_id := off; end if;
   if new.place_id is not null then
     select * into p from public.places where id = new.place_id;
-    if p.id = off then new.firm := 'common'; else new.firm := coalesce(p.firm, new.firm); end if;
+    new.firm := coalesce(p.firm, new.firm);
     if new.cat is null then
       if p.id = off and public._is_fuel(new.purpose) and coalesce(new.kind, '') <> 'reimb' then new.cat := 'fuel';
       elsif new.kind = 'reimb' and not coalesce(p.dir_own, false) then new.cat := 'materials'; end if;
@@ -82,23 +83,22 @@ end $$;
 -- объект у запроса меняют директор и касса: компания переходит вместе с объектом и у запроса, и у выдачи
 create or replace function public.req_set_place(p_id uuid, p_place uuid, p_device text default null)
 returns jsonb language plpgsql security definer set search_path = public as $$
-declare a record; x public.places; off uuid; st boolean; f text; iid uuid; n int;
+declare a record; x public.places; st boolean; iid uuid; n int;
 begin
   select * into a from public._bank_actor(p_device);
   if a.err is not null then return jsonb_build_object('error', a.err); end if;
-  select office_place, req_strict into off, st from public.config where id = 1;
+  select req_strict into st from public.config where id = 1;
   if p_place is null then
     if coalesce(st, false) then return jsonb_build_object('error', 'NEED_PLACE'); end if;
     update public.cash_requests set place_id = null where id = p_id; get diagnostics n = row_count;
   else
     select * into x from public.places where id = p_place;
     if x.id is null then return jsonb_build_object('error', 'NOT_FOUND'); end if;
-    f := case when x.id = off then 'common' else x.firm end;
     -- на стройке видов три; топливо, инструмент и прочее там уточняют заново
-    update public.cash_requests set place_id = p_place, firm = coalesce(f, firm),
+    update public.cash_requests set place_id = p_place, firm = coalesce(x.firm, firm),
            cat = case when not coalesce(x.dir_own, false) and cat not in ('materials','machinery','crew') then null else cat end
      where id = p_id returning issue_id into iid; get diagnostics n = row_count;
-    if iid is not null and f is not null then update public.cash_ledger set firm = f where id = iid; end if;
+    if iid is not null and x.firm is not null then update public.cash_ledger set firm = x.firm where id = iid; end if;
   end if;
   if n = 0 then return jsonb_build_object('error', 'NOT_FOUND'); end if;
   return jsonb_build_object('ok', true);
