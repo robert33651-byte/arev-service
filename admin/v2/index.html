@@ -504,6 +504,8 @@ function lost(rows,what){if(!R.firm)return '';const L=rows.filter(nf);if(!L.leng
 // ---------- բեռնում ----------
 async function pages(mk,max){let out=[];for(let i=0;i<(max||20000);i+=1000){const r=await mk().range(i,i+999);if(r.error)return{error:r.error,data:out};const d=r.data||[];out=out.concat(d);if(d.length<1000)break}return{data:out}}
 async function inChunks(table,col,ids,sel,ord){let out=[];for(let i=0;i<ids.length;i+=150){let q=sb.from(table).select(sel||'*').in(col,ids.slice(i,i+150));if(ord)q=q.order(ord);const r=await q;if(r.error)return out;out=out.concat(r.data||[])}return out}
+// листы файла партнёров: «Solar» = «Սոլար», «Arev» / «Արեվ» = «Արև»
+function dgn(s){s=String(s==null?'':s).trim();return /^(s|ս|с)/i.test(s)?'Սոլար':'Արև'}
 async function load(){
  const now=Date.now(),iso=t=>new Date(t).toISOString();
  const q=await Promise.all([
@@ -568,8 +570,8 @@ D.unpl=q[17]&&!q[17].error?(q[17].data||[]).map(x=>({...x,amount:+x.amount||0,t:
  // գործընկերների մնացորդը՝ վերջին բեռնված ֆայլից, հանած դրանից հետո գրանցված վճարումները
  D.debts=[];D.debtAsOf='';
  if(!q[12].error&&(q[12].data||[]).length){const U=q[12].data.slice().sort((a,b)=>a.as_of<b.as_of?-1:a.as_of>b.as_of?1:(a.uploaded_at<b.uploaded_at?-1:1)),td=ymd(now);let last=null;U.forEach(u=>{if(u.as_of<=td)last=u});
-  if(last){const r=await sb.from('debt_rows').select('*').eq('upload_id',last.id).order('id').range(0,9999);const M={},key=x=>x.firm+'|'+String(x.name||'').trim();
-   (r.data||[]).forEach(x=>{if(x.gone)return;const k=key(x),m=M[k]||(M[k]={g:x.firm,name:String(x.name||'').trim(),debt:0,plan:0});m.debt+=+x.amount||0;m.plan+=+x.plan||0});
+  if(last){const r=await sb.from('debt_rows').select('*').eq('upload_id',last.id).order('id').range(0,9999);const M={},key=x=>dgn(x.firm)+'|'+String(x.name||'').trim();
+   (r.data||[]).forEach(x=>{if(x.gone)return;const k=key(x),m=M[k]||(M[k]={g:dgn(x.firm),name:String(x.name||'').trim(),debt:0,plan:0});m.debt+=+x.amount||0;m.plan+=+x.plan||0});
    (q[13].error?[]:(q[13].data||[])).forEach(p=>{const m=M[key(p)];if(m&&p.paid_on<=td&&p.created_at>last.uploaded_at)m.debt-=+p.amount||0});
    D.debts=Object.values(M).filter(m=>Math.round(m.debt)!==0).sort((a,b)=>b.debt-a.debt);D.debtAsOf=last.as_of}}
  R.d=D;R.at=now;render();

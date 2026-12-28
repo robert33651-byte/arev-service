@@ -1,4 +1,3 @@
-function gn3(s){return /^\s*[sSսՍ]/.test(String(s||''))?'Սոլար':'Արև'}
 // ---------- նոր կմախք ----------
 // Заменяет меню, шапку и значки поверх движка v2; экраны разделов пока прежние.
 const I3={cash:'coins',wallet:'wallet',sun:'o_solar',users:'helmet',clock:'clock',bank:'walletin',doc:'doc',alert:'warn',cal:'calendar',cart:'cart',check:'ok',chat:'chat',leave:'walk',fuel:'fuel',map:'pin',down:'walletin',up:'handover',gear:'wrench',truck:'car',cam:'camera',home:'house',task:'tasks',box:'box',ruler:'tape',log:'folders',tool:'wrench',mic:'mic',hand:'handshake'};

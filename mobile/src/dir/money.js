@@ -3,6 +3,8 @@
 import { supabase } from '../supabase';
 import { sv } from './sv';
 
+// листы файла партнёров: «Solar» = «Սոլար», «Arev» / «Արեվ» = «Արև» (то же правило на сайте)
+export const dgn = (s) => (/^(s|ս|с)/i.test(String(s == null ? '' : s).trim()) ? 'Սոլար' : 'Արև');
 const ms = (v) => (v ? new Date(v).getTime() : 0);
 export const sum = (a, f) => (a || []).reduce((s, x) => s + (f ? f(x) : (+x.amount || 0)), 0);
 const p2 = (n) => String(n).padStart(2, '0');
@@ -68,8 +70,8 @@ export async function loadMoney() {
     let last = null; U.forEach((u) => { if (u.as_of <= td) last = u; });
     if (last) {
       const r = await supabase.from('debt_rows').select('firm,name,amount,plan,gone').eq('upload_id', last.id).order('id').range(0, 9999);
-      const M = {}, key = (x) => x.firm + '|' + String(x.name || '').trim();
-      (r.data || []).forEach((x) => { if (x.gone) return; const k = key(x), m = M[k] || (M[k] = { g: x.firm, name: String(x.name || '').trim(), debt: 0, plan: 0 }); m.debt += +x.amount || 0; m.plan += +x.plan || 0; });
+      const M = {}, key = (x) => dgn(x.firm) + '|' + String(x.name || '').trim();
+      (r.data || []).forEach((x) => { if (x.gone) return; const k = key(x), m = M[k] || (M[k] = { g: dgn(x.firm), name: String(x.name || '').trim(), debt: 0, plan: 0 }); m.debt += +x.amount || 0; m.plan += +x.plan || 0; });
       (q[6].error ? [] : (q[6].data || [])).forEach((p) => { const m = M[key(p)]; if (m && p.paid_on <= td && p.created_at > last.uploaded_at) m.debt -= +p.amount || 0; });
       D.debts = Object.values(M).filter((m) => Math.round(m.debt) !== 0).sort((a, b) => b.debt - a.debt); D.debtAsOf = last.as_of;
     }

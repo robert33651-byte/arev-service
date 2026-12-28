@@ -42,9 +42,6 @@ rep("`Մերժե՞լ հայտը · ${r.requester_name||''} · ${fm(r.amount_aske
 rep("'Ընդունե՞լ '+fm(h.amount)+' · '+(h.staff_name||'')","'Ընդունե՞լ '+(h.staff_name?hyN(n1(h.staff_name),'abl')+' ':'')+fm(h.amount)")
 # настройки: сохраняется только открытый раздел, после сохранения остаёмся на месте
 rep("sb.from('config').update(p).eq('id',1),'Կարգավորումները պահպանված են'))go({n:'today'})}","sb.from('config').update(cfp3(p)).eq('id',1),'Կարգավորումները պահպանված են'))CFOK3=true}")
-# листы файла партнёров бывают «Սոլար»/«Արեվ» и «Solar»/«Arev»: без этого «Սոլար» показывал 0 и платежи не находили свой остаток
-rep("key=x=>x.firm+'|'","key=x=>gn3(x.firm)+'|'")
-rep("{g:x.firm,name:String(x.name||'').trim(),debt:0,plan:0}","{g:gn3(x.firm),name:String(x.name||'').trim(),debt:0,plan:0}")
 # оболочка ставится до запуска движка: иначе вход может успеть отработать на старых экранах
 rep('render();sb.auth.getSession().then(',rd(H+'/shell.js')+rd(H+'/screens.js')+rd(H+'/feed.js')+rd(H+'/team.js')+rd(H+'/money.js')+rd(H+'/more.js')+'render();sb.auth.getSession().then(')
 os.makedirs(OUT+'/i3',exist_ok=True)
