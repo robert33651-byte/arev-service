@@ -12,4 +12,5 @@ s=s.replace("location.href='debts.html'","toast('Ցուցադրական տվյա
 for f in ('firm-ae','firm-eb'): s=s.replace(f'../icons/{f}.png',b(A+f'/icons/{f}.png','png'))
 s=s.replace('<link rel="icon" href="../icons/icon-192.png">','').replace('(function(){if(location.protocol===\'file:\')return;let base','(function(){return;let base')
 assert '../' not in re.sub(r'data:[^)"\']+','',s) or print('остались пути:',set(re.findall(r'\.\./[\w./-]+',s)))
+a="${ic('check')}Որոշումներն ուղարկվում են</button>"; assert s.count(a)==1; s=s.replace(a,"${ic('eye')}Ցուցադրական էջ, ոչինչ չի ուղարկվում</button>") # чтобы не приняли за рабочую
 open(sys.argv[1],'w',encoding='utf-8').write(s); print(len(s)//1024,'КБ')

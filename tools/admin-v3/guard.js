@@ -2,9 +2,10 @@
 // Подключается ДО движка: оборачивает createClient.
 (function(){
 const KEY='arev.v3.live';
-const V3=window.V3={live:false,miss:[],stale:[],good:{},blocked:0,dropBox:null};
-try{V3.live=localStorage.getItem(KEY)==='1'}catch(e){}
-V3.setLive=v=>{V3.live=!!v;try{v?localStorage.setItem(KEY,'1'):localStorage.removeItem(KEY)}catch(e){}};
+const V3=window.V3={live:true,miss:[],stale:[],good:{},blocked:0,dropBox:null};
+// по умолчанию решения отправляются (запись 773: просмотр по умолчанию выглядел как рабочие кнопки, которые ничего не делают); просмотр — только если его включили сами
+try{V3.live=localStorage.getItem(KEY)!=='0'}catch(e){}
+V3.setLive=v=>{V3.live=!!v;try{localStorage.setItem(KEY,v?'1':'0')}catch(e){}};
 // разрешены только чтения; всё, чего нет в списке, в режиме просмотра не уходит на сервер
 const READ=new Set(['is_admin','cash_balance','last_positions','fuel_bal_all','place_members','cash_state','place_chain','lead_view']);
 // фоновые вызовы движка (отметка «прочитано», создание регулярных заданий, токен): молча пропускаем, без ошибки на экране

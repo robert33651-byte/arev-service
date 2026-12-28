@@ -7,7 +7,8 @@ const fake=fs.readFileSync(P+'fake.js','utf8')+INS;
 exports.fake=fake;exports.S=S;
 exports.open=async(b,ver,w=1440,h=900,ls)=>{const pg=await b.newPage();await pg.setViewport({width:w,height:h});await pg.emulateMediaFeatures([{name:'prefers-reduced-motion',value:'reduce'}]);pg.errs=[];pg.on('pageerror',e=>pg.errs.push(e.message));pg.on('dialog',d=>{pg.dl=(pg.dl||0)+1;d.accept('փորձ')});
  if(exports.clock)await pg.evaluateOnNewDocument(t=>{const D=Date;window.Date=class extends D{constructor(...a){a.length?super(...a):super(t)}static now(){return t}}},exports.clock); // одни часы на обе страницы
- if(ls)await pg.evaluateOnNewDocument(x=>{for(const k in x)try{localStorage.setItem(k,x[k])}catch(e){}},ls);
+ if(!ls&&ver==='v3')ls={'arev.v3.live':'0'}; // проверки режима просмотра; null — как у нового пользователя
+ if(ls)await pg.evaluateOnNewDocument(x=>{for(const k in x)try{x[k]===null?localStorage.removeItem(k):localStorage.setItem(k,x[k])}catch(e){}},ls);
  await pg.setRequestInterception(true);pg.on('request',r=>{const u=r.url();if(u.includes('supabase.js'))return r.respond({contentType:'application/javascript',body:fake});if(u.startsWith('file:')||u.startsWith('data:'))return r.continue();if(u.includes('leaflet.min.js')&&fs.existsSync('/tmp/leaflet.js'))return r.respond({contentType:'application/javascript',body:fs.readFileSync('/tmp/leaflet.js','utf8')});r.respond({status:200,contentType:'text/css',body:''})});
  await pg.goto(`file://${require('path').resolve(__dirname,'../../../admin')}/${ver}/index.html`);await new Promise(r=>setTimeout(r,1500));return pg};
 exports.launch=()=>puppeteer.launch({executablePath:'/usr/bin/google-chrome',args:['--no-sandbox','--allow-file-access-from-files'],headless:'new'});

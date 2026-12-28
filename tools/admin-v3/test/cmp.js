@@ -1,5 +1,5 @@
 const T=require('./t.js'),z=ms=>new Promise(r=>setTimeout(r,ms));
-T.clock=Date.now();(async()=>{const b=await T.launch(),A=await T.open(b,'v2'),B=await T.open(b,'v3');let bad=0,NO=0,acts=new Set();
+T.clock=Date.now();(async()=>{const b=await T.launch(),A=await T.open(b,'v2'),B=await T.open(b,'v3',1440,900,{'arev.v3.live':'1'});let bad=0,NO=0,acts=new Set();
 const get=async(pg,x)=>{await pg.evaluate(v=>{R.form={};R.tnew=false;R.ctop=false;R.view=v;render(true)},x.v);await z(250);if(x.pre)await pg.evaluate(x.pre);await pg.evaluate(()=>render());await z(200);
  return pg.evaluate(()=>{const m=document.querySelector('main').cloneNode(true);m.querySelectorAll('header:not(.mh33)').forEach(e=>e.remove());return{t:m.textContent.replace(/\s+/g,' '),a:[...new Set([...m.querySelectorAll('[data-go],[data-act],[data-ch],[data-sel],[data-keep],[data-in]')].map(e=>JSON.stringify({...e.dataset})))].sort(),ov:document.documentElement.scrollWidth-innerWidth}})};
 for(const p of [A,B])await p.evaluate(()=>{R.d.leads.forEach((l,i)=>{l.price=500000+i*37000});R.d.places.forEach((p,i)=>{if(i%3===0)R.d.log.push({id:'zz'+i,place_id:p.id,firm:p.firm,t:Date.now()-9e8,amount:70000+i*1000,how:'cash',source:'x'})})});
