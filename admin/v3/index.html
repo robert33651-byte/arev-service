@@ -678,6 +678,8 @@ b.gr{color:var(--gr)}b.rd{color:var(--rd)}b.am{color:var(--am)}
 @media(max-height:719px) and (min-width:1000px){.mr5 .mct{flex:none;height:360px}}
 @media(max-width:999px){.m5{grid-template-columns:minmax(0,1fr)}.m5.op>.ms3,.m5.op .pr5,.m5.op .bg5{display:none}.m5:not(.op){display:flex!important;flex-direction:column}.m5:not(.op)>.ms3{order:2;max-height:none;align-self:stretch}.q5,.q5.n5{grid-template-columns:repeat(2,minmax(0,1fr))}.mr5 .mct{min-height:0}.bg5 small{display:block;margin:0}.eq5{margin-right:0}}
 #dxw{position:fixed;top:12px;bottom:12px;z-index:40;background:#e7eeea;border-radius:26px;box-shadow:0 30px 70px -20px rgba(16,48,42,.55);display:flex;flex-direction:column;overflow:hidden}#dxw header{flex:none;display:flex;align-items:center;gap:12px;padding:12px 14px 10px 24px}#dxw h2{flex:1;margin:0;font-size:20px;font-weight:800;color:#10302a}#dxw header button{width:44px;height:44px;border:0;border-radius:22px;background:#fff;color:#123a33;display:grid;place-items:center;cursor:pointer}#dxw header button:hover{background:#123a33;color:#fff}#dxw svg{width:20px;height:20px}#dxw iframe{flex:1;width:100%;border:0;background:transparent}@media(max-width:899px){#dxw{top:0;bottom:0;border-radius:0}}
+.pw3 .ft3{cursor:pointer}.pw3 .ft3:hover{text-decoration:underline}
+.mpw{flex:none}#root .mpw .mp3{height:190px;min-height:0;flex:none}.tg3{margin:0 0 12px;border:1px solid var(--line);border-radius:18px;overflow:hidden}.th3{width:100%;border:0;background:#eef3f0;padding:9px 12px;display:flex;align-items:center;gap:10px;text-align:left;font:inherit;color:var(--t)}button.th3{cursor:pointer}button.th3:hover{background:#dfeae4}.th3 .a{flex:1;min-width:0}.th3 b{display:block;font-size:14.5px;font-weight:800}.th3 small{display:block;font-size:12.5px;font-weight:600;color:var(--s)}.th3 .chip{flex:none}.th3 svg.i{width:16px;height:16px;flex:none}#root .tg3 .li{margin:0;padding-left:14px;padding-right:12px}
 </style>
 </head>
 <body>
@@ -1370,7 +1372,7 @@ function mapInit(){const el=document.getElementById('map');
  const k=el.dataset.k,vk=k+(el.dataset.seg?'#'+el.dataset.seg:''),D=R.d,B=[];MAP=L.map(el,{zoomControl:true});MAP._k=vk;
  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'&copy; OpenStreetMap'}).addTo(MAP);
  const pin=(cls,txt)=>L.divIcon({className:'',html:`<span class="mpin ${cls}">${txt}</span>`,iconSize:[34,34],iconAnchor:[17,17]});
- if(el.dataset.kind==='objs'){D.places.filter(p=>(p.kind==='client'||!p.kind)&&p.lat!=null&&(fok(p)||!p.firm)&&((R.mapf||'all')==='all'||((R.mapf==='fin')===!!p.stage_done))&&(!R.mapOk||R.mapOk(p))).forEach(p=>{const st=stg(p),o=ost(p),fin=!!p.stage_done,c=fin?'s':st&&st.late?'rd':o.wait>0?'am':'gr';B.push([p.lat,p.lng]);
+ if(el.dataset.kind==='objs'){D.places.filter(p=>(p.kind==='client'||!p.kind)&&p.lat!=null&&(fok(p)||!p.firm||R.view.n==='person')&&((R.mapf||'all')==='all'||((R.mapf==='fin')===!!p.stage_done))&&(!R.mapOk||R.mapOk(p))).forEach(p=>{const st=stg(p),o=ost(p),fin=!!p.stage_done,c=fin?'s':st&&st.late?'rd':o.wait>0?'am':'gr';B.push([p.lat,p.lng]);
    L.marker([p.lat,p.lng],{icon:pin(c,fin?'✓':'●'),title:pfull(p)}).addTo(MAP).bindPopup(`<b>${esc(pcl(p)||p.name)}</b>${pcl(p)?'<br>'+esc(p.name):''}${st&&!st.done?`<br>${st.i+1}/${st.n} · ${esc(st.d.name)}${st.late?' · ուշանում է':''}`:''}${o.wait?'<br>սպասվում է՝ '+fm(o.wait):''}<br><button class="lk" data-go="obj" data-id="${p.id}">Բացել օբյեկտը</button>`)});
   if(D.cfg.office_lat!=null)L.circleMarker([D.cfg.office_lat,D.cfg.office_lng],{radius:7,color:'#14211d',fillColor:'#fff',fillOpacity:1,weight:3}).addTo(MAP).bindTooltip('Գրասենյակ')}
  else if(el.dataset.kind==='pick'){const ll=parseLL(R.form.of_ll),put=(la,ln)=>{setKeep('of_ll',la.toFixed(6)+', '+ln.toFixed(6));render()};
@@ -2117,14 +2119,16 @@ function vDay3(){const D=R.d,x=dec3(),H=hands3(),N=newStaff3(),T=team(),on=T.fil
 vToday=vDay3;
 const DS3={hand:'Գումար աշխ. մոտ',er:'Պատվերի գումար',due:'Ուշացած վճար.',trep:'Առաջադր.',leave:'Բացակայ.',appeal:'Դիմումներ',dn:'Հիշեցումներ',late:'Ուշացող փուլեր',staff:'Նոր աշխ.',bf:'Հետին ամսաթիվ',disp:'Առարկված'};
 A.dkgo=k=>go({n:'dec',k});
-A.late3=()=>{LS3.of='cur';go({n:'objs'})};
+// опаздывающие: список и карта показывают только их; из меню слева «Օբյեկտներ» снова открывается как обычно (запись 777)
+A.late3=()=>{LS3.of='late';LS3.who='';R.form.q='';go({n:'objs'})};
+document.addEventListener('click',e=>{if(LS3.of==='late'&&e.target.closest&&e.target.closest('.rail [data-go="objs"]'))LS3.of='cur'},true);
 
 // ---------- ՕԲՅԵԿՏՆԵՐ. ցուցակը ----------
 const LS3={of:'cur',lf:'new',who:'',more:false};
 const objBase=()=>objsAll().filter(p=>fok(p)||!p.firm).map(p=>({p,s:ost(p),g:stg(p)}));
 const reqAt=()=>{const S={};reqWait().forEach(r=>{if(r.place_id)S[r.place_id]=(S[r.place_id]||0)+1});return S};
 const OF3={cur:['Ընթացիկ',(x,Q)=>!x.p.stage_done&&!x.p.dir_own],req:['Հայտեր',(x,Q)=>!!Q[x.p.id]],fin:['Ավարտված',x=>!!x.p.stage_done&&!x.p.dir_own],own:['Մեր',x=>!!x.p.dir_own],
- wait:['Սպասվող վճարումով',x=>x.s.wait>0],got:['Վճար ստացված',x=>x.s.got>0],paid:['Վճարված, աշխ. շարունակվում է',x=>x.s.paid],all:['Բոլորը',()=>true]};
+ late:['Ուշացող',x=>!!(x.g&&x.g.late)&&fok(x.p)], wait:['Սպասվող վճարումով',x=>x.s.wait>0],got:['Վճար ստացված',x=>x.s.got>0],paid:['Վճարված, ընթացքում',x=>x.s.paid],all:['Բոլորը',()=>true]};
 const LL3=()=>R.d.leads.filter(l=>l.stage!=='object'&&(fok(l)||!l.firm)),lv=l=>l.stage!=='closed';
 const LF3={new:['Նոր',l=>lv(l)&&!l.hold_until&&!l.need_meas],meas:['Չափագրում',l=>lv(l)&&!l.hold_until&&!!l.need_meas],hold:['Հետաձգված',l=>lv(l)&&!!l.hold_until],closed:['Մերժված',l=>!lv(l)],
  office:['Գրասենյակում',l=>l.stage==='new'||l.stage==='fix'],bank:['Բանկում',l=>l.stage==='bank'],confirm:['Սպասում է աշխատողին',l=>l.stage==='confirm'],miss:['Պակասում է փաստաթուղթ',l=>ldMiss(l).length>0],live:['Բոլոր ընթացիկները',lv]};
@@ -2155,7 +2159,7 @@ function list3(){const D=R.d,ld=R.view.n==='objs'&&R.view.id==='leads',B=objBase
  return `<aside class="lst3">${top}${flt}<div class="scr lsc" data-scr="lst${ld?'l'+LS3.lf:'o'+LS3.of}">${body||'<p class="emp">Այստեղ դատարկ է</p>'}</div></aside>`}
 const pick3o=()=>{const q=nz(R.form.q||'').trim(),Q=reqAt();return objBase().filter(x=>OF3[LS3.of][1](x,Q)&&(!LS3.who||x.p.holder_id===LS3.who)&&(!q||nz([x.p.name,x.p.client_name,x.p.address,x.p.phone].join(' ')).includes(q)))};
 const pick3l=()=>{const q=nz(R.form.q||'').trim();return LL3().filter(l=>LF3[LS3.lf][1](l)&&(!LS3.who||l.staff_id===LS3.who||l.holder_id===LS3.who)&&(!q||nz([l.client_name,l.phone,l.address,l.staff_name].join(' ')).includes(q)))};
-R.mapOk=p=>R.view.n!=='objs'||pick3o().some(x=>x.p.id===p.id);
+R.mapOk=p=>R.view.n==='person'?topen3(R.view.id).some(t=>t.place_id===p.id):R.view.n!=='objs'||pick3o().some(x=>x.p.id===p.id);
 const two3=(title,right,open)=>hdr(title)+oth3()+`<div class="full tw3 ${open?'op':''}">${list3()}<div class="det3">${right}</div></div>`;
 
 // ---------- ընդհանուր պատկերը, երբ ոչինչ բացված չէ ----------
@@ -2375,7 +2379,7 @@ function wh3(m,s){const p=R.d.pos.find(x=>x.staff_id===m.id),on=s.c==='gr',of=m.
 const lv3=id=>(R.d.leaves||[]).find(x=>x.staff_id===id&&x.status==='approved'&&String(x.day||'').slice(0,10)===ymd(Date.now()));
 function pl3(sel,tb){const W={gr:0,bl:1,s:2},T=team().map(m=>{const s=stat(m),o=topen3(m.id);return{m,s,o,late:o.filter(tLate).length,w:wh3(m,s)}}).sort((a,b)=>W[a.s.c]-W[b.s.c]||String(a.m.name).localeCompare(String(b.m.name))),on=T.filter(x=>x.s.c==='gr').length,N=newStaff3().length;
  return `<aside class="lst3"><button class="big al33 ${sel?'':'on'}" data-go="team" data-id="${sel?P2T[tb]||'m':tb}">${i3('helmet')}<span>Բոլորը</span><b>${on} / ${T.length}</b><small>աշխատում են հիմա</small></button>${N?`<button class="big nw33" data-act="dk3g">${i3('helmet')}<span>Նոր աշխատակից է սպասում</span><b>${N}</b></button>`:''}
- <div class="scr lsc" data-scr="ppl">${T.map(({m,s,o,late,w})=>{const l=lv3(m.id),f=o.find(t=>t.status==='new')||o[0];return `<button class="ow pw3 ${sel===m.id?'on':''}" data-act="mopen" data-id="${m.id}|${sel?tb:T2P[tb]||'route'}"><span class="av c${s.c}">${esc((m.name||'?')[0])}</span><span class="a"><b>${esc(m.name)}</b><small class="${s.c==='gr'?'gr':''}">${s.t}</small>${l?`<small class="am">բացակայում է ${String(l.t_from||'').slice(0,5)}–${String(l.t_to||'').slice(0,5)}</small>`:''}${w.t?`<small class="${w.c}">${esc(w.t)}</small>`:''}${f?`<small class="ft3 ${tLate(f)?'rd':''}">${esc(f.title||'')}</small>`:''}</span>${o.length?`<i class="bd ${late?'':'nb'}" title="${late?late+' ուշացած առաջադրանք':o.length+' բաց առաջադրանք'}">${late||o.length}</i>`:''}</button>`}).join('')||'<p class="emp">Աշխատակից դեռ չկա</p>'}</div></aside>`}
+ <div class="scr lsc" data-scr="ppl">${T.map(({m,s,o,late,w})=>{const l=lv3(m.id),f=o.find(t=>t.status==='new')||o[0];return `<button class="ow pw3 ${sel===m.id?'on':''}" data-act="mopen" data-id="${m.id}|${sel?tb:T2P[tb]||'route'}"><span class="av c${s.c}">${esc((m.name||'?')[0])}</span><span class="a"><b>${esc(m.name)}</b><small class="${s.c==='gr'?'gr':''}">${s.t}</small>${l?`<small class="am">բացակայում է ${String(l.t_from||'').slice(0,5)}–${String(l.t_to||'').slice(0,5)}</small>`:''}${w.t?`<small class="${w.c}">${esc(w.t)}</small>`:''}${f?`<small class="ft3 ${tLate(f)?'rd':''}" data-act="mopen" data-id="${m.id}|work" title="Բացել առաջադրանքներն ըստ օբյեկտների">${esc(f.title||'')}</small>`:''}</span>${o.length?`<i class="bd ${late?'':'nb'}" data-act="mopen" data-id="${m.id}|work" title="${late?late+' ուշացած առաջադրանք':o.length+' բաց առաջադրանք'}">${late||o.length}</i>`:''}</button>`}).join('')||'<p class="emp">Աշխատակից դեռ չկա</p>'}</div></aside>`}
 A.dk3g=()=>go({n:'dec',k:'staff'});
 const tm33=(title,sel,tb,right,open)=>hdr(title)+oth3()+`<div class="full tw3 tm3 ${open?'op':''}">${pl3(sel,tb)}<div class="det3">${right}</div></div>`;
 const sc3=(k,h,c='')=>`<div class="scr rw3 ${c}" data-scr="${k}">${h}</div>`;
@@ -2420,8 +2424,19 @@ A.play3=()=>{if(PL33){PL33=null;return render()}const m=R.view.id,k=m+'|'+(R.vie
   const f=Math.min(1,(n-me.t0)/me.dur),d=f*C[C.length-1];let i=1;while(i<C.length-1&&C[i]<d)i++;const r=C[i]>C[i-1]?(d-C[i-1])/(C[i]-C[i-1]):1,a=P[i-1],b=P[i],q=[a.lat+(b.lat-a.lat)*r,a.lng+(b.lng-a.lng)*r];
   if(MAP){if(me.map!==MAP){me.map=MAP;me.mk=L.circleMarker(q,{radius:11,color:'#fff',weight:4,fillColor:'#e9a11b',fillOpacity:1}).addTo(MAP);me.mk.bindTooltip('',{permanent:true,direction:'top',offset:[0,-10]})}else me.mk.setLatLng(q);me.mk.setTooltipContent(hm(a.t));if(!MAP.getBounds().contains(q))MAP.panTo(q)}
   if(f<1)requestAnimationFrame(step);else setTimeout(()=>{if(PL33===me){PL33=null;render()}},1200)};requestAnimationFrame(step)};
+// задания человека по объектам: карта этих объектов, под ней объект и его задания (запись 777)
+function tobj3(m){const D=R.d,G=[],by={};topen3(m.id).forEach(t=>{const p=t.place_id&&D.places.find(x=>x.id===t.place_id),l=!p&&t.lead_id&&D.leads.find(x=>x.id===t.lead_id),k=p?'p'+p.id:l?'l'+l.id:'-';(by[k]||(G.push(by[k]={p,l,T:[]}),by[k])).T.push(t)});
+ G.sort((a,b)=>!(a.p||a.l)-!(b.p||b.l));const on=G.filter(g=>g.p&&g.p.lat!=null&&(g.p.kind==='client'||!g.p.kind)),nP=G.filter(g=>g.p).length,nL=G.filter(g=>g.l).length;
+ const hd=g=>{const n=g.T.length,lt=g.T.filter(tLate).length,ch=`<span class="chip ${lt?'rd':''}">${n} առաջադրանք${lt?`, ${lt===n?'':lt+'-ը '}ուշացած`:''}</span>`;
+  if(g.p){const s=stg(g.p);return `<button class="th3" data-go="obj" data-id="${g.p.id}" title="Բացել օբյեկտը">${i3(oic(g.p))}<span class="a"><b>${esc(pcl(g.p)||g.p.name)}</b><small>${[pcl(g.p)?esc(g.p.name):'',s?'«'+esc(s.d.name)+'»':'',g.p.lat==null?'տեղը նշված չէ':''].filter(Boolean).join(', ')}</small></span>${fb3(g.p.firm)}${ch}${ic('chev')}</button>`}
+  if(g.l)return `<button class="th3" data-act="golead" data-id="${g.l.id}" title="Բացել հաճախորդին">${i3('client')}<span class="a"><b>${esc(g.l.client_name||g.l.phone||'—')}</b><small>հաճախորդ${g.l.address?', '+esc(g.l.address):''}</small></span>${fb3(g.l.firm)}${ch}${ic('chev')}</button>`;
+  return `<div class="th3 no">${i3('tasks')}<span class="a"><b>Առանց օբյեկտի</b></span>${ch}</div>`};
+ const row=(g,t)=>{let h=trow(t);if(g.p)h=h.replace(' · '+esc(pname(t.place_id)),'');if(g.l)h=h.replace(' · հաճախորդ՝ '+esc(g.l.client_name||''),'');return h};
+ return{n:nP,map:on.length?`<section class="card cdf mpw"><h2 class="h3">Օբյեկտներ, որտեղ առաջադրանք ունի<span class="chip">${nP}</span></h2><div class="mp3"><div id="map" data-kind="objs" data-k="objs|w|${m.id}|${on.map(g=>g.p.id).join()}"></div></div></section>`:'',
+  list:G.length?`<button class="wh" data-go="team" data-id="w">Առաջադրանքներն ըստ օբյեկտների <span class="chip">${[nP?nP+' օբյեկտ':'',nL?nL+' հաճախորդ':'',topen3(m.id).length+' առաջադրանք'].filter(Boolean).join(', ')}</span>${ic('chev')}</button>`+G.map(g=>`<div class="tg3">${hd(g)}${g.T.map(t=>row(g,t)).join('')}</div>`).join(''):''}}
+const pwork3=m=>{const X=tobj3(m);return X.map+cut3(oldP3('work'),F=>{const b=X.list&&F.querySelector('.wh[data-go="team"]');if(b){let e=b.nextElementSibling;while(e&&!e.matches('.wh')){const n=e.nextElementSibling;e.remove();e=n}b.outerHTML=X.list}return rest3(F)})};
 function pbody3(m,t){const D=R.d,sh=D.shifts.filter(x=>x.staff_id===m.id),mon=sh.filter(x=>x.s>=m0());
- if(t==='route')return route3(m);if(t==='work')return `<div class="tk3">${sc3('pw'+m.id,oldP3('work'))}${sc3('pwf',quick3('s:'+m.id),'sd3')}</div>`;
+ if(t==='route')return route3(m);if(t==='work')return `<div class="tk3">${sc3('pw'+m.id,pwork3(m))}${sc3('pwf',quick3('s:'+m.id),'sd3')}</div>`;
  if(t==='days'){const f=m.kind!=='office'?fuelOf(m,m0()):null;return sc3('pd'+m.id,`<section class="card sm33"><h2 class="h3">Այս ամիս${tot3([['աշխ. օր',mon.length],['ժամ',Math.round(sum(mon,x=>x.e?(x.e-x.s)/36e5:0))],['վազք',sum(mon,x=>km(x)||0)+' կմ']])}</h2>${f?`<p class="note" style="margin:0">Վառելիք՝ ստացել է ${fm(f.got)}, հասնում է ${f.due!=null?fm(f.due):'— (դրույքը նշված չէ)'}${f.diff==null||f.ok?'':f.diff<0?`, <b class="rd" style="display:inline">պետք է տալ ${fm(-f.diff)}</b>`:`, ավել է տրվել ${fm(f.diff)}`}${fbalL(m.id)}</p>`:''}</section>`+oldP3('days'))}
  if(t==='pay')return sc3('pp'+m.id,`<section class="card sm33"><h2 class="h3">Տրված գումար${tot3([['այս ամիս',fm(sum(D.cash.filter(x=>x.kind==='issue'&&x.staff_id===m.id&&fok(x)&&x.t>=m0())))]])}</h2></section>`+oldP3('pay'));
  return sc3('po'+t+m.id,oldP3(t))}

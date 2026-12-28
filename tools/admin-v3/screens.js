@@ -66,14 +66,16 @@ function vDay3(){const D=R.d,x=dec3(),H=hands3(),N=newStaff3(),T=team(),on=T.fil
 vToday=vDay3;
 const DS3={hand:'Գումար աշխ. մոտ',er:'Պատվերի գումար',due:'Ուշացած վճար.',trep:'Առաջադր.',leave:'Բացակայ.',appeal:'Դիմումներ',dn:'Հիշեցումներ',late:'Ուշացող փուլեր',staff:'Նոր աշխ.',bf:'Հետին ամսաթիվ',disp:'Առարկված'};
 A.dkgo=k=>go({n:'dec',k});
-A.late3=()=>{LS3.of='cur';go({n:'objs'})};
+// опаздывающие: список и карта показывают только их; из меню слева «Օբյեկտներ» снова открывается как обычно (запись 777)
+A.late3=()=>{LS3.of='late';LS3.who='';R.form.q='';go({n:'objs'})};
+document.addEventListener('click',e=>{if(LS3.of==='late'&&e.target.closest&&e.target.closest('.rail [data-go="objs"]'))LS3.of='cur'},true);
 
 // ---------- ՕԲՅԵԿՏՆԵՐ. ցուցակը ----------
 const LS3={of:'cur',lf:'new',who:'',more:false};
 const objBase=()=>objsAll().filter(p=>fok(p)||!p.firm).map(p=>({p,s:ost(p),g:stg(p)}));
 const reqAt=()=>{const S={};reqWait().forEach(r=>{if(r.place_id)S[r.place_id]=(S[r.place_id]||0)+1});return S};
 const OF3={cur:['Ընթացիկ',(x,Q)=>!x.p.stage_done&&!x.p.dir_own],req:['Հայտեր',(x,Q)=>!!Q[x.p.id]],fin:['Ավարտված',x=>!!x.p.stage_done&&!x.p.dir_own],own:['Մեր',x=>!!x.p.dir_own],
- wait:['Սպասվող վճարումով',x=>x.s.wait>0],got:['Վճար ստացված',x=>x.s.got>0],paid:['Վճարված, աշխ. շարունակվում է',x=>x.s.paid],all:['Բոլորը',()=>true]};
+ late:['Ուշացող',x=>!!(x.g&&x.g.late)&&fok(x.p)], wait:['Սպասվող վճարումով',x=>x.s.wait>0],got:['Վճար ստացված',x=>x.s.got>0],paid:['Վճարված, ընթացքում',x=>x.s.paid],all:['Բոլորը',()=>true]};
 const LL3=()=>R.d.leads.filter(l=>l.stage!=='object'&&(fok(l)||!l.firm)),lv=l=>l.stage!=='closed';
 const LF3={new:['Նոր',l=>lv(l)&&!l.hold_until&&!l.need_meas],meas:['Չափագրում',l=>lv(l)&&!l.hold_until&&!!l.need_meas],hold:['Հետաձգված',l=>lv(l)&&!!l.hold_until],closed:['Մերժված',l=>!lv(l)],
  office:['Գրասենյակում',l=>l.stage==='new'||l.stage==='fix'],bank:['Բանկում',l=>l.stage==='bank'],confirm:['Սպասում է աշխատողին',l=>l.stage==='confirm'],miss:['Պակասում է փաստաթուղթ',l=>ldMiss(l).length>0],live:['Բոլոր ընթացիկները',lv]};
@@ -104,7 +106,7 @@ function list3(){const D=R.d,ld=R.view.n==='objs'&&R.view.id==='leads',B=objBase
  return `<aside class="lst3">${top}${flt}<div class="scr lsc" data-scr="lst${ld?'l'+LS3.lf:'o'+LS3.of}">${body||'<p class="emp">Այստեղ դատարկ է</p>'}</div></aside>`}
 const pick3o=()=>{const q=nz(R.form.q||'').trim(),Q=reqAt();return objBase().filter(x=>OF3[LS3.of][1](x,Q)&&(!LS3.who||x.p.holder_id===LS3.who)&&(!q||nz([x.p.name,x.p.client_name,x.p.address,x.p.phone].join(' ')).includes(q)))};
 const pick3l=()=>{const q=nz(R.form.q||'').trim();return LL3().filter(l=>LF3[LS3.lf][1](l)&&(!LS3.who||l.staff_id===LS3.who||l.holder_id===LS3.who)&&(!q||nz([l.client_name,l.phone,l.address,l.staff_name].join(' ')).includes(q)))};
-R.mapOk=p=>R.view.n!=='objs'||pick3o().some(x=>x.p.id===p.id);
+R.mapOk=p=>R.view.n==='person'?topen3(R.view.id).some(t=>t.place_id===p.id):R.view.n!=='objs'||pick3o().some(x=>x.p.id===p.id);
 const two3=(title,right,open)=>hdr(title)+oth3()+`<div class="full tw3 ${open?'op':''}">${list3()}<div class="det3">${right}</div></div>`;
 
 // ---------- ընդհանուր պատկերը, երբ ոչինչ բացված չէ ----------

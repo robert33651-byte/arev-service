@@ -28,6 +28,7 @@ rep("const sg=n=>(","const sg=n=>n!==n?'—':(")
 rep("delete R.form.ldnt;tact(()=>sb.rpc('lead_note',{p_id:id,p_text:v||null,p_photos:[{path,name:f.name}]}),'Ուղարկված է')","tact(()=>sb.rpc('lead_note',{p_id:id,p_text:v||null,p_photos:[{path,name:f.name}]}),'Ուղարկված է').then(k=>{if(k)clr3('ldnt')})")
 rep('const ico=(','let ico=(')
 # карта объектов показывает то же, что список слева
+rep("p.lat!=null&&(fok(p)||!p.firm)&&((R.mapf||'all')==='all'","p.lat!=null&&(fok(p)||!p.firm||R.view.n==='person')&&((R.mapf||'all')==='all'")
 rep("((R.mapf||'all')==='all'||((R.mapf==='fin')===!!p.stage_done))","((R.mapf||'all')==='all'||((R.mapf==='fin')===!!p.stage_done))&&(!R.mapOk||R.mapOk(p))")
 rep('const V={today:vToday,','const V={dec:vDec,more:vMore,today:vToday,')
 # касса: ещё и последние 30 дней (раньше был отдельный список на главной денег)
