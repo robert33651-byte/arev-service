@@ -8,9 +8,11 @@ function h(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return 
 function money(n){return n==null||isNaN(n)?'—':Math.round(n).toLocaleString('ru-RU')+' ֏'}
 function ddate(s){var a=String(s||'').slice(0,10).split('-');return a.length===3?a[2]+'/'+a[1]+'/'+a[0].slice(2):''}
 function dtime(s){var d=new Date(s);if(isNaN(d))return '';return ('0'+d.getDate()).slice(-2)+'/'+('0'+(d.getMonth()+1)).slice(-2)+' '+('0'+d.getHours()).slice(-2)+':'+('0'+d.getMinutes()).slice(-2)}
+// листы файла: «Solar» = «Սոլար», «Arev» / «Արեվ» = «Արև»; другое название остаётся как есть
+function fnm(s){s=String(s==null?'':s).trim();return /^(sol|սոլ|сол)/i.test(s)?'Սոլար':/^(are|արե|արև|аре)/i.test(s)?'Արև':s}
 function key(r){return r.firm+'|'+String(r.name||'').trim()}
 function err(r){if(r&&r.error)return r.error.message||String(r.error);var d=r&&r.data;if(d&&d.error){return {FORBIDDEN:'Нет доступа',BAD_DATE:'Неверная дата',EMPTY:'Файл пустой',NOT_FOUND:'Не найдено',BAD_AMOUNT:'Неверная сумма'}[d.error]||d.error}return ''}
-var FC={'Արեվ':'dx-ae','Սոլար':'dx-so'};
+var FC={'Արև':'dx-ae','Սոլար':'dx-so'};
 function chip(f){return '<span class="dx-chip '+(FC[f]||'')+'" data-noi18n>'+h(f)+'</span>'}
 
 var CSS='.dx-card{background:var(--glass,rgba(255,255,255,.55));border:1px solid var(--glass-line,rgba(255,255,255,.88));border-radius:24px;box-shadow:0 6px 18px rgba(18,58,51,.08);padding:16px;margin:0 0 14px}'+
@@ -50,10 +52,10 @@ async function load(){
   var ups=u.data||[],rows={};
   if(ups.length){var r=await C.sb.from('debt_rows').select('*').in('upload_id',ups.map(function(x){return x.id})).order('id').range(0,29999);
     if(r.error){D.err=r.error.message;D.loading=0;rr();return}
-    (r.data||[]).forEach(function(x){(rows[x.upload_id]=rows[x.upload_id]||[]).push(x)})}
+    (r.data||[]).forEach(function(x){x.firm=fnm(x.firm);(rows[x.upload_id]=rows[x.upload_id]||[]).push(x)})}
   var p=await C.sb.from('debt_pays').select('*').order('paid_on',{ascending:false}).order('id',{ascending:false}).range(0,19999);
   if(p.error){D.err=p.error.message;D.loading=0;rr();return}
-  D.ups=ups;D.rows=rows;D.pays=p.data||[];D.err=null;D.loading=0;rr()}
+  (p.data||[]).forEach(function(x){x.firm=fnm(x.firm)});D.ups=ups;D.rows=rows;D.pays=p.data||[];D.err=null;D.loading=0;rr()}
 
 function today(){var d=new Date();return d.getFullYear()+'-'+('0'+(d.getMonth()+1)).slice(-2)+'-'+('0'+d.getDate()).slice(-2)}
 function month1(){return today().slice(0,8)+'01'}
@@ -76,7 +78,7 @@ function calc(from,to){
 function debtNow(k){var c=calc('9999',today());var x=c.list.filter(function(y){return y.k===k})[0];return x?x.debt:0}
 
 function seg(items,cur,act){return '<div class="dx-seg">'+items.map(function(i){return '<button class="'+(String(cur)===String(i[0])?'on':'')+'" data-dx="'+act+'" data-v="'+h(i[0])+'">'+i[1]+'</button>'}).join('')+'</div>'}
-function firmSeg(){return seg([['','Все фирмы'],['Արեվ','<span data-noi18n>Արեվ</span>'],['Սոլար','<span data-noi18n>Սոլար</span>']],D.firm||'','firm')}
+function firmSeg(){return seg([['','Все фирмы'],['Արև','<span data-noi18n>Արև</span>'],['Սոլար','<span data-noi18n>Սոլար</span>']],D.firm||'','firm')}
 function qIn(){return '<input class="dx-in" data-dxs="q" placeholder="поиск партнёра" value="'+h(D.q||'')+'" style="flex:1 1 180px;max-width:280px">'}
 function qOk(x){var q=String(D.q||'').trim().toLowerCase();return (!D.firm||x.firm===D.firm)&&(!q||(String(x.name||'')+' '+(x.code||'')).toLowerCase().indexOf(q)>=0)}
 function planIn(x){return '<input class="dx-in dx-pl" data-dxp="'+h(x.k)+'" inputmode="numeric" placeholder="0" value="'+(x.plan?Math.round(x.plan):'')+'">'}
@@ -126,7 +128,7 @@ async function read(file){
     if(hi<0)return;var H=A[hi].map(function(c){return String(c||'').trim()});
     var ci=function(re,def){var j=H.findIndex(function(c){return re.test(c)});return j>=0?j:def};
     var cC=ci(/^Գործընկեր$/,0),cN=ci(/Անվանում/,1),cA=ci(/Կրեդիտ|դրամով/,2);
-    var sh={name:String(sn).trim(),n:0,sum:0,fileTotal:null};
+    var sh={name:fnm(sn),n:0,sum:0,fileTotal:null};
     for(var j=hi+1;j<A.length;j++){var r=A[j]||[];var a0=String(r[cC]==null?'':r[cC]).trim(),nm=String(r[cN]==null?'':r[cN]).trim();
       if(/^Ընդամենը/.test(a0)||/^Ընդամենը/.test(nm)){var t=r[cA];sh.fileTotal=typeof t==='number'?t:null;break}
       if(!nm)continue;var am=num(r[cA]);out.rows.push({firm:sh.name,code:a0||null,name:nm,amount:am});sh.n++;sh.sum+=am}

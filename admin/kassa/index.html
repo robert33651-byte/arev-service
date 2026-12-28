@@ -281,7 +281,7 @@ button.dkpi{cursor:pointer}button.dkpi:hover{box-shadow:0 4px 14px rgba(20,30,45
 <script src="../config.js"></script>
 <script src="../hy.js"></script>
 <script src="../i18n.js"></script>
-<script src="../debts.js?v=185"></script>
+<script src="../debts.js?v=186"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script>
 (function(){
@@ -363,7 +363,7 @@ async function load(){
     if(!du.error){var U=(du.data||[]).slice().sort(function(a,b){return a.as_of<b.as_of?-1:a.as_of>b.as_of?1:(a.uploaded_at<b.uploaded_at?-1:1)}),nd=new Date(),td=nd.getFullYear()+'-'+('0'+(nd.getMonth()+1)).slice(-2)+'-'+('0'+nd.getDate()).slice(-2),last=null;U.forEach(function(x){if(x.as_of<=td)last=x});
       S.debt={a:0,s:0,asof:''};
       if(last){var dr=await sb.from('debt_rows').select('firm,name,amount,gone').eq('upload_id',last.id).order('id').range(0,9999),dp=await sb.from('debt_pays').select('firm,name,amount,paid_on,created_at').gt('created_at',last.uploaded_at).range(0,9999);
-        if(dr.error)S.debt=null;else{var DM={},dk=function(x){return x.firm+'|'+String(x.name||'').trim()};(dr.data||[]).forEach(function(x){if(x.gone)return;var k=dk(x),m=DM[k]||(DM[k]={g:x.firm,debt:0});m.debt+=+x.amount||0});
+        if(dr.error)S.debt=null;else{var DM={},dgn=function(s){s=String(s==null?'':s).trim();return /^(s|ս|с)/i.test(s)?'Սոլար':'Արև'},dk=function(x){return dgn(x.firm)+'|'+String(x.name||'').trim()};(dr.data||[]).forEach(function(x){if(x.gone)return;var k=dk(x),m=DM[k]||(DM[k]={g:dgn(x.firm),debt:0});m.debt+=+x.amount||0});
           (dp.error?[]:(dp.data||[])).forEach(function(p){var m=DM[dk(p)];if(m&&p.paid_on<=td)m.debt-=+p.amount||0});
           Object.keys(DM).forEach(function(k){var m=DM[k];if(Math.round(m.debt)===0)return;if(m.g==='Սոլար')S.debt.s+=m.debt;else S.debt.a+=m.debt});S.debt.asof=last.as_of}}}}}catch(e){S.debt=null}
   S.bank=q[13]&&!q[13].error?(q[13].data||[]).filter(function(x){return x.active!==false}):null;
