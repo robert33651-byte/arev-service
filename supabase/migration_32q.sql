@@ -123,9 +123,36 @@ begin
     'staff_id', r.staff_id, 'staff_name', r.staff_name, 'found_by', r.found_by, 'found_name', r.found_name,
     'created_at', r.created_at, 'touched_at', r.touched_at, 'hold_until', r.hold_until, 'place_id', r.place_id,
     'from_place', r.from_place, 'from_name', (select coalesce(nullif(p.client_name, ''), p.name) from public.places p where p.id = r.from_place),
-    'photos', coalesce(r.photos, '[]'::jsonb),
+    'photos', coalesce(r.photos, '[]'::jsonb), 'docs', coalesce(r.docs, '{}'::jsonb),   -- документы видят все работники (запись 812)
     'log', coalesce((select jsonb_agg(e order by (e->>'at')) from jsonb_array_elements(coalesce(r.log, '[]'::jsonb)) e where (e->>'msg') = 'true'), '[]'::jsonb),
     'guest', true);
+end $$;
+
+-- недостающие документы клиента добавляет любой подтверждённый работник, а не только тот, кто его ведёт (запись 812)
+create or replace function public.lead_doc_set(p_id uuid, p_key text, p_value text default null, p_path text default null, p_no text default null, p_na boolean default false)
+returns jsonb language plpgsql security definer set search_path = public as $$
+declare r public.leads; who text; role text; one jsonb; d record;
+begin
+  select * into r from public.leads where id = p_id for update;
+  if r.id is null then return jsonb_build_object('error', 'NOT_FOUND'); end if;
+  if public.is_admin() then who := public._actor_name(auth.uid()); role := 'admin';
+  elsif public._is_cashier() then who := (select name from public.staff where id = auth.uid()); role := 'cashier';
+  elsif exists(select 1 from public.staff z where z.id = auth.uid() and z.status = 'approved')
+    then who := (select name from public.staff where id = auth.uid()); role := 'worker';
+  else return jsonb_build_object('error', 'FORBIDDEN'); end if;
+  if r.stage = 'closed' then return jsonb_build_object('error', 'CLOSED'); end if;
+  select * into d from public._lead_doc_keys() x where x.k = p_key;
+  if d.k is null then return jsonb_build_object('error', 'BAD_KEY'); end if;
+  one := public._lead_docs_clean(jsonb_build_object(p_key, jsonb_strip_nulls(jsonb_build_object('v', p_value, 'path', p_path, 'no', p_no, 'na', case when p_na then true end)))) -> p_key;
+  if one is null then return jsonb_build_object('error', case when d.typ = 'p' then 'NEED_FILE' else 'EMPTY' end); end if;
+  update public.leads set docs = docs || jsonb_build_object(p_key, one),
+         photos = case when one ? 'path' then photos || jsonb_build_array(jsonb_build_object('path', one ->> 'path', 'by', who, 'name', d.label, 'doc', d.k)) else photos end,
+         touched_at = now()
+   where id = p_id returning * into r;
+  perform public._lead_log(p_id, who, role, case when one ? 'no' then 'Հիմա չկա՝ ' || d.label || ' · ' || (one ->> 'no')
+                                                 when one ? 'na' then d.label || '՝ չկա' else 'Ավելացվել է՝ ' || d.label end);
+  if r.place_id is not null and not (one ? 'no') then perform public._place_sys(r.place_id, 'Ավելացվել է փաստաթուղթ՝ ' || d.label || ' · ' || who, who, null); end if;
+  return jsonb_build_object('ok', true, 'missing', public._lead_docs_missing(r.firm, r.docs));
 end $$;
 
 -- объект из заявки: название с адресом, если такой клиент уже есть

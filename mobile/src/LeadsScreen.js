@@ -449,7 +449,7 @@ const DS = { sm: { minHeight: 40, borderRadius: 20, paddingHorizontal: 14, justi
 export const docsMissing = (r) => (r && r.firm === 'ae' && !r.need_meas && r.touched_at ? DOCS.filter(([k]) => { const d = (r.docs || {})[k] || {}; return !(d.path || d.v || d.na); }) : []);
 
 // догрузить недостающее
-function DocFillSheet({ lead, uid, onClose, onDone }) {
+export function DocFillSheet({ lead, uid, onClose, onDone }) {
   const [docs, setDocs] = useState({});
   const [cam, setCam] = useState(null);
   const [busy, setBusy] = useState(false);
@@ -747,7 +747,7 @@ export function ClientsScreen({ ctx, only, onBack }) {
     const back = <Tap onPress={() => (onBack ? onBack() : nav('home'))} accessibilityRole="button" accessibilityLabel={tr('Назад')} style={ib}><Icon name="chevron-back" size={26} color={C.ink} /></Tap>;
     if (!r) return <View style={{ flex: 1 }}><View style={{ flexDirection: 'row', alignItems: 'center', backgroundColor: '#fff', paddingTop: 10, paddingBottom: 6, paddingHorizontal: 4 }}>{back}<Text style={{ color: C.ink, fontWeight: '800', fontSize: 16.5 }}>{tr('Клиенты')}</Text></View><View style={{ padding: 16 }}><Muted>{rows === null ? tr('Загрузка…') : tr('Заявка не найдена.')}</Muted></View></View>;
     const mineNow = r.holder_id === uid, canEdit = (mineNow || r.staff_id === uid) && r.stage !== 'closed' && r.stage !== 'object';
-    const miss = r.guest ? [] : docsMissing(r), s0 = ST[r.stage] || ST.new;
+    const miss = docsMissing(r), s0 = ST[r.stage] || ST.new;
     const wait = Math.max(0, Math.floor((Date.now() - new Date(r.touched_at || r.created_at).getTime()) / 864e5));
     const kindT = r.need_meas ? tr('Замер') : r.stage === 'new' ? tr('Новый клиент') : tr(s0[0]);
     const liveL = r.stage !== 'closed' && r.stage !== 'object';

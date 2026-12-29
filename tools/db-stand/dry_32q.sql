@@ -43,6 +43,16 @@ insert into z(t,ok,x) select 'перенос: посторонний работ�
 insert into z(t,ok,x) select 'перенос: цены нет', bool_and(r::text !~ '777123'), '' from c;
 insert into z(t,ok,x) select 'перенос: неподтверждённому закрыто', r='[]'::jsonb and not f, r::text from c where u='b3';
 insert into z(t,ok,x) select 'перенос: без входа закрыто', not has_function_privilege('anon','place_carry(uuid)','execute'), '';
+-- недостающие документы добавляет любой работник (запись 812)
+select pg_temp.su(:b2); set local role authenticated;
+insert into z(t,ok,x) select 'документы: посторонний добавляет текст', (r->>'ok')='true', r::text from lead_doc_set('20000000-0000-0000-0000-0000000000e7','phone1','091 111111') r;
+insert into z(t,ok,x) select 'документы: посторонний добавляет фото из своей папки', (r->>'ok')='true', r::text from lead_doc_set('20000000-0000-0000-0000-0000000000e7','cert',null,'00000000-0000-0000-0000-0000000000b2/c.jpg') r;
+insert into z(t,ok,x) select 'документы: чужая папка — нельзя', r->>'error'='NEED_FILE', r::text from lead_doc_set('20000000-0000-0000-0000-0000000000e7','copass',null,'00000000-0000-0000-0000-0000000000b1/c.jpg') r;
+insert into z(t,ok,x) select 'документы: карточка показывает их, цены нет', r->'docs'->'phone1'->>'v'='091 111111' and r::text !~ '777123', '' from lead_view('20000000-0000-0000-0000-0000000000e7') r;
+reset role; select pg_temp.su(:b3); set local role authenticated;
+insert into z(t,ok,x) select 'документы: неподтверждённому нельзя', r->>'error'='FORBIDDEN', r::text from lead_doc_set('20000000-0000-0000-0000-0000000000e7','phone2','1') r;
+reset role;
+insert into z(t,ok,x) select 'документы: прежние на месте', docs->'pass'->>'path'='q/pass.jpg' and docs->'hec'->>'v'='12345', '' from leads where id='20000000-0000-0000-0000-0000000000e7';
 delete from leads where id='20000000-0000-0000-0000-0000000000e7';
 -- путь до объекта: замер работником → касса → подтверждение
 select pg_temp.su(:b2); set local role authenticated;
