@@ -108,7 +108,9 @@ export function fuelOf(X, m, from, now = Date.now()) {
 }
 export const fuelFrom = (per, now = Date.now()) => { const d = new Date(now); d.setHours(0, 0, 0, 0); const t0 = d.getTime(); if (per === 'today') return t0; if (per === 'week') return t0 - 6 * 864e5; d.setDate(1); return d.getTime(); };
 
-export function FuelPeriod({ ctx }) {
+const drm = (n) => money(n) + ' ֏';
+// справа крупно — весь счёт на сейчас (fuel_bal_all, то же видит работник); цифры выбранного периода — только мелкой строкой
+export function FuelPeriod({ ctx, bal }) {
   const [per, setPer] = useState('week');
   const [X, setX] = useState(null);
   useEffect(() => {
@@ -129,39 +131,43 @@ export function FuelPeriod({ ctx }) {
   }, []);
   if (!X) return <Skeleton rows={4} />;
   const from = fuelFrom(per), T = X.staff.filter((m) => m.kind !== 'office');
-  const rows = T.map((m) => fuelOf(X, m, from)).sort((a, b) => (a.diff == null ? 1 : a.diff) - (b.diff == null ? 1 : b.diff));
-  const need = rows.filter((x) => x.diff != null && !x.ok && x.diff < 0), gotT = sum(rows, (x) => x.got), dueT = sum(rows, (x) => x.due || 0);
-  const cell = (l, v, c) => <View style={{ flex: 1, backgroundColor: '#f3f6f5', borderRadius: 14, paddingVertical: 7, paddingHorizontal: 4, alignItems: 'center' }}><Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={{ color: C.muted, fontSize: 10.5, fontWeight: '700' }}>{l}</Text><Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6} style={{ color: c || C.ink, fontSize: 13.5, fontWeight: '800' }}>{v}</Text></View>;
+  const now1 = (id) => { const b = (bal || {})[id]; return !b ? { k: 'x' } : !b.from ? { k: 'no' } : !+b.rate && !+b.due ? { k: 'rate', b } : { k: +b.left < 0 ? 'due' : 'ok', v: +b.left || 0, b }; };
+  const O = { due: 0, ok: 1, rate: 2, no: 3, x: 4 };
+  const rows = T.map((m) => ({ ...fuelOf(X, m, from), n: now1(m.id) })).sort((a, b) => O[a.n.k] - O[b.n.k] || (a.n.v || 0) - (b.n.v || 0));
+  const due = rows.filter((x) => x.n.k === 'due'), res = rows.filter((x) => x.n.k === 'ok' && x.n.v > 0);
+  const top = (l, v, n, c) => <View style={{ flex: 1, backgroundColor: '#fff', borderRadius: 20, paddingVertical: 11, paddingHorizontal: 12, gap: 1 }}><Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={{ color: C.muted, fontSize: 12.5, fontWeight: '700' }}>{l}</Text><Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6} style={{ color: c, fontSize: 19, fontWeight: '800' }}>{v}</Text><Text style={{ color: C.muted, fontSize: 12 }}>{n}</Text></View>;
+  const PN = { today: 'Сегодня', week: 'За 7 дней', month: 'За этот месяц' }[per];
+  const right = (n) => (n.k === 'due' || n.k === 'ok' ? [n.k === 'due' ? tr('нужно дать сейчас') : tr('есть запас'), drm(Math.abs(n.v)), n.k === 'due' ? C.bad : C.ok] : [n.k === 'rate' ? tr('ставка не указана') : n.k === 'no' ? tr('счёта ещё нет') : tr('не загрузилось'), '', C.warn]);
   return (
     <View style={{ gap: 8 }}>
+      <View style={{ flexDirection: 'row', gap: 8 }}>
+        {top(tr('Нужно дать сейчас'), drm(sum(due, (x) => -x.n.v)), due.length ? tr('работников') + ' · ' + due.length : tr('никому'), due.length ? C.bad : C.ink)}
+        {top(tr('Есть запас'), drm(sum(res, (x) => x.n.v)), tr('работников') + ' · ' + res.length, C.ok)}
+      </View>
+      {X.err ? <Text style={{ color: C.bad, fontSize: 12.5 }}>{tr('Часть данных не загрузилась.')}</Text> : null}
+      <Text style={{ color: C.muted, fontSize: 12.5, paddingHorizontal: 4, paddingTop: 4 }}>{tr('Пробег и деньги за период')}</Text>
       <View style={{ flexDirection: 'row', gap: 6 }}>
         {[['today', 'Сегодня'], ['week', '7 дней'], ['month', 'Этот месяц']].map(([k, t]) => (
-          <Tap key={k} onPress={() => setPer(k)} accessibilityRole="button" accessibilityState={{ selected: per === k }} style={{ flex: 1, minHeight: 50, borderRadius: 18, backgroundColor: per === k ? C.pine : '#fff', alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: per === k ? '#fff' : C.pine, fontWeight: '800', fontSize: 13.5 }}>{tr(t)}</Text></Tap>
+          <Tap key={k} onPress={() => setPer(k)} accessibilityRole="button" accessibilityState={{ selected: per === k }} style={{ flex: 1, minHeight: 48, borderRadius: 18, backgroundColor: per === k ? C.pine : '#fff', alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: per === k ? '#fff' : C.pine, fontWeight: '800', fontSize: 13.5 }}>{tr(t)}</Text></Tap>
         ))}
       </View>
-      <View style={[card, { gap: 6 }]}>
-        <View style={{ flexDirection: 'row', gap: 6 }}>
-          {cell(tr('нужно дать'), need.length ? money(sum(need, (x) => -x.diff)) : '—', need.length ? C.bad : C.ink)}{cell(tr('выдано на топливо'), money(gotT))}{cell(tr('положено по пробегу'), money(dueT))}
-        </View>
-        {X.err ? <Text style={{ color: C.bad, fontSize: 12.5 }}>{tr('Часть данных не загрузилась.')}</Text> : null}
-      </View>
       {rows.map((x) => {
-        const chip = x.diff == null ? [tr('ставка не указана'), C.warn, C.sunSoft] : x.ok ? [tr('совпадает'), C.ok, C.okSoft] : x.diff < 0 ? [tr('нужно дать') + ' ' + money(-x.diff), C.bad, C.badSoft] : [tr('выдано больше на') + ' ' + money(x.diff), C.warn, C.sunSoft];
+        const [l, v, c] = right(x.n), b = x.n.b;
         return (
-          <Tap key={x.m.id} onPress={() => ctx.openPerson(x.m.id, 'sheet')} accessibilityRole="button" style={[card, { gap: 7 }]}>
+          <Tap key={x.m.id} onPress={() => ctx.openPerson(x.m.id, 'sheet')} accessibilityRole="button" style={[card, { gap: 5 }]}>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-              <Text style={{ flex: 1, color: C.ink, fontSize: 15.5, fontWeight: '800' }}>{who1(x.m.name)}</Text>
-              <View style={{ backgroundColor: chip[2], borderRadius: 10, paddingHorizontal: 9, paddingVertical: 3 }}><Text style={{ color: chip[1], fontWeight: '800', fontSize: 12.5 }}>{chip[0]}</Text></View>
+              <Text style={{ flex: 1, color: C.ink, fontSize: 16, fontWeight: '800' }}>{who1(x.m.name)}</Text>
+              <View style={{ alignItems: 'flex-end' }}><Text style={{ color: v ? C.muted : c, fontSize: v ? 11.5 : 13, fontWeight: v ? '400' : '700' }}>{l}</Text>{v ? <Text style={{ color: c, fontSize: 18, fontWeight: '800' }}>{v}</Text> : null}</View>
             </View>
-            <View style={{ flexDirection: 'row', gap: 6 }}>
-              {cell(tr('пробег'), (Math.round(x.base * 10) / 10) + ' ' + tr('км'))}{cell(tr('положено'), x.due == null ? '—' : money(x.due))}{cell(tr('выдано'), money(x.got))}
-            </View>
+            {b ? <Text style={{ color: C.ink, fontSize: 12.5 }}>{dm(ms(b.from)).slice(0, 5) + '-' + tr('с этого дня') + ': ' + tr('получил') + ' ' + drm(+b.got || 0) + ', ' + tr('израсходовал') + ' ' + drm(+b.due || 0) + ' (' + Math.round(+b.km || 0) + ' ' + tr('км') + ')'}</Text> : x.n.k === 'no' ? <Text style={{ color: C.muted, fontSize: 12.5 }}>{tr('Деньги на топливо ещё не выдавались')}</Text> : null}
+            <Text style={{ color: C.muted, fontSize: 12 }}>{tr(PN) + ': ' + (Math.round(x.base * 10) / 10) + ' ' + tr('км') + (x.due != null ? ', ' + tr('положено') + ' ' + drm(x.due) : '') + ', ' + tr('получил') + ' ' + drm(x.got)}</Text>
             {x.multi ? <Text style={{ color: C.muted, fontSize: 12 }}>{x.L.map((g) => (g.name || tr('основная машина')) + ' · ' + (Math.round(g.km * 10) / 10) + ' ' + tr('км')).join('   ')}</Text> : null}
             {x.miss || x.open ? <Text style={{ color: C.warn, fontSize: 12, fontWeight: '700' }}>{[x.miss ? tr('дней без одометра') + ' · ' + x.miss : '', x.open ? tr('пробег открытого дня добавится вечером') : ''].filter(Boolean).join(' · ')}</Text> : null}
           </Tap>
         );
       })}
-      <Muted style={{ fontSize: 12, paddingHorizontal: 4 }}>{tr('Пробег считается только по одометру: вечернее число минус утреннее. Пока день не закончен, его пробег не входит.')}</Muted>
+      {!rows.length ? <Muted style={{ textAlign: 'center', padding: 18 }}>{tr('Выездных работников нет.')}</Muted> : null}
+      <Muted style={{ fontSize: 12, paddingHorizontal: 4 }}>{tr('Число справа — весь счёт на сейчас: выдано на топливо минус пробег по одометру по ставке машины. То же число работник видит у себя.')}</Muted>
     </View>
   );
 }

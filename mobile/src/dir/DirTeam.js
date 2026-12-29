@@ -298,35 +298,7 @@ export function DirTeam({ ctx, shown = true, mapSig = 0, nav, reset = 0 }) {
   const refresh = <RefreshControl refreshing={busy} onRefresh={async () => { setBusy(true); await reload(); setBusy(false); }} />;
   if (tab === 'regular') return <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: 14, gap: 8 }}>{head}<Regular ctx={ctx} /></ScrollView>;
   if (tab === 'leaves') return <ScrollView contentContainerStyle={{ padding: 14, gap: 8 }}>{head}<Leaves ctx={ctx} /></ScrollView>;
-  if (tab === 'fuel') {
-    const F = T.staff.filter((m) => m.kind !== 'office').map((m) => ({ m, b: (T.fuel || {})[m.id] || null })).sort((a, b) => (a.b && a.b.from ? +a.b.left || 0 : 1e12) - (b.b && b.b.from ? +b.b.left || 0 : 1e12));
-    const need = F.filter((x) => x.b && x.b.from && (+x.b.left || 0) < 0), sg = (n) => (n < 0 ? '− ' : '+ ') + money(Math.abs(n));
-    return (
-      <ScrollView contentContainerStyle={{ padding: 14, gap: 8 }} refreshControl={refresh}>
-        {head}
-        <FuelPeriod ctx={ctx} />
-        <Text style={{ color: C.muted, fontWeight: '800', fontSize: 12, paddingHorizontal: 4, paddingTop: 8 }}>{tr('Запас сейчас — с последней выдачи').toUpperCase()}</Text>
-        <View style={{ flexDirection: 'row', gap: 6 }}>
-          <Cell v={String(need.length)} l={tr('нужно дать')} color={need.length ? C.bad : C.ink} /><Cell v={need.length ? money(need.reduce((a, x) => a - (+x.b.left || 0), 0)) + ' ֏' : '—'} l={tr('на сумму')} color={need.length ? C.bad : C.ink} />
-        </View>
-        {F.map(({ m, b }) => {
-          const has = b && b.from, l = has ? +b.left || 0 : 0;
-          return (
-            <Tap key={m.id} onPress={() => ctx.openPerson(m.id, 'sheet')} accessibilityRole="button" style={[card, { flexDirection: 'row', alignItems: 'center', gap: 11 }]}>
-              <Ava name={m.name} />
-              <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
-                <Text style={{ color: C.ink, fontSize: 15.5, fontWeight: '800' }}>{first(m.name)}</Text>
-                {has ? <Text style={{ color: C.muted, fontSize: 12.5 }}>{dmOf(ymd(b.from)) + '-' + tr('с этого дня') + ': ' + tr('получил') + ' ' + money(+b.got || 0) + ' · ' + tr('израсходовал') + ' ' + money(+b.due || 0) + ' (' + (Math.round((+b.km || 0) * 10) / 10) + ' ' + tr('км') + ')'}</Text> : <Text style={{ color: C.muted, fontSize: 12.5 }}>{tr('Деньги на топливо ещё не выдавались')}</Text>}
-              </View>
-              {has ? <View style={{ alignItems: 'flex-end' }}><Text style={{ color: C.muted, fontSize: 11 }}>{tr('запас сейчас')}</Text><Text style={{ color: l < 0 ? C.bad : C.ok, fontSize: 15.5, fontWeight: '800' }}>{sg(l)}</Text></View> : null}
-            </Tap>
-          );
-        })}
-        {!F.length ? <Muted style={{ textAlign: 'center', padding: 18 }}>{tr('Выездных работников нет.')}</Muted> : null}
-        <Muted style={{ fontSize: 12, paddingHorizontal: 4 }}>{tr('Запас считается от последней выдачи денег на топливо до этой минуты: выдано минус пробег по одометру по ставке машины. То же число работник видит у себя.')}</Muted>
-      </ScrollView>
-    );
-  }
+  if (tab === 'fuel') return <ScrollView contentContainerStyle={{ padding: 14, gap: 8 }} refreshControl={refresh}>{head}<FuelPeriod ctx={ctx} bal={T.fuel} /></ScrollView>;
   if (tab === 'stats') {
     const rows = T.staff.map((m) => ({ m, r: monthRows(T, m.id, mon, now), tk: T.tasks.filter((t) => t.staff_id === m.id && monOf(t.created_at) === mon) }));
     const td = ymd(now), overAll = T.tasks.filter((t) => t.status === 'new' && t.due && t.due < td).length, repAll = T.tasks.filter((t) => t.status === 'report').length;
