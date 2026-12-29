@@ -547,6 +547,8 @@ async function load(){
  D.leads=q[8].error?[]:(q[8].data||[]);D.pos=Array.isArray(q[9].data)?q[9].data.map(x=>({...x,t:ms(x.at)})):[];
 D.unpl=q[17]&&!q[17].error?(q[17].data||[]).map(x=>({...x,amount:+x.amount||0,t:ms(x.created_at)})):null;
  D.fix=q[16]&&!q[16].error?(q[16].data||[]).filter(x=>x.active!==false).map(x=>{const sk=!!x.skip_month&&x.skip_month===ymd(now).slice(0,7);return{...x,full:+x.amount||0,skip:sk,amount:sk?0:+x.amount||0}}):null;
+ // 32t: частичные оплаты — считаем только то, что осталось заплатить (с долгом прошлых месяцев)
+ if(D.fix)try{const fs=await sb.rpc('fixed_state');if(!fs.error&&fs.data&&Array.isArray(fs.data.rows)){const B={};fs.data.rows.forEach(r=>{B[r.id]=r});D.fix.forEach(x=>{const s=B[x.id];if(s)Object.assign(x,{paid:+s.paid||0,debt:+s.debt||0,wait:+s.wait||0,amount:+s.left||0,skip:!+s.left})})}}catch(e){}
  try{const[vv,hh]=await Promise.all([sb.from('place_visits').select('*'),sb.from('place_cash_hand').select('*').neq('status','cancelled').order('at',{ascending:false}).limit(300)]);D.visits=vv.data||[];try{const fb=await sb.rpc('fuel_bal_all');D.fbal={};(Array.isArray(fb.data)?fb.data:[]).forEach(x=>{D.fbal[x.staff_id]=x})}catch(e){D.fbal=D.fbal||{}}D.hands=(hh.data||[]).map(x=>({...x,t:ms(x.at)}))}catch(e){D.visits=D.visits||[];D.hands=D.hands||[]}
  D.sdef=null;if(q[15]&&!q[15].error&&(q[15].data||[]).length){D.sdef={ae:[],eb:[],hh:[]};q[15].data.forEach(x=>{if(D.sdef[x.firm])D.sdef[x.firm].push(x)})}
  D.bank=q[14]&&!q[14].error?(q[14].data||[]).filter(x=>x.active!==false).map(x=>({...x,amount:+x.balance||0,t:ms(x.updated_at)})):null;

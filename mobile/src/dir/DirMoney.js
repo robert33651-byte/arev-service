@@ -157,7 +157,7 @@ function Window({ n, D, m, firm, ctx, onBack, onPrt }) {
     body = L.length ? grp(L, (x, last) => <Line key={x.p.id} last={last} title={String(x.p.client_name || '').trim() || x.p.name} sub={tr('план') + ' ' + money(x.plan) + ' · ' + tr('потрачено') + ' ' + money(x.sp)} value={money(x.amount)} bar={x.plan ? (x.sp / x.plan) * 100 : 0} over={x.sp > x.plan} color={x.sp > x.plan ? C.bad : C.ink} onPress={() => ctx.openObj(x.p.id, null, 'omoney')} />) : <Empty t={tr('Прогноз расхода по объектам не задан.')} />;
   } else if (n === 7) {
     const L = m.fx;
-    body = L.length ? grp(L, (x, last) => <Line key={x.id} last={last} icon="calendar" title={String(x.name || '')} sub={x.skip ? tr('в этом месяце уже оплачено') : ''} value={money(x.amount)} />) : <Empty t={tr('Постоянных расходов нет.')} />;
+    body = L.length ? grp(L, (x, last) => <Line key={x.id} last={last} icon="calendar" title={String(x.name || '')} sub={x.skip ? tr('в этом месяце уже оплачено') : x.paid || x.debt || x.wait ? [tr('в месяц') + ' ' + money(x.full), x.debt ? tr('с прошлых месяцев') + ' ' + money(x.debt) : '', x.paid ? tr('оплачено') + ' ' + money(x.paid) : '', x.wait ? tr('ждёт одобрения') + ' ' + money(x.wait) : ''].filter(Boolean).join(' · ') : ''} value={money(x.amount)} />) : <Empty t={tr('Постоянных расходов нет.')} />;
   } else {
     const L = m.un;
     body = L.length ? grp(L, (x, last) => <Line key={x.id} last={last} icon="warn" title={String(x.name || '')} sub={[dm(x.t), first(x.by_name)].filter(Boolean).join(' · ')} value={money(x.amount)} />) : <Empty t={tr('Непредвиденных расходов нет.')} />;

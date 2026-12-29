@@ -58,6 +58,8 @@ export async function loadMoney() {
   D.bal = !q[4].error && q[4].data != null ? Number(q[4].data) : null;
   D.bank = q[7] && !q[7].error ? (q[7].data || []).filter((x) => x.active !== false).map((x) => ({ ...x, amount: +x.balance || 0, t: ms(x.updated_at) })) : null;
   D.fix = q[8] && !q[8].error ? (q[8].data || []).filter((x) => x.active !== false).map((x) => { const sk = !!x.skip_month && x.skip_month === ymd(now).slice(0, 7); return { ...x, full: +x.amount || 0, skip: sk, amount: sk ? 0 : +x.amount || 0 }; }) : null;
+  // 32t: частичные оплаты — считаем только то, что осталось заплатить (как на сайте)
+  if (D.fix) { try { const fs = await supabase.rpc('fixed_state'); if (!fs.error && fs.data && Array.isArray(fs.data.rows)) { const B = {}; fs.data.rows.forEach((r) => { B[r.id] = r; }); D.fix.forEach((x) => { const s = B[x.id]; if (s) Object.assign(x, { paid: +s.paid || 0, debt: +s.debt || 0, wait: +s.wait || 0, amount: +s.left || 0, skip: !+s.left }); }); } } catch (e) { /* функции ещё нет — вся сумма */ } }
   D.unpl = q[9] && !q[9].error ? (q[9].data || []).map((x) => ({ ...x, amount: +x.amount || 0, t: ms(x.created_at) })) : null;
   // приходы по ожидаемым платежам
   const ef = {}; D.exp.forEach((e) => { ef[e.id] = e; });
