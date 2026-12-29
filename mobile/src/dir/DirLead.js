@@ -134,6 +134,7 @@ export function DirLead({ ctx, lead, onBack }) {
     { icon: 'location-outline', label: tr('Адрес'), value: x.address },
     x.address && x.lat == null ? { icon: 'alert-circle-outline', label: tr('Карта'), value: tr('Место не указано'), tone: 'bad' } : null,
     { icon: 'business-outline', label: tr('Фирма'), value: (FIRM[x.firm] || {}).name },
+    x.from_place && x.from_name ? { icon: 'home-outline', label: tr('Заявка из объекта'), value: String(x.from_name), onPress: () => { setInfo(false); ctx.openObj(x.from_place); } } : null,
     { icon: 'flag-outline', label: tr('Стадия'), value: stageT, tone: x.stage === 'closed' ? 'bad' : null },
     { icon: 'chatbox-ellipses-outline', label: tr('Примечание'), value: raw && raw.note },
     { icon: 'build-outline', label: tr('Что исправить'), value: raw && raw.fix_note },

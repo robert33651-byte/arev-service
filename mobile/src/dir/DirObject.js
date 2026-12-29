@@ -234,6 +234,7 @@ export function DirObject({ ctx, id, focus, tab0, onBack, top = true }) {
       {tab === 'notes' ? (
         <NotesFeed ctx={ctx} place={p} canWrite free msgs={feed} reads={reads} reload={reload} onSeen={() => {}} stk={stk}
           renderSticker={renderSticker}
+          onLead={(d) => { if (d.place_id && (ctx.d.places || []).some((x) => x.id === d.place_id)) return ctx.openObj(d.place_id); return ctx.openLead((ctx.d.leads || []).find((l) => l.id === d.lead_id) || { id: d.lead_id, client_name: d.client_name, phone: d.phone, address: d.address, firm: d.firm }); }}
           extra={[{ i3: 'tasks', title: tr('Задание'), onPress: newTask }]}
           replyBar={draft ? <TaskBar p={p} ctx={ctx} draft={draft} setDraft={setDraft} onClose={() => setDraft(null)} /> : plus ? <ReplyBar plus={plus} onClose={cancelPlus} /> : null}
           onReplyText={draft ? sendTask : plus && !plus.task ? (t) => setPlus((x) => (x ? { ...x, task: t } : x)) : null} />

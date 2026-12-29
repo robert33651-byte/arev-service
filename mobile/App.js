@@ -361,15 +361,17 @@ function Main({ session }) {
   // кнопка «назад» на телефоне возвращает на вкладку
   useEffect(() => {
     const h = BackHandler.addEventListener('hardwareBackPress', () => {
+      if (view.from) { setView({ name: 'obj', id: view.from }); return true; }   // заявка открыта из объекта — назад в него
       if (view.name !== 'home') { setView({ name: 'home' }); return true; }
       if (tab !== 'home') { setTab('home'); return true; }
       return false;
     });
     return () => h.remove();
-  }, [view.name, tab]);
+  }, [view.name, view.from, tab]);
 
   const refresh = async () => { setRefreshing(true); await load(); await syncBox(); setRefreshing(false); };
   const nav = (name, p) => setView({ name, ...(p || {}) });
+  const goBack = () => (view.from ? nav('obj', { id: view.from }) : nav('home'));
   // как в банковских приложениях: на экранах с деньгами, клиентами и документами снимок и запись экрана закрыты
   const secure = SECURE_VIEWS.includes(view.name) || (view.name === 'home' && tab === 'objects');
   useEffect(() => { try { if (secure) ScreenCapture.preventScreenCaptureAsync('arev').catch(() => {}); else ScreenCapture.allowScreenCaptureAsync('arev').catch(() => {}); } catch (e) {} }, [secure]);
@@ -398,10 +400,10 @@ function Main({ session }) {
     else if (view.name === 'appeal') body = <AppealsScreen ctx={ctx} />;
     else if (view.name === 'leave') body = <LeaveScreen ctx={ctx} />;
     else if (view.name === 'lead') body = <LeadsScreen ctx={ctx} />;
-    else if (view.name === 'leadnew') body = <LeadsScreen ctx={ctx} mode="new" />;
+    else if (view.name === 'leadnew') body = <LeadsScreen key={'n' + (view.from || '')} ctx={ctx} mode="new" from={view.from ? (st.places || []).find((x) => x.id === view.from) : null} />;
     else if (view.name === 'leaddone') body = <LeadsScreen ctx={ctx} mode="done" lead={view.lead} />;
     else if (view.name === 'clients') body = <ClientsScreen ctx={ctx} />;
-    else if (view.name === 'leadchat') body = <ClientsScreen ctx={ctx} only={view.id} />;
+    else if (view.name === 'leadchat') body = <ClientsScreen ctx={ctx} only={view.id} onBack={goBack} />;
     else if (view.name === 'day') body = <MyDay ctx={ctx} />;
     else if (view.name === 'history') body = <History ctx={ctx} />;
     else if (view.name === 'service') body = <ServiceScreen ctx={ctx} />;
@@ -412,7 +414,7 @@ function Main({ session }) {
     const objP = view.name === 'obj' ? (st.places || []).find((x) => x.id === view.id) : null;
     return (
       <>
-        {objP || view.name === 'leadchat' || (view.name === 'ticket' && (st.mine || []).some((q) => q.id === view.id)) ? null : <Header title={tr(SUB_TITLE[view.name] || 'Arev Service')} sub={st.staff.name} onBack={() => nav('home')} />}
+        {objP || view.name === 'leadchat' || (view.name === 'ticket' && (st.mine || []).some((q) => q.id === view.id)) ? null : <Header title={tr(SUB_TITLE[view.name] || 'Arev Service')} sub={st.staff.name} onBack={goBack} />}
         <Fade k={view.name}>{body}</Fade>
       </>
     );

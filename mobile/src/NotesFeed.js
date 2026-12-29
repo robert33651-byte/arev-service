@@ -6,7 +6,7 @@ import { WebView } from 'react-native-webview';
 import { Audio } from 'expo-av';
 import { supabase, errText } from './supabase';
 import { openFile, PhotoGallery, fileKind } from './FileView';
-import { StickerCard, StickerSheet } from './Stickers';
+import { StickerCard, StickerSheet, leadTitle } from './Stickers';
 import { getFix } from './device';
 import { CameraSheet, preparePhoto } from './photo';
 import { startTalk, stopTalk } from './talk';
@@ -123,7 +123,7 @@ function Ticks({ state }) {
 
 
 // что написать в цитате: текст или вид вложения
-export const quoteText = (m) => (!m ? '' : m.body && splitQuote(m.body).text ? splitQuote(m.body).text : m.kind === 'voice' ? tr('Голосовое') : m.kind === 'sticker' ? tr('Запрос денег') : isImgMsg(m) ? tr('Фото') : m.fname ? String(m.fname) : tr('Файл'));
+export const quoteText = (m) => (!m ? '' : m.kind === 'sticker' && m.ref_kind === 'lead' ? tr('Новая заявка') + ' · ' + leadTitle(m.body) : m.body && splitQuote(m.body).text ? splitQuote(m.body).text : m.kind === 'voice' ? tr('Голосовое') : m.kind === 'sticker' ? tr('Запрос денег') : isImgMsg(m) ? tr('Фото') : m.fname ? String(m.fname) : tr('Файл'));
 
 // Сдвиг строки влево — ответить на неё (как в мессенджерах). Вертикальную прокрутку не перехватывает.
 export function SwipeReply({ onReply, children }) {
@@ -234,7 +234,7 @@ function SysRow({ m }) {
 }
 
 // renderSticker, replyBar, onReplyText, free — только для приложения директора; у работников не передаются
-export function NotesFeed({ ctx, place, canWrite, msgs, reads, reload, onSeen, extra, camSig, stk, onStickers, renderSticker, replyBar, onReplyText, free }) {
+export function NotesFeed({ ctx, place, canWrite, msgs, reads, reload, onSeen, extra, camSig, stk, onStickers, renderSticker, replyBar, onReplyText, free, onLead }) {
   const { uid, st } = ctx;
   const [pend, setPend] = useState([]);
   const [text, setText] = useState('');
@@ -411,7 +411,7 @@ export function NotesFeed({ ctx, place, canWrite, msgs, reads, reload, onSeen, e
       ) : (
         <View style={{ padding: 12, backgroundColor: 'rgba(255,255,255,0.7)' }}><Muted style={{ textAlign: 'center' }}>{tr('Писать может только ответственный за объект.')}</Muted></View>
       )}
-      <StickerSheet m={sticker} cat={sticker && stk && stk[sticker.id] && stk[sticker.id].cat} onClose={() => setSticker(null)} onChanged={reload} />
+      <StickerSheet m={sticker} cat={sticker && stk && stk[sticker.id] && stk[sticker.id].cat} onClose={() => setSticker(null)} onChanged={reload} onLead={onLead} />
       <CameraSheet visible={cam} title={tr('Фото работы')} onClose={() => setCam(false)} onShot={onShot} />
       <Modal visible={plus} transparent animationType="slide" onRequestClose={() => setPlus(false)}>
         <Pressable style={{ flex: 1, backgroundColor: 'rgba(16,48,42,0.45)', justifyContent: 'flex-end' }} onPress={() => setPlus(false)}>

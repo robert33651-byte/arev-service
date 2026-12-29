@@ -129,20 +129,22 @@ const docDone = (d) => !!(d && (d.uri || d.path || (d.v && String(d.v).trim()) |
 // mode: 'meas' — замер сразу; 'new' — «Նոր հայտ» (замера ещё не было); 'done' — замер по заявке lead
 export const NEEDS = [['offer', 'Дать ценовое предложение'], ['meas', 'ЧПГ'], ['project', 'НХГЦ']];
 export const needName = (k) => { const n = NEEDS.find((x) => x[0] === k); return n ? tr(n[1]) : ''; };
-export default function LeadsScreen({ ctx, mode = 'meas', lead = null }) {
+// from — объект, из ленты которого открыта новая заявка: данные клиента подставлены, их можно исправить
+export default function LeadsScreen({ ctx, mode = 'meas', lead = null, from = null }) {
   const { uid } = ctx;
   const isNew = mode === 'new', isDone = mode === 'done';
   const [rows, setRows] = useState(null);
-  const [firm, setFirm] = useState(isDone && lead ? lead.firm || '' : '');
+  const [firm, setFirm] = useState(isDone && lead ? lead.firm || '' : from && ['ae', 'eb'].includes(from.firm) ? from.firm : '');
   const [kind, setKind] = useState(isDone && lead ? lead.kind || 'std' : 'std');
   const [need, setNeed] = useState(null);   // что нужно по заявке: գնառաջարկ / ՉՓԳ / ՆԽԳԾ
   const [docs, setDocs] = useState({});
   const [docCam, setDocCam] = useState(null);
   const setDoc = (k, v) => setDocs((d) => ({ ...d, [k]: v }));
   const needDocs = !isNew && firm === 'ae';
-  const [client, setClient] = useState('');
-  const [phone, setPhone] = useState('');
-  const [address, setAddress] = useState('');
+  const [client, setClient] = useState(from ? String(from.client_name || from.name || '') : '');
+  const [phone, setPhone] = useState(from ? String(from.phone || '') : '');
+  const [address, setAddress] = useState(from ? String(from.address || '') : '');
+  const [same, setSame] = useState(true);     // заявка из объекта: работа по тому же адресу или по другому
   const [type, setType] = useState('');
   const [equip, setEquip] = useState('');
   const [other, setOther] = useState('');
@@ -153,7 +155,8 @@ export default function LeadsScreen({ ctx, mode = 'meas', lead = null }) {
   const [rec, setRec] = useState(null);       // идёт запись: {ms}
   const [playing, setPlaying] = useState(-1);
   const [bad, setBad] = useState({});
-  const [fix, setFix] = useState(null);
+  const fix0 = from && from.lat != null ? { lat: from.lat, lng: from.lng } : null;
+  const [fix, setFix] = useState(fix0);
   const [cam, setCam] = useState(false);
   const [busy, setBusy] = useState(false);
   const [geoBusy, setGeoBusy] = useState(false);
@@ -221,11 +224,12 @@ export default function LeadsScreen({ ctx, mode = 'meas', lead = null }) {
       if (phone.replace(/\D/g, '').length < 8) b.phone = 1;
       if (!address.trim()) b.address = 1;
     }
+    if (from && !other.trim()) b.work = 1;
     if (!isNew) {
       if (!(pr > 0)) b.price = 1;
     }
     setBad(b);
-    const N = { firm: 'фирма', client: 'имя', phone: 'номер телефона', address: 'адрес', type: 'вид', price: 'стоимость' };
+    const N = { firm: 'фирма', client: 'имя', phone: 'номер телефона', address: 'адрес', type: 'вид', price: 'стоимость', work: 'какая работа' };
     if (Object.keys(b).length) return Alert.alert(tr('Заполните обязательные поля'), Object.keys(b).map((k) => tr(N[k])).join(', '));
     // документы клиента при замере не обязательны (решение 24.12): что не приложено, остаётся «не хватает» в карточке клиента
     const cname = isDone ? lead.client_name : client.trim();
@@ -239,11 +243,11 @@ export default function LeadsScreen({ ctx, mode = 'meas', lead = null }) {
           let n = 0;
           for (const f of files) up.push({ path: await upFile(f.uri, uid, 'f' + (n++), extOf(f.name, 'bin'), f.mime), name: f.name });
           for (const v of voices) up.push({ path: await upFile(v.uri, uid, 'v' + (n++), 'm4a', 'audio/mp4'), name: tr('Голосовое') + ' ' + dur(v.ms) + '.m4a' });
-          const r = await rpc('lead_new_worker', { p_client: cname, p_phone: phone.trim() || null, p_address: address.trim() || null, p_lat: fix ? fix.lat : null, p_lng: fix ? fix.lng : null,
+          const r = await rpc(from ? 'lead_from_place' : 'lead_new_worker', { ...(from ? { p_place: from.id } : {}), p_client: cname, p_phone: phone.trim() || null, p_address: address.trim() || null, p_lat: fix ? fix.lat : null, p_lng: fix ? fix.lng : null,
             p_note: other.trim() || null, p_firm: firm, p_kind: kind, p_need: need });
           if (up.length && r && r.id) await rpc('lead_note', { p_id: r.id, p_text: null, p_photos: up });
           flash(tr('Заявка сохранена'));
-          ctx.nav('clients');
+          if (from) ctx.nav('obj', { id: from.id }); else ctx.nav('clients');
         } catch (e) { Alert.alert(tr('Не получилось'), eText(e)); } finally { setBusy(false); }
       } },
     ]);
@@ -301,7 +305,17 @@ export default function LeadsScreen({ ctx, mode = 'meas', lead = null }) {
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={async () => { setRefreshing(true); await refresh(); setRefreshing(false); }} />}>
       <Card style={{ gap: 14 }}>
         <H2>{isNew ? tr('Новая заявка') : isDone ? tr('Замер сделан') : tr('Новый замер')}</H2>
-        {isNew ? <Muted>{tr('Клиент найден, замера ещё не было. Заявка останется у вас, пока вы не отметите замер.')}</Muted> : null}
+        {isNew && !from ? <Muted>{tr('Клиент найден, замера ещё не было. Заявка останется у вас, пока вы не отметите замер.')}</Muted> : null}
+        {from ? (
+          <View style={{ gap: 8, backgroundColor: 'rgba(18,58,51,0.06)', borderRadius: 18, padding: 12 }}>
+            <Text style={{ color: C.ink, fontWeight: '700', fontSize: 14 }}>{tr('Данные взяты из объекта')}{': '}{String(from.client_name || from.name || '')}</Text>
+            <View style={{ flexDirection: 'row', gap: 8 }}>
+              {[[true, 'Тот же адрес'], [false, 'Другой адрес']].map(([k, l]) => { const on = same === k; return (
+                <Tap key={l} onPress={() => { if (same === k) return; setSame(k); setAddress(k ? String(from.address || '') : ''); setFix(k ? fix0 : null); clr('address'); }} accessibilityRole="radio" accessibilityState={{ selected: on }} style={{ flex: 1, minHeight: 48, borderRadius: 17, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 4, backgroundColor: on ? C.pine : '#fff', borderWidth: 1, borderColor: on ? C.pine : C.glassLine }}>
+                  <Text numberOfLines={1} adjustsFontSizeToFit style={{ color: on ? '#fff' : C.ink, fontWeight: '700', fontSize: 14 }}>{tr(l)}</Text>
+                </Tap>); })}
+            </View>
+          </View>) : null}
         <Muted><Text style={{ color: C.bad, fontWeight: '800' }}>* </Text>{tr('поля со звёздочкой обязательны')}</Muted>
         {isDone ? (
           <View style={{ gap: 4, backgroundColor: '#fff', borderRadius: 18, padding: 14 }}>
@@ -340,7 +354,7 @@ export default function LeadsScreen({ ctx, mode = 'meas', lead = null }) {
                 </Tap>); })}
             </View>
           </F>) : null}
-        {isNew ? <F label={tr('Что хочет клиент')} hint={tr('по желанию')}><TextInput placeholderTextColor="#7b8d87" style={inp(false, true)} value={other} onChangeText={setOther} maxLength={1500} multiline /></F> : null}
+        {isNew ? <F label={from ? tr('Какая работа нужна') : tr('Что хочет клиент')} req={!!from} bad={bad.work} hint={tr('по желанию')}><TextInput placeholderTextColor="#7b8d87" style={inp(bad.work, true)} value={other} onChangeText={(v) => { setOther(v); clr('work'); }} maxLength={1500} multiline /></F> : null}
         {isNew ? null : (<>
         <F label={tr('Стоимость, ֏')} req bad={bad.price}><TextInput placeholderTextColor="#7b8d87" style={[inp(bad.price), { fontSize: 21, fontWeight: '800' }]} value={price} onChangeText={(v) => { setPrice(v); clr('price'); }} keyboardType="number-pad" placeholder="0" /></F>
         {pr > 0 ? <Muted>{money(pr)}</Muted> : null}
@@ -651,7 +665,7 @@ function LeadChat({ r, uid, open, onToggle, msg, setMsg, busy, onSend, page, onR
   );
 }
 
-export function ClientsScreen({ ctx, only }) {
+export function ClientsScreen({ ctx, only, onBack }) {
   const { uid, nav } = ctx;
   const [plus, setPlus] = useState(false);
   const feed = useRef(null);
@@ -777,7 +791,7 @@ export function ClientsScreen({ ctx, only }) {
       </>
     );
     const ib = { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' };
-    const back = <Tap onPress={() => nav('home')} accessibilityRole="button" accessibilityLabel={tr('Назад')} style={ib}><Icon name="chevron-back" size={26} color={C.ink} /></Tap>;
+    const back = <Tap onPress={() => (onBack ? onBack() : nav('home'))} accessibilityRole="button" accessibilityLabel={tr('Назад')} style={ib}><Icon name="chevron-back" size={26} color={C.ink} /></Tap>;
     if (!r) return <View style={{ flex: 1 }}><View style={{ flexDirection: 'row', alignItems: 'center', backgroundColor: '#fff', paddingTop: 10, paddingBottom: 6, paddingHorizontal: 4 }}>{back}<Text style={{ color: C.ink, fontWeight: '800', fontSize: 16.5 }}>{tr('Клиенты')}</Text></View><View style={{ padding: 16 }}><Muted>{rows === null ? tr('Загрузка…') : tr('Заявка не найдена.')}</Muted></View></View>;
     const mineNow = r.holder_id === uid, canEdit = (mineNow || r.staff_id === uid) && r.stage !== 'closed' && r.stage !== 'object';
     const miss = r.guest ? [] : docsMissing(r), s0 = ST[r.stage] || ST.new;
@@ -793,6 +807,7 @@ export function ClientsScreen({ ctx, only }) {
       .concat([{ icon: 'time', color: C.warn, title: tr('Отложить'), sub: tr('срок и причина'), onPress: () => setEnd({ lead: r, mode: 'hold' }) },
         { icon: 'close-circle', color: C.bad, title: tr('Отказ'), sub: tr('клиент не стал объектом'), onPress: () => setEnd({ lead: r, mode: 'reject' }) }]);
     const lTasks = (ctx.st.tasks || []).filter((t) => t.lead_id === r.id);
+    const fromP = r.from_place ? (ctx.st.places || []).find((x) => x.id === r.from_place) : null;
     const lFiles = (Array.isArray(r.photos) ? r.photos : []).filter((f) => f && f.path);
     return (
       <View style={{ flex: 1 }}>
@@ -844,6 +859,12 @@ export function ClientsScreen({ ctx, only }) {
           onContentSizeChange={() => feed.current && feed.current.scrollToEnd({ animated: false })}
           refreshControl={<RefreshControl refreshing={refreshing} onRefresh={async () => { setRefreshing(true); await refresh(); setRefreshing(false); }} />}>
           {r.stage === 'confirm' ? <ConfirmBox r={r} onDone={refresh} /> : null}
+          {fromP ? (
+            <Tap onPress={() => nav('obj', { id: fromP.id })} accessibilityRole="button" style={{ backgroundColor: '#fff', borderRadius: 18, padding: 12, minHeight: 48, flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+              <Icon name="home" size={19} color={C.pine} />
+              <Text style={{ flex: 1, color: C.ink, fontSize: 14 }}>{tr('Заявка из объекта')}{': '}<Text style={{ fontWeight: '800' }}>{String(fromP.client_name || fromP.name || '')}</Text></Text>
+              <Icon name="chevron-forward" size={17} color={C.muted} />
+            </Tap>) : null}
           {r.equipment || r.note ? <View style={{ backgroundColor: '#fff', borderRadius: 18, padding: 12 }}><Text style={{ color: C.ink, fontSize: 14.5 }}>{r.equipment || r.note}</Text></View> : null}
           {r.hold_until && canEdit && r.hold_reason ? <View style={{ backgroundColor: C.sunSoft, borderRadius: 16, padding: 12 }}><Text style={{ color: C.ink, fontSize: 13.5 }}>{r.hold_reason}</Text></View> : null}
           {miss.length && r.stage !== 'closed' ? (

@@ -538,7 +538,8 @@ export function ObjectPage({ ctx, id, onBack, form0 }) {
           </Tap>); })}
       </View>
       {tab === 'notes' ? (
-        <NotesFeed ctx={ctx} place={p} canWrite msgs={msgs} reads={reads} reload={reload} onSeen={onSeen} extra={extra} camSig={camSig} stk={stk} onStickers={() => setPanel(true)} />
+        <NotesFeed ctx={ctx} place={p} canWrite msgs={msgs} reads={reads} reload={reload} onSeen={onSeen} extra={extra} camSig={camSig} stk={stk} onStickers={() => setPanel(true)}
+          onLead={(d) => (d.place_id && (st.places || []).some((x) => x.id === d.place_id) ? ctx.nav('obj', { id: d.place_id }) : ctx.nav('leadchat', { id: d.lead_id, from: id }))} />
       ) : tab === 'tasks' ? (
         <ScrollView style={{ flex: 1 }} contentContainerStyle={{ padding: 14, gap: 10, paddingBottom: 24 }}>
           {myTasks.length ? myTasks.map((t) => (
@@ -565,7 +566,7 @@ export function ObjectPage({ ctx, id, onBack, form0 }) {
           ) : <Card><T style={{ fontWeight: '700' }}>{msgs ? tr('Файлов и фото пока нет') : tr('Загрузка…')}</T></Card>}
         </ScrollView>
       )}
-      <StickerPanel fuel={isOffice(p)} open={panel} onClose={() => setPanel(false)} onPick={(k) => { setPanel(false); if (k === 'cash') setSheet('hand'); else if (k === 'extra') setSheet('extra'); else setTimeout(() => setForm(k), 250); }} />
+      <StickerPanel fuel={isOffice(p)} own={!!p.dir_own} open={panel} onClose={() => setPanel(false)} onPick={(k) => { setPanel(false); if (k === 'cash') setSheet('hand'); else if (k === 'extra') setSheet('extra'); else if (k === 'lead') ctx.nav('leadnew', { from: id }); else setTimeout(() => setForm(k), 250); }} />
       <StickerForm kind={form} p={p} onClose={() => setForm(null)} onDone={reload} />
       <HandSheet open={sheet === 'hand'} onClose={() => setSheet(null)} p={p} onDone={reload} />
       <ExtraSheet open={sheet === 'extra'} onClose={() => setSheet(null)} p={p} onDone={reload} />

@@ -19,15 +19,18 @@ const digits = (t) => parseInt(String(t).replace(/\D/g, ''), 10) || 0;
 export const IMG = {
   crew: require('../assets/stickers/crew.png'), mech: require('../assets/stickers/mech.png'), mat: require('../assets/stickers/mat.png'),
   cash: require('../assets/stickers/cash.png'), extra: require('../assets/stickers/extra.png'), fuel: require('../assets/stickers/fuel.png'),
+  lead: require('../assets/stickers/lead.png'),
 };
 // пропорции картинок заданы числами: на телефоне расчёт по файлу давал картинку во весь экран
-const RATIO = { crew: 1.62, mech: 1.241, mat: 1.07, cash: 1.218, extra: 1.07, fuel: 1.34 };
+const RATIO = { crew: 1.62, mech: 1.241, mat: 1.07, cash: 1.218, extra: 1.07, fuel: 1.34, lead: 1.07 };
 const SW = 190;
 // какой стикер у записи ленты
-export const stickerKey = (refKind, cat) => (refKind === 'hand' ? 'cash' : refKind === 'extra' ? 'extra' : cat === 'crew' ? 'crew' : cat === 'machinery' ? 'mech' : cat === 'fuel' ? 'fuel' : 'mat');
+export const stickerKey = (refKind, cat) => (refKind === 'hand' ? 'cash' : refKind === 'extra' ? 'extra' : refKind === 'lead' ? 'lead' : cat === 'crew' ? 'crew' : cat === 'machinery' ? 'mech' : cat === 'fuel' ? 'fuel' : 'mat');
 // порядок в панели
-export const PANEL = ['crew', 'mech', 'mat', 'cash', 'extra'];
-const PANEL_CAP = { fuel: 'Топливо', crew: 'Строительная бригада', mech: 'Механизм', mat: 'Не хватает материала', cash: 'Получил деньги', extra: 'Дополнительная работа' };
+export const PANEL = ['crew', 'mech', 'mat', 'cash', 'extra', 'lead'];
+const PANEL_CAP = { fuel: 'Топливо', crew: 'Строительная бригада', mech: 'Механизм', mat: 'Не хватает материала', cash: 'Получил деньги', extra: 'Дополнительная работа', lead: 'Новая заявка' };
+// текст стикера заявки хранится как «Նոր հայտ · …» (касса и старая админка показывают его строкой); под картинкой начало лишнее
+export const leadTitle = (b) => String(b || '').replace(/^Նոր հայտ\s*·\s*/, '');
 
 // состояния: [подпись, цвет точки]
 const ST_REQ = {
@@ -36,13 +39,18 @@ const ST_REQ = {
 };
 const ST_EXTRA = { request: ['Заявка', C.warn], doing: ['Выполняется', C.info], done: ['Сдано', C.ok] };
 const ST_HAND = { held: ['Не сдано в кассу', C.warn], accepted: ['Принято кассой', C.ok], cancelled: ['Отметка снята', C.muted] };
-const stOf = (kind, st) => ((kind === 'req' ? ST_REQ : kind === 'hand' ? ST_HAND : ST_EXTRA)[st]) || [st || '', C.muted];
+// заявка из объекта: на каком она шаге (сервер отдаёт одним словом, без сумм — _lead_st)
+const ST_LEAD = {
+  meas: ['Ждёт замера', C.warn], sent: ['Замер сделан, у кассира', C.info], bank: ['Заявка в банке', C.info], confirm: ['Ждёт подтверждения работника', C.warn],
+  fix: ['Исправляет кассир', C.warn], hold: ['Заявка отложена', C.muted], object: ['Стала объектом', C.ok], closed: ['Не состоялась', C.bad],
+};
+const stOf = (kind, st) => ((kind === 'lead' ? ST_LEAD : kind === 'req' ? ST_REQ : kind === 'hand' ? ST_HAND : ST_EXTRA)[st]) || [st || '', C.muted];
 
 /* ---------- стикер в ленте ---------- */
 export function StickerCard({ m, st, cat, me, onOpen }) {
   const k = stickerKey(m.ref_kind, cat);
   const [lbl, dot] = stOf(m.ref_kind, st);
-  const title = m.ref_kind === 'hand' ? '' : m.body || '';
+  const title = m.ref_kind === 'hand' ? '' : m.ref_kind === 'lead' ? leadTitle(m.body) : m.body || '';
   return (
     <Tap onPress={onOpen} accessibilityRole="button" accessibilityLabel={tr(PANEL_CAP[k]) + '. ' + title + '. ' + tr(lbl)}
       style={{ alignSelf: me ? 'flex-end' : 'flex-start', maxWidth: '88%', alignItems: me ? 'flex-end' : 'flex-start', gap: 4, paddingVertical: 4 }}>
@@ -60,7 +68,8 @@ export function StickerCard({ m, st, cat, me, onOpen }) {
 
 /* ---------- панель выбора стикера ---------- */
 // fuel: топливо просят только через офис, поэтому стикер есть только в нём и стоит первым
-export function StickerPanel({ open, onClose, onPick, fuel }) {
+// own: «наш объект» — клиента нет, новой заявки от него быть не может
+export function StickerPanel({ open, onClose, onPick, fuel, own }) {
   return (
     <Modal visible={!!open} transparent animationType="slide" onRequestClose={onClose}>
       <Pressable style={{ flex: 1, backgroundColor: 'rgba(16,48,42,0.45)', justifyContent: 'flex-end' }} onPress={onClose}>
@@ -68,7 +77,7 @@ export function StickerPanel({ open, onClose, onPick, fuel }) {
           <View style={{ alignSelf: 'center', width: 40, height: 4, borderRadius: 2, backgroundColor: 'rgba(18,58,51,0.2)', marginBottom: 8 }} />
           <Text style={{ color: C.ink, fontWeight: '800', fontSize: 18, paddingHorizontal: 4, paddingBottom: 6 }}>{tr('Стикеры')}</Text>
           <ScrollView contentContainerStyle={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', gap: 8, paddingBottom: 6 }}>
-            {(fuel ? ['fuel', ...PANEL] : PANEL).map((k) => (
+            {(fuel ? ['fuel', ...PANEL] : PANEL).filter((k) => k !== 'lead' || !own).map((k) => (
               <Tap key={k} onPress={() => onPick(k)} accessibilityRole="button" accessibilityLabel={tr(PANEL_CAP[k])} style={{ width: '48.5%', backgroundColor: '#fff', borderRadius: 20, padding: 8, alignItems: 'center', justifyContent: 'center', minHeight: 130 }}>
                 <Image source={IMG[k]} style={{ width: '100%', height: 118 }} resizeMode="contain" />
               </Tap>
@@ -189,7 +198,7 @@ const XERR = { FORBIDDEN: 'Изменить может ответственны�
 const xText = (e) => { const t = (e && (e.error || e.message)) || ''; for (const k of Object.keys(XERR)) if (t.includes(k)) return tr(XERR[k]); return errText(e); };
 const CATN = { crew: 'Строительная бригада', machinery: 'Механизм', materials: 'Не хватает материала', fuel: 'Топливо' };
 
-export function StickerSheet({ m, cat, onClose, onChanged }) {
+export function StickerSheet({ m, cat, onClose, onChanged, onLead }) {
   const [d, setD] = useState(null);
   const [bad, setBad] = useState(false);
   const [state, setState] = useState(null);
@@ -231,14 +240,14 @@ export function StickerSheet({ m, cat, onClose, onChanged }) {
   const line = (label, val) => (
     <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 38, gap: 10 }}>
       <Text style={{ flex: 1, color: C.muted, fontSize: 14 }}>{label}</Text>
-      <Text style={{ color: C.ink, fontWeight: '800', fontSize: 17 }}>{val}</Text>
+      <Text style={{ color: C.ink, fontWeight: '800', fontSize: d && d.kind === 'lead' ? 15 : 17, flexShrink: 1, textAlign: 'right' }}>{val}</Text>
     </View>
   );
   const box = (c) => <View style={{ backgroundColor: '#fff', borderRadius: 18, paddingHorizontal: 14, paddingVertical: 4 }}>{c}</View>;
   return (
     <Sheet open={!!m} onClose={onClose}>
       {m ? <Head k={k} sub={d && d.kind === 'req' && CATN[d.cat] && tr(CATN[d.cat]) !== tr(PANEL_CAP[k]) ? tr(CATN[d.cat]) : ''} /> : null}
-      {m && m.ref_kind !== 'hand' ? <Text numberOfLines={3} style={{ color: C.ink, fontWeight: '800', fontSize: 17 }}>{m.body}</Text> : null}
+      {m && m.ref_kind !== 'hand' ? <Text numberOfLines={3} style={{ color: C.ink, fontWeight: '800', fontSize: 17 }}>{m.ref_kind === 'lead' ? leadTitle(m.body) : m.body}</Text> : null}
       {bad ? <Muted>{tr('Не удалось открыть. Проверьте связь и попробуйте ещё раз.')}</Muted> : !d ? <ActivityIndicator color={C.pine} style={{ paddingVertical: 24 }} /> : (
         <>
           <Muted>{d.by}{' · '}{String(new Date(d.at).getDate()).padStart(2, '0') + '.' + String(new Date(d.at).getMonth() + 1).padStart(2, '0')}{', '}{hm(d.at)}</Muted>
@@ -256,6 +265,8 @@ export function StickerSheet({ m, cat, onClose, onChanged }) {
               <Text style={{ color: C.ink, fontWeight: '800', fontSize: 16 }}>{tr(stOf(d.kind, d.st)[0])}</Text>
             </View>
           )}
+          {d.kind === 'lead' ? box(<>{line(tr('Клиент'), d.client_name || '—')}{d.phone ? line(tr('Телефон'), d.phone) : null}{d.address ? line(tr('Адрес'), d.address) : null}{d.holder_name ? line(tr('На руках у'), String(d.holder_name).split(' ')[0]) : null}</>) : null}
+          {d.kind === 'lead' && onLead ? <Btn big title={d.place_id ? tr('Открыть новый объект') : tr('Открыть заявку')} onPress={() => { onClose(); onLead(d); }} /> : null}
           {!d.can_money ? null : d.kind === 'hand' ? (
             box(<>{line(tr('Сумма'), money(d.amount))}{line(tr('Способ'), d.how === 'bank' ? tr('Переводом на карту') : tr('Из рук в руки'))}{d.note ? line(tr('Комментарий'), d.note) : null}</>)
           ) : d.kind === 'req' && !d.can_edit ? (
