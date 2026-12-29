@@ -7,7 +7,8 @@ import { Audio } from 'expo-av';
 import { supabase, errText } from './supabase';
 import { openFile, PhotoGallery, fileKind } from './FileView';
 import { StickerCard, StickerSheet, leadTitle } from './Stickers';
-import { getFix } from './device';
+import { getFixSoft } from './device';
+import { WebReply, useFileDrop } from './platform';
 import { CameraSheet, preparePhoto } from './photo';
 import { startTalk, stopTalk } from './talk';
 import { pqAdd, pqAll, pqFlush, pqRemove, pqRetry, onPq } from './placeq';
@@ -153,6 +154,7 @@ export function SwipeReply({ onReply, children }) {
     onTouchCancel: () => { g.on = false; g.dx = 0; back(); },
   };
   if (!onReply) return children;
+  if (WebReply) return <WebReply onReply={onReply} label={tr('Ответить')}>{children}</WebReply>;
   return (
     <View>
       <Animated.View pointerEvents="none" style={{ position: 'absolute', right: 6, top: 0, bottom: 0, justifyContent: 'center', opacity: x.interpolate({ inputRange: [-60, -15, 0], outputRange: [1, 0.2, 0] }), transform: [{ scale: x.interpolate({ inputRange: [-60, 0], outputRange: [1, 0.5], extrapolate: 'clamp' }) }] }}>
@@ -266,12 +268,16 @@ export function NotesFeed({ ctx, place, canWrite, msgs, reads, reload, onSeen, e
     try {
       const r = await DocumentPicker.getDocumentAsync({ type: ['*/*'], multiple: true, copyToCacheDirectory: true });
       if (r.canceled || !r.assets) return;
-      for (const a of r.assets.slice(0, 5)) {
-        if (a.size && a.size > MAX_MB * 1024 * 1024) { Alert.alert(tr('Файл слишком большой'), tr('Можно до 25 МБ')); continue; }
-        await add({ kind: 'file', uri: a.uri, fname: a.name, mime: a.mimeType, size: a.size });
-      }
+      await addFiles(r.assets);
     } catch (e) { Alert.alert(tr('Не получилось'), errText(e)); }
   };
+  const addFiles = async (assets) => {
+    for (const a of assets.slice(0, 5)) {
+      if (a.size && a.size > MAX_MB * 1024 * 1024) { Alert.alert(tr('Файл слишком большой'), tr('Можно до 25 МБ')); continue; }
+      await add({ kind: 'file', uri: a.uri, fname: a.name, mime: a.mimeType, size: a.size });
+    }
+  };
+  useFileDrop(canWrite ? addFiles : null);
 
   const openCam = () => {
     if (!free && !st.open) return Alert.alert(tr('Рабочий день'), tr('Сначала отметьте начало рабочего дня.'));
@@ -280,7 +286,7 @@ export function NotesFeed({ ctx, place, canWrite, msgs, reads, reload, onSeen, e
   const onShot = async (uri) => {
     try {
       if (free) { const im = await preparePhoto(uri); setCam(false); await add({ kind: 'file', uri: im.uri, fname: 'photo-' + Date.now() + '.jpg', mime: 'image/jpeg' }); return; }
-      const fix = await getFix();
+      const fix = await getFixSoft();
       let takenAt = Date.now();
       if (fix.t && fix.t > 1704067200000) takenAt = Math.round(fix.t); // время от GPS, а не от часов телефона
       if (fix.mocked) { setCam(false); return Alert.alert(tr('Подмена местоположения'), tr('Отключите подмену местоположения и сфотографируйте снова.')); }
@@ -394,7 +400,7 @@ export function NotesFeed({ ctx, place, canWrite, msgs, reads, reload, onSeen, e
             <>
               <Tap onPress={() => setPlus(true)} accessibilityRole="button" accessibilityLabel={tr('Добавить')} style={{ width: 46, height: 46, borderRadius: 23, backgroundColor: 'rgba(18,58,51,0.09)', alignItems: 'center', justifyContent: 'center' }}><Icon name="add" size={27} color={C.pine} /></Tap>
               <View style={{ flex: 1, minHeight: 46, borderRadius: 23, backgroundColor: '#fff', justifyContent: 'center', paddingHorizontal: 14 }}>
-                <TextInput value={text} onChangeText={setText} multiline placeholder={tr('Написать заметку…')} placeholderTextColor={C.muted} style={{ color: C.ink, fontSize: 15.5, maxHeight: 110, paddingVertical: 8 }} />
+                <TextInput value={text} onChangeText={setText} onWebEnter={send} multiline placeholder={tr('Написать заметку…')} placeholderTextColor={C.muted} style={{ color: C.ink, fontSize: 15.5, maxHeight: 110, paddingVertical: 8 }} />
               </View>
               {text.trim() ? (
                 <Tap onPress={send} accessibilityRole="button" accessibilityLabel={tr('Отправить')} style={{ width: 46, height: 46, borderRadius: 23, backgroundColor: C.pine, alignItems: 'center', justifyContent: 'center' }}><Icon name="send" size={20} color="#fff" /></Tap>

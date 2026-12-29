@@ -5,6 +5,7 @@ import * as FileSystem from 'expo-file-system';
 import { decode } from 'base64-arraybuffer';
 import { supabase, rpc } from './supabase';
 import { deviceId, getFix } from './device';
+import { WEB } from './platform';
 import { isNetErr } from './outbox';
 
 const K = 'arev.pmq';
@@ -31,7 +32,7 @@ const mimeOf = (it) => it.mime || (it.kind === 'photo' ? 'image/jpeg' : it.kind 
 export async function pqAdd(item) {
   const it = { ...item, id: uuid(), ts: Date.now(), n: 0 };
   // файл из телефона: запоминаем, где был телефон в момент загрузки (не дольше 4 секунд, без точки тоже отправим)
-  if ((it.kind === 'file' || it.kind === 'voice') && it.uri && !it.fix) {
+  if ((it.kind === 'file' || it.kind === 'voice') && it.uri && !it.fix && !WEB) {
     try { const f = await Promise.race([getFix(), new Promise((r) => setTimeout(() => r(null), 4000))]); if (f && f.lat != null && !f.mocked) it.fix = { lat: f.lat, lng: f.lng, acc: f.acc }; } catch (e) {}
   }
   if (it.uri) {

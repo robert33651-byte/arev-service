@@ -465,7 +465,7 @@ export default function TasksScreen({ userId, embedded, openTaskId, onOpenedTask
                 <>
                   <Tap onPress={() => setPlusOpen(true)} accessibilityRole="button" accessibilityLabel={tr('Добавить')} style={[st.hib2, { backgroundColor: 'rgba(18,58,51,0.09)' }]}><Icon name="add" size={27} color={P.pine} /></Tap>
                   <View style={{ flex: 1, minHeight: 46, borderRadius: 23, backgroundColor: '#fff', justifyContent: 'center', paddingHorizontal: 14 }}>
-                    <TextInput value={text} onChangeText={setText} multiline placeholder={L.msgHint} placeholderTextColor={P.muted} accessibilityLabel={L.msgHint} style={{ color: P.ink, fontSize: 15.5, maxHeight: 110, paddingVertical: 8 }} />
+                    <TextInput value={text} onChangeText={setText} onWebEnter={() => { if (text.trim() && !busy) sendText(); }} multiline placeholder={L.msgHint} placeholderTextColor={P.muted} accessibilityLabel={L.msgHint} style={{ color: P.ink, fontSize: 15.5, maxHeight: 110, paddingVertical: 8 }} />
                   </View>
                   {text.trim() ? (
                     <Tap onPress={sendText} disabled={busy} accessibilityRole="button" accessibilityLabel={L.send} style={[st.hib2, { backgroundColor: P.pine }]}><Icon name="send" size={20} color="#fff" /></Tap>

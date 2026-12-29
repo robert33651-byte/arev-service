@@ -8,6 +8,7 @@ import * as FileSystem from 'expo-file-system';
 import * as IntentLauncher from 'expo-intent-launcher';
 import { C, Icon, Tap } from './ui';
 import { tr } from './i18n';
+import { WEB, WebGallery } from './platform';
 
 const IMG = /\.(jpe?g|png|webp|gif|heic)$/i, VID = /\.(mp4|mov|m4v|3gp|webm|mkv)$/i, PDF = /\.pdf$/i;
 const MIME = { pdf: 'application/pdf', doc: 'application/msword', docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', xls: 'application/vnd.ms-excel',
@@ -34,6 +35,7 @@ setTimeout(go,60);var t;g.addEventListener('scroll',function(){clearTimeout(t);t
 
 export function PhotoGallery({ view, onClose }) {
   const [i, setI] = useState(view.index || 0);
+  if (WebGallery) return <WebGallery view={view} onClose={onClose} />;
   const cur = view.list[Math.min(i, view.list.length - 1)] || view.list[0];
   return (
     <View style={{ flex: 1, backgroundColor: '#000' }}>
@@ -99,7 +101,7 @@ export function FileViewHost() {
   return (
     <Modal visible={!!f} transparent animationType="fade" onRequestClose={close}>
       {f && f.kind === 'gallery' ? <PhotoGallery view={f} onClose={close} /> : (
-      <View style={{ flex: 1, backgroundColor: 'rgba(8,20,17,0.96)' }}>
+      <View nativeID="fileview" style={{ flex: 1, backgroundColor: 'rgba(8,20,17,0.96)' }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 8, paddingTop: 10, paddingBottom: 6 }}>
           <Text numberOfLines={1} style={{ flex: 1, color: '#fff', fontWeight: '700', fontSize: 15, paddingLeft: 8 }}>{f ? f.title || f.name || '' : ''}</Text>
           {f && (f.kind === 'pdf' || f.kind === 'video') ? <Tap onPress={outside} accessibilityRole="button" accessibilityLabel={tr('Открыть в другой программе')} style={{ width: 46, height: 46, borderRadius: 23, backgroundColor: 'rgba(255,255,255,0.16)', alignItems: 'center', justifyContent: 'center' }}><Icon name="open-outline" size={22} color="#fff" /></Tap> : null}
@@ -109,7 +111,7 @@ export function FileViewHost() {
           {!f ? null : f.kind === 'wait' ? <View style={{ alignItems: 'center', gap: 10 }}><ActivityIndicator color="#fff" size="large" /><Text style={{ color: '#fff' }}>{tr('Скачиваю файл…')}</Text></View>
             : f.kind === 'image' ? <Pressable style={{ flex: 1, justifyContent: 'center' }} onPress={close}><Image source={{ uri: f.url }} style={{ width: '100%', height: '92%' }} resizeMode="contain" /></Pressable>
             : f.kind === 'video' ? <Video source={{ uri: f.url }} style={{ width: '100%', height: '92%' }} useNativeControls shouldPlay resizeMode={ResizeMode.CONTAIN} onError={() => setBad(true)} />
-            : bad ? null : <WebView source={{ html: pdfHtml(f.url), baseUrl: 'https://localhost/' }} originWhitelist={['*']} javaScriptEnabled domStorageEnabled mixedContentMode="always" setBuiltInZoomControls setDisplayZoomControls={false} style={{ flex: 1, backgroundColor: '#2b3a36' }} onMessage={(e) => { if (e.nativeEvent.data === 'fail') setBad(true); }} onError={() => setBad(true)} />}
+            : bad ? null : <WebView source={WEB ? { uri: f.url } : { html: pdfHtml(f.url), baseUrl: 'https://localhost/' }} originWhitelist={['*']} javaScriptEnabled domStorageEnabled mixedContentMode="always" setBuiltInZoomControls setDisplayZoomControls={false} style={{ flex: 1, backgroundColor: '#2b3a36' }} onMessage={(e) => { if (e.nativeEvent.data === 'fail') setBad(true); }} onError={() => setBad(true)} />}
           {f && bad ? (
             <View style={{ alignItems: 'center', gap: 12, padding: 24 }}>
               <Text style={{ color: '#fff', textAlign: 'center', fontSize: 15 }}>{tr('Не удалось показать файл здесь.')}</Text>

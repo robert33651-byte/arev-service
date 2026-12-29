@@ -1,0 +1,17 @@
+{
+  "name": "arev-office-web",
+  "private": true,
+  "description": "Приложение работников в браузере для офисных сотрудников. Сборка: bash build.sh",
+  "dependencies": {
+    "@expo/vector-icons": "14.0.4",
+    "@supabase/supabase-js": "2.45.4",
+    "base64-arraybuffer": "1.0.2",
+    "esbuild": "0.24.0",
+    "react": "18.3.1",
+    "react-dom": "18.3.1",
+    "react-native-web": "0.19.13"
+  },
+  "devDependencies": {
+    "leaflet": "^1.9.4"
+  }
+}

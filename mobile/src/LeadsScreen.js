@@ -607,7 +607,7 @@ function LeadChat({ r, uid, open, onToggle, msg, setMsg, busy, onSend, page, onR
           {live ? (
             <View style={{ flexDirection: 'row', gap: 8, alignItems: 'flex-end' }}>
               <View style={{ flex: 1, minHeight: 46, borderRadius: 23, backgroundColor: '#fff', borderWidth: 1, borderColor: C.line, paddingHorizontal: 14, justifyContent: 'center' }}>
-                <TextInput value={msg} onChangeText={setMsg} placeholder={tr('Написать заметку…')} placeholderTextColor={C.muted} maxLength={1000} multiline accessibilityLabel={tr('Заметка')} style={{ color: C.ink, fontSize: 15, paddingVertical: 8 }} />
+                <TextInput value={msg} onChangeText={setMsg} onWebEnter={() => { if (!busy && msg.trim()) onSend(); }} placeholder={tr('Написать заметку…')} placeholderTextColor={C.muted} maxLength={1000} multiline accessibilityLabel={tr('Заметка')} style={{ color: C.ink, fontSize: 15, paddingVertical: 8 }} />
               </View>
               <Tap onPress={onSend} disabled={busy || !msg.trim()} accessibilityRole="button" accessibilityLabel={tr('Отправить')} style={{ width: 46, height: 46, borderRadius: 23, backgroundColor: msg.trim() ? C.pine : 'rgba(18,58,51,0.15)', alignItems: 'center', justifyContent: 'center' }}>
                 <Icon name="arrow-up" size={22} color="#fff" />
@@ -833,7 +833,7 @@ export function ClientsScreen({ ctx, only, onBack }) {
           <View style={{ paddingHorizontal: 12, paddingTop: 8, paddingBottom: 10, backgroundColor: 'rgba(255,255,255,0.7)', flexDirection: 'row', alignItems: 'flex-end', gap: 8 }}>
             {acts.length ? <Tap onPress={() => setPlus(true)} accessibilityRole="button" accessibilityLabel={tr('Добавить')} style={{ width: 46, height: 46, borderRadius: 23, backgroundColor: 'rgba(18,58,51,0.09)', alignItems: 'center', justifyContent: 'center' }}><Icon name="add" size={27} color={C.pine} /></Tap> : null}
             <View style={{ flex: 1, minHeight: 46, borderRadius: 23, backgroundColor: '#fff', justifyContent: 'center', paddingHorizontal: 14 }}>
-              <TextInput value={msg} onChangeText={setMsg} placeholder={tr('Написать заметку…')} placeholderTextColor={C.muted} maxLength={1000} multiline accessibilityLabel={tr('Заметка')} style={{ color: C.ink, fontSize: 15.5, maxHeight: 110, paddingVertical: 8 }} />
+              <TextInput value={msg} onChangeText={setMsg} onWebEnter={() => { if (!msgBusy && msg.trim()) sendMsg(r); }} placeholder={tr('Написать заметку…')} placeholderTextColor={C.muted} maxLength={1000} multiline accessibilityLabel={tr('Заметка')} style={{ color: C.ink, fontSize: 15.5, maxHeight: 110, paddingVertical: 8 }} />
             </View>
             <Tap onPress={() => sendMsg(r)} disabled={msgBusy || !msg.trim()} accessibilityRole="button" accessibilityLabel={tr('Отправить')} style={{ width: 46, height: 46, borderRadius: 23, backgroundColor: msg.trim() ? C.pine : 'rgba(18,58,51,0.15)', alignItems: 'center', justifyContent: 'center' }}><Icon name="send" size={20} color="#fff" /></Tap>
           </View>) : null}

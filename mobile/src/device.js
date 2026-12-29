@@ -4,6 +4,7 @@ import NetInfo from '@react-native-community/netinfo';
 import { Camera } from 'expo-camera';
 
 import { tr } from './i18n';
+import { WEB } from './platform';
 NetInfo.configure({ shouldFetchWiFiSSID: true });
 
 // Постоянный идентификатор телефона (сбрасывается только при сбросе телефона к заводским)
@@ -84,4 +85,10 @@ export function distM(a, b) {
   const dLa = (b.lat - a.lat) * t, dLo = (b.lng - a.lng) * t;
   const x = Math.sin(dLa / 2) ** 2 + Math.cos(a.lat * t) * Math.cos(b.lat * t) * Math.sin(dLo / 2) ** 2;
   return Math.round(2 * R * Math.asin(Math.sqrt(x)));
+}
+
+// Отметка, где место желательно, но на компьютере его может не быть: там отправляем без точки. На телефоне — как getFix.
+export async function getFixSoft() {
+  if (!WEB) return getFix();
+  try { return await getFix(); } catch (e) { return { lat: null, lng: null, acc: null, mocked: false, t: null }; }
 }

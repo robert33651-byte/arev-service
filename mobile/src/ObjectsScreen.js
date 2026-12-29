@@ -4,6 +4,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { View, Text, Image, ScrollView, RefreshControl, Linking, Modal, Pressable, Alert, TextInput, useWindowDimensions } from 'react-native';
 import { supabase, rpc, errText } from './supabase';
 import { deviceId, getFix } from './device';
+import { useFileDrop } from './platform';
 import { MapPicker } from './MapPicker';
 import { NotesFeed, FileRow, isImgMsg } from './NotesFeed';
 import { Thumbs } from './Thumbs';
@@ -301,7 +302,8 @@ export function ObjectsList({ ctx }) {
       chipKind={l.stage === 'closed' ? 'bad' : l.hold_until ? 'info' : wait >= 3 ? 'bad' : 'warn'} onOpen={() => ctx.nav('leadchat', { id: l.id })} />;
   };
   const TS = { assigned: 'Назначен', enroute: 'В пути', onsite: 'На месте' };
-  const card = (p) => <ObjectCard key={p.id} p={p} defs={d.defs} mine={p.holder_id === uid} soon={soonMine(d.defs, d.roles, p, uid)} unread={d.unread[p.id]} last={d.last[p.id]} uid={uid} onOpen={() => ctx.nav('obj', { id: p.id })} />;
+  const card = (p) => (ctx.sel === p.id ? <View key={p.id} style={{ borderRadius: 28, borderWidth: 2.5, borderColor: C.pine, margin: -2.5 }}>{card0(p)}</View> : card0(p));
+  const card0 = (p) => <ObjectCard key={p.id} p={p} defs={d.defs} mine={p.holder_id === uid} soon={soonMine(d.defs, d.roles, p, uid)} unread={d.unread[p.id]} last={d.last[p.id]} uid={uid} onOpen={() => ctx.nav('obj', { id: p.id })} />;
   const cap = (arr) => arr.slice(0, more);
   const moreBtn = (n) => (n > more ? <Tap onPress={() => setMore((x) => x + LIM)} accessibilityRole="button" style={{ borderRadius: 22, backgroundColor: '#fff', borderWidth: 1, borderColor: C.glassLine, minHeight: 48, justifyContent: 'center', paddingHorizontal: 16 }}><Text style={{ color: C.ink, fontWeight: '800' }}>{tr('Показать ещё')} · {n - more}</Text></Tap> : null);
   const total = searching ? liveP.length + finP.length + fresh.length + meas.length + heldL.length + closedL.length + tickets.length : !isObj ? (clf === 'meas' ? meas.length : clf === 'hold' ? heldL.length : clf === 'closed' ? closedL.length : fresh.length) : flt === 'mine' ? mineP.length : flt === 'fin' ? finP.length : flt === 'own' ? ownP.length : workP.length + tickets.length;
@@ -708,6 +710,9 @@ function TodoTab({ part, ctx, p, sc, msgs, isMine, reload, onNotes }) {
   useEffect(() => { loadDocs(); }, [loadDocs]);
   const miss = ldocs.reduce((a, x) => a + (Array.isArray(x.missing) ? x.missing.length : 0), 0);
   const askDocs = () => { const x = ldocs.find((d) => Array.isArray(d.missing) && d.missing.length); if (x) setFill({ id: x.lead_id, client_name: p.client_name || p.name, firm: x.firm, docs: x.docs || {}, need_meas: false, touched_at: 1 }); };
+  // на компьютере чертёж можно перетащить прямо в это окно (только проектные и офисные стадии, только ответственный)
+  const canDrop = part !== 'money' && !!sc && isMine && !sc.done && sc.cur.kind !== 'visit' && ['design', 'office'].includes(sc.cur.role);
+  useFileDrop(canDrop ? (x) => addStageFiles(x) : null);
   if (!sc) return <Muted>{tr('Для этого объекта ещё не выбрана фирма.')}</Muted>;
   const isProj = sc.cur.role === 'design';        // проектная стадия
   const isDesign = isProj || sc.cur.role === 'office';   // проектная или офисная стадия: подтверждением может быть загруженный файл / фото из телефона, не только камера
@@ -717,7 +722,12 @@ function TodoTab({ part, ctx, p, sc, msgs, isMine, reload, onNotes }) {
     try {
       const r = await DocumentPicker.getDocumentAsync({ type: ['*/*'], multiple: true, copyToCacheDirectory: true });
       if (r.canceled || !r.assets) return;
-      for (const a of r.assets.slice(0, 5)) {
+      await addStageFiles(r.assets);
+    } catch (e) { Alert.alert(tr('Не получилось'), errText(e)); }
+  };
+  const addStageFiles = async (assets) => {
+    try {
+      for (const a of assets.slice(0, 5)) {
         if (a.size && a.size > 25 * 1024 * 1024) { Alert.alert(tr('Файл слишком большой'), tr('Можно до 25 МБ')); continue; }
         await pqAdd({ place: p.id, tag: 'stage', kind: 'file', uri: a.uri, fname: a.name, mime: a.mimeType, size: a.size });
       }

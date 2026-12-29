@@ -215,7 +215,7 @@ export default function AppealsScreen({ ctx }) {
           <>
             <Tap onPress={pick} disabled={busy} accessibilityRole="button" accessibilityLabel={tr('Файл с телефона')} style={[round, { backgroundColor: 'rgba(18,58,51,0.09)' }]}><Icon name="add" size={27} color={C.pine} /></Tap>
             <View style={{ flex: 1, minHeight: 46, borderRadius: 23, backgroundColor: '#fff', justifyContent: 'center', paddingHorizontal: 14 }}>
-              <TextInput value={text} onChangeText={setText} multiline maxLength={2000} placeholder={tr('Написать директору…')} placeholderTextColor={C.muted} accessibilityLabel={tr('Написать директору…')} style={{ color: C.ink, fontSize: 15.5, maxHeight: 110, paddingVertical: 8 }} />
+              <TextInput value={text} onChangeText={setText} onWebEnter={() => { if (!busy && text.trim()) submit(null); }} multiline maxLength={2000} placeholder={tr('Написать директору…')} placeholderTextColor={C.muted} accessibilityLabel={tr('Написать директору…')} style={{ color: C.ink, fontSize: 15.5, maxHeight: 110, paddingVertical: 8 }} />
             </View>
             {text.trim() || items.length ? (
               <Tap onPress={() => submit(null)} disabled={busy} accessibilityRole="button" accessibilityLabel={tr('Отправить')} style={[round, { backgroundColor: C.pine }]}><Icon name="send" size={20} color="#fff" /></Tap>

@@ -335,6 +335,10 @@ function perFrom(p){var t=new Date();t.setHours(0,0,0,0);if(p==='range')return d
 
 async function load(){
   var u=S.sess.user.id;
+  // Գրասենյակի աշխատակիցը (ոչ գանձապահ) ունի ամբողջ հավելվածը՝ office/ էջում. հին տեսքը՝ ?old=1
+  if(!S.offChk&&location.protocol!=='file:'&&!/[?&]old=1/.test(location.search)){S.offChk=1;
+    try{var ow=await sb.from('staff').select('kind,status,is_cashier,web_access').eq('id',u).maybeSingle(),om=ow.data;
+      if(om&&om.kind==='office'&&om.status==='approved'&&om.web_access&&!om.is_cashier){location.replace('/kassa/office/');return}}catch(e){}}
   if(!S.tplGen){S.tplGen=1;try{await sb.rpc('tpl_generate')}catch(e){}}
   var q=await Promise.all([
     sb.from('staff').select('id,name,status,is_cashier,web_access,kind').eq('id',u).maybeSingle(),

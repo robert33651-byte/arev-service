@@ -16,6 +16,7 @@ import { cap, C, Btn, Card, H1, H2, Label, Muted, T, Field, Flag, Chip, Icon, Ti
 import { BottomBar, PlusSheet } from './src/ui3';
 import { withEarly } from './src/early';
 import { Icon3 } from './src/icons3';
+import { WEB, WebShell, useWide } from './src/platform';
 import { ReqSheet } from './src/ObjMoney';
 import { setOffice, officeId } from './src/office';
 import { ObjectsList, ObjectPage, MyObjects, loadObjData, placeTitle, deriveObjects, objWho, objSub } from './src/ObjectsScreen';
@@ -210,6 +211,7 @@ function Main({ session }) {
   const [newTaskLead, setNewTaskLead] = useState(null);     // «Առաջադրանք» из карточки клиента: { id, client_name }
   const [newTaskPlace, setNewTaskPlace] = useState(null);   // «Առաջադրանք» из объекта: объект уже выбран
   const [plus, setPlus] = useState(false);
+  const wide = useWide();   // широкий экран компьютера: меню слева, список объектов рядом с объектом
   const timer = useRef(null);
   const reauth = useRef(0);   // когда последний раз пробовали обновить вход (не чаще раза в 30 с)
 
@@ -385,6 +387,15 @@ function Main({ session }) {
   if (st.staff.status !== 'approved') return <Waiting ctx={ctx} />;
   // PIN при каждом входе просили для входа через браузер (касса), в приложении экран PinGate выключен
 
+  // компьютер: всё то же приложение внутри оболочки с меню; на телефоне экран возвращается как есть
+  const sideOn = wide && ((view.name === 'home' && tab === 'objects') || (view.name === 'obj' && !view.form) || view.name === 'leadchat');
+  const shell = (x) => (WebShell ? (
+    <WebShell ctx={ctx} tab={tab} view={view} onTab={goTab} onPlus={() => setPlus(true)} badges={{ objects: deriveObjects(st, uid).mine.length || null, tasks: st.nTasks || null }}
+      side={sideOn ? <ObjectsList ctx={{ ...ctx, sel: view.id }} /> : null}>
+      {x}
+      {wide ? <PlusSheet open={plus} onClose={() => setPlus(false)} items={plusItems(st, nav)} /> : null}
+    </WebShell>) : x);
+
   if (view.name !== 'home') {
     let body = null;
     if (view.name === 'shift') body = <ShiftScreen ctx={ctx} />;
@@ -413,7 +424,7 @@ function Main({ session }) {
     else if (view.name === 'talk') body = <TalkScreen ctx={ctx} />;
     else if (view.name === 'perms') body = <Page><PermCard always office={st.staff.kind === 'office'} /><NotifyCard /></Page>;
     const objP = view.name === 'obj' ? (st.places || []).find((x) => x.id === view.id) : null;
-    return (
+    return shell(
       <>
         {objP || view.name === 'leadchat' || (view.name === 'ticket' && (st.mine || []).some((q) => q.id === view.id)) ? null : <Header title={tr(SUB_TITLE[view.name] || 'Arev Service')} sub={st.staff.name} onBack={goBack} />}
         <Fade k={view.name}>{body}</Fade>
@@ -424,17 +435,17 @@ function Main({ session }) {
   if (tab === 'day') body = <MyDay ctx={ctx} />;
   else if (tab === 'history') body = <History ctx={ctx} />;
   else if (tab === 'profile') body = <Profile ctx={ctx} />;
-  else if (tab === 'objects') body = <ObjectsList ctx={ctx} />;
+  else if (tab === 'objects') body = sideOn ? null : <ObjectsList ctx={ctx} />;
   else if (tab === 'tasks') body = <TasksScreen userId={uid} embedded openTaskId={openTask} onOpenedTask={() => setOpenTask(null)} newForPlace={newTaskPlace} newForLead={newTaskLead} onNewOpened={() => { setNewTaskPlace(null); setNewTaskLead(null); }} places={st.places} onPurchase={(id) => nav('purchase', { task: id })} />;
   else body = <Home ctx={ctx} />;
-  return (
+  return shell(
     <>
       <Header title={tr(TAB_TITLE[tab])} sub={st.staff.name} right={st.cfg.office_phone ? (
         <RoundBtn icon="call" onPress={() => callOffice(st.cfg)} label={tr('Позвонить в офис')} />
       ) : null} />
       <Fade k={tab}>{body}</Fade>
-      {kbd ? null : <BottomBar tab={tab} onTab={goTab} onPlus={() => setPlus(true)} badges={{ objects: deriveObjects(st, uid).mine.length || null, tasks: st.nTasks || null }} />}
-      <PlusSheet open={plus} onClose={() => setPlus(false)} items={plusItems(st, nav)} />
+      {kbd || wide ? null : <BottomBar tab={tab} onTab={goTab} onPlus={() => setPlus(true)} badges={{ objects: deriveObjects(st, uid).mine.length || null, tasks: st.nTasks || null }} />}
+      {wide ? null : <PlusSheet open={plus} onClose={() => setPlus(false)} items={plusItems(st, nav)} />}
     </>
   );
 }
@@ -460,8 +471,10 @@ function NotifyCard() {
   return (
     <Card style={{ borderLeftWidth: 4, borderLeftColor: C.warn }}>
       <H2>{tr('Уведомления выключены')}</H2>
-      <Muted>{tr('Без них приложение не напомнит начать рабочий день, сдать закупку или снять фото работ.')}</Muted>
-      <Btn kind="ghost" title={tr('Открыть настройки')} onPress={() => Linking.openSettings()} />
+      {WEB ? null : <Muted>{tr('Без них приложение не напомнит начать рабочий день, сдать закупку или снять фото работ.')}</Muted>}
+      {WEB ? <Muted>{tr('Разрешите их, чтобы видеть новое, даже когда открыта другая страница.')}</Muted> : null}
+      {WEB ? <Btn kind="ghost" title={tr('Разрешить уведомления')} onPress={() => setupNotify().then(notifyGranted).then((x) => { setOk(x); if (!x) Alert.alert(tr('Уведомления выключены'), tr('Браузер их не разрешает. Нажмите на значок слева от адреса страницы и включите уведомления.')); })} />
+        : <Btn kind="ghost" title={tr('Открыть настройки')} onPress={() => Linking.openSettings()} />}
     </Card>
   );
 }
@@ -647,7 +660,7 @@ function Home({ ctx }) {
           {doneToday ? (
             <Text style={{ color: C.pineInk, opacity: 0.85 }}>{tr('Рабочий день на сегодня закончен в')}{' '}{hm(last.end_at)}{tr('. Хорошего вечера!')}</Text>
           ) : (
-            <Text style={{ color: C.pineInk, opacity: 0.85 }}>{isOff ? tr('Придя на работу, нажмите «Начало рабочего дня». Время и место запишутся автоматически.') : tr('Начните рабочий день в офисе: сфотографируйте одометр и введите показания. Место и время запишутся автоматически.')}</Text>
+            <Text style={{ color: C.pineInk, opacity: 0.85 }}>{WEB ? tr('Придя на работу, нажмите «Начало рабочего дня». Время запишется автоматически.') : isOff ? tr('Придя на работу, нажмите «Начало рабочего дня». Время и место запишутся автоматически.') : tr('Начните рабочий день в офисе: сфотографируйте одометр и введите показания. Место и время запишутся автоматически.')}</Text>
           )}
           <Btn title={doneToday ? tr('Начать ещё один рабочий день') : tr('Начало рабочего дня')} onPress={() => nav('shift')} big />
         </View>
@@ -939,7 +952,7 @@ function ShiftScreen({ ctx }) {
       setOfix({ fix, dist: distM(fix, office) });
     } catch (e) { setOfix(null); Alert.alert(tr('Не получилось'), errText(e)); } finally { setLocBusy(false); }
   };
-  useEffect(() => { if (loc) locate(); }, [noCar]);
+  useEffect(() => { if (loc && !WEB) locate(); }, [noCar]);
 
   const onShot = async (uri) => {
     try {
@@ -952,6 +965,12 @@ function ShiftScreen({ ctx }) {
       setShot({ ...up, fix, dist: distM(fix, office) });
       setCam(false);
     } catch (e) { setCam(false); Alert.alert(tr('Не получилось'), errText(e)); }
+  };
+  // с компьютера: только время, место не определяется (как на прежней странице)
+  const webMark = async () => {
+    setBusy(true);
+    try { await rpc('web_shift', { p_action: ending ? 'out' : 'in' }); await load(); flash(ending ? tr('Рабочий день закончен') : tr('Рабочий день начат')); nav('home'); }
+    catch (e) { Alert.alert(tr('Не получилось'), errText(e)); } finally { setBusy(false); }
   };
   const submit = async (force) => {
     const v = parseInt(String(odo).replace(/\D/g, ''), 10);
@@ -981,6 +1000,15 @@ function ShiftScreen({ ctx }) {
       nav('home');
     } catch (e) { Alert.alert(tr('Не получилось'), errText(e)); } finally { setBusy(false); }
   };
+  if (WEB) {
+    return (
+      <Page>
+        <H1>{ending ? tr('Конец рабочего дня') : tr('Начало рабочего дня')}</H1>
+        <Card><T style={{ fontWeight: '700' }}>{tr('Время запишется в момент нажатия кнопки.')}</T></Card>
+        <Btn title={ending ? tr('Конец рабочего дня') : tr('Начало рабочего дня')} kind={ending ? 'dark' : 'primary'} onPress={webMark} busy={busy} big />
+      </Page>
+    );
+  }
   if (loc) {
     const d = ofix && ofix.dist;
     const farO = d != null && d > radius;

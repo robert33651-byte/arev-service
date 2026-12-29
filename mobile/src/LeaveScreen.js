@@ -6,7 +6,7 @@ import { supabase, rpc, errText } from './supabase';
 import { C, Btn, Card, H2, Label, Muted, T, Field, Chip, Flag, flash } from './ui';
 import { tr } from './i18n';
 import { CameraSheet, uploadPhoto } from './photo';
-import { getFix, deviceId } from './device';
+import { getFixSoft, deviceId } from './device';
 
 const p2 = (n) => String(n).padStart(2, '0');
 const ymd = (d) => d.getFullYear() + '-' + p2(d.getMonth() + 1) + '-' + p2(d.getDate());
@@ -70,7 +70,7 @@ export default function LeaveScreen({ ctx }) {
     if (!isOff) { if (!trip.shot) return Alert.alert(tr('Фото'), tr('Сфотографируйте одометр')); if (!v) return Alert.alert(tr('Одометр'), tr('Введите показания одометра')); }
     setBusy(true);
     try {
-      const fix = await getFix();
+      const fix = await getFixSoft();
       if (fix.mocked) return Alert.alert(tr('Подмена местоположения'), tr('Отключите подмену местоположения и повторите.'));
       const r = await rpc(trip.back ? 'leave_back' : 'leave_out', { p_id: trip.x.id, p_odo: isOff ? null : v, p_photo: isOff ? null : trip.shot.path, p_lat: fix.lat, p_lng: fix.lng, p_mocked: fix.mocked, p_device: deviceId() });
       setTrip(null); flash(trip.back ? tr('Возвращение отмечено') : tr('Уход отмечен')); await load();
