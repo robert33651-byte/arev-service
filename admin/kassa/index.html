@@ -418,7 +418,7 @@ function loginView(){
 // ---------- две фирмы: одна касса, у каждой записи метка фирмы ----------
 var FIRMS={ae:['Solar Technologies','Solar','fae'],eb:['EnergoBuild','Energo','feb'],common:['Общее','ОБЩ','fco']};
 // логотип и под ним мелко юридическое название
-var FLEG={ae:'Սոլար Թեխնոլոջիս ՍՊԸ',eb:'Արև Էներջի ՍՊԸ'};
+var FLEG={ae:'Սոլար Տեխնոլոջիս ՍՊԸ',eb:'Արև Էներջի ՍՊԸ'};
 function firmOpt(f){return '<span class="flg" data-noi18n><img src="../icons/firm-'+f+'.png" alt="'+FIRMS[f][0]+'"><small>'+FLEG[f]+'</small></span>'}
 function firmChip(f){var t=FIRMS[f];return t?'<span class="ff '+t[2]+'"'+(f==='common'?'':' data-noi18n')+'>'+t[1]+'</span>':''}
 // метка фирмы у записи: по нажатию — выбор (и для старых записей без фирмы)

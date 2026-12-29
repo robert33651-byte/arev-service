@@ -14,6 +14,7 @@ import { Thumbs } from './Thumbs';
 const I3MAP = { camera: 'camera', 'camera-outline': 'camera', attach: 'doc', 'document-attach': 'doc', 'document-text': 'doc', mic: 'mic', 'mic-outline': 'mic', location: 'pin' };
 import { logPhrase } from './dir/hyname';
 import { tr, loc } from './i18n';
+import { FIRM } from './ui3';
 import { CameraSheet, uploadPhoto } from './photo';
 import { getFix } from './device';
 import { SetLoc } from './SetLoc';
@@ -285,12 +286,12 @@ export default function LeadsScreen({ ctx, mode = 'meas', lead = null }) {
           <View style={{ gap: 4, backgroundColor: '#fff', borderRadius: 18, padding: 14 }}>
             <Text style={{ color: C.ink, fontWeight: '800', fontSize: 17 }}>{lead.client_name}</Text>
             {lead.phone || lead.address ? <Muted>{[lead.phone, lead.address].filter(Boolean).join(' · ')}</Muted> : null}
-            <Muted>{lead.firm === 'eb' ? 'EnergoBuild' : lead.firm === 'ae' ? 'Solar Technologies' : tr('фирму укажет офис')}{lead.kind === 'hh' ? ' · ' + tr('Авторский надзор') : ''}</Muted>
+            <Muted>{lead.firm === 'eb' ? 'EnergoBuild' : lead.firm === 'ae' ? FIRM.ae.name : tr('фирму укажет офис')}{lead.kind === 'hh' ? ' · ' + tr('Авторский надзор') : ''}</Muted>
           </View>
         ) : (
           <F label={tr('Фирма')} req bad={bad.firm}>
             <View style={[{ flexDirection: 'row', gap: 8 }, bad.firm && { borderWidth: 2, borderColor: C.bad, borderRadius: 20, padding: 6 }]}>
-              {[['ae', 'Solar Technologies'], ['eb', 'EnergoBuild']].map(([k, l]) => { const on = firm === k; return (
+              {[['ae', FIRM.ae.name], ['eb', 'EnergoBuild']].map(([k, l]) => { const on = firm === k; return (
                 <Tap key={k} onPress={() => { setFirm(k); if (k !== 'eb') setKind('std'); clr('firm'); }} accessibilityRole="radio" accessibilityState={{ selected: on }} style={{ flex: 1, minHeight: 52, borderRadius: 18, alignItems: 'center', justifyContent: 'center', backgroundColor: on ? C.pine : '#fff', borderWidth: 1, borderColor: on ? C.pine : C.glassLine, paddingHorizontal: 6 }}>
                   <Text numberOfLines={1} adjustsFontSizeToFit style={{ color: on ? '#fff' : C.ink, fontWeight: '800', fontSize: 15 }}>{l}</Text>
                 </Tap>); })}
@@ -692,7 +693,7 @@ export function ClientsScreen({ ctx, only, onBack }) {
           <Text style={{ fontSize: 17, fontWeight: '700', color: C.ink, flex: 1 }}>{r.client_name}</Text>
           <Chip kind={mineNow && r.need_meas ? 'warn' : s[1]}>{mineNow && r.need_meas ? tr('нужен замер') : tr(s[0])}</Chip>
         </View>
-        <Muted>{r.firm === 'eb' ? 'EnergoBuild' : r.firm === 'ae' ? 'Solar Technologies' : tr('фирму укажет офис')}{r.kind === 'hh' ? ' · ' + tr('Авторский надзор') : ''}{r.need ? ' · ' + needName(r.need) : ''}{' · '}{fmt(r.created_at)}{r.price ? ' · ' + money(r.price) : ''}</Muted>
+        <Muted>{r.firm === 'eb' ? 'EnergoBuild' : r.firm === 'ae' ? FIRM.ae.name : tr('фирму укажет офис')}{r.kind === 'hh' ? ' · ' + tr('Авторский надзор') : ''}{r.need ? ' · ' + needName(r.need) : ''}{' · '}{fmt(r.created_at)}{r.price ? ' · ' + money(r.price) : ''}</Muted>
         {r.phone || r.address ? <T>{[r.phone, r.address].filter(Boolean).join(' · ')}</T> : null}
         {r.stage === 'confirm' ? <ConfirmBox r={r} onDone={refresh} /> : r.equipment ? <T>{r.equipment}</T> : r.note ? <T>{r.note}</T> : null}
         {r.added_by && mineNow ? <Muted>{tr('Передал(а)')}: {r.added_by}</Muted> : null}
@@ -768,7 +769,7 @@ export function ClientsScreen({ ctx, only, onBack }) {
           <View accessible={false} style={{ width: 42, height: 42, borderRadius: 21, overflow: 'hidden', backgroundColor: '#eef3f0', marginRight: 8 }}><Icon3 name={r.need_meas ? 'o_meas' : r.need === 'project' ? 'o_project' : 'o_newclient'} size={42} /></View>
           <View style={{ flex: 1 }}>
             <Text numberOfLines={1} style={{ color: C.ink, fontWeight: '800', fontSize: 16.5 }}>{r.client_name}</Text>
-            <Text numberOfLines={1} style={{ color: C.muted, fontSize: 12.5 }}>{r.address || (r.firm === 'eb' ? 'EnergoBuild' : r.firm === 'ae' ? 'Solar Technologies' : tr('фирму укажет офис'))}</Text>
+            <Text numberOfLines={1} style={{ color: C.muted, fontSize: 12.5 }}>{r.address || (r.firm === 'eb' ? 'EnergoBuild' : r.firm === 'ae' ? FIRM.ae.name : tr('фирму укажет офис'))}</Text>
           </View>
           {r.phone ? <Tap onPress={() => Linking.openURL('tel:' + String(r.phone).replace(/[^\d+]/g, '')).catch(() => {})} accessibilityRole="button" accessibilityLabel={tr('Позвонить')} style={ib}><Icon name="call" size={22} color={C.pine} /></Tap> : null}
           {r.lat != null ? <Tap onPress={() => Linking.openURL('https://www.google.com/maps?q=' + r.lat + ',' + r.lng).catch(() => {})} accessibilityRole="button" accessibilityLabel={tr('Место на карте')} style={ib}><Icon name="location" size={22} color={C.pine} /></Tap> : null}

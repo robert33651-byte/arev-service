@@ -5,9 +5,10 @@ import { View, Text, TextInput, Modal, Pressable, ScrollView } from 'react-nativ
 import { C, Tap, Icon } from './ui';
 import { Icon3 } from './icons3';
 import { tr } from './i18n';
+import { FIRM } from './ui3';
 import { objWho, objSub } from './ObjectsScreen';
 
-const firmName = (p) => (p.firm === 'eb' ? 'EnergoBuild' : p.firm === 'ae' ? 'Solar Technologies' : p.firm === 'common' ? tr('Общее') : '');
+const firmName = (p) => (p.firm === 'eb' ? 'EnergoBuild' : p.firm === 'ae' ? FIRM.ae.name : p.firm === 'common' ? tr('Общее') : '');
 const subOf = (p) => [objSub(p), firmName(p)].filter(Boolean).join(' · ');
 const norm = (s) => String(s || '').toLowerCase();
 

@@ -140,7 +140,7 @@ export function ObjectCard({ p, defs, mine, unread, last, uid, onOpen, soon }) {
             {last ? <Text style={{ color: C.muted, fontSize: 12 }}>{lastWhen(last)}</Text> : null}
           </View>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-            <View style={{ backgroundColor: FIRM[p.firm] ? FIRM[p.firm].bg : '#eee', borderRadius: 7, paddingHorizontal: 6, paddingVertical: 1 }}><Text style={{ color: FIRM[p.firm] ? FIRM[p.firm].fg : C.ink, fontWeight: '700', fontSize: 11.5 }}>{p.firm === 'eb' ? 'Energo' : 'Solar'}</Text></View>
+            <View style={{ backgroundColor: FIRM[p.firm] ? FIRM[p.firm].bg : '#eee', borderRadius: 7, paddingHorizontal: 6, paddingVertical: 1 }}><Text style={{ color: FIRM[p.firm] ? FIRM[p.firm].fg : C.ink, fontWeight: '700', fontSize: 11.5 }}>{p.firm === 'eb' ? 'Energo' : FIRM.ae.short}</Text></View>
             {sub ? <Text numberOfLines={1} style={{ flex: 1, color: C.muted, fontSize: 13 }}>{sub}</Text> : null}
           </View>
           {p.lat == null ? <View style={{ alignSelf: 'flex-start', backgroundColor: C.badSoft, borderRadius: 9, paddingHorizontal: 8, paddingVertical: 2 }}><Text style={{ color: C.bad, fontWeight: '800', fontSize: 12 }}>{tr('Место не указано')}</Text></View> : null}
@@ -294,7 +294,7 @@ export function ObjectsList({ ctx }) {
   const leadCard = (l) => {
     const lg = Array.isArray(l.log) && l.log.length ? l.log[l.log.length - 1] : null;
     const wait = daysAgo(l.touched_at || l.created_at);
-    return <MiniCard key={'l' + l.id} icon={l.need_meas ? 'o_meas' : l.need === 'project' ? 'o_project' : 'o_newclient'} who={l.client_name || '—'} sub={l.address || (l.firm === 'eb' ? 'EnergoBuild' : l.firm === 'ae' ? 'Solar Technologies' : '')}
+    return <MiniCard key={'l' + l.id} icon={l.need_meas ? 'o_meas' : l.need === 'project' ? 'o_project' : 'o_newclient'} who={l.client_name || '—'} sub={l.address || (l.firm === 'eb' ? 'EnergoBuild' : l.firm === 'ae' ? FIRM.ae.name : '')}
       line={l.stage === 'closed' && l.closed_reason ? String(l.closed_reason) : l.hold_until && l.hold_reason ? String(l.hold_reason) : lg ? String(lg.by || '').split(' ')[0] + '՝ ' + String(lg.body || lg.text || '') : (!myL(l) && l.holder_name ? tr('Ответственный') + ': ' + String(l.holder_name).split(' ')[0] : '')} when={dm2(l.created_at)} mine={l.holder_id === uid}
       chip={l.stage === 'closed' ? tr('Отклонён') : l.hold_until ? tr('Отложена до') + ' ' + String(l.hold_until).slice(8, 10) + '.' + String(l.hold_until).slice(5, 7) : (l.need_meas ? tr('Замер') : tr('Новый клиент')) + (wait ? ' · ' + wait + tr(' дн.') : '')}
       chipKind={l.stage === 'closed' ? 'bad' : l.hold_until ? 'info' : wait >= 3 ? 'bad' : 'warn'} onOpen={() => ctx.nav('leadchat', { id: l.id })} />;
@@ -333,7 +333,7 @@ export function ObjectsList({ ctx }) {
           </Tap>); })}
       </View>
       <View style={{ flexDirection: 'row', gap: 6, padding: 5, borderRadius: 24, backgroundColor: 'rgba(18,58,51,0.09)' }}>
-        {[['', tr('Все')], ['ae', FIRM.ae.name + ', ' + FIRM.ae.legal], ['eb', FIRM.eb.name + ', ' + FIRM.eb.legal]].map(([k, l]) => { const on = firm === k; return (
+        {[['', tr('Все')], ['ae', FIRM.ae.name], ['eb', FIRM.eb.name]].map(([k, l]) => { const on = firm === k; return (
           <Tap key={k || 'all'} onPress={() => setFirm(k)} accessibilityRole="radio" accessibilityState={{ selected: on }} accessibilityLabel={l} style={{ flex: k === 'ae' ? 1.3 : k ? 1 : 0.8, height: 44, borderRadius: 19, backgroundColor: '#fff', alignItems: 'center', justifyContent: 'center', borderWidth: 2.5, borderColor: on ? C.sun : 'transparent', opacity: on ? 1 : 0.75 }}>
             {k ? <FirmLogo firm={k} /> : <Text style={{ color: C.pine, fontWeight: '800', fontSize: 13.5 }}>{l}</Text>}
           </Tap>); })}
@@ -374,7 +374,7 @@ function LeadInfo({ l, onClose }) {
               <Text style={{ color: C.ink, fontWeight: '800', fontSize: 21 }}>{l.client_name || '—'}</Text>
               {row(tr('Телефон'), l.phone)}
               {row(tr('Адрес'), l.address)}
-              {row(tr('Фирма'), l.firm === 'eb' ? 'EnergoBuild' : l.firm === 'ae' ? 'Solar Technologies' : '')}
+              {row(tr('Фирма'), l.firm === 'eb' ? 'EnergoBuild' : l.firm === 'ae' ? FIRM.ae.name : '')}
               {row(tr('Что нужно'), l.need_meas ? tr('Замер') : l.need === 'project' ? tr('Проект') : tr('Новый клиент'))}
               {row(tr('Ответственный'), l.holder_name || l.staff_name)}
               {row(tr('Привёл'), l.found_name || l.staff_name)}

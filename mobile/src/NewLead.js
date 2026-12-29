@@ -12,7 +12,7 @@ import { Audio } from 'expo-av';
 import { supabase, rpc } from './supabase';
 import { C, Btn, Muted, Tap, Icon, flash, s as US } from './ui';
 import { Icon3 } from './icons3';
-import { FirmLogo } from './ui3';
+import { FirmLogo, FIRM } from './ui3';
 import { tr } from './i18n';
 import { CameraSheet, uploadPhoto } from './photo';
 import { getFix } from './device';
@@ -308,7 +308,7 @@ export default function NewLead({ ctx, from = null }) {
           <TextInput value={phone} onChangeText={setPhone} maxLength={40} keyboardType="phone-pad" accessibilityLabel={tr('Номер телефона')} placeholder="0xx xx xx xx" placeholderTextColor="#7b8d87" style={inp(B('client') && phone.replace(/\D/g, '').length < 8)} />
           <Lbl t={tr('Какая компания делает')} bad={B('client') && !firm} />
           <View style={{ flexDirection: 'row', gap: 8 }}>
-            {['ae', 'eb'].map((k) => <Tap key={k} onPress={() => { setFirm(k); if (k !== 'eb') setKind('std'); }} accessibilityRole="radio" accessibilityState={{ selected: firm === k }} accessibilityLabel={k === 'ae' ? 'Solar Technologies' : 'EnergoBuild'} style={{ flex: 1, minWidth: 0, minHeight: 58, borderRadius: 18, justifyContent: 'center', backgroundColor: firm === k ? '#e6f3ec' : '#f3f7f5', borderWidth: 2, borderColor: firm === k ? C.ok : B('client') && !firm ? C.bad : 'transparent' }}><FirmLogo firm={k} /></Tap>)}
+            {['ae', 'eb'].map((k) => <Tap key={k} onPress={() => { setFirm(k); if (k !== 'eb') setKind('std'); }} accessibilityRole="radio" accessibilityState={{ selected: firm === k }} accessibilityLabel={k === 'ae' ? FIRM.ae.name : 'EnergoBuild'} style={{ flex: 1, minWidth: 0, minHeight: 58, borderRadius: 18, justifyContent: 'center', backgroundColor: firm === k ? '#e6f3ec' : '#f3f7f5', borderWidth: 2, borderColor: firm === k ? C.ok : B('client') && !firm ? C.bad : 'transparent' }}><FirmLogo firm={k} /></Tap>)}
           </View>
           {firm === 'eb' ? <View style={{ flexDirection: 'row', gap: 8 }}>{[['std', 'Обычный объект'], ['hh', 'Авторский надзор']].map(([k, l]) => chip(kind === k, tr(l), () => setKind(k)))}</View> : null}
         </>)}

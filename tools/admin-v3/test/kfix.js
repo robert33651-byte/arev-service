@@ -12,7 +12,7 @@ let t=await ev(()=>document.getElementById('kf').innerText);
 ok(W+' итоги по компаниям',/1.900.000/.test(t)&&/300.000/.test(t)&&/700.000/.test(t)&&/900.000/.test(t));
 ok(W+' оплаченное в этом месяце в итог компании не входит',!/750.000/.test(t));
 ok(W+' «ընդհանուր» выбрать нельзя',await ev(()=>{K$.S.form.fxo=true;dr();return ![...document.querySelectorAll('#kf [data-v=common]')].length&&document.querySelectorAll('#fxnew .kseg button').length===2}));
-ok(W+' подписи под логотипами',/Սոլար Թեխնոլոջիս ՍՊԸ/.test(t)&&/Արև Էներջի ՍՊԸ/.test(t));
+ok(W+' подписи под логотипами',/Սոլար Տեխնոլոջիս ՍՊԸ/.test(t)&&/Արև Էներջի ՍՊԸ/.test(t));
 await new Promise(z=>setTimeout(z,300));ok(W+' всё по-армянски',!/[А-Яа-яЁё]/.test(await ev(()=>document.getElementById('kf').innerText)),((await ev(()=>document.getElementById('kf').innerText)).match(/[^\n]*[А-Яа-я][^\n]*/g)||[]).join('|'));
 await p.screenshot({path:T.OUT+`kfix_${W}.png`,clip:{x:0,y:0,width:W,height:1100}});
 await cl('[data-a=fixadd]');ok(W+' без вида не отправляется',!(await ev(()=>C.length)));
