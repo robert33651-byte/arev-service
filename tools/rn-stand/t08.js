@@ -7,7 +7,7 @@ const { chromium } = require('playwright'); const L = require('./lib');
  const press = async (p, i) => { await p.evaluate((i) => window.__alertPress(i), i); await p.waitForTimeout(500); };
  const setup = () => { localStorage.setItem('rn:arev.lang', 'hy'); const n = Date.now(), iso = (t) => new Date(t).toISOString(); const d1 = new Date(); d1.setDate(1); d1.setHours(9, 0, 0, 0); const t1 = Math.min(d1.getTime() + 36e5, n - 72e5);
   window.__FX.staff[0].fuel_rate = 3000;
-  window.__FX.shifts = [{ id: 's1', staff_id: 'u-arsen', start_at: iso(n - 3e6), end_at: null, start_odo: 1100 }, { id: 's0', staff_id: 'u-arsen', start_at: iso(t1), end_at: iso(t1 + 36e5), start_odo: 1000, end_odo: 1100, gps_km: 120 }];
+  window.__FX.shifts = [{ id: 's1', staff_id: 'u-arsen', start_at: iso(n - 3e6), end_at: null, start_odo: 1100 }, { id: 's0', staff_id: 'u-arsen', start_at: iso(t1), end_at: iso(t1 + 36e5), start_odo: 1000, end_odo: 1100, gps_km: 40 }];
   window.__FX.cash_ledger = [{ id: 'c1', staff_id: 'u-arsen', kind: 'issue', amount: window.__FUELGOT || 5000, purpose: 'Վառելիք', at: iso(n - 36e5), status: 'confirmed', voided_at: null }, { id: 'c2', staff_id: 'u-arsen', kind: 'issue', amount: 70000, purpose: 'Նյութեր', at: iso(n - 36e5), status: 'confirmed', voided_at: null }];
   window.__FX.vehicles = []; window.__PICK = [{ uri: 'file:///doc.pdf', name: 'Պայմանագիր.pdf', mimeType: 'application/pdf', size: 20480 }]; };
  for (const W of [320, 390]) {

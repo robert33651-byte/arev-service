@@ -88,7 +88,7 @@ export function ObjMap({ ctx, onBack }) {
 }
 
 /* ---------- топливо по периодам (перенос fuelOf сайта) ---------- */
-const FUEL_RE = /топлив|бензин|заправ|газ|дизел|пропан|метан|վառել|բենզ|լիցք|գազ|դիզել|պրոպան|մեթան|benzin|gaz|fuel/i, ODO_CAP = Date.UTC(2026, 11, 6, 20, 0, 0);
+const FUEL_RE = /топлив|бензин|заправ|газ|дизел|пропан|метан|վառել|բենզ|լիցք|գազ|դիզել|պրոպան|մեթան|benzin|gaz|fuel/i;
 // расчёт вынесен отдельно, чтобы проверять его без телефона. X = { cfg, veh, shifts, cash }
 export function fuelOf(X, m, from, now = Date.now()) {
   const fPrice = (t) => +((X.cfg || {})['price_' + (t || 'petrol')]) || 0;
@@ -96,8 +96,8 @@ export function fuelOf(X, m, from, now = Date.now()) {
   const fVeh = (id) => (id ? (X.veh || []).find((v) => v.id === id) || null : null);
   const fRateS = (w, z) => { const v = fVeh(z.vehicle_id); return v ? (+v.fuel_rate || ((+v.norm && fPrice(v.fuel_type)) ? Math.round(+v.norm * fPrice(v.fuel_type)) : 0) || fRateM(w)) : fRateM(w); };
   const fOdo = (z) => (z.ride_with ? null : z.e && z.end_odo != null && z.start_odo != null ? z.end_odo - z.start_odo : null);
-  const fMiss = (z) => !z.ride_with && !z.no_car && z.s >= ODO_CAP && !!z.e && !(fOdo(z) != null && fOdo(z) >= 0);
-  const fKm = (z) => { if (z.ride_with || z.no_car) return 0; const g = z.gps_km != null ? +z.gps_km : null; let k = g != null && g >= 1 ? g : (z.route_km != null ? +z.route_km : 0); if (z.s >= ODO_CAP) { if (fMiss(z)) return 0; const o = fOdo(z); if (o != null && o >= 0 && o < k) k = o; } return k; };
+  const fMiss = (z) => !z.ride_with && !z.no_car && !!z.e && !(fOdo(z) != null && fOdo(z) >= 0);
+  const fKm = (z) => { if (z.ride_with || z.no_car) return 0; const o = fOdo(z); return o != null && o >= 0 ? o : 0; };   // только одометр
   const sh = (X.shifts || []).filter((z) => z.staff_id === m.id && z.s >= from), G = {};
   sh.forEach((z) => { const v = fVeh(z.vehicle_id), k = v ? v.id : '-', g = G[k] || (G[k] = { name: v ? v.name : (m.car_model || ''), km: 0, rate: fRateS(m, z), main: !v }); g.km += fKm(z); });
   const L = Object.values(G).filter((g) => g.km > 0 || g.main), rate = fRateM(m), base = sum(sh, fKm), multi = L.some((g) => !g.main);
@@ -118,7 +118,7 @@ export function FuelPeriod({ ctx }) {
       const q = await Promise.all([
         supabase.from('config').select('*').eq('id', 1).maybeSingle(),
         supabase.from('vehicles').select('*').limit(300),
-        supabase.from('shifts').select('id,staff_id,start_at,end_at,start_odo,end_odo,ride_with,no_car,vehicle_id,gps_km,route_km').gte('start_at', from).limit(3000),
+        supabase.from('shifts').select('id,staff_id,start_at,end_at,start_odo,end_odo,ride_with,no_car,vehicle_id').gte('start_at', from).limit(3000),
         supabase.from('cash_ledger').select('id,at,kind,amount,staff_id,purpose,voided_at').eq('kind', 'issue').gte('at', from).limit(3000),
         supabase.from('staff').select('id,name,kind,status,fuel_rate,norm_approved,fuel_type,car_model').eq('status', 'approved').order('name'),
       ]);
@@ -157,11 +157,11 @@ export function FuelPeriod({ ctx }) {
               {cell(tr('пробег'), (Math.round(x.base * 10) / 10) + ' ' + tr('км'))}{cell(tr('положено'), x.due == null ? '—' : money(x.due))}{cell(tr('выдано'), money(x.got))}
             </View>
             {x.multi ? <Text style={{ color: C.muted, fontSize: 12 }}>{x.L.map((g) => (g.name || tr('основная машина')) + ' · ' + (Math.round(g.km * 10) / 10) + ' ' + tr('км')).join('   ')}</Text> : null}
-            {x.miss || x.open ? <Text style={{ color: C.warn, fontSize: 12, fontWeight: '700' }}>{[x.miss ? tr('дней без одометра') + ' · ' + x.miss : '', x.open ? tr('день ещё не закрыт — пробег неполный') : ''].filter(Boolean).join(' · ')}</Text> : null}
+            {x.miss || x.open ? <Text style={{ color: C.warn, fontSize: 12, fontWeight: '700' }}>{[x.miss ? tr('дней без одометра') + ' · ' + x.miss : '', x.open ? tr('пробег открытого дня добавится вечером') : ''].filter(Boolean).join(' · ')}</Text> : null}
           </Tap>
         );
       })}
-      <Muted style={{ fontSize: 12, paddingHorizontal: 4 }}>{tr('Расчёт как на сайте. У незакрытого дня пробег берётся из уже записанного, поэтому за сегодня число может быть меньше, чем на сайте.')}</Muted>
+      <Muted style={{ fontSize: 12, paddingHorizontal: 4 }}>{tr('Пробег считается только по одометру: вечернее число минус утреннее. Пока день не закончен, его пробег не входит.')}</Muted>
     </View>
   );
 }

@@ -655,7 +655,7 @@ function Home({ ctx }) {
           <Card>
             <Label>{tr('Прошлый рабочий день')}</Label>
             <Row icon="time" title={new Date(last.start_at).toLocaleDateString(loc(), { weekday: 'short', day: 'numeric', month: 'long' }) + ', ' + hm(last.start_at) + '–' + hm(last.end_at)}
-              sub={last.end_odo != null ? tr('Одометр ') + last.end_odo + tr(' км') + (last.gps_km != null ? tr(' · по GPS ') + String(last.gps_km).replace('.', ',') + tr(' км') : '') : undefined} last />
+              sub={last.end_odo != null ? tr('Одометр ') + last.end_odo + tr(' км') + (last.start_odo != null && last.end_odo >= last.start_odo && !last.no_car && !last.ride_with ? ' · ' + tr('пробег') + ' ' + (last.end_odo - last.start_odo) + tr(' км') : '') : undefined} last />
           </Card>
         ) : null}
         <CallOffice cfg={st.cfg} />
@@ -2060,9 +2060,9 @@ function History({ ctx }) {
   const isCur = m.getFullYear() === now.getFullYear() && m.getMonth() === now.getMonth();
   const dayOf = (ts) => new Date(ts).getDate();
   const D = {};
-  for (let d = 1; d <= days; d++) D[d] = { min: 0, km: 0, odo: 0, sh: [], ph: 0, bu: 0, fl: 0, fs: 0, tk: 0, td: 0 };
+  for (let d = 1; d <= days; d++) D[d] = { min: 0, km: 0, sh: [], ph: 0, bu: 0, fl: 0, fs: 0, tk: 0, td: 0 };
   if (data) {
-    data.sh.forEach((x) => { const d = D[dayOf(x.start_at)]; d.sh.push(x); d.min += ((x.end_at ? new Date(x.end_at) : new Date()) - new Date(x.start_at)) / 60000; d.km += +x.gps_km || 0; if (x.end_odo) d.odo += x.end_odo - x.start_odo; });
+    data.sh.forEach((x) => { const d = D[dayOf(x.start_at)]; d.sh.push(x); d.min += ((x.end_at ? new Date(x.end_at) : new Date()) - new Date(x.start_at)) / 60000; if (x.end_odo != null && x.start_odo != null && x.end_odo >= x.start_odo && !x.no_car && !x.ride_with) d.km += x.end_odo - x.start_odo; });
     data.wp.forEach((x) => { D[dayOf(x.at)].ph++; });
     data.bu.forEach((x) => { D[dayOf(x.created_at)].bu++; });
     data.fu.forEach((x) => { const d = D[dayOf(x.at)]; d.fl += +x.liters || 0; d.fs += +x.amount || 0; });
@@ -2084,7 +2084,7 @@ function History({ ctx }) {
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
         <Tile icon="calendar" value={tot.sh} label={tr('раб. дней')} />
         <Tile icon="time" value={Math.round(tot.min / 60)} label={tr('часов')} />
-        <Tile icon="navigate" value={Math.round(tot.km)} label={tr('км по GPS')} />
+        <Tile icon="navigate" value={Math.round(tot.km)} label={tr('км по одометру')} />
         <Tile icon="camera" value={tot.ph} label={tr('фото работ')} />
       </View>
       <Card style={{ padding: 10 }}>
@@ -2116,7 +2116,7 @@ function History({ ctx }) {
             <>
               {S.sh.map((x) => <Row key={x.id} icon="time" title={hm(x.start_at) + ' – ' + (x.end_at ? hm(x.end_at) : tr('идёт'))} sub={x.start_odo != null ? tr('Одометр ') + x.start_odo + (x.end_odo ? ' → ' + x.end_odo : '') : undefined} />)}
               <Row icon="hourglass" title={hh(S.min)} sub={cap(tr('на работе'))} />
-              {ctx.st.staff.kind === 'office' ? null : <Row icon="navigate" title={(Math.round(S.km * 10) / 10).toString().replace('.', ',') + tr(' км по GPS')} sub={S.odo ? tr('по одометру ') + S.odo + tr(' км') : undefined} />}
+              {ctx.st.staff.kind === 'office' ? null : <Row icon="navigate" title={S.km + ' ' + tr('км по одометру')} />}
               {ctx.st.staff.kind === 'office' ? null : <Row icon="camera" title={tr('Фото работ: ') + S.ph} />}
               {S.tk ? <Row icon="checkbox" title={tr('Задачи: ') + S.td + tr(' из ') + S.tk} /> : null}
               {S.bu ? <Row icon="cart" title={tr('Закупки и склад: ') + S.bu} /> : null}

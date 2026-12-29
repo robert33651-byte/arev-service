@@ -1,6 +1,6 @@
 // Топливо за месяц глазами работника: сколько получил на топливо, сколько израсходовал по пробегу, запас или перерасход.
 // Расчёт тот же, что у директора в админке: положено = пробег × ставка машины (֏ на 100 км); получено = выдачи из кассы,
-// в назначении которых указано топливо. Пробег дня — меньшее из GPS и одометра; день без одометра не считается.
+// в назначении которых указано топливо. Пробег — только по одометру (вечер минус утро); незакрытый день и день без одометра не считаются.
 import React, { useCallback, useEffect, useState } from 'react';
 import { View, Text } from 'react-native';
 import { supabase } from './supabase';
@@ -20,11 +20,7 @@ export function fuelCalc(staff, cfg, shifts, vehicles, issues) {
   const km = (z) => {
     if (z.ride_with || z.no_car) return 0;
     const o = odo(z);
-    if (z.end_at && !(o != null && o >= 0)) return 0;           // день без одометра не считается
-    const g = z.gps_km != null ? +z.gps_km : null;
-    let k = g != null && g >= 1 ? g : (z.route_km != null ? +z.route_km : 0);
-    if (o != null && o >= 0 && (o < k || !k)) k = o;
-    return k;
+    return o != null && o >= 0 ? o : 0;           // день не закончен или без одометра — не считается
   };
   let kms = 0, due = 0, hasRate = false;
   (shifts || []).forEach((z) => { const k = km(z), r = rateS(z); kms += k; if (r) { hasRate = true; due += k * r / 100; } });
@@ -37,14 +33,14 @@ export function FuelCard({ ctx }) {
   const [d, setD] = useState(null);
   const load = useCallback(async () => {
     try {
-      // запас «на сейчас» считает сервер: с последней выдачи на топливо, сегодняшний пробег включён; то же число видит директор
+      // запас «на сейчас» считает сервер: с последней выдачи на топливо, пробег по одометру; то же число видит директор
       try {
         const r = await supabase.rpc('fuel_bal_my');
         if (!r.error && r.data && r.data.from) { const b = r.data, rate = +b.rate || 0; setD({ km: +b.km || 0, due: rate || +b.due ? +b.due || 0 : null, got: +b.got || 0, diff: rate || +b.due ? +b.left || 0 : null, since: b.from }); return; }
       } catch (e) {}
       const m0 = new Date(); m0.setDate(1); m0.setHours(0, 0, 0, 0);
       const [sh, vh, cs] = await Promise.all([
-        supabase.from('shifts').select('start_at,end_at,start_odo,end_odo,gps_km,route_km,ride_with,no_car,vehicle_id').eq('staff_id', uid).gte('start_at', m0.toISOString()).limit(200),
+        supabase.from('shifts').select('start_at,end_at,start_odo,end_odo,ride_with,no_car,vehicle_id').eq('staff_id', uid).gte('start_at', m0.toISOString()).limit(200),
         supabase.from('vehicles').select('id,fuel_rate,norm,fuel_type').eq('staff_id', uid).limit(50),
         supabase.from('cash_ledger').select('amount,purpose,voided_at,at').eq('kind', 'issue').eq('staff_id', uid).gte('at', m0.toISOString()).limit(300),
       ]);
@@ -81,9 +77,9 @@ export function FuelCard({ ctx }) {
         </View>)}
       <View style={{ flexDirection: 'row', gap: 8 }}>
         {cell(tr('Получил на топливо') + (d.since ? ' · ' + dmS(d.since) + tr('-го') : ''), money(d.got))}
-        {cell(tr('Израсходовал по пробегу') + ' · ' + d.km + ' ' + tr('км'), noRate ? '—' : money(d.due))}
+        {cell(tr('Израсходовал по одометру') + ' · ' + d.km + ' ' + tr('км'), noRate ? '—' : money(d.due))}
       </View>
-      {noRate ? <Muted>{tr('Попросите директора указать ставку вашей машины — тогда здесь появится запас или перерасход.')}</Muted> : null}
+      {noRate ? <Muted>{tr('Попросите директора указать ставку вашей машины — тогда здесь появится запас или перерасход.')}</Muted> : st.open && !st.open.no_car && !st.open.ride_with ? <Muted>{tr('Сегодняшний пробег добавится, когда вы закончите день.')}</Muted> : null}
     </Card>
   );
 }

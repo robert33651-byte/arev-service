@@ -323,7 +323,7 @@ export function DirTeam({ ctx, shown = true, mapSig = 0, nav, reset = 0 }) {
           );
         })}
         {!F.length ? <Muted style={{ textAlign: 'center', padding: 18 }}>{tr('Выездных работников нет.')}</Muted> : null}
-        <Muted style={{ fontSize: 12, paddingHorizontal: 4 }}>{tr('Запас считается от последней выдачи денег на топливо до этой минуты: выдано минус пробег по ставке машины. То же число работник видит у себя.')}</Muted>
+        <Muted style={{ fontSize: 12, paddingHorizontal: 4 }}>{tr('Запас считается от последней выдачи денег на топливо до этой минуты: выдано минус пробег по одометру по ставке машины. То же число работник видит у себя.')}</Muted>
       </ScrollView>
     );
   }
