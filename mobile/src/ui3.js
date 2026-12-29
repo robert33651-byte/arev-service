@@ -1,20 +1,16 @@
 // Элементы версии 3.0: цвета фирм, точки стадий, нижняя панель с кнопкой «+» и меню «+».
 import React from 'react';
 import { View, Text, Image, Modal, Pressable, ScrollView, StyleSheet, useWindowDimensions } from 'react-native';
-import Constants from 'expo-constants';
 import { C, Tap, Icon } from './ui';
 import { tr } from './i18n';
 import { EARLY } from './early';
 import { Icon3 } from './icons3';
 
-// Компания `ae`: у директора (как в админке и кассе) — Solar Technologies, у работников — прежние название и логотип (запись 811).
-// Цвета и коды общие. Названия компаний в экранах брать отсюда, а не писать словами.
-const DIR = !!(Constants.expoConfig && Constants.expoConfig.extra && Constants.expoConfig.extra.dirApp);
+// Компания `ae` — Solar Technologies везде, в том числе у работников (запись 828 отменила 811). Цвета и коды прежние.
+// Названия компаний в экранах брать отсюда, а не писать словами.
 export const FIRM = {
-  ae: DIR
-    ? { name: 'Solar Technologies', short: 'Solar', legal: 'Սոլար Տեխնոլոջիս ՍՊԸ', logo: require('../assets/firm-ae.png'), bg: '#e2ecf7', fg: '#1d4f8a' }
-    : { name: 'Arev Energy', short: 'Arev', legal: '', logo: require('../assets/firm-ae-old.png'), bg: '#e2ecf7', fg: '#1d4f8a' },
-  eb: { name: 'EnergoBuild', short: 'Energo', legal: DIR ? 'Արև Էներջի ՍՊԸ' : '', logo: require('../assets/firm-eb.png'), bg: '#fbe9dc', fg: '#a4470d' },
+  ae: { name: 'Solar Technologies', short: 'Solar', legal: 'Սոլար Տեխնոլոջիս ՍՊԸ', logo: require('../assets/firm-ae.png'), bg: '#e2ecf7', fg: '#1d4f8a' },
+  eb: { name: 'EnergoBuild', short: 'Energo', legal: 'Արև Էներջի ՍՊԸ', logo: require('../assets/firm-eb.png'), bg: '#fbe9dc', fg: '#a4470d' },
 };
 export const GREEN = '#4f9d1a';
 
