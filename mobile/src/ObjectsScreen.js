@@ -582,7 +582,7 @@ export function ObjectPage({ ctx, id, onBack, form0 }) {
           <View style={{ alignSelf: 'center', flexDirection: 'row', gap: 6 }}><FirmChip firm={p.firm} />{p.dir_own ? <OwnChip /> : null}</View>
         </View>
         <DataTab p={p} equip={(st.equip || []).filter((e) => e.place_id === p.id)} />
-        <InfoExtra p={p} office={st.staff && st.staff.kind === 'office'} />
+        <InfoExtra p={p} money={!!(st.staff && st.staff.is_cashier)} />
         <FlowTab sc={sc} p={p} />
       </Over>
     </View>
@@ -785,21 +785,21 @@ function TodoTab({ part, ctx, p, sc, msgs, isMine, reload, onNotes }) {
   );
 }
 
-// «Данные»: участники объекта (всем участникам) и деньги по объекту (только офисным)
+// «Данные»: участники объекта (всем участникам) и цена всего объекта (только кассиру, 32r)
 const fmtM = (n) => String(Math.round(n || 0)).replace(/\B(?=(\d{3})+(?!\d))/g, ' ') + ' ֏';
-function InfoExtra({ p, office }) {
+function InfoExtra({ p, money }) {
   const [mem, setMem] = useState([]);
   const [mon, setMon] = useState(null);
   useEffect(() => {
     let on = true;
     supabase.rpc('place_members', { p_place: p.id }).then((r) => { if (on && Array.isArray(r.data)) setMem(r.data); }, () => {});
-    if (office) supabase.rpc('place_money', { p_place: p.id }).then((r) => { if (on && r.data && r.data.n) setMon(r.data); }, () => {});
+    if (money) supabase.rpc('place_money', { p_place: p.id }).then((r) => { if (on && r.data && r.data.n) setMon(r.data); }, () => {});
     return () => { on = false; };
-  }, [p.id, office]);
+  }, [p.id, money]);
   const row = (k, v, bad) => <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 10, minHeight: 30 }}><Text style={{ width: 110, color: C.muted, fontSize: 13.5 }}>{k}</Text><Text style={{ flex: 1, color: bad ? C.bad : C.ink, fontWeight: '700', fontSize: 15 }}>{v}</Text></View>;
   return (
     <>
-      {office && mon ? (
+      {money && mon ? (
         <Card>
           <Text style={{ color: C.ink, fontWeight: '800', fontSize: 16 }}>{tr('Деньги по объекту')}</Text>
           {row(tr('Цена'), fmtM(mon.total))}
