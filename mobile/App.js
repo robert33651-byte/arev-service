@@ -28,6 +28,7 @@ import OrdersScreen from './src/OrdersScreen';
 import AppealsScreen from './src/AppealsScreen';
 import LeaveScreen from './src/LeaveScreen';
 import LeadsScreen, { ClientsScreen } from './src/LeadsScreen';
+import NewLead from './src/NewLead';
 import { FuelCard } from './src/FuelCard';
 import { tr, loc, getLang, setLang, loadLang, onLang } from './src/i18n';
 import { startTalk, stopTalk, uploadTalk, requestTalkAi, talkRecording, TALK_MAX_MS, saveTalkPending, loadTalkPending, clearTalkPending } from './src/talk';
@@ -400,7 +401,7 @@ function Main({ session }) {
     else if (view.name === 'appeal') body = <AppealsScreen ctx={ctx} />;
     else if (view.name === 'leave') body = <LeaveScreen ctx={ctx} />;
     else if (view.name === 'lead') body = <LeadsScreen ctx={ctx} />;
-    else if (view.name === 'leadnew') body = <LeadsScreen key={'n' + (view.from || '')} ctx={ctx} mode="new" from={view.from ? (st.places || []).find((x) => x.id === view.from) : null} />;
+    else if (view.name === 'leadnew') body = <NewLead key={'n' + (view.from || '')} ctx={ctx} from={view.from ? (st.places || []).find((x) => x.id === view.from) : null} />;
     else if (view.name === 'leaddone') body = <LeadsScreen ctx={ctx} mode="done" lead={view.lead} />;
     else if (view.name === 'clients') body = <ClientsScreen ctx={ctx} />;
     else if (view.name === 'leadchat') body = <ClientsScreen ctx={ctx} only={view.id} onBack={goBack} />;

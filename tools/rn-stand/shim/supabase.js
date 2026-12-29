@@ -50,6 +50,8 @@ export function createClient() {
       upload: async (p, body, o) => { (window.__UP = window.__UP || []).push({ b, p, o }); if (window.__UPFAIL) return { data: null, error: { message: 'Network request failed' } }; return { data: { path: p }, error: null }; },
       createSignedUrl: async (p) => ({ data: { signedUrl: 'data:image/gif;base64,R0lGODlhAQABAAAAACw=' }, error: null }),
       getPublicUrl: (p) => ({ data: { publicUrl: 'data:image/gif;base64,R0lGODlhAQABAAAAACw=' } }),
+      copy: async (f, t) => { (window.__CP = window.__CP || []).push([f, t]); return window.__CPFAIL && f.includes(window.__CPFAIL) ? { data: null, error: { message: 'x' } } : { data: { path: t }, error: null }; },
+      createSignedUrls: async (L) => ({ data: L.map((p, i) => ({ path: p, signedUrl: 'data:image/svg+xml;utf8,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="200" height="200"><rect width="200" height="200" fill="hsl(' + (i * 47 + 90) % 360 + ',35%,70%)"/><path d="M20 160 80 90l40 40 25-25 40 55z" fill="#fff" opacity=".7"/></svg>'), error: null })), error: null }),
       remove: async () => ({ data: [], error: null }) }) },
     channel: () => ({ on() { return this; }, subscribe() { return this; }, unsubscribe() {} }), removeChannel() {},
   };
