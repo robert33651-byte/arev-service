@@ -33,6 +33,17 @@ do $$ declare u text; r jsonb; m uuid; s text; begin select id into m from place
   r:=sticker_detail(m); insert into z(t,ok,x) values (u||': окно стикера', case when u='b3' then r ? 'error' else r->>'st'='meas' and r->>'lead_id' is not null and not r ? 'price' end, left(r::text,150));
   select x->>'st' into s from jsonb_array_elements(place_stickers('10000000-0000-0000-0000-0000000000e1')) x where x->>'ref_kind'='lead'; insert into z(t,ok,x) values (u||': состояние в ленте', case when u='b3' then s is null else s='meas' end, s);
   r:=lead_view((select id from v)); insert into z(t,ok,x) values (u||': карточка — откуда заявка', case when u='b3' then r ? 'error' else r->>'from_name'='Իվան Փորձյան' and not r ? 'price' end, r->>'from_name'); reset role; end loop; end $$;
+-- что перенести: у всех работников одинаково, без цен (запись 808)
+insert into leads(id,staff_id,staff_name,holder_id,client_name,price,stage,firm,place_id,docs,photos) values ('20000000-0000-0000-0000-0000000000e7',:b1,'Վիգեն Փորձյան',:b1,'Իվան Փորձյան',777123,'object','ae',:o,
+ '{"pass":{"path":"q/pass.jpg"},"hec":{"v":"12345"}}','[{"path":"q/roof.jpg"},{"path":"q/pass.jpg","doc":"pass"}]');
+create temp table c(u text, r jsonb, f boolean);grant all on c to public;
+do $$ declare u text; begin foreach u in array array['a1','c1','b1','b2','b3'] loop perform pg_temp.su(('00000000-0000-0000-0000-0000000000'||u)::uuid); set local role authenticated;
+  insert into c values (u, place_carry('10000000-0000-0000-0000-0000000000e1'), _lead_photo_ok('q/pass.jpg')); reset role; end loop; end $$;
+insert into z(t,ok,x) select 'перенос: посторонний работник видит то же, что ведущий клиента', (select r from c where u='b2')=(select r from c where u='b1') and (select r->0->'docs'->'pass'->>'path' from c where u='b2')='q/pass.jpg' and (select f from c where u='b2'), (select r::text from c where u='b2');
+insert into z(t,ok,x) select 'перенос: цены нет', bool_and(r::text !~ '777123'), '' from c;
+insert into z(t,ok,x) select 'перенос: неподтверждённому закрыто', r='[]'::jsonb and not f, r::text from c where u='b3';
+insert into z(t,ok,x) select 'перенос: без входа закрыто', not has_function_privilege('anon','place_carry(uuid)','execute'), '';
+delete from leads where id='20000000-0000-0000-0000-0000000000e7';
 -- путь до объекта: замер работником → касса → подтверждение
 select pg_temp.su(:b2); set local role authenticated;
 insert into z(t,ok,x) select 'замер по заявке', not r ? 'error', r::text from lead_meas_worker((select id from v),'Կայան 10 կՎտ',2500000,null,null,null) r; reset role;

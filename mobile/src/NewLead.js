@@ -152,16 +152,16 @@ export default function NewLead({ ctx, from = null }) {
   const [carry, setCarry] = useState(null);    // null — ещё не ответил; { docs: {ключ}, files: {путь} }
   const snd = useRef(null), sc = useRef(null), pos = useRef({});
 
-  // прежние документы и файлы: заявка, из которой вырос объект (если человеку она открыта), и лента объекта
+  // прежние документы и файлы: заявка, из которой вырос объект, и лента объекта; у всех работников одинаково
   useEffect(() => {
     if (!from) return undefined;
     let on = true;
     (async () => {
       const [l, m] = await Promise.all([
-        supabase.from('leads').select('id,docs,photos,created_at').eq('place_id', from.id).order('created_at', { ascending: false }).limit(5),
+        supabase.rpc('place_carry', { p_place: from.id }),
         supabase.from('place_msgs').select('path,fname,kind,at').eq('place_id', from.id).in('kind', ['photo', 'file']).order('at', { ascending: false }).limit(60),
       ]).catch(() => [{}, {}]);
-      const D = [], F = [], seen = {}, L = (l && l.data) || [];
+      const D = [], F = [], seen = {}, L = l && Array.isArray(l.data) ? l.data : [];
       DOCS.forEach(([k, typ, label]) => { const x = L.map((r) => (r.docs || {})[k]).find((v) => v && (typ === 'p' ? v.path : String(v.v || '').trim())); if (x) D.push({ k, typ, label, path: x.path || null, v: x.v ? String(x.v) : '' }); });
       const docPaths = {}; L.forEach((r) => { Object.values(r.docs || {}).forEach((v) => { if (v && v.path) docPaths[v.path] = 1; }); });
       L.forEach((r) => (Array.isArray(r.photos) ? r.photos : []).forEach((p) => { if (p && p.path && !p.doc && !docPaths[p.path]) F.push({ path: p.path, name: p.name || '' }); }));

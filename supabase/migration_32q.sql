@@ -43,6 +43,17 @@ end $$;
 revoke all on function public.lead_from_place(uuid, text, text, text, double precision, double precision, text, text, text, text) from public, anon;
 grant execute on function public.lead_from_place(uuid, text, text, text, double precision, double precision, text, text, text, text) to authenticated;
 
+-- что можно перенести в новую заявку: документы и файлы прежних заявок этого объекта.
+-- Права в объекте у всех работников равные (запись 808): список одинаков, кто бы клиента ни вёл. Цен и журнала здесь нет.
+create or replace function public.place_carry(p_place uuid) returns jsonb
+language sql stable security definer set search_path = public as $$
+  select case when public._place_member(p_place) then coalesce((
+    select jsonb_agg(jsonb_build_object('docs', coalesce(l.docs, '{}'::jsonb), 'photos', coalesce(l.photos, '[]'::jsonb)) order by l.created_at desc)
+      from (select * from public.leads where place_id = p_place order by created_at desc limit 5) l), '[]'::jsonb)
+    else '[]'::jsonb end $$;
+revoke all on function public.place_carry(uuid) from public, anon;
+grant execute on function public.place_carry(uuid) to authenticated;
+
 -- состояние стикеров: добавлена заявка
 create or replace function public.place_stickers(p_place uuid) returns jsonb
 language sql stable security definer set search_path = public as $$
