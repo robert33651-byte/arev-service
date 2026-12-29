@@ -157,7 +157,7 @@ function Window({ n, D, m, firm, ctx, onBack, onPrt }) {
     body = L.length ? grp(L, (x, last) => <Line key={x.p.id} last={last} title={String(x.p.client_name || '').trim() || x.p.name} sub={tr('план') + ' ' + money(x.plan) + ' · ' + tr('потрачено') + ' ' + money(x.sp)} value={money(x.amount)} bar={x.plan ? (x.sp / x.plan) * 100 : 0} over={x.sp > x.plan} color={x.sp > x.plan ? C.bad : C.ink} onPress={() => ctx.openObj(x.p.id, null, 'omoney')} />) : <Empty t={tr('Прогноз расхода по объектам не задан.')} />;
   } else if (n === 7) {
     const L = m.fx;
-    body = L.length ? grp(L, (x, last) => <Line key={x.id} last={last} icon="calendar" title={String(x.name || '')} sub={x.skip ? tr('в этом месяце уже оплачено') : x.paid || x.debt || x.wait ? [tr('в месяц') + ' ' + money(x.full), x.debt ? tr('с прошлых месяцев') + ' ' + money(x.debt) : '', x.paid ? tr('оплачено') + ' ' + money(x.paid) : '', x.wait ? tr('ждёт одобрения') + ' ' + money(x.wait) : ''].filter(Boolean).join(' · ') : ''} value={money(x.amount)} />) : <Empty t={tr('Постоянных расходов нет.')} />;
+    body = L.length ? grp(L, (x, last) => <Line key={x.id} last={last} icon="calendar" title={String(x.name || '')} sub={[tr('всего') + ' ' + money(x.tot), x.debt ? tr('с прошлых месяцев') + ' ' + money(x.debt) : '', x.got ? tr('оплачено') + ' ' + money(x.got) : '', x.wait ? tr('ждёт одобрения') + ' ' + money(x.wait) : ''].filter(Boolean).join(' · ')} value={money(x.amount)} color={x.amount ? C.bad : C.ok} />) : <Empty t={tr('Постоянных расходов нет.')} />;
   } else {
     const L = m.un;
     body = L.length ? grp(L, (x, last) => <Line key={x.id} last={last} icon="warn" title={String(x.name || '')} sub={[dm(x.t), first(x.by_name)].filter(Boolean).join(' · ')} value={money(x.amount)} />) : <Empty t={tr('Непредвиденных расходов нет.')} />;
@@ -168,8 +168,16 @@ function Window({ n, D, m, firm, ctx, onBack, onPrt }) {
       <ExpSheet e={expW} D={D} pname={expW ? pn(expW.place_id) : ''} onClose={() => setExpW(null)} onObj={(id) => ctx.openObj(id, null, 'omoney')} />
       <RecSheet rec={rec} onClose={() => setRec(null)} onObj={(id) => ctx.openObj(id, null, 'omoney')} />
       <Head title={n + '. ' + tr(w[1])} sub={firm ? FIRM[firm].name : tr('Все фирмы')} onBack={onBack} />
-      {n === 5 && firm ? <View style={[card, { backgroundColor: C.sunSoft }]}><Text style={{ color: C.warn, fontWeight: '700', fontSize: 13 }}>{tr('Остатки партнёров не делятся по фирмам. Они вычитаются только в общем виде; ниже — все партнёры.')}</Text></View> : <Total label={tr('Всего')} value={n === 5 || who ? sg(total) : money(total)} color={COL[w[3]]} />}
+      {n === 5 && firm ? <View style={[card, { backgroundColor: C.sunSoft }]}><Text style={{ color: C.warn, fontWeight: '700', fontSize: 13 }}>{tr('Остатки партнёров не делятся по фирмам. Они вычитаются только в общем виде; ниже — все партнёры.')}</Text></View> : n === 7 && m.fx.length ? null : <Total label={tr('Всего')} value={n === 5 || who ? sg(total) : money(total)} color={COL[w[3]]} />}
       {n === 1 ? <StaffPick wide staff={ctx.d.staff} value={who} onPick={setWho} /> : null}
+      {n === 7 && m.fx.length ? <View style={[card, { flexDirection: 'row', gap: 8 }]}>
+        {[['всего', m.fxT, C.ink], ['оплачено', m.fxG, C.ok], ['осталось', m.fixed, m.fixed ? C.bad : C.ok]].map(([t, v, c]) => (
+          <View key={t} style={{ flex: 1, minWidth: 0 }}>
+            <Text numberOfLines={1} style={{ color: C.muted, fontSize: 12, fontWeight: '600' }}>{tr(t)}</Text>
+            <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={{ color: c, fontSize: 16, fontWeight: '800' }}>{money(v)}</Text>
+          </View>
+        ))}
+      </View> : null}
       <View style={[card, { paddingVertical: 4 }]}>{body}</View>
       {n === 5 && onPrt ? <Tap onPress={onPrt} accessibilityRole="button" style={[card, { flexDirection: 'row', alignItems: 'center', gap: 10 }]}><Icon3 name="handshake" size={34} /><View style={{ flex: 1, minWidth: 0 }}><Text style={{ color: C.ink, fontSize: 14.5, fontWeight: '800' }}>{tr('Партнёры')}</Text><Text style={{ color: C.muted, fontSize: 12 }}>{tr('справочник и поступления по каждому')}</Text></View><Icon name="chevron-forward" size={17} color="#8a9893" /></Tap> : null}
       {n === 6 ? <Muted style={{ paddingHorizontal: 4, fontSize: 12 }}>{tr('Красным — где потрачено больше запланированного.')}</Muted> : null}
@@ -320,7 +328,10 @@ export function DirMoney({ ctx, shown = true, nav, reset = 0 }) {
         <View style={[card, { paddingVertical: 4 }]}>
           {W.map((w, i) => { const off = !!firm && w[0] === 5; return (
             <Tap key={w[0]} disabled={off} onPress={() => { setFrom(view); setView(w[0]); }} accessibilityRole="button" style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 13, borderBottomWidth: i === W.length - 1 ? 0 : 1, borderBottomColor: '#edf1ef' }}>
-              <Text style={{ flex: 1, color: C.ink, fontSize: 14.5, fontWeight: '700' }}>{w[0] + '. ' + tr(w[1])}</Text>
+              <View style={{ flex: 1, minWidth: 0 }}>
+                <Text style={{ color: C.ink, fontSize: 14.5, fontWeight: '700' }}>{w[0] + '. ' + tr(w[1])}</Text>
+                {w[0] === 7 && mm.fx.length ? <Text style={{ color: C.muted, fontSize: 12 }}>{tr('осталось') + ' · ' + tr('всего') + ' ' + money(mm.fxT) + ' · ' + tr('оплачено') + ' ' + money(mm.fxG)}</Text> : null}
+              </View>
               <Text style={{ color: off ? C.muted : COL[w[3]], fontSize: 14.5, fontWeight: '800' }}>{off ? '—' : money(w[2](mm)) + ' ֏'}</Text>
               {off ? null : <Icon name="chevron-forward" size={16} color="#8a9893" />}
             </Tap>
@@ -424,6 +435,7 @@ export function DirMoney({ ctx, shown = true, nav, reset = 0 }) {
             <Text style={{ color: C.muted, fontSize: 11.5, fontWeight: '700', minHeight: 30 }}><Text style={{ color: C.ink, fontWeight: '800' }}>{n} · </Text>{tr(t)}</Text>
             <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={{ color: firm && (n === 1 || n === 2 || n === 5) ? C.muted : COL[c], fontSize: 16, fontWeight: '800' }}>{firm && (n === 1 || n === 2 || n === 5) ? '—' : n === 2 && all.bankNo ? tr('не заполнено') : n === 5 ? sg(f(m)) + ' ֏' : money(f(m)) + ' ֏'}</Text>
             {n === 1 && !firm && all.nowBox !== all.cash ? <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75} style={{ color: C.muted, fontSize: 11.5, fontWeight: '600' }}>{tr('сейчас') + '՝ ' + money(all.nowBox) + ' ֏'}</Text> : null}
+            {n === 7 && m.fx.length ? <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75} style={{ color: C.muted, fontSize: 11.5, fontWeight: '600' }}>{tr('осталось') + ' ' + money(m.fxT) + ' ֏-ից'}</Text> : null}
             {firm || (n === 2 && all.bankNo) || !f(m) ? null : <Split v={share(n)} c={COL[c]} />}
           </Tap>
         ), n === 1 && !firm ? (

@@ -60,6 +60,8 @@ export async function loadMoney() {
   D.fix = q[8] && !q[8].error ? (q[8].data || []).filter((x) => x.active !== false).map((x) => { const sk = !!x.skip_month && x.skip_month === ymd(now).slice(0, 7); return { ...x, full: +x.amount || 0, skip: sk, amount: sk ? 0 : +x.amount || 0 }; }) : null;
   // 32t: частичные оплаты — считаем только то, что осталось заплатить (как на сайте)
   if (D.fix) { try { const fs = await supabase.rpc('fixed_state'); if (!fs.error && fs.data && Array.isArray(fs.data.rows)) { const B = {}; fs.data.rows.forEach((r) => { B[r.id] = r; }); D.fix.forEach((x) => { const s = B[x.id]; if (s) Object.assign(x, { paid: +s.paid || 0, debt: +s.debt || 0, wait: +s.wait || 0, amount: +s.left || 0, skip: !+s.left }); }); } } catch (e) { /* функции ещё нет — вся сумма */ } }
+  // tot — вся сумма к оплате в этом месяце (с долгом прошлых), got — оплачено, amount — осталось (запись 827, как на сайте)
+  if (D.fix) D.fix.forEach((x) => { x.tot = x.full + (x.debt || 0); x.got = x.tot - x.amount; });
   D.unpl = q[9] && !q[9].error ? (q[9].data || []).map((x) => ({ ...x, amount: +x.amount || 0, t: ms(x.created_at) })) : null;
   // приходы по ожидаемым платежам
   const ef = {}; D.exp.forEach((e) => { ef[e.id] = e; });
@@ -107,7 +109,7 @@ export function calc(D, firm) {
   const fx = (D.fix || []).filter(fok), fc = fcRows(D).filter(fok), fixed = sum(fx), fore = sum(fc);
   const s3 = sum(ec), s4 = sum(eb);
   return { firm: firm || '', fok, cash, cashAll, nowBox, accs, bank, bankNo, have: cash + bank, ec, eb, ea, s3, s4, s34: s3 + s4, pa, ps, part: pa + ps, fx, fc, fixed, fore, un, unpl,
-    exp: pa + ps + fixed + fore + unpl, left: cash + bank + s3 + s4 - (pa + ps) - fore - fixed - unpl };
+    exp: pa + ps + fixed + fore + unpl, fxT: sum(fx, (x) => x.tot), fxG: sum(fx, (x) => x.got), left: cash + bank + s3 + s4 - (pa + ps) - fore - fixed - unpl };
 }
 
 // доли компаний в кассе — то же, что csh5() новой админки: внесено − выдано − одобрено − половина общих трат; две доли дают всю кассу
