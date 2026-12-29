@@ -15,6 +15,7 @@ create temp table z(n serial, t text, ok boolean, x text); grant all on z to pub
 create function pg_temp.su(u text) returns void language plpgsql as $$ begin reset role; perform set_config('request.jwt.claim.sub','00000000-0000-0000-0000-0000000000'||u,true);
  perform set_config('request.jwt.claims',json_build_object('sub','00000000-0000-0000-0000-0000000000'||u,'role','authenticated','session_id','50000000-0000-0000-0000-000000000001')::text,true); set local role authenticated; end $$;
 create function pg_temp.rw(i text) returns jsonb language sql as $$ select e from jsonb_array_elements(fixed_state()->'rows') e where e->>'id'=i $$;
+create function pg_temp.pay(r jsonb, h text, m int) returns jsonb language sql as $$ select e from jsonb_array_elements(r->'pays') e where e->>'how'=h and (e->>'amount')::int=m $$;
 do $$ declare a text:='40000000-0000-0000-0000-000000000001'; b text:='40000000-0000-0000-0000-000000000002'; g text:='40000000-0000-0000-0000-000000000003'; r jsonb; q uuid; box0 bigint; pid uuid; cur text;
 begin
  box0 := _cash_box(); cur := _ym(now());
@@ -30,13 +31,13 @@ begin
  select req_id into q from fixed_pays where how='cash'; 
  insert into z(t,ok,x) select 'запрос: офис, компания строки, у директора', r2.place_id='10000000-0000-0000-0000-0000000000f7' and r2.firm='eb' and r2.status='forwarded', to_jsonb(r2)::text from cash_requests r2 where id=q;
  insert into z(t,ok,x) values ('перевод кассу не тронул', _cash_box()=box0, '');
- perform pg_temp.su('a1'); r := req_decide(q,'approve'); r := pg_temp.rw(b); insert into z(t,ok,x) values ('одобрено: остаток уменьшился', (r->>'left')::int=800 and (r->>'wait')::int=0 and (r->'pays'->1->>'st')='appr', r::text);
+ perform pg_temp.su('a1'); r := req_decide(q,'approve'); r := pg_temp.rw(b); insert into z(t,ok,x) values ('одобрено: остаток уменьшился', (r->>'left')::int=800 and (r->>'wait')::int=0 and pg_temp.pay(r,'cash',1000)->>'st'='appr', r::text);
  r := fixed_pay(a::uuid,10,'cash',null); insert into z(t,ok,x) values ('директор из кассы не платит', r->>'error'='NOT_CASHIER', r::text);
- perform pg_temp.su('c1'); r := req_issue(q,'web'); r := pg_temp.rw(b); insert into z(t,ok,x) values ('выдано: оплачено, остаток тот же', (r->>'left')::int=800 and (r->'pays'->1->>'st')='paid', r::text);
- pid := (r->'pays'->1->>'id')::uuid; r := fixed_pay_void(pid,'web'); insert into z(t,ok,x) values ('решённую оплату не отменить', r->>'error'='ALREADY_DECIDED', r::text);
+ perform pg_temp.su('c1'); r := req_issue(q,'web'); r := pg_temp.rw(b); insert into z(t,ok,x) values ('выдано: оплачено, остаток тот же', (r->>'left')::int=800 and pg_temp.pay(r,'cash',1000)->>'st'='paid', r::text);
+ pid := (pg_temp.pay(r,'cash',1000)->>'id')::uuid; r := fixed_pay_void(pid,'web'); insert into z(t,ok,x) values ('решённую оплату не отменить', r->>'error'='ALREADY_DECIDED', r::text);
  reset role; insert into z(t,ok,x) select 'касса уменьшилась на выдачу, компания EnergoBuild', _cash_box()=box0-1000 and l.firm='eb', to_jsonb(l)::text from cash_ledger l join cash_requests c on c.issue_id=l.id where c.id=q;
- perform pg_temp.su('c1'); r := fixed_pay(b::uuid,300,'cash','web'); pid := (r->'pays'->2->>'id')::uuid; r := fixed_pay_void(pid,'web'); insert into z(t,ok,x) values ('ждущую отменить можно', (r->>'wait')::int=0 and (r->>'left')::int=800, r::text);
- r := fixed_pay(a::uuid,100,'transfer','web'); r := fixed_pay_void((r->'pays'->1->>'id')::uuid,'web'); insert into z(t,ok,x) values ('перевод отменён', (r->>'left')::int=4500, r::text);
+ perform pg_temp.su('c1'); r := fixed_pay(b::uuid,300,'cash','web'); pid := (pg_temp.pay(r,'cash',300)->>'id')::uuid; r := fixed_pay_void(pid,'web'); insert into z(t,ok,x) values ('ждущую отменить можно', (r->>'wait')::int=0 and (r->>'left')::int=800, r::text);
+ r := fixed_pay(a::uuid,100,'transfer','web'); r := fixed_pay_void((pg_temp.pay(r,'transfer',100)->>'id')::uuid,'web'); insert into z(t,ok,x) values ('перевод отменён', (r->>'left')::int=4500, r::text);
  r := fixed_cost_split(g::uuid,6000,3000,'salary','web'); r := fixed_state(); insert into z(t,ok,x) values ('общая разделена, сумма та же', (select count(*)=4 and sum((e->>'full')::int) filter (where e->>'name'='Աշխատավարձ')=9000 and bool_and(e->>'firm' in ('ae','eb')) from jsonb_array_elements(r->'rows') e), r::text);
  r := fixed_cost_split(a::uuid,1,1,null,'web'); insert into z(t,ok,x) values ('строку компании не делят', r->>'error'='NOT_FOUND', r::text);
  -- перенос: строка живёт с позапрошлого месяца
