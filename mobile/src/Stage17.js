@@ -35,23 +35,23 @@ const YN = [['yes', 'Нужна'], ['no', 'Не нужна']];
 export const BLOCKS = {
   20: [{ k: 'src', t: 't', l: 'Откуда пришёл клиент', chips: ['Через знакомого', 'Реклама', 'Прежний клиент', 'Сам обратился'] }],
   21: [{ k: 'meas', t: 'meas', l: 'Бланк замера' }],
-  22: [{ k: 'd3', t: 'c', l: 'Нужна 3D-модель?', o: YN }, { k: 'd3file', t: 'f', l: '3D-модель', if: ['d3', ['yes']] }, { k: 'price', t: 'price', l: 'Цена для клиента' }, { k: 'offer', t: 'f', l: 'Предложение клиенту', opt: 1 }],
-  23: [{ k: 'pay', t: 'c', l: 'Как платит клиент?', o: [['contract', 'По договору'], ['credit', 'В кредит']] }, { k: 'doc', t: 'f', l: 'Договор или бумага по кредиту' }],
+  22: [{ k: 'd3', t: 'c', s: '3D', l: 'Нужна 3D-модель?', o: YN }, { k: 'd3file', t: 'f', l: '3D-модель', if: ['d3', ['yes']] }, { k: 'price', t: 'price', l: 'Цена для клиента' }, { k: 'offer', t: 'f', l: 'Предложение клиенту', opt: 1 }],
+  23: [{ k: 'pay', t: 'c', s: 'Как платит', l: 'Как платит клиент?', o: [['contract', 'По договору'], ['credit', 'В кредит']] }, { k: 'doc', t: 'f', l: 'Договор или бумага по кредиту' }],
   24: [{ k: 'tp', t: 'c', l: 'ՏՊ от ՀԷՑ', o: [['has', 'Уже есть'], ['apply', 'Подаём мы']] }, { k: 'tpfile', t: 'f', l: 'Документ ՏՊ', if: ['tp', ['has']] }, { k: 'app', t: 'f', l: 'Заявление в ՀԷՑ', opt: 1, if: ['tp', ['apply']] }],
-  25: [{ k: 'fin', t: 'c', l: 'Что получено?', o: [['advance', 'Предоплата'], ['credit', 'Кредит одобрен']] }],
-  27: [{ k: 'crew', t: 'c', l: 'Как был визит?', o: [['yes', 'С бригадой'], ['no', 'Без бригады']] }, { k: 'photo', t: 'f', l: 'Фото с визита' }],
-  28: [{ k: 'd3f', t: 'c', l: 'Нужна полная 3D-модель?', o: YN }, { k: 'd3ffile', t: 'f', l: 'Полная 3D-модель', if: ['d3f', ['yes']] }],
+  25: [{ k: 'fin', t: 'c', s: 'Поступление денег', l: 'Что получено?', o: [['advance', 'Предоплата'], ['credit', 'Кредит одобрен']] }],
+  27: [{ k: 'crew', t: 'c', s: 'Визит', l: 'Как был визит?', o: [['yes', 'С бригадой'], ['no', 'Без бригады']] }, { k: 'photo', t: 'f', l: 'Фото с визита' }],
+  28: [{ k: 'd3f', t: 'c', s: 'Полная 3D', l: 'Нужна полная 3D-модель?', o: YN }, { k: 'd3ffile', t: 'f', l: 'Полная 3D-модель', if: ['d3f', ['yes']] }],
   29: [{ k: 'mat', t: 't', l: 'Список материалов', multi: 1, or: 'matfile' }, { k: 'matfile', t: 'f', l: 'Или файл со списком', or: 'mat' }],
   30: [{ k: 'tpfile', t: 'f', l: 'Документ ՏՊ' }],
   31: [{ k: 'label', t: 'f', l: 'Фото этикетки панели' }, { k: 'photo', t: 'f', l: 'Фото товара', opt: 1 }],
   32: [{ k: 'photo', t: 'f', l: 'Фото работы' }],
   33: [{ k: 'photo', t: 'f', l: 'Фото проверки' }],
-  34: [{ k: 'fdoc', t: 'c', l: 'Кому нужны документы?', o: [['hec', 'ՀԷՑ'], ['bank', 'Банку'], ['both', 'Обоим']] }, { k: 'hecfile', t: 'f', l: 'Документы для ՀԷՑ', if: ['fdoc', ['hec', 'both']] }, { k: 'bankfile', t: 'f', l: 'Документы для банка', if: ['fdoc', ['bank', 'both']] }],
+  34: [{ k: 'fdoc', t: 'c', s: 'Какие документы', l: 'Кому нужны документы?', o: [['hec', 'ՀԷՑ'], ['bank', 'Банку'], ['both', 'Обоим']] }, { k: 'hecfile', t: 'f', l: 'Документы для ՀԷՑ', if: ['fdoc', ['hec', 'both']] }, { k: 'bankfile', t: 'f', l: 'Документы для банка', if: ['fdoc', ['bank', 'both']] }],
   35: [{ k: 'inv', t: 'f', l: 'Фото инвертора' }, { k: 'mppt', t: 'f', l: 'Фото MPPT string' }, { k: 'login', t: 't', l: 'Логин инвертора', plain: 1 }, { k: 'pass', t: 't', l: 'Пароль инвертора', plain: 1 }, { k: 'final', t: 'f', l: 'Итоговое фото' }],
   36: [{ k: 'paid', t: 'paid', l: 'Все деньги получены', m: 'получить все деньги' }],
 };
 const LBL = {}; Object.keys(BLOCKS).forEach((s) => BLOCKS[s].forEach((b) => { LBL[s + b.k] = b; }));
-export const missText = (card) => (card.miss || []).map((k) => { const b = LBL[card.stage + k]; return b ? tr(b.m || b.l).replace(/[?՞]/g, '') : k; }).join(', ');
+export const missText = (card) => (card.miss || []).map((k) => { const b = LBL[card.stage + k]; return b ? tr(b.m || b.s || b.l).replace(/[?՞]/g, '') : k; }).join(', ');
 const err = (e) => { const m = String((e && (e.error || e.message)) || e || ''); const T = { NEED_STEPS: 'Не всё заполнено на этой стадии.', NEED_TP: 'Без ՏՊ дальше нельзя. Исключение разрешает только директор.', NOT_HOLDER: 'Завершить стадию может только тот, у кого она сейчас.', NEED_PRICE: 'Сначала укажите цену для клиента.', STAGE_DONE: 'Стадия уже завершена, менять её нельзя.', TOO_MANY: 'Слишком много файлов.', NEED_STAFF: 'Выберите, кому передать.', BAD_AMOUNT: 'Неверная сумма.' }; const k = Object.keys(T).find((x) => m.includes(x)); return k ? tr(T[k]) : errText(e); };
 
 export function useStageCard(lead, place, tick) {
@@ -69,7 +69,7 @@ export function StageLine({ card, name, onOpen, uid }) {
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
         <Tap onPress={onOpen} accessibilityRole="button" accessibilityLabel={tr('Стадии')} style={{ flex: 1, minWidth: 0, gap: 2, minHeight: 44, justifyContent: 'center' }}>
           <Text numberOfLines={1} style={{ color: C.ink, fontWeight: '800', fontSize: 14.5 }}>{card.done ? tr('Работа завершена') : no17(card.stage) + '/17 · ' + name(card.stage)}</Text>
-          {card.done ? null : <Text numberOfLines={1} style={{ color: mine && left ? C.warn : C.muted, fontSize: 12.5, fontWeight: mine ? '700' : '500' }}>{mine ? (left ? tr('Осталось') + '՝ ' + missText(card) : tr('Можно завершать')) : tr('Сейчас стадия у') + ' ' + (card.role === 'worker' ? card.holder || tr('кассира') : first(card.holder || tr('кассира')) + (left ? ', ' + tr('осталось') + '՝ ' + missText(card) : ''))}</Text>}
+          {card.done ? null : <Text numberOfLines={1} style={{ color: mine && left ? C.warn : C.muted, fontSize: 12.5, fontWeight: mine ? '700' : '500' }}>{mine ? (left ? tr('Не хватает на стадии') + '՝ ' + missText(card) : tr('Можно завершать')) : tr('Сейчас стадия у') + ' ' + (card.role === 'worker' ? card.holder || tr('кассира') : first(card.holder || tr('кассира')) + (left ? ', ' + tr('не хватает на стадии') + '՝ ' + missText(card) : ''))}</Text>}
         </Tap>
         {card.done ? null : <Tap onPress={onOpen} accessibilityRole="button" style={{ minHeight: 44, paddingHorizontal: 15, borderRadius: 16, backgroundColor: mine ? C.sun : '#e8efeb', alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: mine ? C.sunInk : C.pine, fontWeight: '800', fontSize: 14 }}>{mine ? (left ? tr('Заполнить') : tr('Завершить')) : tr('Открыть')}</Text></Tap>}
       </View>
@@ -155,11 +155,11 @@ export function WhoSheet({ open, uid, title, next, btn, onClose, onGo, self = tr
 const VAL = { yes: 'нужна', no: 'не нужна', contract: 'по договору', credit: 'в кредит', has: 'уже есть', apply: 'подаём мы', advance: 'предоплата', hec: 'ՀԷՑ', bank: 'банку', both: 'обоим' };
 export function stepText(s) {
   const b = LBL[s.stage + s.key], v = s.val || {};
-  if (s.key === '_done') return s.stage === S_OBJ ? tr('Заявка стала объектом') : hy(first(s.by), 'nomv') + ' ' + tr('завершил стадию') + (v.to ? (first(v.to) === first(s.by) ? '' : ', ' + tr('передал стадию') + ' ' + hy(first(v.to), 'dat')) : '') + (v.note ? ' «' + v.note + '»' : '');
+  if (s.key === '_done') return s.stage === S_OBJ ? tr('Заявка стала объектом') : hy(first(s.by), 'nom') + ' ' + tr('завершил стадию') + (v.to ? (first(v.to) === first(s.by) ? '' : ', ' + tr('передал стадию') + ' ' + hy(first(v.to), 'dat')) : '') + (v.note ? ' «' + v.note + '»' : '');
   if (s.key === 'tp_ok') return hy(first(s.by), 'nom') + ' ' + tr('разрешил продолжить без ՏՊ');
   if (!b) return '';
-  const val = b.t === 'c' ? (b.k === 'crew' ? (v.v === 'yes' ? tr('С бригадой') : tr('Без бригады')) : b.k === 'fin' ? tr(v.v === 'credit' ? 'Кредит одобрен' : 'Предоплата') : tr(VAL[v.v] || v.v)) + (v.to ? ', ' + tr('сделает') + ' ' + first(v.to) : '') : b.t === 't' ? v.v : '';
-  return tr(b.l).replace(/[?՞]/g, '') + (val ? '՝ ' + val : '');
+  const val = b.t === 'c' ? (b.k === 'crew' ? (v.v === 'yes' ? tr('С бригадой') : tr('Без бригады')) : b.k === 'fin' ? tr(v.v === 'credit' ? 'Кредит одобрен' : 'Предоплата') : tr(VAL[v.v] || v.v)) + (v.to ? ', ' + tr('сделает') + ' ' + hy(first(v.to), 'nom') : '') : b.t === 't' ? v.v : '';
+  return tr(b.s || b.l).replace(/[?՞]/g, '') + (val ? '՝ ' + val : '');
 }
 function History({ card, name, urls, lead, place, uid }) {
   const [op, setOp] = useState(null);
@@ -240,14 +240,14 @@ export function StageWork({ ctx, lead, place, card, reload, name, onMoved, onMan
           <Muted>{card.done || !card.holder ? '' : tr('Сейчас стадия у') + ' ' + card.holder}{card.src ? (card.done || !card.holder ? '' : ' · ') + tr('клиент пришёл') + '՝ ' + card.src : ''}</Muted>
         </View>
         {card.done ? null : (BLOCKS[st] || []).map(block)}
-        {!card.done && st === 30 && miss.length ? <View style={{ backgroundColor: C.sunSoft, borderRadius: 18, padding: 12 }}><Text style={{ color: C.ink, fontSize: 13.5, lineHeight: 19 }}>{tr('Без ՏՊ доставка и стройка не откроются. Исключение может разрешить только директор.')}</Text>{card.role === 'admin' ? <Btn style={{ marginTop: 10 }} kind="dark" title={tr('Разрешить без ՏՊ')} busy={busy === 'tp_ok'} onPress={() => Alert.alert(tr('Разрешить продолжить без ՏՊ?'), tr('Откроются доставка и следующие стадии.'), [{ text: tr('Отмена'), style: 'cancel' }, { text: tr('Разрешить'), onPress: () => set('tp_ok', {}) }])} /> : null}</View> : null}
+        {!card.done && st === 30 && miss.length ? <View style={{ backgroundColor: C.sunSoft, borderRadius: 18, padding: 12 }}><Text style={{ color: C.ink, fontSize: 13.5, lineHeight: 19 }}>{tr('Без ՏՊ доставка и стройка не откроются. Исключение может разрешить только директор.')}</Text>{card.role === 'admin' ? <Btn style={{ marginTop: 10 }} kind="dark" title={tr('Разрешить без ՏՊ')} busy={busy === 'tp_ok'} onPress={() => Alert.alert(tr('Разрешить продолжить без ՏՊ?'), tr('Откроются доставка и следующие стадии.'), [{ text: tr('Отмена'), style: 'cancel' }, { text: tr('Разрешаю'), onPress: () => set('tp_ok', {}) }])} /> : null}</View> : null}
         <Text style={{ color: C.ink, fontWeight: '800', fontSize: 16.5, marginTop: 6, paddingHorizontal: 2 }}>{tr('Все стадии')}</Text>
         <History card={card} name={name} urls={urls} lead={card.lead_id} place={place} uid={uid} />
         {onManual ? <Btn kind="ghost" title={tr('Поставить другую стадию вручную')} onPress={onManual} /> : null}
       </ScrollView>
       {card.done ? null : <View style={{ paddingHorizontal: 16, paddingTop: 10, paddingBottom: 14, gap: 6, backgroundColor: '#fff', borderTopWidth: 1, borderTopColor: C.line }}>
         {!mine ? <Muted style={{ textAlign: 'center' }}>{tr('Завершить стадию может только тот, у кого она сейчас.')}</Muted> : <>
-          {miss.length ? <Text style={{ color: C.warn, fontWeight: '700', fontSize: 13, textAlign: 'center' }}>{tr('Осталось')}{'՝ '}{missText(card)}</Text> : null}
+          {miss.length ? <Text style={{ color: C.warn, fontWeight: '700', fontSize: 13, textAlign: 'center' }}>{tr('Не хватает на стадии')}{'՝ '}{missText(card)}</Text> : null}
           <Btn big title={last ? tr('Завершить работу') : toObj ? tr('Сделать объектом') : tr('Завершить стадию')} disabled={miss.length > 0} busy={busy === '_go'} onPress={() => (last ? Alert.alert(tr('Завершить работу по объекту?'), '', [{ text: tr('Отмена'), style: 'cancel' }, { text: tr('Завершить работу'), onPress: () => go(null, null) }]) : setWho(true))} />
         </>}
       </View>}

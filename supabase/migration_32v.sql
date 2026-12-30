@@ -27,19 +27,19 @@ revoke all on public.stage_steps from public, anon, authenticated;
 create or replace function public._s17_on() returns boolean language sql stable security definer set search_path to 'public' as $$ select exists(select 1 from public.stage_defs where firm = 'ae' and idx = 20) $$;
 -- c — выбор из списка, t — текст, f — файл или фото
 create or replace function public._s17_keys() returns table(stage int, key text, typ text, opts text[], label text) language sql immutable set search_path to 'public' as $$
-  values (20, 'src', 't', null::text[], 'Որտեղից է եկել հաճախորդը'),
-    (22, 'd3', 'c', array['yes', 'no'], '3D մոդելավորում'), (22, 'd3file', 'f', null, '3D մոդել'), (22, 'offer', 'f', null, 'Գնառաջարկ'),
-    (23, 'pay', 'c', array['contract', 'credit'], 'Պայմանագիր կամ վարկ'), (23, 'doc', 'f', null, 'Պայմանագիր կամ վարկի փաստաթուղթ'),
-    (24, 'tp', 'c', array['has', 'apply'], 'ՀԷՑ ՏՊ'), (24, 'tpfile', 'f', null, 'ՀԷՑ-ի տեխնիկական պայման'), (24, 'app', 'f', null, 'ՀԷՑ-ի դիմում'),
+  values (20, 'src', 't', null::text[], 'Որտեղից է հաճախորդը'),
+    (22, 'd3', 'c', array['yes', 'no'], '3D'), (22, 'd3file', 'f', null, '3D-ի ֆայլը'), (22, 'offer', 'f', null, 'Գնառաջարկ'),
+    (23, 'pay', 'c', array['contract', 'credit'], 'Վճարման ձևը'), (23, 'doc', 'f', null, 'Պայմանագիրը կամ վարկի թուղթը'),
+    (24, 'tp', 'c', array['has', 'apply'], 'ՏՊ'), (24, 'tpfile', 'f', null, 'ՏՊ-ի թուղթը'), (24, 'app', 'f', null, 'ՀԷՑ-ի դիմում'),
     (25, 'fin', 'c', array['advance', 'credit'], 'Ֆինանսական մուտք'),
     (27, 'crew', 'c', array['yes', 'no'], 'Նախնական այց'), (27, 'photo', 'f', null, 'Այցի լուսանկար'),
-    (28, 'd3f', 'c', array['yes', 'no'], 'Ամբողջական 3D'), (28, 'd3ffile', 'f', null, 'Ամբողջական 3D ֆայլ'),
+    (28, 'd3f', 'c', array['yes', 'no'], 'Ամբողջական 3D'), (28, 'd3ffile', 'f', null, 'Ամբողջական 3D-ի ֆայլը'),
     (29, 'mat', 't', null, 'Նյութերի ցանկ'), (29, 'matfile', 'f', null, 'Նյութերի ցանկի ֆայլ'),
-    (30, 'tpfile', 'f', null, 'ՀԷՑ-ի տեխնիկական պայման'),
+    (30, 'tpfile', 'f', null, 'ՏՊ-ի թուղթը'),
     (31, 'label', 'f', null, 'Պանելի պիտակը'), (31, 'photo', 'f', null, 'Ապրանքի լուսանկար'),
     (32, 'photo', 'f', null, 'Աշխատանքի լուսանկար'), (33, 'photo', 'f', null, 'Ստուգման լուսանկար'),
-    (34, 'fdoc', 'c', array['hec', 'bank', 'both'], 'Ում է պետք փաստաթուղթ'), (34, 'hecfile', 'f', null, 'ՀԷՑ-ի փաստաթուղթ'), (34, 'bankfile', 'f', null, 'Բանկի փաստաթուղթ'),
-    (35, 'inv', 'f', null, 'Ինվերտորը'), (35, 'mppt', 'f', null, 'MPPT string'), (35, 'login', 't', null, 'Ինվերտորի մուտքանունը'), (35, 'pass', 't', null, 'Ինվերտորի գաղտնաբառը'), (35, 'final', 'f', null, 'Ավարտական լուսանկար') $$;
+    (34, 'fdoc', 'c', array['hec', 'bank', 'both'], 'Փաստաթղթերը'), (34, 'hecfile', 'f', null, 'ՀԷՑ-ի փաստաթուղթ'), (34, 'bankfile', 'f', null, 'Բանկի փաստաթուղթ'),
+    (35, 'inv', 'f', null, 'Ինվերտորը'), (35, 'mppt', 'f', null, 'MPPT string'), (35, 'login', 't', null, 'Ինվերտորի լոգինը'), (35, 'pass', 't', null, 'Ինվերտորի գաղտնաբառը'), (35, 'final', 'f', null, 'Ավարտական լուսանկար') $$;
 
 -- шаги заявки и объекта вместе: у объекта видны и шаги заявки, из которой он вырос
 create or replace function public._s17_steps(p_lead uuid, p_place uuid) returns setof public.stage_steps language sql stable security definer set search_path to 'public' as $$
@@ -123,8 +123,8 @@ begin
     if x.stage is null or x.stage_done then return jsonb_build_object('error', 'ALREADY_DONE'); end if;
     if public._s17_tp(null, x.id) then return jsonb_build_object('ok', true, 'same', true); end if;
     insert into public.stage_steps(place_id, stage, key, val, by_id, by_name, role) values (x.id, 30, 'tp_ok', '{}', auth.uid(), a.who, a.role);
-    perform public._place_sys(x.id, 'Թույլատրված է շարունակել առանց ՀԷՑ ՏՊ-ի · ' || a.who, a.who, x.stage);
-    if x.holder_id is not null then perform public._notify_l(x.holder_id, 'Կարելի է շարունակել առանց ՀԷՑ ՏՊ-ի', x.name, 'place:' || x.id); end if;
+    perform public._place_sys(x.id, 'Թույլ է տրվել շարունակել առանց ՏՊ-ի · ' || a.who, a.who, x.stage);
+    if x.holder_id is not null then perform public._notify_l(x.holder_id, 'Կարող եք շարունակել առանց ՏՊ-ի', x.name, 'place:' || x.id); end if;
     return jsonb_build_object('ok', true);
   end if;
   select * into d from public._s17_keys() k where k.stage = p_stage and k.key = p_key;
@@ -163,7 +163,7 @@ begin
       insert into public.place_msgs(place_id, staff_id, by_name, role, kind, body, path, fname, stage, tag) values (x.id, case when a.role = 'admin' then null else auth.uid() end, a.who, a.role, case when img then 'photo' else 'file' end, d.label, pth, coalesce(nm, d.label), p_stage, 'stage');
     end if;
   end if;
-  if p_lead is not null then perform public._lead_log(l.id, a.who, a.role, d.label || case d.typ when 'f' then '՝ ավելացված է' when 't' then '՝ նշված է' else '՝ ' || case v ->> 'v' when 'yes' then 'պետք է' when 'no' then 'պետք չէ' when 'contract' then 'պայմանագիր' when 'credit' then 'վարկ' when 'has' then 'արդեն կա' when 'apply' then 'դիմում ենք մենք' when 'advance' then 'կանխավճար' else '' end end);
+  if p_lead is not null then perform public._lead_log(l.id, a.who, a.role, d.label || case d.typ when 'f' then '՝ ավելացված է' when 't' then '՝ նշված է' else '՝ ' || case v ->> 'v' when 'yes' then 'պետք է' when 'no' then 'պետք չէ' when 'contract' then 'պայմանագիր' when 'credit' then 'վարկ' when 'has' then 'արդեն կա' when 'apply' then 'մենք ենք դիմում տալիս' when 'advance' then 'կանխավճար' else '' end end);
   -- ՏՊ пришло раньше своей стадии: 11-я закрывается заранее
   elsif p_key = 'tpfile' and x.stage < 30 then update public.places set stages_early = coalesce(stages_early, '{}'::jsonb) || jsonb_build_object('30', jsonb_build_object('at', now(), 'by', a.who)) where id = x.id; end if;
   return jsonb_build_object('ok', true, 'id', r.id);
