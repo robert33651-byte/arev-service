@@ -41,7 +41,7 @@ const V3=window.V3={live:true,miss:[],stale:[],good:{},blocked:0,dropBox:null};
 try{V3.live=localStorage.getItem(KEY)!=='0'}catch(e){}
 V3.setLive=v=>{V3.live=!!v;try{localStorage.setItem(KEY,v?'1':'0')}catch(e){}};
 // разрешены только чтения; всё, чего нет в списке, в режиме просмотра не уходит на сервер
-const READ=new Set(['is_admin','cash_balance','last_positions','fuel_bal_all','place_members','cash_state','place_chain','lead_view','fixed_state']);
+const READ=new Set(['is_admin','cash_balance','last_positions','fuel_bal_all','place_members','cash_state','place_chain','lead_view','fixed_state','stage_card','lead_form_get','place_people']);
 // фоновые вызовы движка (отметка «прочитано», создание регулярных заданий, токен): молча пропускаем, без ошибки на экране
 const QUIET=new Set(['appeal_seen','tpl_generate','save_push_token']);
 const MSG='դիտման ռեժիմ է, ոչինչ չի փոխվել';

@@ -1,7 +1,7 @@
 -- 32v (записи 828, 836–840): новые 17 стадий Solar — механизм. Сам переход (справочник стадий и живые объекты) — отдельно, 32w.
 -- Номера стадий 20–36: 20–25 проходит заявка (leads.work_stage), 26 — превращение в объект, 27–36 проходит объект (places.stage).
 -- Старые номера 0–9 не переиспользуются: на них ссылается история, их названия переедут в stage_defs.firm='ae0'.
--- ЗАМЕНЯЮТСЯ: place_pass, place_stage_set, place_stage_early, pre_stage_set, leads_board2 (для EnergoBuild и надзора поведение прежнее).
+-- ЗАМЕНЯЮТСЯ: place_pass, place_stage_set, place_stage_early, pre_stage_set, leads_board2, _lead_firm_sync (для EnergoBuild и надзора поведение прежнее).
 alter table public.stage_defs drop constraint if exists stage_defs_firm_chk;
 alter table public.stage_defs add constraint stage_defs_firm_chk check (firm in ('ae', 'ae0', 'eb', 'hh'));
 
@@ -244,7 +244,8 @@ begin
     update public.leads set work_stage = nxt, work_stage_at = now(), need_meas = nxt <= 21, holder_id = tn.id, holder_name = tn.name, hold_until = null, touched_at = now(),
            staff_id = case when r.work_stage = 21 and rl = 'worker' then auth.uid() else staff_id end, staff_name = case when r.work_stage = 21 and rl = 'worker' then whoo else staff_name end where id = r.id;
     perform public._lead_log(r.id, whoo, rl, 'Փուլն ավարտված է · «' || coalesce(nm, '') || '»' || case when tn.id is distinct from auth.uid() then ' · ' || public._hy(whoo, 'nom') || ' փոխանցել է ' || public._hy(tn.name, 'dat') else '' end || coalesce(' · ' || nt, ''));
-    if tn.id is distinct from auth.uid() then perform public._notify_l(tn.id, 'Հայտը փոխանցվել է ձեզ', r.client_name || coalesce(' · ' || r.address, '') || coalesce(' · ' || (select name from public.stage_defs where firm = 'ae' and idx = nxt), ''), 'lead:' || r.id); end if;
+    -- касса создаёт заявку сразу на замерщика: о ней он уже уведомлён
+    if tn.id is distinct from auth.uid() and not (r.work_stage = 20 and r.holder_id = tn.id) then perform public._notify_l(tn.id, 'Հայտը փոխանցվել է ձեզ', r.client_name || coalesce(' · ' || r.address, '') || coalesce(' · ' || (select name from public.stage_defs where firm = 'ae' and idx = nxt), ''), 'lead:' || r.id); end if;
     return jsonb_build_object('ok', true, 'stage', nxt);
   end if;
   select * into x from public.places where id = p_place for update;
@@ -463,6 +464,24 @@ AS $function$
              'num', l.num, 'work_stage', l.work_stage, 'closed_reason', l.closed_reason, 'closed_by', l.closed_by, 'closed_at', l.closed_at) order by l.created_at desc)
       from (select * from public.leads where stage <> 'object' order by created_at desc limit 400) l), '[]'::jsonb)
     else '[]'::jsonb end $function$;
+
+CREATE OR REPLACE FUNCTION public._lead_firm_sync()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+begin
+  if new.place_id is not null and new.firm is not null and old.place_id is distinct from new.place_id then
+    update public.places set firm = new.firm where id = new.place_id and firm is null;
+    update public.cash_expected set firm = new.firm where place_id = new.place_id and firm is null;
+  end if;
+  if new.place_id is not null and new.work_stage is not null and old.place_id is distinct from new.place_id then
+    update public.places set stage = case when new.firm = 'ae' and new.work_stage between 20 and 26 then 27 else new.work_stage end,   -- 32v: объект начинается с 8-й стадии
+      stage_done = false, stage_at = coalesce(new.work_stage_at, now()) where id = new.place_id and stage is null;
+  end if;
+  return new;
+end $function$;
 
 revoke all on function public._s17_on(), public._s17_keys(), public._s17_steps(uuid, uuid), public._s17_tp(uuid, uuid), public._s17_miss(uuid, uuid, int), public._s17_who(), public._s17_to_place(public.leads, text, text, public.staff), public._s17_lead_trg(),
   public.step_set(uuid, uuid, int, text, jsonb), public.step_del(bigint), public.stage_pass(uuid, uuid, uuid, text, text), public.stage_card(uuid, uuid) from public, anon, authenticated;

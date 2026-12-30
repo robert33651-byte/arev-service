@@ -57,6 +57,7 @@ button img.bi{width:24px;height:24px;filter:invert(1);vertical-align:-6px;margin
 .flg{display:inline-flex;flex-direction:column;align-items:center;gap:2px;vertical-align:middle}.flg img{height:24px;display:block}.flg small{font-size:10px;font-weight:600;line-height:1.1;white-space:nowrap}.kseg .on .flg{background:#fff;color:#1c2733;border-radius:7px;padding:3px 8px;margin:-3px 0}
 .fxk{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;margin-top:4px}.fxk button{min-height:44px;white-space:normal;font-weight:700;font-size:14px;padding:6px 6px;min-width:0}.fxr.ed .field:has(.flg){flex:1 1 330px}.fxr .kseg button:has(.flg){border:1px solid var(--line);background:#fff}.fxr .kseg button.on:has(.flg){background:#0f2a4a}.fxk .on,.erl .on{background:#0f2a4a;color:#fff}
 .fxg{margin-top:16px}.fxh{display:flex;align-items:center;justify-content:space-between;gap:12px;padding-bottom:8px;border-bottom:2px solid var(--line);font-size:16px}.fxw{background:#fff3dd;border-radius:12px;padding:12px}.fxr button.fop{background:#fff;padding:5px 10px}
+.b17{background:var(--surface-2);border-radius:14px;padding:10px 12px;margin:8px 0}.d17{display:flex;gap:4px;margin-bottom:8px}.d17 i{flex:1;height:7px;border-radius:4px;background:#d3dcd8}.d17 .dn{background:#2e8b57}.d17 .nw{background:#e9a11b}
 .erb{display:flex;gap:3px;margin:8px 0 2px}.erb i{flex:1;height:7px;border-radius:4px;background:#dbe1e6}.erb .dn{background:#18a558}.erb .nw{background:#e9a11b}.erb .er{background:#35a7e6}.erl{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:6px;margin-top:8px}.erl button{text-align:left;white-space:normal;min-height:44px;font-weight:600}.erl button.er{background:#35a7e6;color:#08324a;border-color:#35a7e6}
 .fco{background:#e3e6e8;color:#444}.fno{background:transparent;color:var(--muted);border:1px dashed var(--muted)}
 .fpick{display:inline-flex;gap:4px;flex-wrap:wrap;align-items:center}.fbar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:0 0 12px}
@@ -295,6 +296,7 @@ button.dkpi{cursor:pointer}button.dkpi:hover{box-shadow:0 4px 14px rgba(20,30,45
 <script src="../hy.js"></script>
 <script src="../i18n.js"></script>
 <script src="../debts.js?v=186"></script>
+<script src="../s17.js?v=1"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script>
 (function(){
@@ -365,7 +367,7 @@ async function load(){
   ]);
   try{var vh=await Promise.all([sb.from('place_visits').select('*'),sb.from('place_cash_hand').select('*').neq('status','cancelled').order('at',{ascending:false}).limit(300)]);S.visits=vh[0].data||[];S.hands=vh[1].data||[]}catch(e){S.visits=S.visits||[];S.hands=S.hands||[]}
   try{var sq=await Promise.all([sb.from('stage_defs').select('firm,idx,name,grp').order('idx').limit(200),sb.from('places').select('id,firm,hh,active,lat,stage,stage_done,stage_at,forecast,forecast_mat,forecast_work,forecast_mech,holder_id,holder_name,holder_at,dir_own').limit(2000),sb.rpc('place_people')]);
-    if(sq[0].error||sq[1].error)S.sdef=null;else{S.sdef={ae:[],eb:[],hh:[]};(sq[0].data||[]).forEach(function(x){if(S.sdef[sdK(x)])S.sdef[sdK(x)].push(x)});S.pstage={};(sq[1].data||[]).forEach(function(x){S.pstage[x.id]=x});S.hpeople=Array.isArray(sq[2].data)?sq[2].data:[]}}catch(e){S.sdef=null}
+    if(sq[0].error||sq[1].error)S.sdef=null;else{S.sdef={ae:[],ae0:[],eb:[],hh:[]};(sq[0].data||[]).forEach(function(x){if(S.sdef[sdK(x)])S.sdef[sdK(x)].push(x)});S.pstage={};(sq[1].data||[]).forEach(function(x){S.pstage[x.id]=x});S.hpeople=Array.isArray(sq[2].data)?sq[2].data:[]}}catch(e){S.sdef=null}
   try{var eq=await sb.from('places').select('id,stages_early').limit(2000);S.early=null;if(!eq.error){S.early={};(eq.data||[]).forEach(function(x){S.early[x.id]=x.stages_early||{}})}}catch(e){S.early=null}
   try{var pq=await sb.from('place_plan_tr').select('*').limit(2000);S.ptr=null;if(!pq.error){S.ptr={};(pq.data||[]).forEach(function(x){S.ptr[x.place_id]=x})}}catch(e){S.ptr=null}
   try{var fq=await sb.from('fixed_costs').select('*').order('created_at',{ascending:true}).limit(300);S.fix=fq.error?null:(fq.data||[]).filter(function(x){return x.active!==false})}catch(e){S.fix=null}
@@ -906,6 +908,7 @@ function recent(){
 // ---------- заявки: замер работника → кассир → банк → подтверждение работника → объект ----------
 var LD_ST={new:['новая — у вас','c-warn'],fix:['работник вернул на исправление','c-bad'],bank:['в банке','c-info'],confirm:['ждёт подтверждения работника','c-warn'],object:['стала объектом','c-ok'],closed:['не состоялась','']};
 function ldChip(x){
+  if(l17(x))return '<span class="chip c-info" data-noi18n>'+sno(x.work_stage,'ae')+'/17 '+h(nm17(x.work_stage))+'</span>';
   if(x.stage==='new'&&x.need_meas)return '<span class="chip c-warn">ждёт замера: <span data-noi18n>'+h(x.holder_name||x.staff_name||'')+'</span></span>';
   if(x.stage==='new'&&x.holder_id)return '<span class="chip c-info">у работника: <span data-noi18n>'+h(x.holder_name||'')+'</span></span>';
   var st=LD_ST[x.stage]||LD_ST.new;return '<span class="chip '+st[1]+'">'+st[0]+'</span>'}
@@ -973,9 +976,11 @@ function ldAssign(x){if(x.stage!=='new'&&x.stage!=='fix'&&x.stage!=='bank')retur
 function foldK(key,head,desc,badge,body,force,always){var open=!!(S.fold&&S.fold[key])||!!force;
   return '<div class="ldc fk'+(open?' open':'')+'"><button type="button" class="fkh" data-a="fold" data-id="'+h(key)+'" aria-expanded="'+(open?'true':'false')+'"><span class="fkm"><span class="fkt">'+head+'</span>'+(desc?'<span class="fkd">'+desc+'</span>':'')+'</span>'+(badge?'<span class="fkb2">'+badge+'</span>':'')+'<span class="fkc" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></span></button>'+(always?'<div class="fkw">'+always+'</div>':'')+(open?'<div class="fkbody">'+body+'</div>':'')+'</div>'}
 function leadCard(x){var ed=S.leadEd===x.id,f=S.form,live=x.stage!=='object'&&x.stage!=='closed';
-  var fixn='',head='<b data-noi18n>'+h(x.client_name||'—')+'</b>'+(x.firm&&FIRMS[x.firm]?' <span class="chip" data-noi18n>'+FIRMS[x.firm][1]+'</span>':'')+(x.kind==='hh'?' <span class="chip" data-noi18n>Հեղինակային հսկողություն</span>':'')+(NEEDK[x.need]?' <span class="chip" data-noi18n>'+NEEDK[x.need]+'</span>':'')+(x.found_name?' <span class="chip" data-noi18n>գտել է՝ '+h(x.found_name)+'</span>':'')+(x.from_place?(function(o){return o?' <span class="chip" data-noi18n>օբյեկտից՝ '+h(o.client_name||o.name)+'</span>':''})((S.places||[]).find(function(p){return p.id===x.from_place})):'')+(x.phone?' <span class="muted" data-noi18n>'+h(x.phone)+'</span>':'');
+  var fixn='',head='<b data-noi18n>'+h(x.client_name||'—')+'</b>'+(x.firm&&FIRMS[x.firm]?' <span class="chip" data-noi18n>'+FIRMS[x.firm][1]+'</span>':'')+(x.kind==='hh'?' <span class="chip" data-noi18n>Հեղինակային հսկողություն</span>':'')+(x.num&&on17()?' <span class="chip" data-noi18n>№ '+x.num+'</span>':'')+(NEEDK[x.need]?' <span class="chip" data-noi18n>'+NEEDK[x.need]+'</span>':'')+(x.found_name?' <span class="chip" data-noi18n>գտել է՝ '+h(x.found_name)+'</span>':'')+(x.from_place?(function(o){return o?' <span class="chip" data-noi18n>օբյեկտից՝ '+h(o.client_name||o.name)+'</span>':''})((S.places||[]).find(function(p){return p.id===x.from_place})):'')+(x.phone?' <span class="muted" data-noi18n>'+h(x.phone)+'</span>':'');
   var meta='<div class="tiny muted">замер: <span data-noi18n>'+h(x.staff_name||'')+'</span> · '+fT(ms(x.created_at))+(x.address?' · <span data-noi18n>'+h(x.address)+'</span>':'')+(x.lat!=null?' · <a class="flink" href="https://www.google.com/maps?q='+(+x.lat).toFixed(6)+','+(+x.lng).toFixed(6)+'" target="_blank" rel="noopener">📍 На карте</a>':'')+(x.added_by?' · добавил(а): <span data-noi18n>'+h(x.added_by)+'</span>':'')+'</div>';
-  var s='';
+  var s='',s7=l17(x);
+  if(s7)s+=s17bar(x.work_stage,false,x.holder_name,'l',x.id);
+  if(x.src)s+='<div class="small" style="margin-top:6px"><span class="muted">Откуда пришёл клиент: </span><span data-noi18n>'+h(x.src)+'</span></div>';
   if(x.stage==='fix'&&x.fix_note)fixn='<div class="small" style="color:var(--bad);margin-top:6px">↩️ <span data-noi18n>'+h(x.fix_note)+'</span></div>';
   s+='<div class="ldg"><div><div class="tiny muted">Цена</div><b data-noi18n>'+(x.price?money(x.price):'—')+'</b>'+(x.price0&&x.price0!==x.price?'<div class="tiny" style="color:var(--warn)">работник предлагал: <span data-noi18n>'+money(x.price0)+'</span></div>':'')+(x.credit?'<div class="tiny muted">'+(x.bank_name?'<span data-noi18n>'+h(x.bank_name)+'</span>':'банк')+(x.bank_amount?' · одобрено <span data-noi18n>'+money(x.bank_amount)+'</span>':'')+'</div>':'')+'</div>'+
     '<div style="min-width:0"><div class="tiny muted">Оборудование</div><div class="small" style="white-space:pre-wrap;overflow-wrap:anywhere" data-noi18n>'+h(x.equipment||'—')+'</div>'+(x.equipment0&&x.equipment0!==x.equipment?'<details class="tiny" style="color:var(--warn)"><summary>работник предлагал другое</summary><div style="white-space:pre-wrap" data-noi18n>'+h(x.equipment0)+'</div></details>':'')+'</div></div>';
@@ -991,7 +996,7 @@ function leadCard(x){var ed=S.leadEd===x.id,f=S.form,live=x.stage!=='object'&&x.
     '<p class="tiny muted" style="margin:6px 0 0">Если измените цену или оборудование, работник увидит это при подтверждении.</p>'+
     '<div class="row" style="margin-top:10px;justify-content:flex-end"><button data-a="leadedit" data-id="'+h(x.id)+'">Отмена</button><button class="p" data-a="leadsave" data-id="'+h(x.id)+'"'+(S.busy?' disabled':'')+'>Сохранить</button></div></div>';
   else if(live){var B=[];
-    if(x.need_meas)B.push('<button class="sm p" data-a="leadmeas" data-id="'+h(x.id)+'">✓ Замер сделан (цена вписана)</button>');
+    if(s7){}else if(x.need_meas)B.push('<button class="sm p" data-a="leadmeas" data-id="'+h(x.id)+'">✓ Замер сделан (цена вписана)</button>');
     else if(x.stage==='new'||x.stage==='fix'){B.push('<button class="sm p" data-a="leadbank" data-id="'+h(x.id)+'">🏦 Передать в банк</button>');B.push('<button class="sm in" data-a="leadconf" data-id="'+h(x.id)+'">Без кредита → работнику на подтверждение</button>');B.push('<button class="sm p" data-a="leadobj" data-id="'+h(x.id)+'">🏗 Без кредита → сразу объект</button>')}
     if(x.stage==='bank'){B.push('<button class="sm in" data-a="leadconf" data-id="'+h(x.id)+'">✓ Банк одобрил → работнику на подтверждение</button>');B.push('<button class="sm p" data-a="leadobj" data-id="'+h(x.id)+'">🏗 Банк одобрил → сразу объект</button>');}
     if(x.stage==='confirm')B.push('<button class="sm p" data-a="leadobj" data-id="'+h(x.id)+'">🏗 Сделать объектом</button>');
@@ -1058,8 +1063,19 @@ function givenList(){var L=S.given||[];if(!L.length)return '';var td=ymdK(0);
       '<div class="tiny muted">дано: <span data-noi18n>'+fT(ms(t.created_at))+(t.by_name?' · '+h(t.by_name):'')+'</span></div></div>'+
       '<div class="row" style="flex-direction:column;align-items:flex-end;gap:6px">'+chip+(t.status==='new'||(t.to_dir&&t.status==='seen')?'<button class="sm" data-a="tqcancel" data-id="'+h(t.id)+'"'+(t.to_dir?' data-v="dir"':'')+'>Отменить</button>':'')+'</div></div>'};
   return '<section class="card"><div class="row between"><h2 style="margin:0">Задания и напоминания · <span data-noi18n>'+act.length+'</span></h2>'+(L.length-act.length>3?'<button class="sm" data-a="gall">'+(S.form.gall?'Скрыть старые':'Показать старые')+'</button>':'')+'</div><div style="margin-top:6px">'+(act.map(row).join('')||'<p class="muted small">Сейчас активных заданий нет.</p>')+old.map(row).join('')+'</div></section>'}
-function leadNewForm(){var f=S.form,m=f.lc_m==='meas',P=allPeople();
-  return '<section class="card"><h2>Новый клиент</h2><div class="row" style="gap:6px;flex-wrap:wrap" role="group" aria-label="Замер">'+
+function leadNewForm(){var f=S.form,n7=on17()&&f.lc_f==='ae',m=n7||f.lc_m==='meas',P=allPeople();
+  var fm='<div class="field" style="min-width:160px"><label for="lc-f">Фирма</label><select id="lc-f" data-f="lc_f"><option value="">— не выбрана —</option><option value="ae"'+(f.lc_f==='ae'?' selected':'')+' data-noi18n>Solar Technologies</option><option value="eb"'+(f.lc_f==='eb'?' selected':'')+' data-noi18n>EnergoBuild</option></select></div>';
+  // Solar: заявка начинается с 1-й стадии — откуда пришёл клиент и кто сделает замер (запись 839)
+  if(n7){var CH=S17.blocks[20][0].chips;return '<section class="card"><h2>Новая заявка</h2><div class="row" style="flex-wrap:wrap;align-items:flex-end">'+fm+
+    '<div class="field" style="flex:2;min-width:180px"><label for="lc-c">Клиент</label><input id="lc-c" data-f="lc_c" maxlength="120" value="'+h(f.lc_c||'')+'"></div>'+
+    '<div class="field" style="min-width:140px"><label for="lc-p">Телефон</label><input id="lc-p" data-f="lc_p" maxlength="40" value="'+h(f.lc_p||'')+'"></div></div>'+
+    '<div class="field" style="margin-top:8px"><label for="lc-a">Адрес</label><input id="lc-a" data-f="lc_a" maxlength="300" value="'+h(f.lc_a||'')+'"></div>'+
+    '<div class="field" style="margin-top:10px"><label for="lc-s">Откуда пришёл клиент</label><div class="row" style="gap:6px;flex-wrap:wrap;margin-bottom:6px">'+CH.map(function(c){return '<button class="sm'+(f.lc_s===c?' p':'')+'" data-a="lsrc" data-v="'+c+'" aria-pressed="'+(f.lc_s===c)+'" data-noi18n>'+c+'</button>'}).join('')+'</div><input id="lc-s" data-f="lc_s" maxlength="300" placeholder="или напишите сами" value="'+h(CH.indexOf(f.lc_s)>=0?'':f.lc_s||'')+'"></div>'+
+    '<div class="field" style="margin-top:8px"><label for="lc-n">Какая работа нужна (по желанию)</label><textarea id="lc-n" data-f="lc_n" rows="2" maxlength="2000">'+h(f.lc_n||'')+'</textarea></div>'+
+    '<div class="field" style="margin-top:8px;max-width:320px"><label for="lc-w">Кто сделает замер</label><select id="lc-w" data-f="lc_w"><option value="">— выберите —</option>'+P.map(function(p){return '<option value="'+h(p.id)+'"'+(f.lc_w===p.id?' selected':'')+' data-noi18n>'+h(p.name)+'</option>'}).join('')+'</select></div>'+
+    '<div style="margin-top:4px"><div class="small muted" style="margin:8px 0 -4px">Место клиента (по желанию) — точка перейдёт в объект</div>'+locField(f,parseLL(f.ol),/goo\.gl|maps\.app/i.test(f.ol||''))+'</div>'+
+    '<div class="row" style="margin-top:10px;justify-content:flex-end"><button data-a="lnewopen">Отмена</button><button class="p" data-a="leadnew"'+(S.busy?' disabled':'')+'>Создать заявку</button></div></section>'}
+  return '<section class="card"><h2>Новый клиент</h2><div class="row" style="flex-wrap:wrap;align-items:flex-end;margin-bottom:8px">'+fm+'</div><div class="row" style="gap:6px;flex-wrap:wrap" role="group" aria-label="Замер">'+
     '<button class="sm'+(!m?' p':'')+'" data-a="lmode" data-v="done" aria-pressed="'+(!m)+'">Замер уже сделан</button><button class="sm'+(m?' p':'')+'" data-a="lmode" data-v="meas" aria-pressed="'+m+'">Замер ещё нужен</button></div>'+
     '<div class="row" style="flex-wrap:wrap;align-items:flex-end;margin-top:8px">'+
     '<div class="field" style="flex:2;min-width:180px"><label for="lc-c">Клиент</label><input id="lc-c" data-f="lc_c" maxlength="120" value="'+h(f.lc_c||'')+'"></div>'+
@@ -1069,8 +1085,7 @@ function leadNewForm(){var f=S.form,m=f.lc_m==='meas',P=allPeople();
     '<div class="field" style="margin-top:8px"><label for="lc-e">Оборудование</label><textarea id="lc-e" data-f="lc_e" rows="2" maxlength="2000">'+h(f.lc_e||'')+'</textarea></div>'+
     '<div class="field" style="margin-top:8px"><label for="lc-n">Заметка</label><textarea id="lc-n" data-f="lc_n" rows="2" maxlength="2000">'+h(f.lc_n||'')+'</textarea></div>'+
     '<div class="row" style="flex-wrap:wrap;align-items:flex-end;margin-top:8px">'+
-    '<div class="field" style="min-width:200px"><label for="lc-w">'+(m?'Кто сделает замер':'Кто делал замер')+'</label><select id="lc-w" data-f="lc_w"><option value="">— выберите —</option>'+P.map(function(p){return '<option value="'+h(p.id)+'"'+(f.lc_w===p.id?' selected':'')+' data-noi18n>'+h(p.name)+'</option>'}).join('')+'</select></div>'+
-    '<div class="field" style="min-width:160px"><label for="lc-f">Фирма</label><select id="lc-f" data-f="lc_f"><option value="">— не выбрана —</option><option value="ae"'+(f.lc_f==='ae'?' selected':'')+' data-noi18n>Solar Technologies</option><option value="eb"'+(f.lc_f==='eb'?' selected':'')+' data-noi18n>EnergoBuild</option></select></div></div>'+
+    '<div class="field" style="min-width:200px"><label for="lc-w">'+(m?'Кто сделает замер':'Кто делал замер')+'</label><select id="lc-w" data-f="lc_w"><option value="">— выберите —</option>'+P.map(function(p){return '<option value="'+h(p.id)+'"'+(f.lc_w===p.id?' selected':'')+' data-noi18n>'+h(p.name)+'</option>'}).join('')+'</select></div></div>'+
     '<div style="margin-top:4px"><div class="small muted" style="margin:8px 0 -4px">Место клиента (по желанию) — точка перейдёт в объект</div>'+locField(f,parseLL(f.ol),/goo\.gl|maps\.app/i.test(f.ol||''))+'</div>'+
     '<p class="tiny muted" style="margin:6px 0 0">'+(m?'Работник получит заявку на замер в приложении, а замер и фото добавит сам.':'Работник увидит клиента у себя и сможет подтвердить цену после банка.')+'</p>'+
     '<div class="row" style="margin-top:10px;justify-content:flex-end"><button data-a="lnewopen">Отмена</button><button class="p" data-a="leadnew"'+(S.busy?' disabled':'')+'>Создать клиента</button></div></section>'}
@@ -1086,8 +1101,9 @@ function leadsBlock(){if(S.leads==null)return '<section class="card"><p class="m
   var sec=function(t,n,body){any=true;return '<section class="card"><h2>'+t+' <span class="muted small" data-noi18n>'+n+'</span></h2>'+body+'</section>'};
   var oc=function(p){var l=byPl[p.id];return l?leadCard(l):clObjCard(p)};
   if(all||tab==='work'){
+    var S7=W.filter(l17).sort(function(a,b){return b.work_stage-a.work_stage||ms(b.created_at)-ms(a.created_at)});if(S7.length)s+=sec('Заявки Solar по стадиям',S7.length,S7.map(leadCard).join(''));
     var G=[['fix','Вернул работник — исправить',function(x){return x.stage==='fix'}],['new','Новые клиенты',function(x){return x.stage==='new'&&!x.need_meas}],['meas','Ждут замера',function(x){return x.stage==='new'&&x.need_meas}],['bank','В банке',function(x){return x.stage==='bank'}],['confirm','Ждут подтверждения работника',function(x){return x.stage==='confirm'}]];
-    G.forEach(function(g){var L=W.filter(g[2]);if(!L.length)return;s+=sec(g[1],L.length,L.map(leadCard).join(''))})}
+    G.forEach(function(g){var L=W.filter(function(x){return !l17(x)&&g[2](x)});if(!L.length)return;s+=sec(g[1],L.length,L.map(leadCard).join(''))})}
   if(all||tab==='wait'){if(X.length)s+=sec('Приход без объекта',X.length,X.map(expRow).join('')+'<p class="tiny muted" style="margin:6px 0 0">Деньги записаны, а объекта ещё нет. Укажите стадию работ, а когда будет готово, нажмите «Создать объект»: стадия перейдёт объекту.</p>')}
   if(all||tab==='prog'){if(PW.length)s+=sec('Объекты в работе',PW.length,PW.slice(0,all?40:150).map(oc).join('')+(all&&PW.length>40?'<p class="tiny muted" style="margin:6px 0 0">Показаны первые 40. Остальные: фильтр «Объекты в работе».</p>':''))}
   if(all||tab==='done'){if(PD.length)s+=sec('Закончены',PD.length,PD.slice(0,all?20:150).map(oc).join('')+(all&&PD.length>20?'<p class="tiny muted" style="margin:6px 0 0">Показаны первые 20. Остальные: фильтр «Закончены».</p>':''))}
@@ -1257,7 +1273,14 @@ function payDisputes(){var L=S.payDisp||[];if(!L.length)return '';
 // дорожка «Հեղինակային հսկողություն» (EnergoBuild): свои стадии с ключом hh, номера 1–7
 var NEEDK={offer:'Տալ գնառաջարկ',meas:'ՉՓԳ',project:'ՆԽԳԾ'};
 function sdK(x){var ps=(S.pstage||{})[x.id]||{};return (x.hh||ps.hh||x.kind==='hh'||(ps.stage!=null&&ps.stage>=100)||(x.work_stage!=null&&x.work_stage>=100))?'hh':x.firm}
-function sno(i){return i>=100?i-99:i+1}
+// k — чья стадия: у Solar новые стадии 20–36 показываются как 1–17, прежние (0–9) остались в ae0 ради истории
+function sno(i,k){return i>=100?i-99:k==='ae'&&i>=20?i-19:i+1}
+function on17(){return !!(S.sdef&&(S.sdef.ae||[]).some(function(d){return d.idx===20}))}
+function nm17(i){var D=(i<20&&(S.sdef.ae0||[]).length?S.sdef.ae0:S.sdef.ae)||[],d=D.filter(function(y){return y.idx===i})[0];return d?d.name:''}
+// заявка Solar на новых стадиях: ведётся окном стадий (s17.js), банк и подтверждение работником ей не нужны
+function l17(x){return on17()&&x&&x.firm==='ae'&&x.kind!=='hh'&&x.stage!=='object'&&x.stage!=='closed'&&x.work_stage>=20&&x.work_stage<=25}
+function s17bar(st,done,holder,kind,id){var a=kind==='l'?20:26,n=kind==='l'?6:11,i=done?n:st-a;
+  return '<div class="b17"><div class="d17" aria-hidden="true">'+Array.apply(null,{length:n}).map(function(_,k){return '<i class="'+(k<i?'dn':k===i?'nw':'')+'"></i>'}).join('')+'</div><div class="row" style="gap:10px;align-items:center;flex-wrap:wrap"><div style="flex:1 1 200px;min-width:0"><b data-noi18n>'+(done?'Աշխատանքն ավարտված է':sno(st,'ae')+'/17 '+h(nm17(st)))+'</b>'+(holder&&!done?'<div class="small muted" data-noi18n>Հիմա՝ '+h(holder)+'</div>':'')+'</div><button class="p" data-a="s17" data-v="'+kind+'" data-id="'+h(id)+'">Открыть стадию</button></div></div>'}
 function dDM(v){v=String(v||'');return v.length>=10?v.slice(8,10)+'.'+v.slice(5,7):''}
 function hhBlockK(x){var ps=(S.pstage||{})[x.id]||{};if(sdK(x)!=='hh')return '';var id=h(x.id),td=new Date(Date.now()+4*3600e3).toISOString().slice(0,10),at=ps.stage===103&&!ps.stage_done;
   var V=function(n){return (S.visits||[]).filter(function(v){return v.place_id===x.id&&v.n===n})[0]||{}},nx=[1,2,3].filter(function(n){return !V(n).done_at})[0];
@@ -1278,17 +1301,17 @@ function handsTopK(){var H=(S.hands||[]).filter(function(hd){return hd.status===
   return '<section class="card" id="handsTop"><h3>Деньги у работников <span class="chip" data-noi18n>'+H.length+'</span></h3>'+H.map(function(hd){return handRowK(hd,expOpenK(hd.place_id),1)}).join('')+'</section>'}
 // стадии, сделанные заранее («Վաղաժամ կատարված»): текущая стадия не меняется, в админке такие стадии голубые
 function earlySel(x){var cur=(S.pstage||{})[x.id],D=S.sdef&&S.sdef[sdK(x)];if(!S.early||!D||!D.length||!cur||cur.stage==null||cur.stage_done||cur.stage>=100)return '';
-  var E=S.early[x.id]||{},id=h(x.id),op=S.form.ero===x.id,n=D.filter(function(d){return E[d.idx]}).length,L=D.filter(function(d){return d.idx>cur.stage}),g='';if(!L.length&&!n)return '';
+  var E=S.early[x.id]||{},id=h(x.id),op=S.form.ero===x.id,n=D.filter(function(d){return E[d.idx]}).length,L=D.filter(function(d){return d.idx>cur.stage}),k7=sdK(x),g='';if(k7==='ae'&&on17())D=D.filter(function(d){return d.idx>=26});g='';if(!L.length&&!n)return '';
   return '<div style="margin-top:8px">'+(n||op?'<div class="erb" aria-hidden="true">'+D.map(function(d){return '<i class="'+(d.idx===cur.stage?'nw':E[d.idx]?'er':d.idx<cur.stage?'dn':'')+'"></i>'}).join('')+'</div>':'')+
-   (n?'<div class="small" style="margin:4px 0 6px"><span>Сделано заранее</span>: '+D.filter(function(d){return E[d.idx]}).map(function(d){return '<b data-noi18n>'+sno(d.idx)+'. '+h(d.name)+'</b>'}).join(', ')+'</div>':'')+
+   (n?'<div class="small" style="margin:4px 0 6px"><span>Сделано заранее</span>: '+D.filter(function(d){return E[d.idx]}).map(function(d){return '<b data-noi18n>'+sno(d.idx,k7)+'. '+h(d.name)+'</b>'}).join(', ')+'</div>':'')+
    (L.length?'<button class="sm" data-a="erlo" data-id="'+(op?'':id)+'" aria-expanded="'+op+'">'+(op?'Закрыть':'Отметить стадию, сделанную заранее')+'</button>':'')+
    (op?'<p class="small muted" style="margin:8px 0 0">Нажмите на стадию, которая уже сделана. Объект останется на текущей стадии, а отмеченная потом будет пропущена.</p><div class="erl">'+L.map(function(d){var on=!!E[d.idx],hd=d.grp&&d.grp!==g?'<div class="small muted" style="grid-column:1/-1;font-weight:700" data-noi18n>'+h(d.grp)+'</div>':'';if(d.grp)g=d.grp;
-     return hd+'<button class="'+(on?'er':'')+'" aria-pressed="'+on+'" data-a="erls" data-id="'+id+'" data-k="'+d.idx+'" data-v="'+(on?0:1)+'"'+(S.busy?' disabled':'')+' data-noi18n>'+(on?'✓ ':'')+sno(d.idx)+'. '+h(d.name)+'</button>'}).join('')+'</div>':'')+'</div>'}
-function stageSel(x){if(!S.sdef)return '';var D=S.sdef[sdK(x)];
+     return hd+'<button class="'+(on?'er':'')+'" aria-pressed="'+on+'" data-a="erls" data-id="'+id+'" data-k="'+d.idx+'" data-v="'+(on?0:1)+'"'+(S.busy?' disabled':'')+' data-noi18n>'+(on?'✓ ':'')+sno(d.idx,k7)+'. '+h(d.name)+'</button>'}).join('')+'</div>':'')+'</div>'}
+function stageSel(x){if(!S.sdef)return '';var k7=sdK(x),D=S.sdef[k7],n17=k7==='ae'&&on17();if(n17)D=D.filter(function(d){return d.idx>26});
   if(!D||!D.length)return '<div class="small" style="margin-top:6px"><span class="muted">Стадия: </span><span style="color:var(--warn)">сначала отметьте фирму объекта</span></div>';
   var cur=(S.pstage||{})[x.id];if(cur&&cur.stage==null)cur=null;var v=cur?(cur.stage_done?'done':String(cur.stage)):'',g='';
-  var opts=D.map(function(d){var o='';if(d.grp&&d.grp!==g){o=(g?'</optgroup>':'')+'<optgroup label="'+h(d.grp)+'">';g=d.grp}return o+'<option value="'+d.idx+'"'+(v===String(d.idx)?' selected':'')+'>'+sno(d.idx)+'. '+h(d.name)+'</option>'}).join('')+(g?'</optgroup>':'');
-  return '<div class="row" style="margin-top:6px;align-items:center;gap:8px;flex-wrap:wrap"><label class="small muted" for="stg-'+h(x.id)+'">Стадия</label><select id="stg-'+h(x.id)+'" data-stg="'+h(x.id)+'" data-noi18n style="max-width:100%;min-width:0;flex:1 1 220px"'+(S.busy?' disabled':'')+'><option value="">'+h(puT('— стадия не указана —'))+'</option>'+opts+'<option value="done"'+(v==='done'?' selected':'')+'>'+h(puT('✓ Объект завершён'))+'</option></select>'+(cur&&cur.stage_at?'<span class="tiny muted"><span>с</span> <span data-noi18n>'+fT(ms(cur.stage_at))+'</span></span>':'')+'</div>'+earlySel(x)}
+  var opts=D.map(function(d){var o='';if(d.grp&&d.grp!==g){o=(g?'</optgroup>':'')+'<optgroup label="'+h(d.grp)+'">';g=d.grp}return o+'<option value="'+d.idx+'"'+(v===String(d.idx)?' selected':'')+'>'+sno(d.idx,k7)+'. '+h(d.name)+'</option>'}).join('')+(g?'</optgroup>':'');
+  return (n17&&cur&&cur.stage>=26?s17bar(cur.stage,cur.stage_done,cur.holder_name,'p',x.id):'')+'<div class="row" style="margin-top:6px;align-items:center;gap:8px;flex-wrap:wrap"><label class="small muted" for="stg-'+h(x.id)+'">Стадия</label><select id="stg-'+h(x.id)+'" data-stg="'+h(x.id)+'" data-noi18n style="max-width:100%;min-width:0;flex:1 1 220px"'+(S.busy?' disabled':'')+'><option value="">'+h(puT('— стадия не указана —'))+'</option>'+opts+'<option value="done"'+(v==='done'?' selected':'')+'>'+h(puT('✓ Объект завершён'))+'</option></select>'+(cur&&cur.stage_at?'<span class="tiny muted"><span>с</span> <span data-noi18n>'+fT(ms(cur.stage_at))+'</span></span>':'')+'</div>'+earlySel(x)}
 function holderSel(x){if(!S.sdef)return '';var cur=(S.pstage||{})[x.id]||{},v=cur.holder_id||'',L=(S.hpeople||[]).slice();
   if(v&&!L.some(function(p){return p.id===v}))L.push({id:v,name:cur.holder_name||'?'});
   return '<div class="row" style="margin-top:6px;align-items:center;gap:8px;flex-wrap:wrap"><label class="small muted" for="hld-'+h(x.id)+'">Ответственный</label><select id="hld-'+h(x.id)+'" data-hold="'+h(x.id)+'" data-noi18n style="max-width:100%;min-width:0;flex:1 1 220px"'+(S.busy?' disabled':'')+'><option value="">'+h(puT('— никого —'))+'</option>'+L.map(function(p){return '<option value="'+h(p.id)+'"'+(v===p.id?' selected':'')+'>'+h(p.name)+'</option>'}).join('')+'</select>'+(cur.holder_at&&v?'<span class="tiny muted"><span>с</span> <span data-noi18n>'+fT(ms(cur.holder_at))+'</span></span>':'')+'</div>'}
@@ -1340,7 +1363,7 @@ function pcTile(f){var IMG=/\.(jpe?g|png|webp|gif)$/i,VID=/\.(mp4|mov|webm|3gp|m
   return '<a href="#" class="flink" '+a+' style="border:1px solid var(--line);border-radius:999px;padding:4px 10px;text-decoration:none;max-width:100%;overflow-wrap:anywhere">'+(IMG.test(f.path)?'📷 ':'📎 ')+'<span data-noi18n>'+h(f.name||'file')+'</span></a>'}
 function objChat(x){var id=h(x.id),open=S.form.pco===x.id,btn='<div class="row" style="margin-top:8px"><button class="sm'+(open?' p':'')+'" data-a="pctoggle" data-id="'+id+'">💬 <span>Заметки объекта</span></button></div>';
   if(!open)return btn;var rdy=S.pc&&S.pc.id===x.id;if((!rdy||Date.now()-S.pcAt>60000)&&!S.pcBusy)setTimeout(function(){pcLoad(x.id)},0);
-  var P=rdy?S.pc:{msgs:[],reads:[],mem:[]},D=(S.sdef&&S.sdef[sdK(x)])||[],sn=function(i){var d=D.filter(function(y){return y.idx===i})[0];return i==null?'—':d?sno(i)+'. '+d.name:String(sno(i))};
+  var P=rdy?S.pc:{msgs:[],reads:[],mem:[]},k7=sdK(x),D=(S.sdef&&S.sdef[k7])||[],sn=function(i){var d=(k7==='ae'&&i<20&&S.sdef&&(S.sdef.ae0||[]).length?S.sdef.ae0:D).filter(function(y){return y.idx===i})[0];return i==null?'—':d?sno(i,k7)+'. '+d.name:String(sno(i,k7))};
   var ph=P.msgs.filter(function(m){return m.kind==='photo'&&m.path}),stg=[],G='';
   ph.forEach(function(m){if(m.tag!=='qc'&&stg.indexOf(m.stage)<0)stg.push(m.stage)});stg.sort(function(a,b){return (a==null?-1:a)-(b==null?-1:b)});
   var grp=function(k,L,raw){return L.length?'<div style="margin-top:8px"><div class="tiny muted">'+(raw?'<span data-noi18n>'+h(k)+'</span>':'<span>'+k+'</span>')+' <span data-noi18n>· '+L.length+'</span></div><div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:4px;align-items:center">'+L.map(pcTile).join('')+'</div></div>':''};
@@ -1380,9 +1403,9 @@ function expRow(x){var t=FIRMS[x.firm],wk=(x.origin||'worker')==='worker';return
      '<div class="small muted">'+(wk?'Заказ работника':'записал(а)')+(x.by_name?': <span data-noi18n>'+h(x.by_name)+'</span>':'')+' · '+fT(ms(x.created_at))+' · '+(x.kind==='bank'?'Перевод':x.kind==='cash'?'На руки':'Банк или наличными')+'</div></div>'+
      '<div class="row" style="flex-direction:column;align-items:flex-end;gap:6px"><b data-noi18n style="white-space:nowrap">'+money(x.amount)+'</b><button class="sm p" style="white-space:nowrap" data-a="expobj" data-id="'+h(x.id)+'"'+(S.busy?' disabled':'')+'>Создать объект</button><button class="sm" style="white-space:nowrap" data-a="exprefopen" data-id="'+h(x.id)+'"'+(S.busy?' disabled':'')+'>Клиент отказался</button></div></div>'+
      preStageSel('exp',x)+(S.form.refid===x.id?'<div class="ordinl" style="margin:0 0 10px;padding:12px;background:var(--surface-2);border-radius:8px"><div class="field"><label for="ref-n">Комментарий: почему клиент отказался (директор увидит его в журнале)</label><textarea id="ref-n" data-f="refn" rows="2" maxlength="500" placeholder="например: нашёл дешевле, перенёс на весну">'+h(S.form.refn||'')+'</textarea></div><div class="row" style="margin-top:10px"><button class="out" data-a="exprefuse" data-id="'+h(x.id)+'"'+(S.busy?' disabled':'')+'>Подтвердить отказ</button><button data-a="exprefopen" data-id="">Назад</button></div></div>':'')}
-function preStageSel(kind,x){if(!S.sdef)return '';var D=S.sdef[sdK(x)],id=h(x.id),v=x.work_stage==null?'':String(x.work_stage);
+function preStageSel(kind,x){if(!S.sdef||(kind==='lead'&&l17(x)))return '';var k7=sdK(x),D=S.sdef[k7];if(k7==='ae'&&on17())D=D.filter(function(d){return kind==='exp'?d.idx>26:d.idx<26});var id=h(x.id),v=x.work_stage==null?'':String(x.work_stage);
   if(!D||!D.length)return '<div class="small" style="margin:4px 0 6px"><span class="muted">Стадия: </span><span style="color:var(--warn)">сначала выберите фирму</span></div>';
-  var g='',opts=D.map(function(d){var o='';if(d.grp&&d.grp!==g){o=(g?'</optgroup>':'')+'<optgroup label="'+h(d.grp)+'">';g=d.grp}return o+'<option value="'+d.idx+'"'+(v===String(d.idx)?' selected':'')+'>'+sno(d.idx)+'. '+h(d.name)+'</option>'}).join('')+(g?'</optgroup>':'');
+  var g='',opts=D.map(function(d){var o='';if(d.grp&&d.grp!==g){o=(g?'</optgroup>':'')+'<optgroup label="'+h(d.grp)+'">';g=d.grp}return o+'<option value="'+d.idx+'"'+(v===String(d.idx)?' selected':'')+'>'+sno(d.idx,k7)+'. '+h(d.name)+'</option>'}).join('')+(g?'</optgroup>':'');
   return '<div class="row" style="margin:4px 0 6px;align-items:center;gap:8px;flex-wrap:wrap"><label class="small muted" for="ps-'+id+'">Стадия</label><select id="ps-'+id+'" data-pstg="'+kind+':'+id+'" data-noi18n style="max-width:100%;min-width:0;flex:1 1 220px"'+(S.busy?' disabled':'')+'><option value="">'+h(puT('— стадия не указана —'))+'</option>'+opts+'</select>'+(x.work_stage_at&&v!==''?'<span class="tiny muted"><span>с</span> <span data-noi18n>'+fT(ms(x.work_stage_at))+'</span></span>':'')+'</div>'}
 function objNoPlace(){
   var L=(S.exp||[]).filter(function(x){return !x.place_id&&firmOk(x)});if(!L.length)return '';
@@ -1552,13 +1575,18 @@ var A={
   tab:function(d){S.view=d.v;render();window.scrollTo(0,0)},
   ltab:function(d){S.form.ltab=d.v;render()},
   lnewopen:function(){S.form.lnew=!S.form.lnew;['ol','olopen','kmq','oid'].forEach(function(k){delete S.form[k]});S.kms=null;S.kmjump=true;render();if(S.form.lnew){var e=document.getElementById('lc-c');if(e)e.focus()}},
+  lsrc:function(d){S.form.lc_s=d.v;render()},
+  s17:function(d){var l=d.v==='l',x=((l?S.leads:S.places)||[]).filter(function(y){return y.id===d.id})[0]||{};
+    S17.open({sb:sb,uid:S.sess.user.id,device:'web',lead:l?d.id:null,place:l?null:d.id,title:x.client_name||x.name||'',name:nm17,done:function(){load()},go:function(){load()}})},
   lmode:function(d){S.form.lc_m=d.v==='meas'?'meas':'';render()},
-  leadnew:function(){return run(async function(){var f=S.form,m=f.lc_m==='meas',pr=parseInt(String(f.lc_r||'').replace(/\D/g,''),10)||null;
+  leadnew:function(){return run(async function(){var f=S.form,n7=on17()&&f.lc_f==='ae',m=n7||f.lc_m==='meas',pr=n7?null:parseInt(String(f.lc_r||'').replace(/\D/g,''),10)||null;
     if(!String(f.lc_c||'').trim())return toast('Впишите клиента');if(!f.lc_w)return toast(m?'Выберите, кто сделает замер':'Выберите, кто делал замер');
+    if(n7&&!String(f.lc_s||'').trim())return toast('Укажите, откуда пришёл клиент');
     var ll=parseLL(f.ol);if(String(f.ol||'').trim()&&!ll)return toast('Не удалось найти координаты в этом тексте.');
-    var r=await sb.rpc('lead_add_cashier',{p_client:f.lc_c,p_phone:f.lc_p||null,p_address:f.lc_a||null,p_equipment:f.lc_e||null,p_price:pr,p_note:f.lc_n||null,p_staff:f.lc_w,p_need_meas:m,p_firm:f.lc_f||null,p_lat:ll?ll.lat:null,p_lng:ll?ll.lng:null});
+    var r=await sb.rpc('lead_add_cashier',{p_client:f.lc_c,p_phone:f.lc_p||null,p_address:f.lc_a||null,p_equipment:n7?null:f.lc_e||null,p_price:pr,p_note:f.lc_n||null,p_staff:f.lc_w,p_need_meas:m,p_firm:f.lc_f||null,p_lat:ll?ll.lat:null,p_lng:ll?ll.lng:null});
     if(r.data&&r.data.error==='BAD_LOCATION')return toast('Координаты не похожи на Армению — проверьте, не перепутаны ли цифры');var e=errOf(r);if(e)return toast(e);
-    ['lc_c','lc_p','lc_a','lc_e','lc_n','lc_r','lc_w','lc_f','lc_m','ol','olopen','kmq'].forEach(function(k){delete S.form[k]});S.kms=null;S.form.lnew=false;S.form.ltab='work';toast(m?'Клиент добавлен, работнику отправлена заявка на замер':'Клиент добавлен');await load()})},
+    if(n7&&r.data&&r.data.id){var r2=await sb.rpc('step_set',{p_lead:r.data.id,p_place:null,p_stage:20,p_key:'src',p_val:{v:String(f.lc_s).trim()}});if(!errOf(r2))await sb.rpc('stage_pass',{p_lead:r.data.id,p_place:null,p_to:f.lc_w,p_note:null,p_device:'web'})}
+    ['lc_s','lc_c','lc_p','lc_a','lc_e','lc_n','lc_r','lc_w','lc_f','lc_m','ol','olopen','kmq'].forEach(function(k){delete S.form[k]});S.kms=null;S.form.lnew=false;S.form.ltab='work';toast(m?'Клиент добавлен, работнику отправлена заявка на замер':'Клиент добавлен');await load()})},
   leadmeas:function(d){return run(async function(){var x=(S.leads||[]).filter(function(y){return y.id===d.id})[0];if(!x)return;if(!x.price)return toast('Сначала впишите цену (кнопка «Изменить»)');
     var r=await sb.rpc('lead_meas_done',{p_id:d.id});var e=errOf(r);if(e)return toast(e);toast('Замер отмечен: клиент в обычной работе');await load()})},
   leadassign:function(d){return run(async function(){var v=S.form['la_'+d.id];if(!v)return toast('Выберите, кому передать');
@@ -1956,7 +1984,7 @@ document.addEventListener('change',function(e){var el=e.target;if(!el||!el.datas
     var r=await sb.rpc('place_stage_set',{p_place:id,p_stage:st,p_done:done,p_note:null,p_device:'web'});var er=errOf(r);if(er){toast(er);await load();return}toast(v===''?'Стадия снята':done?'Объект отмечен завершённым':'Стадия сохранена');await load()})});
 // место объекта и поиск: показать результат, когда закончили ввод (без потери фокуса на каждой букве)
 document.addEventListener('change',function(e){var el=e.target;if(/^[oz]a[cb]$/.test(el.dataset.f||'')){var pp=el.dataset.f.charAt(0),sm=document.getElementById(pp+'-sum');if(sm)sm.textContent=money(ordNum(S.form[pp+'ac'])+ordNum(S.form[pp+'ab']))}if(['ol','oq','pq'].indexOf(el.dataset.f)>=0){render()}});
-document.addEventListener('change',function(e){var el=e.target;if(el.dataset.fl){S.flt[el.dataset.fl]=el.value;if(el.type==='date'&&document.activeElement===el){if(!el._bl){el._bl=1;el.addEventListener('blur',function(){render()},{once:true})}}else render()}else if(el.dataset.f&&el.tagName==='SELECT'){S.form[el.dataset.f]=el.value;if(el.dataset.f==='tq_o'){tqFill();render()}else if(el.dataset.f==='tq_w')render()}});
+document.addEventListener('change',function(e){var el=e.target;if(el.dataset.fl){S.flt[el.dataset.fl]=el.value;if(el.type==='date'&&document.activeElement===el){if(!el._bl){el._bl=1;el.addEventListener('blur',function(){render()},{once:true})}}else render()}else if(el.dataset.f&&el.tagName==='SELECT'){S.form[el.dataset.f]=el.value;if(el.dataset.f==='tq_o'){tqFill();render()}else if(el.dataset.f==='tq_w'||el.dataset.f==='lc_f')render()}});
 document.addEventListener('keydown',function(e){
   if(e.key!=='Enter'||e.isComposing||!e.target||!e.target.dataset||!e.target.dataset.f||S.busy)return;
   var f=e.target.dataset.f,go=null;

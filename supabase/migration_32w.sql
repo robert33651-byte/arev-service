@@ -17,7 +17,8 @@ update public.places p set stage = case when p.stage_done then 36 else m.n end, 
        stages_early = coalesce((select jsonb_object_agg(m2.n::text, e.value) from jsonb_each(coalesce(p.stages_early, '{}'::jsonb)) e join _m m2 on m2.o::text = e.key where m2.n > m.n), '{}'::jsonb)
   from _m m where p.firm = 'ae' and not coalesce(p.hh, false) and m.o = p.stage;
 -- заявки: нужен замер → 2-я стадия; дальше — по прежней отметке
-update public.leads set work_stage = case when need_meas then 21 when work_stage is null or work_stage <= 2 then 22 when work_stage = 3 then 23 else 24 end, work_stage_at = coalesce(work_stage_at, touched_at, created_at)
+-- «в банке», «ждёт подтверждения», «вернул на исправление» у Solar больше нет: заявка идёт по стадиям
+update public.leads set stage = 'new', work_stage = case when need_meas then 21 when stage in ('bank', 'confirm') and coalesce(work_stage, 0) < 3 then 23 when work_stage is null or work_stage <= 2 then 22 when work_stage = 3 then 23 else 24 end, work_stage_at = coalesce(work_stage_at, touched_at, created_at)
   where firm = 'ae' and stage not in ('object', 'closed') and coalesce(work_stage, 0) < 20;
 update public.leads set work_stage = 26 where firm = 'ae' and stage = 'object' and coalesce(work_stage, 0) < 20;
 update public.cash_expected e set work_stage = (select n from _m where o = e.work_stage) where firm = 'ae' and place_id is null and status = 'open' and work_stage < 20;

@@ -69,7 +69,7 @@ export function StageLine({ card, name, onOpen, uid }) {
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
         <Tap onPress={onOpen} accessibilityRole="button" accessibilityLabel={tr('Стадии')} style={{ flex: 1, minWidth: 0, gap: 2, minHeight: 44, justifyContent: 'center' }}>
           <Text numberOfLines={1} style={{ color: C.ink, fontWeight: '800', fontSize: 14.5 }}>{card.done ? tr('Работа завершена') : no17(card.stage) + '/17 · ' + name(card.stage)}</Text>
-          {card.done ? null : <Text numberOfLines={1} style={{ color: mine && left ? C.warn : C.muted, fontSize: 12.5, fontWeight: mine ? '700' : '500' }}>{mine ? (left ? tr('Осталось') + '՝ ' + missText(card) : tr('Можно завершать')) : tr('Сейчас стадия у') + ' ' + (card.holder || tr('кассира'))}</Text>}
+          {card.done ? null : <Text numberOfLines={1} style={{ color: mine && left ? C.warn : C.muted, fontSize: 12.5, fontWeight: mine ? '700' : '500' }}>{mine ? (left ? tr('Осталось') + '՝ ' + missText(card) : tr('Можно завершать')) : tr('Сейчас стадия у') + ' ' + (card.role === 'worker' ? card.holder || tr('кассира') : first(card.holder || tr('кассира')) + (left ? ', ' + tr('осталось') + '՝ ' + missText(card) : ''))}</Text>}
         </Tap>
         {card.done ? null : <Tap onPress={onOpen} accessibilityRole="button" style={{ minHeight: 44, paddingHorizontal: 15, borderRadius: 16, backgroundColor: mine ? C.sun : '#e8efeb', alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: mine ? C.sunInk : C.pine, fontWeight: '800', fontSize: 14 }}>{mine ? (left ? tr('Заполнить') : tr('Завершить')) : tr('Открыть')}</Text></Tap>}
       </View>
@@ -216,9 +216,10 @@ export function StageWork({ ctx, lead, place, card, reload, name, onMoved, onMan
     if (b.if && !b.if[1].includes(val(b.if[0]))) return null;
     if (b.t === 'meas') return <MeasRow key="meas" lead={card.lead_id} uid={uid} onSaved={reload} style={{ borderRadius: 22 }} />;
     const fs = b.t === 'f' ? (cur[b.k] || []).map((s) => ({ id: s.id, path: s.val.path, name: s.val.name || tr(b.l), mine: s.mine })).concat(b.k === 'photo' ? (card.pics || []).filter((x) => x.stage === st) : []) : null;
-    const done = b.t === 'f' ? fs.length > 0 : b.t === 'price' ? card.price : b.t === 'paid' ? !miss.includes('paid') : val(b.k) !== undefined, okOr = b.or && !done && (cur[b.or] || []).length > 0;
+    const done = b.t === 'f' ? fs.length > 0 : b.t === 'price' ? card.price : b.t === 'paid' ? !miss.includes('paid') : val(b.k) !== undefined, okOr = b.or && !done && (cur[b.or] || []).length > 0, okTp = st === 30 && !done && card.tp;
     return (
-      <Box key={b.k} title={tr(b.l)} done={done} opt={b.opt || okOr}>
+      <Box key={b.k} title={tr(b.l)} done={done} opt={b.opt || okOr || okTp}>
+        {okTp ? <Muted>{tr('Разрешено продолжить без ՏՊ. Документ можно приложить позже.')}</Muted> : null}
         {b.t === 'c' ? <View style={{ flexDirection: 'row', gap: 8 }}>{b.o.map(([v, l]) => { const on = val(b.k) === v; return <Tap key={v} onPress={() => (on ? null : set(b.k, { v }))} accessibilityRole="radio" accessibilityState={{ selected: on }} accessibilityLabel={tr(l)} style={{ flex: 1, minHeight: 52, borderRadius: 16, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 6, backgroundColor: on ? C.pine : '#f1f5f3' }}><Text style={{ color: on ? '#fff' : C.ink, fontWeight: '800', fontSize: 14, textAlign: 'center' }}>{tr(l)}</Text></Tap>; })}</View> : null}
         {b.k === 'd3' && val('d3') === 'yes' && cur.d3.at(-1).val.to ? <Muted>{tr('Уведомление отправлено')}{'՝ '}{cur.d3.at(-1).val.to}</Muted> : null}
         {b.t === 't' ? <TextBlock b={b} val={val(b.k)} busy={busy === b.k} save={(v) => set(b.k, { v })} /> : null}

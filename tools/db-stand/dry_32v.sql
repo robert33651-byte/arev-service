@@ -16,12 +16,12 @@ create function pg_temp.v(x text) returns uuid language sql as $$ select id from
 create function pg_temp.f(n text) returns jsonb language sql as $$ select jsonb_build_object('path',auth.uid()::text||'/'||n) $$;
 -- до перехода: живые объекты и заявки по-старому
 insert into places(id,name,firm,kind,stage,stage_done,stages_early) values ('10000000-0000-0000-0000-000000000001','Հին 4','ae','client',4,false,'{"6":{"by":"x"},"2":{"by":"x"}}'),('10000000-0000-0000-0000-000000000002','Հին 5','ae','client',5,false,'{}'),('10000000-0000-0000-0000-000000000003','Հին 7','ae','client',7,false,'{}'),('10000000-0000-0000-0000-000000000004','Հին ավարտ','ae','client',9,true,'{}'),('10000000-0000-0000-0000-000000000005','Էներգո','eb','client',4,false,'{}');
-insert into leads(id,staff_id,staff_name,client_name,firm,stage,need_meas,work_stage) values ('20000000-0000-0000-0000-000000000001',:b1,'Վիգեն','Հին հայտ 1','ae','new',true,null),('20000000-0000-0000-0000-000000000002',:b1,'Վիգեն','Հին հայտ 2','ae','new',false,3),('20000000-0000-0000-0000-000000000003',:b1,'Վիգեն','Էներգո հայտ','eb','new',false,1);
+insert into leads(id,staff_id,staff_name,client_name,firm,stage,need_meas,work_stage) values ('20000000-0000-0000-0000-000000000001',:b1,'Վիգեն','Հին հայտ 1','ae','new',true,null),('20000000-0000-0000-0000-000000000002',:b1,'Վիգեն','Հին հայտ 2','ae','new',false,3),('20000000-0000-0000-0000-000000000004',:b1,'Վիգեն','Բանկում','ae','bank',false,null),('20000000-0000-0000-0000-000000000003',:b1,'Վիգեն','Էներգո հայտ','eb','new',false,1);
 insert into z(t,ok,x) select 'до перехода новые заявки живут по-старому', not _s17_on() and work_stage is null, '' from leads where id='20000000-0000-0000-0000-000000000001';
 \i supabase/migration_32w.sql
 insert into z(t,ok,x) select 'объекты перешли: 4→30, 5→31, 7→33, готовый→36', string_agg(stage||case when stage_done then 'g' else '' end,',' order by id)='30,31,33,36g,4', string_agg(stage::text,',' order by id) from places where id::text like '10000000-0000-0000-0000-00000000000%';
 insert into z(t,ok,x) select 'отметка «заранее» переехала на новый номер', stages_early='{"32":{"by":"x"}}', stages_early::text from places where name='Հին 4';
-insert into z(t,ok,x) select 'заявки перешли, EnergoBuild не тронут', string_agg(work_stage::text,',' order by id)='21,23,1', string_agg(work_stage::text,',' order by id) from leads where id::text like '20000000%';
+insert into z(t,ok,x) select 'заявки перешли, EnergoBuild не тронут', string_agg(work_stage||stage,',' order by id)='21new,23new,1new,23new', string_agg(work_stage||stage,',' order by id) from leads where id::text like '20000000%';
 insert into z(t,ok,x) select 'старые названия стадий сохранены, сроков нет', (select count(*) from stage_defs where firm='ae0')=10 and (select count(*) from stage_defs where firm='ae')=17 and (select sum(lim_days) from stage_defs where firm='ae')=0, '';
 -- новая заявка
 select pg_temp.su(:b1); set local role authenticated;
@@ -97,6 +97,9 @@ reset role; update cash_expected set status='received' where place_id=pg_temp.v(
 insert into z(t,ok,x) select 'деньги получены — объект закрыт', r->>'done'='true', r::text from stage_pass(null,pg_temp.v('p'),null,null,'d2') r;
 reset role; select pg_temp.su(:b1); set local role authenticated;
 insert into z(t,ok,x) select 'пароль инвертора видит и другой работник', c->'steps' @> '[{"key":"pass","val":{"v":"solar-1"}}]' and (c->>'done')::boolean, '' from stage_card(null,pg_temp.v('p')) c;
+reset role; insert into leads(id,staff_id,staff_name,client_name,firm,stage,need_meas,work_stage) values ('20000000-0000-0000-0000-000000000009',:b1,'Վիգեն','Հին ճանապարհով','ae','new',false,22); insert into places(id,name,kind) values ('10000000-0000-0000-0000-000000000009','Հին ճանապարհով','client'); update leads set place_id='10000000-0000-0000-0000-000000000009',stage='object' where id='20000000-0000-0000-0000-000000000009';
+insert into z(t,ok,x) select 'привязка заявки к объекту старым путём — сразу 8-я', stage=27, stage::text from places where id='10000000-0000-0000-0000-000000000009';
+select pg_temp.su(:b1); set local role authenticated;
 -- ՏՊ заранее закрывает 11-ю
 insert into v select 'l2',(lead_new_worker('Երկրորդ Փորձյան','092','Կոմիտաս 1',null,null,'Կայան','ae',null,null)->>'id')::uuid;
 reset role; update leads set work_stage=24,need_meas=false,price=100,src='x' where id=pg_temp.v('l2'); select pg_temp.su(:b1); set local role authenticated;
