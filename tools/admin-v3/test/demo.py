@@ -13,5 +13,5 @@ for f in ('firm-ae','firm-eb','arev-energy'): s=s.replace(f'../icons/{f}.png',b(
 s=s.replace('<link rel="icon" href="../icons/icon-192.png">','').replace('(function(){if(location.protocol===\'file:\')return;let base','(function(){return;let base')
 assert '../' not in re.sub(r'data:[^)"\']+','',s) or print('остались пути:',set(re.findall(r'\.\./[\w./-]+',s)))
 a="${ic('check')}Որոշումներն ուղարկվում են</button>"; assert s.count(a)==1; s=s.replace(a,"${ic('eye')}Ցուցադրական էջ, ոչինչ չի ուղարկվում</button>") # чтобы не приняли за рабочую
-if len(sys.argv)>2: s=s.replace('</body>','<script>(function f(n){try{if(R.d&&R.d.places){go({n:"obj",id:"p0",ot:"stg",sx:2});return}}catch(e){}if(n)setTimeout(()=>f(n-1),150)})(60)</script></body>',1)
+if len(sys.argv)>2: s=s.replace('</body>','<script>(function f(n){try{if(R.d&&R.d.places){go({n:"obj",id:"p0"});return}}catch(e){}if(n)setTimeout(()=>f(n-1),150)})(60)</script></body>',1)
 open(sys.argv[1],'w',encoding='utf-8').write(s); print(len(s)//1024,'КБ')
