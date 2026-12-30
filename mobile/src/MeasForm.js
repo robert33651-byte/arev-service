@@ -20,7 +20,7 @@ const hy = (n) => String(Math.round(n * 100) / 100).replace('.', ',');
 const digits = (v) => String(v).replace(/[^0-9.,]/g, '').replace(/([.,].*)[.,]/g, '$1').slice(0, 7);
 export const measEmpty = () => ({ ph: 0, roofs: [{}], obst: [], obst_no: false, cab: {}, note: '', sketch: null });
 export const measOpen = (f) => ({ ...measEmpty(), ...(f || {}), roofs: f && f.roofs && f.roofs.length ? f.roofs : [{}], obst: (f && f.obst) || [], cab: { ...((f && f.cab) || {}) }, note: (f && f.note) || '', sketch: f && f.sketch ? { path: f.sketch } : null });
-// чего не хватает — подсказкой, отправке не мешает
+// чего не хватает — подсказкой, отправке не мешает; чертёж и примечания — по желанию (запись 837)
 export function measMiss(f, hec) {
   const m = [];
   if (!String(hec || '').trim()) m.push('код ՀԷՑ');
@@ -28,7 +28,6 @@ export function measMiss(f, hec) {
   if (!f.roofs.some((r) => num(r.l) && num(r.w))) m.push('размеры крыши');
   if (!f.obst_no && !f.obst.some((o) => num(o.l) || num(o.w) || num(o.h) || String(o.pos || '').trim())) m.push('препятствия');
   CABLES.forEach(([k, l]) => { if (f.cab[k] !== 'no' && !num(f.cab[k])) m.push(l); });
-  if (!f.sketch) m.push('чертёж');
   return m;
 }
 export const measHas = (f) => !!(f && (f.ph || f.roofs.some((r) => num(r.l) || num(r.w) || num(r.h) || String(r.a || '')) || f.obst.length || f.obst_no || Object.keys(f.cab).some((k) => f.cab[k]) || String(f.note || '').trim() || f.sketch));
@@ -172,7 +171,7 @@ export function MeasForm({ f, set, hec, setHec, url }) {
       <Box i3="chat" title={tr('Примечания')}>
         <TextInput value={f.note} onChangeText={(v) => set({ ...f, note: v })} multiline maxLength={2000} placeholder={tr('Что ещё важно знать')} placeholderTextColor="#7b8d87" accessibilityLabel={tr('Примечания')} style={{ minHeight: 84, borderRadius: 14, backgroundColor: '#f1f5f3', padding: 12, color: C.ink, fontSize: 15.5, textAlignVertical: 'top' }} />
       </Box>
-      <Box i3="blueprint" title={tr('Чертёж')} right={f.sketch ? <Del label={tr('Убрать чертёж')} onPress={() => set({ ...f, sketch: null })} /> : null}>
+      <Box i3="blueprint" title={tr('Чертёж')} right={f.sketch ? <Del label={tr('Убрать чертёж')} onPress={() => set({ ...f, sketch: null })} /> : <Text style={{ color: C.muted, fontSize: 12.5 }}>{tr('по желанию')}</Text>}>
         {sk ? <Image source={{ uri: sk }} resizeMode="contain" accessibilityLabel={tr('Чертёж')} style={{ width: '100%', height: 220, borderRadius: 14, backgroundColor: '#f1f5f3' }} /> : f.sketch ? <Muted>{tr('Чертёж приложен')}</Muted> : null}
         <View style={{ flexDirection: 'row', gap: 8 }}>
           {[['pencil', 'Нарисовать пальцем', () => setPad(true)], ['camera', 'Сфотографировать лист', () => setCam(true)]].map(([ic, l, on]) => (

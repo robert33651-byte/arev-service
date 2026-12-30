@@ -19,7 +19,7 @@ const { chromium } = require('playwright'); const L = require('./lib');
   await L.tap(p, '3 ֆազ'); await fill(p, 'Երկարություն', '12'); await fill(p, 'Լայնություն', '7,5'); await fill(p, 'Բարձրություն', '6'); await fill(p, 'Թեքման անկյուն', '15'); await p.waitForTimeout(200); ok(W + ' площадь', /90 մ²/.test(await tx(p)), await tx(p));
   await L.tap(p, 'Եվս մեկ տանիք'); await p.waitForTimeout(200); await fill(p, 'Երկարություն', '4', 1); await fill(p, 'Լայնություն', '3', 1); await p.waitForTimeout(150); ok(W + ' две крыши вместе', /102 մ²/.test(await tx(p)));
   await L.tap(p, 'Ավելացնել'); await p.waitForTimeout(250); await fill(p, 'Խոչընդոտ 1, Բարձրություն', '1,5'); await fill(p, 'Տեղադիրքը', 'Ծխնելույզ, հյուսիս'); await fill(p, 'DC կաբել', '18'); await fill(p, 'AC կաբել', '25'); await lab(p, 'Շանթարգելի հողանցում: չկա'); await fill(p, 'Նշումներ', 'Մուտքը բակից');
-  await p.waitForTimeout(300); t = await tx(p); ok(W + ' осталось только заземление и чертёж', /Մնում է լրացնել՝ Փոխակերպչի հողանցում, գծագիրը/i.test(t), (t.match(/Մնում է լրացնել.{0,120}/) || [t])[0]);
+  await p.waitForTimeout(300); t = await tx(p); ok(W + ' осталось только заземление, чертёж по желанию', /Մնում է լրացնել՝ Փոխակերպչի հողանցում(?!,)/i.test(t) && /Գծագիր ըստ ցանկության/.test(t), (t.match(/Մնում է լրացնել.{0,120}/) || [t])[0]);
   ok(W + ' без сдвига', !(await L.overflow(p)).length, (await L.overflow(p)).join(';'));
   await p.evaluate(() => { const e = [...document.querySelectorAll('*')].find((x) => x.childElementCount === 0 && x.textContent === 'Միացում'); e.scrollIntoView(); }); await p.waitForTimeout(200); await p.screenshot({ path: `out/s20_${W}_a.png` });
   await p.evaluate(() => { const e = [...document.querySelectorAll('*')].find((x) => x.childElementCount === 0 && x.textContent === 'Խոչընդոտներ'); e.scrollIntoView(); }); await p.waitForTimeout(200); await p.screenshot({ path: `out/s20_${W}_b.png` });
@@ -27,7 +27,7 @@ const { chromium } = require('playwright'); const L = require('./lib');
   await lab(p, 'Նկարել մատով'); await p.waitForTimeout(700); const fr = await p.locator('iframe').last().boundingBox(); const at = (x, y) => [fr.x + fr.width * x, fr.y + fr.height * y];
   const ln = async (P) => { await p.mouse.move(...at(...P[0])); await p.mouse.down(); for (const q of P.slice(1)) await p.mouse.move(...at(...q), { steps: 6 }); await p.mouse.up(); await p.waitForTimeout(120); };
   await ln([[.2, .25], [.8, .25], [.8, .6], [.2, .6], [.2, .25]]); await ln([[.6, .3], [.7, .3], [.7, .38], [.6, .38], [.6, .3]]); await ln([[.2, .7], [.8, .9]]); await lab(p, 'Չեղարկել վերջին գիծը'); await p.screenshot({ path: `out/s20_${W}_c.png` });
-  ok(W + ' чертёж сохранился', await L.tap(p, 'Պատրաստ է')); await p.waitForTimeout(700); t = await tx(p); ok(W + ' чертёж снят с «осталось»', /Մնում է լրացնել՝ Փոխակերպչի հողանցում(?!, գծագիրը)/i.test(t) && !/Չեղարկել/.test(t), (t.match(/Մնում է լրացնել.{0,120}/) || [t])[0]);
+  ok(W + ' чертёж сохранился', await L.tap(p, 'Պատրաստ է')); await p.waitForTimeout(700); t = await tx(p); ok(W + ' лист закрылся, чертёж в бланке', !!(await p.$('[aria-label="Հեռացնել գծագիրը"]')) && !/Գծագիր ըստ ցանկության/.test(t), (t.match(/Մնում է լրացնել.{0,120}/) || [t])[0]);
   // черновик переживает закрытие
   await nav(p, 'lead:L1'); await L.tap(p, 'Չափագրումն արված է'); await p.waitForTimeout(800); ok(W + ' черновик вернулся', await p.evaluate(() => [...document.querySelectorAll('input')].some((x) => x.value === '7,5')) && /102 մ²/.test(await tx(p)));
   // отправка
