@@ -64,5 +64,6 @@ const rpc={place_members:[{name:'Վիգեն Փորձյան',holder:true},{name:'
 const client={auth:{getSession:()=>Promise.resolve({data:{session:{user:{id:'a',email:'a@x'}}}}),onAuthStateChange:()=>({data:{subscription:{unsubscribe(){}}}}),signOut:()=>Promise.resolve({})},
  rpc:(n,q)=>Promise.resolve({data:n in rpc?(typeof rpc[n]==='function'?rpc[n](q||{}):rpc[n]):[],error:null}),from:mk,channel:()=>({on(){return this},subscribe(){return this}}),removeChannel(){},
  storage:{from:()=>({createSignedUrl:()=>Promise.resolve({data:null}),createSignedUrls:()=>Promise.resolve({data:[]})})}};
+if(window.__st17)window.__st17(T);
 window.supabase={createClient:()=>client};
 })();
