@@ -5,7 +5,7 @@ H=os.path.dirname(os.path.abspath(__file__)); A=os.path.abspath(H+'/../../../adm
 b=lambda p,t:f'data:image/{t};base64,'+base64.b64encode(open(p,'rb').read()).decode()
 s=rd(A+'/v3/index.html')
 s=re.sub(r'<script src="[^"]*supabase\.js"></script>',lambda m:'<script>window.confirm=()=>true;window.prompt=()=>"";\n'+(rd(H+'/stages17.js') if len(sys.argv)>2 else '')+rd(H+'/fake.js')+'</script>',s,1)
-s=s.replace('<script src="../config.js"></script>','').replace('<script src="../datefmt.js"></script>','<script>'+rd(A+'/datefmt.js')+'</script>')
+s=s.replace('<script src="../s17.js?v=1"></script>','<script>'+rd(A+'/s17.js')+'</script>').replace('<script src="../config.js"></script>','').replace('<script src="../datefmt.js"></script>','<script>'+rd(A+'/datefmt.js')+'</script>')
 ic={f[:-5]:b(A+'/v3/i3/'+f,'webp') for f in os.listdir(A+'/v3/i3')}
 s=s.replace('url(i3/${n}.webp)','url(${I3D[n]})').replace("const I3={cash:","const I3D="+repr(ic)+";\nconst I3={cash:",1)
 a='A.dxo=()=>{';assert s.count(a)==1;s=s.replace(a,a+"return toast('Ցուցադրական տվյալներ․ այս էջը կբացվի իրական կայքում');").replace('href="../v2/"','href="#" onclick="return false"').replace('href="debts.html"','href="#" onclick="return false"')

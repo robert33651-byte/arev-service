@@ -625,7 +625,7 @@ const sdefs=p=>(R.d.sdef&&R.d.sdef[p.hh||p.stage>=100||p.work_stage>=100||p.kind
 // название стадии по номеру; у Solar номера до 20 — прежние стадии, они остались в ae0 ради истории
 const sdn=(p,i)=>((p&&p.firm==='ae'&&i<20&&R.d.sdef&&(R.d.sdef.ae0||[]).length?R.d.sdef.ae0:sdefs(p||{})).find(x=>x.idx===i)||{}).name||'',sdt=(p,i)=>{const n=sdn(p,i);return i==null?'—':n?sno(i,p)+'. '+n:String(sno(i,p))};
 // окно стадий Solar (admin/s17.js)
-const s17go=(k,o)=>S17.open({sb,uid:R.uid,lead:k==='l'?o.id:null,place:k==='l'?null:o.id,title:o.client_name||o.name||'',name:i=>sdn({firm:'ae'},i),done:async()=>{await load();render()},go:async id=>{await load();go({n:'obj',id})}});
+const s17go=(k,o)=>S17.open({sb:window.SB17||sb,uid:R.uid,lead:k==='l'?o.id:null,place:k==='l'?null:o.id,title:o.client_name||o.name||'',name:i=>sdn({firm:'ae'},i),done:async()=>{if(!window.SB17)await load();render()},go:async id=>{if(!window.SB17)await load();go({n:'obj',id})}});
 // օբյեկտի փուլը՝ անուն, քանի օր է այդ փուլում, ժամկետն անցե՞լ է
 function stg(p){const D=sdefs(p);if(p.stage==null||!D.length)return null;const d=D.find(x=>x.idx===p.stage);if(!d)return null;const days=p.stage_at?Math.max(0,Math.floor((Date.now()-ms(p.stage_at))/864e5)):0,lim=d.per10&&p.power_kw?d.lim_days*Math.max(1,Math.ceil(p.power_kw/10)):d.lim_days;
  return{d,n:D.length,i:D.indexOf(d),days,lim,done:!!p.stage_done,er:D.map(x=>!!(p.stages_early&&p.stages_early[x.idx])),late:!p.stage_done&&lim>0&&days>lim}}
