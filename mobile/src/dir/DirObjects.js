@@ -226,7 +226,7 @@ export function DirObjects({ ctx, loading, onSignOut, reset = 0 }) {
         {side === 'obj' ? <Tap onPress={() => ctx.go('scr:omap')} onLongPress={() => setMenu({ key: 'scr:omap', def: tr('Карта объектов'), noRename: false })} delayLongPress={350} hitSlop={6} accessibilityRole="button" accessibilityLabel={tr('Карта объектов')} style={{ width: 34, height: 34, borderRadius: 17, backgroundColor: '#e3efe9', alignItems: 'center', justifyContent: 'center' }}><Icon name="map-outline" size={19} color={C.pine} /></Tap> : null}
         {side === 'obj' ? <Tap onPress={() => setAdd(true)} hitSlop={8} accessibilityRole="button" accessibilityLabel={tr('Новый объект')} style={{ width: 34, height: 34, borderRadius: 17, backgroundColor: C.pine, alignItems: 'center', justifyContent: 'center' }}><Icon name="add" size={22} color="#fff" /></Tap> : null}
       </View>
-      <Big on={side} onPick={setSide} nObj={allP.length} nCl={leadsAll.length} />
+      <Big on={side} onPick={setSide} nObj={cur.length} nCl={leadsAll.length - closedL.length} />
       {side === 'obj'
         ? <Tiles on={flt} onPick={setFlt} items={[['cur', tr('Текущие'), cur.length], ['wait', tr('Запросы'), waitL.length, true], ['done', tr('Готовые'), done.length], ['own', tr('Наши'), ownL.length]]} />
         : <Tiles on={clf} onPick={setClf} items={[['new', tr('Новые'), newL.length], ['meas', tr('Замер'), measL.length], ['hold', tr('Отложены'), holdL.length], ['closed', tr('Отклонены'), closedL.length]]} />}
