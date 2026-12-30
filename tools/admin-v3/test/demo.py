@@ -14,4 +14,10 @@ s=s.replace('<link rel="icon" href="../icons/icon-192.png">','').replace('(funct
 assert '../' not in re.sub(r'data:[^)"\']+','',s) or print('остались пути:',set(re.findall(r'\.\./[\w./-]+',s)))
 a="${ic('check')}Որոշումներն ուղարկվում են</button>"; assert s.count(a)==1; s=s.replace(a,"${ic('eye')}Ցուցադրական էջ, ոչինչ չի ուղարկվում</button>") # чтобы не приняли за рабочую
 if len(sys.argv)>2: s=s.replace('</body>','<script>(function f(n){try{if(R.d&&R.d.places){go({n:"obj",id:"p0"});return}}catch(e){}if(n)setTimeout(()=>f(n-1),150)})(60)</script></body>',1)
+# карта в показе: Leaflet внутри страницы (npm pack leaflet@1.9.4 -> /tmp/lf), точки не в одну линию; подложки карты вне сайта нет
+LF='/tmp/lf/package/dist/leaflet'
+if os.path.exists(LF+'.js'):
+  s=re.sub(r'<link rel="stylesheet" href="[^"]*leaflet[^"]*">',lambda m:'<style>'+rd(LF+'.css')+'.leaflet-tile{display:none}.leaflet-container{background:#e4ebe7!important}</style>',s,count=1)
+  s=re.sub(r'<script src="[^"]*leaflet[^"]*"></script>',lambda m:'<script>'+rd(LF+'.js').replace('</script','<\\/script')+'</script>',s,count=1)
+  s=s.replace('<script>window.confirm=()=>true;','<script>window.DEMOMAP=1;window.confirm=()=>true;',1)
 open(sys.argv[1],'w',encoding='utf-8').write(s); print(len(s)//1024,'КБ')

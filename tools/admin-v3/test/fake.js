@@ -14,6 +14,7 @@ const shifts=Array.from({length:30},(_,i)=>({id:'h'+i,staff_id:'s'+(i%6),start_a
 const leaves=[{id:'v1',staff_id:'s2',status:'pending',from_at:iso(now+D),to_at:iso(now+D+3*H),reason:'Բժշկի մոտ',created_at:iso(now-H)}];
 const appeals=[{id:'a1',staff_id:'s3',status:'new',kind:'idea',body:'Նոր աստիճան է պետք մեքենայի համար',created_at:iso(now-5*H)}];
 const bank=[{id:'b1',name:'Ամերիաբանկ',balance:3400000,grp:'arev',updated_at:iso(now-2*D),active:true},{id:'b2',name:'Ինեկոբանկ',balance:800000,grp:'solar',updated_at:iso(now-9*D),active:true}];
+if(typeof window!=='undefined'&&window.DEMOMAP)places.forEach((p,i)=>{const r=.035*Math.sqrt(i+1);p.lat=40.2+r*Math.sin(i*2.4);p.lng=44.52+r*1.6*Math.cos(i*2.4)});
 const T={staff,places,stage_defs:sdef,leads,cash_requests:reqs,cash_ledger:cash,cash_expected:exp,tasks,shifts,leaves,appeals,bank_accounts:bank,config:{id:1,work_start:'09:00',grace_min:10,stop_min:20,office_lat:40.18,office_lng:44.51}};
 
 const NM=i=>N[i%7]+' Փորձյան';
