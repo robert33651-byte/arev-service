@@ -268,3 +268,9 @@ b.gr{color:var(--gr)}b.rd{color:var(--rd)}b.am{color:var(--am)}
 @media(max-height:860px) and (min-width:1000px){.lst3:has(>.hd33){gap:11px}.q33 .nq{min-height:48px}.ht3{min-height:40px;padding:3px 0 6px}}
 @media(max-width:1160px){.hd33{gap:16px}.ht3{font-size:15px}}
 @media(max-width:999px){.q33{grid-template-columns:repeat(4,minmax(0,1fr))}}
+
+/* карта: идущие объекты пульсируют, законченные включаются переключателем (запись 834) */
+.mpin.lv33{position:relative}.mpin.lv33:before{content:"";position:absolute;inset:0;border-radius:50%;z-index:-1;background:var(--pl33,var(--gr));opacity:.7;animation:lv33 2s ease-out infinite;pointer-events:none}.mpin.am{background:#e9a11b}.mpin.lv33.am{--pl33:#e9a11b}.mpin.lv33.rd{--pl33:var(--rd)}
+@keyframes lv33{from{transform:scale(1);opacity:.7}85%,to{transform:scale(2.2);opacity:0}}
+@media(prefers-reduced-motion:reduce){.mpin.lv33:before{animation:none;transform:scale(1.35);opacity:.3}}
+.lg4{align-items:center}.sw33{display:flex;align-items:center;gap:9px;border:0;background:#eef3f0;border-radius:22px;min-height:44px;padding:0 15px 0 11px;margin-right:4px;font:inherit;font-size:13.5px;font-weight:700;color:var(--t);cursor:pointer}.lg4 .sw33 i{flex:none;position:relative;width:38px;height:22px;border-radius:11px;background:#a9b8b2;transition:background .16s}.sw33 i:after{content:"";position:absolute;left:3px;top:3px;width:16px;height:16px;border-radius:8px;background:#fff;transition:transform .16s}.lg4 .sw33[aria-checked=true] i{background:#123a33}.sw33[aria-checked=true] i:after{transform:translateX(16px)}.sw33 b{font-weight:800;color:var(--s)}
