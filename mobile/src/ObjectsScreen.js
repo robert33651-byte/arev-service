@@ -22,6 +22,7 @@ import { isEarly, nextStage } from './early';
 import { tr, loc } from './i18n';
 import { Icon3 } from './icons3';
 import { ChainLink } from './Chain';
+import { isNew17, no17, S_OBJ, stageName, useStageCard, StageLine, StageSheet17 } from './Stage17';
 
 const p2 = (n) => String(n).padStart(2, '0');
 const hmOf = (ts) => { const d = new Date(ts); return p2(d.getHours()) + ':' + p2(d.getMinutes()); };
@@ -40,7 +41,7 @@ export async function loadObjData(uid) {
   ]);
   const roles = {};   // за какие отделы стадий я отвечаю: { ae: { meas: 1 } }
   ((roleR && roleR.data) || []).forEach((x) => { (roles[x.firm] || (roles[x.firm] = {}))[x.role] = 1; });
-  const defs = { ae: [], eb: [], hh: [] };   // hh — дорожка «Հեղինակային հսկողություն» (EnergoBuild)
+  const defs = { ae: [], ae0: [], eb: [], hh: [] };   // ae0 — прежние стадии Solar, их названия нужны истории; hh — дорожка «Հեղինակային հսկողություն» (EnergoBuild)
   (defsR.data || []).forEach((d) => { if (defs[d.firm]) defs[d.firm].push(d); });
   const unread = {};
   (Array.isArray(unR.data) ? unR.data : []).forEach((x) => { unread[x.place_id] = x.n; });
@@ -58,18 +59,19 @@ export function stageScope(defsAll, p) {
   if (!defs.length) return null;
   const cur = defs.find((d) => d.idx === p.stage) || defs[0];
   const grp = cur.grp || null;
-  const list = grp ? defs.filter((d) => d.grp === grp) : defs;
+  const s17 = p.firm === 'ae' && cur.idx >= S_OBJ;   // новые стадии Solar: у объекта своя часть 7–17, номера общие
+  const list = s17 ? defs.filter((d) => d.idx >= S_OBJ) : grp ? defs.filter((d) => d.grp === grp) : defs;
   const done = !!p.stage_done;
   const at = done ? list.length : Math.max(0, list.findIndex((d) => d.idx === cur.idx));
   const groups = grp ? defs.map((d) => d.grp).filter((g, i, a) => a.indexOf(g) === i) : null;
   const daysIn = p.stage_at ? Math.max(0, Math.floor((Date.now() - new Date(p.stage_at).getTime()) / 86400000)) : 0;
   const lim = cur.lim_days || 0;
-  return { defs, list, at, total: list.length, cur, groups, gi: groups ? groups.indexOf(grp) : 0, daysIn, lim, late: lim > 0 && daysIn > lim && !done, done, er: list.map((d) => isEarly(p, d.idx)) };
+  return { defs, list, at, total: list.length, cur, groups, gi: groups ? groups.indexOf(grp) : 0, daysIn, lim, late: lim > 0 && daysIn > lim && !done, done, er: list.map((d) => isEarly(p, d.idx)), s17, no: s17 ? no17(cur.idx) : at + 1, of: s17 ? 17 : list.length, name: (i) => stageName(defsAll, p, i) };
 }
 
 // Придёт ли объект ко мне по моей роли: 'now' — стадия уже моего отдела, но объект у другого; 'next' — моя стадия следующая
 export function soonMine(defs, roles, p, uid) {
-  if (!roles || p.holder_id === uid || p.stage_done || p.dir_own || p.stage == null) return '';
+  if (!roles || isNew17(p) || p.holder_id === uid || p.stage_done || p.dir_own || p.stage == null) return '';
   const r = roles[p.hh || p.stage >= 100 ? 'hh' : p.firm]; if (!r) return '';
   const sc = stageScope(defs, p); if (!sc) return '';
   if (sc.cur.role && r[sc.cur.role]) return 'now';
@@ -131,7 +133,7 @@ const lastWhen = (m) => {
 export function ObjectCard({ p, defs, mine, unread, last, uid, onOpen, soon }) {
   const sc = p.stage == null || p.dir_own ? null : stageScope(defs, p);   // у «нашего объекта» стадий нет
   const noSt = !sc && !p.dir_own;   // стадию ещё не указали: объект всё равно виден всем
-  const num = !sc ? '' : sc.done ? sc.total + '/' + sc.total : (sc.at + 1) + '/' + sc.total;
+  const num = !sc ? '' : sc.done ? sc.of + '/' + sc.of : sc.no + '/' + sc.of;
   const sub = objSub(p);
   return (
     <Tap onPress={onOpen} accessibilityRole="button" accessibilityLabel={objWho(p)} style={{ borderRadius: 24, backgroundColor: '#fff', borderWidth: 1.5, borderColor: mine ? C.sun : C.glassLine, padding: 14, gap: 8 }}>
@@ -276,7 +278,7 @@ export function ObjectsList({ ctx }) {
   const qq = norm(q.trim()), qd = digitsOf(q);
   const okTxt = (a) => !qq || a.some((x) => norm(x).includes(qq)) || (qd.length >= 3 && digitsOf(a[a.length - 1]).includes(qd));
   const okP = (p) => (!firm || p.firm === firm) && okTxt([p.name, p.client_name, p.address, p.phone]);
-  const okL = (l) => (!firm || l.firm === firm) && okTxt([l.client_name, l.address, l.phone]);
+  const okL = (l) => (!firm || l.firm === firm) && okTxt([l.client_name, l.address, l.phone, l.num ? '№' + l.num : '']);
   const myL = (l) => l.holder_id === uid || l.staff_id === uid || l.found_by === uid;
   const sortL = (a, b) => (myL(b) ? 1 : 0) - (myL(a) ? 1 : 0);
   // фирма — жёсткий фильтр: по ней считаются и списки, и все числа
@@ -299,7 +301,7 @@ export function ObjectsList({ ctx }) {
     const wait = daysAgo(l.touched_at || l.created_at);
     return <MiniCard key={'l' + l.id} icon={l.need_meas ? 'o_meas' : l.need === 'project' ? 'o_project' : 'o_newclient'} who={l.client_name || '—'} sub={l.address || (l.firm === 'eb' ? 'EnergoBuild' : l.firm === 'ae' ? FIRM.ae.name : '')}
       line={l.stage === 'closed' && l.closed_reason ? String(l.closed_reason) : l.hold_until && l.hold_reason ? String(l.hold_reason) : lg ? String(lg.by || '').split(' ')[0] + '՝ ' + String(lg.body || lg.text || '') : (!myL(l) && l.holder_name ? tr('Ответственный') + ': ' + String(l.holder_name).split(' ')[0] : '')} when={dm2(l.created_at)} mine={l.holder_id === uid}
-      chip={l.stage === 'closed' ? tr('Отклонён') : l.hold_until ? tr('Отложена до') + ' ' + String(l.hold_until).slice(8, 10) + '.' + String(l.hold_until).slice(5, 7) : (l.need_meas ? tr('Замер') : tr('Новый клиент')) + (wait ? ' · ' + wait + tr(' дн.') : '')}
+      chip={l.stage === 'closed' ? tr('Отклонён') : l.hold_until ? tr('Отложена до') + ' ' + String(l.hold_until).slice(8, 10) + '.' + String(l.hold_until).slice(5, 7) : l.firm === 'ae' && l.work_stage >= 20 ? no17(l.work_stage) + '/17 · ' + stageName(d.defs, l, l.work_stage) : (l.need_meas ? tr('Замер') : tr('Новый клиент')) + (wait ? ' · ' + wait + tr(' дн.') : '')}
       chipKind={l.stage === 'closed' ? 'bad' : l.hold_until ? 'info' : wait >= 3 ? 'bad' : 'warn'} onOpen={() => ctx.nav('leadchat', { id: l.id })} />;
   };
   const TS = { assigned: 'Назначен', enroute: 'В пути', onsite: 'На месте' };
@@ -488,6 +490,8 @@ export function ObjectPage({ ctx, id, onBack, form0 }) {
   const onSeen = useCallback(async () => {
     try { await rpc('place_seen', { p_place: id }); const r = await supabase.from('place_reads').select('staff_id,seen_at').eq('place_id', id); if (!r.error) setReads(r.data || []); ctx.load(); } catch (e) {}
   }, [id]);
+  const [card17, load17] = useStageCard(null, isNew17(p) && !p.dir_own ? id : null, p ? p.stage + '|' + p.holder_id : '');
+  const [work, setWork] = useState(false);
   if (!p) return <View style={{ padding: 16 }}><Muted>{tr('Объект не найден.')}</Muted></View>;
   const sc = p.stage == null || p.dir_own ? null : stageScope((st.obj || {}).defs, p);   // у объекта без этапа (например, «наш объект») этапных дел нет
   const isMine = p.holder_id === uid;
@@ -532,7 +536,10 @@ export function ObjectPage({ ctx, id, onBack, form0 }) {
         </Tap>
       ) : null}
       <MapPicker open={!!locMap} gps={!!(locMap && locMap.gps)} start={locMap ? locMap.start : null} onClose={() => setLocMap(null)} onPick={locSave} />
-      <StageBar p={p} sc={sc} isMine={isMine} msgs={msgs} onMain={onMain} onOpen={() => setTodo('stage')} />
+      {card17 ? <StageLine card={card17} name={sc.name} uid={uid} onOpen={() => setWork(true)} />
+        : isNew17(p) ? <StageBar p={p} sc={sc} isMine={false} msgs={msgs} onOpen={() => {}} />
+          : <StageBar p={p} sc={sc} isMine={isMine} msgs={msgs} onMain={onMain} onOpen={() => setTodo('stage')} />}
+      {card17 ? <StageSheet17 open={work} onClose={() => { setWork(false); reload(); }} title={objWho(p)} ctx={ctx} lead={card17.lead_id} place={p.id} card={card17} reload={load17} name={sc.name} onMoved={(r, to) => { ctx.load(); reload(); if (r.done || to !== uid) setWork(false); }} /> : null}
       <View style={{ flexDirection: 'row', gap: 6, backgroundColor: '#fff', paddingHorizontal: 10, paddingBottom: 8, borderBottomWidth: 1, borderBottomColor: C.line }}>
         {TABS.map(([k, ic, l, n]) => { const on = tab === k; return (
           <Tap key={k} onPress={() => setTab(k)} accessibilityRole="tab" accessibilityState={{ selected: on }} accessibilityLabel={l} style={{ flex: 1, minHeight: 52, borderRadius: 16, backgroundColor: on ? C.pine : 'rgba(18,58,51,0.06)', alignItems: 'center', justifyContent: 'center', gap: 2, paddingHorizontal: 2 }}>
@@ -588,7 +595,7 @@ export function ObjectPage({ ctx, id, onBack, form0 }) {
         <DataTab p={p} equip={(st.equip || []).filter((e) => e.place_id === p.id)} />
         {p.firm === 'ae' && !p.dir_own ? <MeasRow place={p.id} uid={ctx.uid} /> : null}
         <InfoExtra p={p} money={!!(st.staff && st.staff.is_cashier)} />
-        <FlowTab sc={sc} p={p} />
+        {card17 ? <Btn kind="dark" icon="git-commit" title={tr('Стадии и история')} onPress={() => { setInfo(false); setTimeout(() => setWork(true), 250); }} /> : <FlowTab sc={sc} p={p} />}
       </Over>
     </View>
   );
@@ -767,7 +774,7 @@ function TodoTab({ part, ctx, p, sc, msgs, isMine, reload, onNotes }) {
         <Text style={{ color: C.ink, fontWeight: '800', fontSize: 21 }}>{sc.done ? tr('Работа завершена') : sc.cur.name}</Text>
         {!isMine && !sc.done ? <Muted>{tr('Ответственный')}{': '}{p.holder_name || '—'}</Muted> : null}
       </View>
-      {stagePart ? <ChainLink p={p} stageName={(i) => (sc.defs.find((x) => x.idx === i) || {}).name || ''} /> : null}
+      {stagePart ? <ChainLink p={p} stageName={sc.name} /> : null}
       {miss && stagePart ? <Tap onPress={askDocs} accessibilityRole="button"><Flag kind="bad">{tr('Не хватает данных клиента')}{': '}{miss}{'. '}{tr('Нажмите, чтобы добавить.')}</Flag></Tap> : null}
       <DocFillSheet lead={fill} uid={ctx.uid} onClose={() => setFill(null)} onDone={loadDocs} />
       {stagePart && isVisits && !sc.done ? <VisitsCard ctx={ctx} p={p} isMine={isMine} reload={reload} onMoved={done} /> : null}

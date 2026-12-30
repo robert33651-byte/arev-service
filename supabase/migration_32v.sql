@@ -1,7 +1,7 @@
 -- 32v (записи 828, 836–840): новые 17 стадий Solar — механизм. Сам переход (справочник стадий и живые объекты) — отдельно, 32w.
 -- Номера стадий 20–36: 20–25 проходит заявка (leads.work_stage), 26 — превращение в объект, 27–36 проходит объект (places.stage).
 -- Старые номера 0–9 не переиспользуются: на них ссылается история, их названия переедут в stage_defs.firm='ae0'.
--- ЗАМЕНЯЮТСЯ: place_pass, place_stage_set, place_stage_early, pre_stage_set (для EnergoBuild и надзора поведение прежнее).
+-- ЗАМЕНЯЮТСЯ: place_pass, place_stage_set, place_stage_early, pre_stage_set, leads_board2 (для EnergoBuild и надзора поведение прежнее).
 alter table public.stage_defs drop constraint if exists stage_defs_firm_chk;
 alter table public.stage_defs add constraint stage_defs_firm_chk check (firm in ('ae', 'ae0', 'eb', 'hh'));
 
@@ -206,7 +206,7 @@ begin
   update public.leads set stage = 'object', confirm_at = now(), confirm_by = p_who, place_id = pid, work_stage = 26, work_stage_at = now(), credit = cr where id = r.id;
   insert into public.stage_steps(lead_id, stage, key, val, by_id, by_name, role) values (r.id, 26, '_done', jsonb_build_object('to', p_to.name), auth.uid(), p_who, p_role);
   perform public._lead_log(r.id, p_who, p_role, '✅ Հայտը դարձել է օբյեկտ');
-  perform public._place_sys(pid, 'Հայտը դարձել է օբյեկտ · ' || public._hy(p_who, 'nomv') || ' օբյեկտը փոխանցել է ' || public._hy(p_to.name, 'dat'), p_who, 27);
+  perform public._place_sys(pid, 'Հայտը դարձել է օբյեկտ' || case when p_to.id is distinct from auth.uid() then ' · ' || public._hy(p_who, 'nomv') || ' օբյեկտը փոխանցել է ' || public._hy(p_to.name, 'dat') else ' · ' || p_who end, p_who, 27);
   perform public._notify_cashiers_l('Նոր օբյեկտ՝ ' || nm, 'Հայտը օբյեկտ է դարձրել ' || public._hy(p_who, 'nom'), 'place:' || pid);
   perform public._notify_admins_l('Նոր օբյեկտ՝ ' || nm, r.price || ' ֏ · ' || p_who, 'place:' || pid);
   return pid;
@@ -243,7 +243,7 @@ begin
     nxt := r.work_stage + 1; select name into nm from public.stage_defs where firm = 'ae' and idx = r.work_stage;
     update public.leads set work_stage = nxt, work_stage_at = now(), need_meas = nxt <= 21, holder_id = tn.id, holder_name = tn.name, hold_until = null, touched_at = now(),
            staff_id = case when r.work_stage = 21 and rl = 'worker' then auth.uid() else staff_id end, staff_name = case when r.work_stage = 21 and rl = 'worker' then whoo else staff_name end where id = r.id;
-    perform public._lead_log(r.id, whoo, rl, 'Փուլն ավարտված է · «' || coalesce(nm, '') || '» · ' || public._hy(whoo, 'nomv') || ' փոխանցել է ' || public._hy(tn.name, 'dat') || coalesce(' · ' || nt, ''));
+    perform public._lead_log(r.id, whoo, rl, 'Փուլն ավարտված է · «' || coalesce(nm, '') || '»' || case when tn.id is distinct from auth.uid() then ' · ' || public._hy(whoo, 'nom') || ' փոխանցել է ' || public._hy(tn.name, 'dat') else '' end || coalesce(' · ' || nt, ''));
     if tn.id is distinct from auth.uid() then perform public._notify_l(tn.id, 'Հայտը փոխանցվել է ձեզ', r.client_name || coalesce(' · ' || r.address, '') || coalesce(' · ' || (select name from public.stage_defs where firm = 'ae' and idx = nxt), ''), 'lead:' || r.id); end if;
     return jsonb_build_object('ok', true, 'stage', nxt);
   end if;
@@ -271,9 +271,9 @@ begin
   update public.places set stage = nxt, stage_done = false, stage_at = now(), holder_id = tn.id, holder_name = tn.name, holder_at = now() where id = x.id;
   insert into public.place_stage_log(place_id, from_stage, to_stage, done, by_name, note) values (x.id, x.stage, nxt, false, a.who, nt);
   insert into public.place_holder_log(place_id, from_name, to_id, to_name, by_name, by_role, note) values (x.id, x.holder_name, tn.id, tn.name, a.who, a.role, nt);
-  perform public._place_sys(x.id, 'Փուլն ավարտված է · ' || public._hy(a.who, 'nomv') || ' օբյեկտը փոխանցել է ' || public._hy(tn.name, 'dat') || coalesce(' · ' || nt, ''), a.who, nxt);
+  perform public._place_sys(x.id, 'Փուլն ավարտված է' || case when tn.id is distinct from auth.uid() then ' · ' || public._hy(a.who, 'nomv') || ' օբյեկտը փոխանցել է ' || public._hy(tn.name, 'dat') else ' · ' || a.who end || coalesce(' · ' || nt, ''), a.who, nxt);
   if tn.id is distinct from auth.uid() then perform public._notify_l(tn.id, 'Օբյեկտը փոխանցվել է ձեզ', x.name || coalesce(' · ' || x.address, ''), 'place:' || x.id); end if;
-  if a.role <> 'cashier' then perform public._notify_cashiers_l('Փուլն ավարտված է', x.name || ' · ' || public._hy(a.who, 'nom') || ' փոխանցել է ' || public._hy(tn.name, 'dat'), 'place:' || x.id); end if;
+  if a.role <> 'cashier' then perform public._notify_cashiers_l('Փուլն ավարտված է', x.name || ' · ' || case when tn.id is distinct from auth.uid() then public._hy(a.who, 'nom') || ' փոխանցել է ' || public._hy(tn.name, 'dat') else a.who end, 'place:' || x.id); end if;
   return jsonb_build_object('ok', true, 'stage', nxt);
 end $$;
 
@@ -448,6 +448,21 @@ begin
   end if;
   return jsonb_build_object('ok', true);
 end $function$;
+
+CREATE OR REPLACE FUNCTION public.leads_board2()
+ RETURNS jsonb
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+  select case when exists(select 1 from public.staff z where z.id = auth.uid() and z.status = 'approved') or public.is_admin() then coalesce((
+    select jsonb_agg(jsonb_build_object('id', l.id, 'client_name', l.client_name, 'phone', l.phone, 'address', l.address, 'firm', l.firm, 'stage', l.stage,
+             'need_meas', l.need_meas, 'need', l.need, 'holder_id', l.holder_id, 'holder_name', l.holder_name, 'staff_id', l.staff_id, 'staff_name', l.staff_name,
+             'found_by', l.found_by, 'found_name', l.found_name, 'created_at', l.created_at, 'touched_at', l.touched_at, 'place_id', l.place_id,
+             'hold_until', l.hold_until, 'hold_reason', l.hold_reason, 'hold_by', l.hold_by, 'hold_at', l.hold_at,
+             'num', l.num, 'work_stage', l.work_stage, 'closed_reason', l.closed_reason, 'closed_by', l.closed_by, 'closed_at', l.closed_at) order by l.created_at desc)
+      from (select * from public.leads where stage <> 'object' order by created_at desc limit 400) l), '[]'::jsonb)
+    else '[]'::jsonb end $function$;
 
 revoke all on function public._s17_on(), public._s17_keys(), public._s17_steps(uuid, uuid), public._s17_tp(uuid, uuid), public._s17_miss(uuid, uuid, int), public._s17_who(), public._s17_to_place(public.leads, text, text, public.staff), public._s17_lead_trg(),
   public.step_set(uuid, uuid, int, text, jsonb), public.step_del(bigint), public.stage_pass(uuid, uuid, uuid, text, text), public.stage_card(uuid, uuid) from public, anon, authenticated;

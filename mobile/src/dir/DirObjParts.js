@@ -6,6 +6,7 @@ import { supabase, rpc, errText } from '../supabase';
 import { C, Tap, Icon, Muted, Skeleton, flash } from '../ui';
 import { FIRM } from '../ui3';
 import { EARLY, isEarly } from '../early';
+import { stageName, no17, S0, S_OBJ } from '../Stage17';
 import { tr } from '../i18n';
 import { getFix } from '../device';
 import { MapPicker } from '../MapPicker';
@@ -33,8 +34,11 @@ export function StageSheet({ open, p, defs, onClose, onDone }) {
     return () => { on = false; };
   }, [open, p.id]);
   if (!open) return null;
-  const L = ((defs && defs[scopeKey(p)]) || []).slice().sort((a, b) => a.idx - b.idx);
-  const nm = (i) => { const k = L.findIndex((x) => x.idx === i); return i == null ? '—' : k < 0 ? String(i) : (k + 1) + '. ' + String(L[k].name || ''); };
+  const s17 = p.firm === 'ae' && scopeKey(p) === 'ae';
+  // у Solar стадии 1–7 проходит заявка: объекту их не ставят
+  const L = ((defs && defs[scopeKey(p)]) || []).filter((x) => !s17 || x.idx < S0 || x.idx > S_OBJ).sort((a, b) => a.idx - b.idx);
+  const no = (i) => (i >= 100 ? i - 99 : s17 && i >= S0 ? no17(i) : i + 1);
+  const nm = (i) => { const t = i == null ? '' : stageName(defs, { firm: p.firm, hh: p.hh }, i); return i == null ? '—' : t ? no(i) + '. ' + t : String(no(i)); };
   const set = (st, done, label) => Alert.alert(done ? tr('Отметить объект завершённым?') : st == null ? tr('Убрать стадию?') : tr('Поставить эту стадию?'), label || '', [{ text: tr('Отмена'), style: 'cancel' }, {
     text: tr('Сохранить'), onPress: async () => {
       setBusy(true);
@@ -47,14 +51,14 @@ export function StageSheet({ open, p, defs, onClose, onDone }) {
   return (
     <Sheet open title={tr('Стадия объекта')} sub={String(p.client_name || '').trim() || p.name} onClose={onClose}>
       {!L.length ? <Muted>{p.firm ? tr('Стадии для этой фирмы в базе не заданы.') : tr('Сначала укажите фирму объекта.')}</Muted> : null}
-      {L.map((x, i) => {
+      {L.map((x) => {
         const cur = !p.stage_done && p.stage === x.idx, head = x.grp && x.grp !== g ? x.grp : null;
         if (x.grp) g = x.grp;
         return (
           <View key={x.idx} style={{ gap: 6 }}>
             {head ? <Text style={{ color: C.muted, fontSize: 12, fontWeight: '800', paddingTop: 4 }}>{String(head).toUpperCase()}</Text> : null}
-            <Tap disabled={busy || cur} onPress={() => set(x.idx, false, (i + 1) + '. ' + x.name)} accessibilityRole="button" accessibilityState={{ selected: cur }} style={{ minHeight: 48, borderRadius: 16, backgroundColor: cur ? C.pine : '#f3f6f5', paddingHorizontal: 12, paddingVertical: 8, flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-              <Text style={{ width: 26, color: cur ? '#fff' : C.muted, fontWeight: '800', fontSize: 13.5 }}>{i + 1}</Text>
+            <Tap disabled={busy || cur} onPress={() => set(x.idx, false, no(x.idx) + '. ' + x.name)} accessibilityRole="button" accessibilityState={{ selected: cur }} style={{ minHeight: 48, borderRadius: 16, backgroundColor: cur ? C.pine : '#f3f6f5', paddingHorizontal: 12, paddingVertical: 8, flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+              <Text style={{ width: 26, color: cur ? '#fff' : C.muted, fontWeight: '800', fontSize: 13.5 }}>{no(x.idx)}</Text>
               <View style={{ flex: 1, gap: 3 }}>
                 <Text style={{ color: cur ? '#fff' : C.ink, fontWeight: '700', fontSize: 14 }}>{String(x.name || '')}</Text>
                 {!cur && isEarly(p, x.idx) ? <View style={{ alignSelf: 'flex-start', backgroundColor: EARLY, borderRadius: 9, paddingHorizontal: 7, paddingVertical: 2 }}><Text style={{ color: '#08324a', fontSize: 11.5, fontWeight: '800' }}>{tr('Сделана заранее')}</Text></View> : null}

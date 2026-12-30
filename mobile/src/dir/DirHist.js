@@ -5,6 +5,7 @@ import { View, Text, ScrollView, useWindowDimensions } from 'react-native';
 import { supabase } from '../supabase';
 import { C, Icon, Muted, Skeleton } from '../ui';
 import { Thumbs } from '../Thumbs';
+import { stageName, no17, S0 } from '../Stage17';
 import { tr } from '../i18n';
 import { sv } from './sv';
 import { useToTop } from './ToTop';
@@ -37,8 +38,7 @@ export function buildHist(H, ctx, p) {
   if (!H) return null;
   const a = [];
   const nm = (id) => { const m = (ctx.d.staff || []).find((s) => s.id === id); return m ? String(m.name || '') : ''; };
-  const defs = (ctx.d.defs || {})[p.hh || p.stage >= 100 || p.kind === 'hh' ? 'hh' : p.firm] || [];
-  const sn = (i) => { if (i == null) return '—'; const d = defs.find((x) => x.idx === i), n = i >= 100 ? i - 99 : i + 1; return d ? n + '. ' + d.name : String(n); };
+  const sn = (i) => { if (i == null) return '—'; const d = stageName(ctx.d.defs, { firm: p.firm, hh: p.hh || p.kind === 'hh' }, i), n = i >= 100 ? i - 99 : p.firm === 'ae' && i >= S0 ? no17(i) : i + 1; return d ? n + '. ' + d : String(n); };
   const add = (t, by, icon, text, o) => { if (t) a.push({ t, by: sv(by || ''), icon, text, ...(o || {}) }); };
   const P = H.p || p;
   add(ms(P.created_at), P.created_by_name || (P.origin === 'admin' ? tr('Директор') : ''), 'sunny-outline', tr('Объект добавлен'));

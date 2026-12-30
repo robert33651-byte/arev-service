@@ -41,12 +41,12 @@ export const stageRole = (sc) => (sc && !sc.done && sc.cur && ROLE[sc.cur.role] 
 
 // Кто сейчас отвечает за стадию (у кого спрашивать при просрочке).
 // Arev Energy: люди отдела из таблицы stage_role_staff; если их несколько — тот, у кого объект на руках.
-// EnergoBuild: чётких ролей пока нет — тот, у кого объект на руках. Нет ни того, ни другого — название отдела.
+// Новые стадии Solar: закреплённых нет, передают кому хотят. EnergoBuild: чётких ролей пока нет — тот, у кого объект на руках. Нет ни того, ни другого — название отдела.
 export function stageWho(sc, p, d) {
   if (!sc || sc.done) return '';
   const first = (id) => String(((d.staff || []).find((s) => s.id === id) || {}).name || '').split(' ')[0];
   const holder = p.holder_id ? first(p.holder_id) || String(p.holder_name || '').split(' ')[0] : '';
-  const cand = p.firm === 'ae' && !p.hh ? ((d.roles || {}).ae || {})[sc.cur.role] || [] : [];
+  const cand = p.firm === 'ae' && !p.hh && !sc.s17 ? ((d.roles || {}).ae || {})[sc.cur.role] || [] : [];
   if (cand.length) {
     if (p.holder_id && cand.includes(p.holder_id)) return holder;
     const names = cand.map(first).filter(Boolean);
@@ -59,7 +59,7 @@ export function stageWho(sc, p, d) {
 export function stageLine(sc) {
   if (!sc) return '';
   if (sc.done) return tr('Работа завершена');
-  return (sc.at + 1) + '/' + sc.total + ' · ' + String(sc.cur.name || '') + ' · ' + sc.daysIn + ' ' + tr('дн.') + (sc.lim ? ' / ' + sc.lim : '');
+  return sc.no + '/' + sc.of + ' · ' + String(sc.cur.name || '') + ' · ' + sc.daysIn + ' ' + tr('дн.') + (sc.lim ? ' / ' + sc.lim : '');
 }
 
 export function LateName({ name, late, blink, style }) {

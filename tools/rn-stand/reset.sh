@@ -1,0 +1,1 @@
+P="psql -h /tmp/pgrun -p 5433 -U pgtest -q"; $P -d postgres -c "drop database if exists e2e" -c "create database e2e template t2"; $P -d e2e -1 -f /home/claude/arev-stadii/supabase/migration_32v.sql >/dev/null 2>&1; $P -d e2e -1 -v ON_ERROR_STOP=1 -f /home/claude/arev-stadii/supabase/migration_32w.sql; $P -d e2e -f /home/claude/rn-stand/e2e.sql

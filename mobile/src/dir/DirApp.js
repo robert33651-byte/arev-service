@@ -44,7 +44,7 @@ async function loadAll() {
   setOffice(cf && cf.data);
   const roles = {};
   ((rs && !rs.error && rs.data) || []).forEach((x) => { const f = roles[x.firm] || (roles[x.firm] = {}); (f[x.role] || (f[x.role] = [])).push(x.staff_id); });
-  const defs = { ae: [], eb: [], hh: [] };
+  const defs = { ae: [], ae0: [], eb: [], hh: [] };
   (df.data || []).forEach((x) => { if (defs[x.firm]) defs[x.firm].push(x); });
   return {
     places: await withEarly(pl.data || []), leads: ld.data || [], reqs: (rq.data || []).map((x) => ({ ...x, requester_name: sv(x.requester_name), purpose: sv(x.purpose) })), staff: sf.data || [], defs, late: tk.data || [], roles,

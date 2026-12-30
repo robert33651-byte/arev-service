@@ -1,5 +1,6 @@
 import * as ScreenCapture from 'expo-screen-capture';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { isNewOn } from './src/Stage17';
 import { SafeAreaView, ScrollView, View, Text, Pressable, Keyboard, RefreshControl, Image, Alert, Linking, StatusBar as RNStatusBar, AppState, BackHandler, Modal, useWindowDimensions } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import NetInfo from '@react-native-community/netinfo';
@@ -348,6 +349,7 @@ function Main({ session }) {
       if (d.taskId) { setView({ name: 'home' }); setTab('tasks'); setOpenTask(d.taskId); }
       else if (d.link === 'task') { setView({ name: 'home' }); setTab('tasks'); }
       else if (/^place:/.test(String(d.link || ''))) { load(); setTab('objects'); setView({ name: 'obj', id: String(d.link).slice(6) }); }
+      else if (/^lead:[0-9a-zA-Z-]{2,}/.test(String(d.link || ''))) { load(); setTab('objects'); setView({ name: 'leadchat', id: String(d.link).slice(5) }); }
       else if (SCREEN[String(d.link || '').split(':')[0]]) { setTab('home'); setView({ name: SCREEN[String(d.link).split(':')[0]] }); }
     };
     lastTap().then(async (d) => {
@@ -455,7 +457,8 @@ const plusItems = (st, nav) => [
   { i3: 'wallet', title: 'Запрос денег', onPress: () => nav('req') },
   { i3: 'cart', title: 'Купил за свой счёт', onPress: () => nav('purchase') },
   { i3: 'client', title: 'Новая заявка', onPress: () => nav('leadnew') },
-  { i3: 'tape', title: 'Новый ЧПГ', onPress: () => nav('lead') },
+  // с новыми стадиями Solar замер — вторая стадия заявки: отдельного входа мимо «Նոր հայտ» больше нет (запись 828)
+  ...(isNewOn(st.obj) ? [] : [{ i3: 'tape', title: 'Новый ЧПГ', onPress: () => nav('lead') }]),
   { i3: 'wrench', title: 'Обслуживание старого объекта', onPress: () => nav('order') },
   { i3: 'box', title: 'Расход на объект', onPress: () => nav('objexp') },
   { i3: 'calendar', title: 'Отпроситься', onPress: () => nav('leave') },

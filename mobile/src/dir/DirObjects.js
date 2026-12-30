@@ -174,7 +174,7 @@ export function DirObjects({ ctx, loading, onSignOut, reset = 0 }) {
       rows = [];
       if (late.length) { rows.push({ k: 'h-late', h: { t: tr('Просрочено'), n: late.length, tone: 'bad' } }); late.forEach((x) => rows.push({ k: 'p' + x.p.id, p: x.p })); }
       Object.values(G).sort((a, b) => String(a.k).localeCompare(String(b.k))).forEach((g) => {
-        rows.push({ k: 'h-' + g.k, h: { t: g.sc ? g.sc.cur.name : tr('Стадия не указана'), n: g.L.length, firm: g.sc ? g.firm : '', num: g.sc && !g.sc.groups ? (g.sc.at + 1) + '/' + g.sc.total : '' } });
+        rows.push({ k: 'h-' + g.k, h: { t: g.sc ? g.sc.cur.name : tr('Стадия не указана'), n: g.L.length, firm: g.sc ? g.firm : '', num: g.sc && !g.sc.groups ? g.sc.no + '/' + g.sc.of : '' } });
         g.L.sort(byReq).forEach((p) => rows.push({ k: 'p' + p.id, p }));
       });
     } else rows = found.sort(byReq).map((p) => ({ k: 'p' + p.id, p }));

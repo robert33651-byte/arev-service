@@ -15,6 +15,7 @@ const I3MAP = { camera: 'camera', 'camera-outline': 'camera', attach: 'doc', 'do
 import { logPhrase } from './dir/hyname';
 import { tr, loc } from './i18n';
 import { FIRM } from './ui3';
+import { useStageCard, StageLine, StageSheet17, stageName, isNewOn } from './Stage17';
 import { CameraSheet, uploadPhoto } from './photo';
 import { getFix } from './device';
 import { SetLoc } from './SetLoc';
@@ -641,6 +642,9 @@ export function ClientsScreen({ ctx, only, onBack }) {
   const [arch, setArch] = useState(false);
   const [end, setEnd] = useState(null);           // { lead, mode: 'hold' | 'reject' }
   const [chat, setChat] = useState(null);         // заявка с открытым чатом
+  const row17 = only ? (rows || []).find((x) => x.id === only) : null;
+  const [card17, load17] = useStageCard(only || null, null, row17 ? row17.work_stage + '|' + row17.holder_id : '');
+  const [work, setWork] = useState(false);
   const [guest, setGuest] = useState(null);       // чужой клиент: карточка без цен (lead_view)
   const [ltab, setLtab] = useState('notes');      // notes | tasks | files
   const [msg, setMsg] = useState('');
@@ -733,7 +737,7 @@ export function ClientsScreen({ ctx, only, onBack }) {
           </View>) : null}
         <LeadFiles r={r} />
         <LeadChat r={r} uid={uid} open={chat === r.id} onToggle={() => { setChat(chat === r.id ? null : r.id); setMsg(''); }} msg={msg} setMsg={setMsg} busy={msgBusy} onSend={() => sendMsg(r)} />
-        {mineNow && r.need_meas ? <Btn kind="dark" icon="checkmark-circle" title={tr('Замер сделан')} onPress={() => nav('leaddone', { lead: r })} /> : null}
+        {mineNow && r.need_meas && !(r.firm === 'ae' && r.work_stage >= 20) ? <Btn kind="dark" icon="checkmark-circle" title={tr('Замер сделан')} onPress={() => nav('leaddone', { lead: r })} /> : null}
         {mineNow ? <Btn icon="m:account-arrow-right" title={tr('Передать другому')} kind="ghost" onPress={() => setPass(r)} /> : null}
         {(mineNow || r.staff_id === uid) && r.stage !== 'closed' && r.stage !== 'object' ? (
           <View style={{ flexDirection: 'row', gap: 8 }}>
@@ -772,6 +776,7 @@ export function ClientsScreen({ ctx, only, onBack }) {
       .concat([{ icon: 'time', color: C.warn, title: tr('Отложить'), sub: tr('срок и причина'), onPress: () => setEnd({ lead: r, mode: 'hold' }) },
         { icon: 'close-circle', color: C.bad, title: tr('Отказ'), sub: tr('клиент не стал объектом'), onPress: () => setEnd({ lead: r, mode: 'reject' }) }]);
     const lTasks = (ctx.st.tasks || []).filter((t) => t.lead_id === r.id);
+    const nm17 = (i) => stageName((ctx.st.obj || {}).defs, { firm: 'ae' }, i);
     const fromP = r.from_place ? (ctx.st.places || []).find((x) => x.id === r.from_place) : null;
     const lFiles = (Array.isArray(r.photos) ? r.photos : []).filter((f) => f && f.path);
     return (
@@ -787,19 +792,22 @@ export function ClientsScreen({ ctx, only, onBack }) {
           {r.lat != null ? <Tap onPress={() => Linking.openURL('https://www.google.com/maps?q=' + r.lat + ',' + r.lng).catch(() => {})} accessibilityRole="button" accessibilityLabel={tr('Место на карте')} style={ib}><Icon name="location" size={22} color={C.pine} /></Tap> : null}
         </View>
         {canEdit && r.lat == null && r.stage !== 'object' && r.stage !== 'closed' ? <SetLoc fn="lead_set_location" args={(pt) => ({ p_id: r.id, p_lat: pt.lat, p_lng: pt.lng })} onDone={refresh} /> : null}
-        <View style={{ backgroundColor: '#fff', paddingHorizontal: 14, paddingTop: 6, paddingBottom: 10, flexDirection: 'row', alignItems: 'center', gap: 10, borderBottomWidth: 1, borderBottomColor: C.line }}>
+        {card17 && r.stage !== 'closed' ? <StageLine card={card17} name={nm17} uid={uid} onOpen={() => setWork(true)} /> : null}
+        {card17 ? <StageSheet17 open={work} onClose={() => { setWork(false); refresh(); }} title={r.client_name} ctx={ctx} lead={r.id} card={card17} reload={load17} name={nm17}
+          onMoved={async (x, to) => { await refresh(); if (ctx.load) await ctx.load(); if (x.place_id) { setWork(false); nav('obj', { id: x.place_id }); } else if (to !== uid) setWork(false); }} /> : null}
+        {card17 && r.stage !== 'closed' && !r.hold_until ? null : <View style={{ backgroundColor: '#fff', paddingHorizontal: 14, paddingTop: 6, paddingBottom: 10, flexDirection: 'row', alignItems: 'center', gap: 10, borderBottomWidth: 1, borderBottomColor: C.line }}>
           <View style={{ flex: 1, gap: 2 }}>
             <Text numberOfLines={1} style={{ color: C.ink, fontWeight: '800', fontSize: 14.5 }}>{kindT}{r.need ? ' · ' + needName(r.need) : ''}{r.price ? ' · ' + money(r.price) : ''}</Text>
             <Text numberOfLines={1} style={{ color: r.hold_until ? C.info : wait >= 3 && canEdit ? C.bad : C.muted, fontSize: 12.5, fontWeight: '600' }}>
               {r.hold_until && canEdit ? tr('Отложена до') + ' ' + String(r.hold_until).slice(8, 10) + '.' + String(r.hold_until).slice(5, 7) : [liveL ? tr('ждёт') + ' ' + wait + tr(' дн.') : tr(s0[0]), mineNow ? tr('у вас') : r.holder_name || r.staff_name || '', r.found_name && r.found_name !== (r.holder_name || r.staff_name) ? tr('Привёл') + ' ' + r.found_name : ''].filter(Boolean).join(' · ')}
             </Text>
           </View>
-          {mineNow && r.need_meas ? (
+          {mineNow && r.need_meas && !card17 ? (
             <Tap onPress={() => nav('leaddone', { lead: r })} accessibilityRole="button" style={{ minHeight: 44, paddingHorizontal: 14, borderRadius: 16, backgroundColor: C.sun, alignItems: 'center', justifyContent: 'center' }}>
               <Text style={{ color: C.sunInk, fontWeight: '800', fontSize: 14 }}>{tr('Замер сделан')}</Text>
             </Tap>) : null}
-        </View>
-        {r.firm === 'ae' && r.stage !== 'closed' ? <MeasRow lead={r.id} uid={uid} canFill={!r.need_meas} style={{ borderRadius: 0, borderBottomWidth: 1, borderBottomColor: C.line }} /> : null}
+        </View>}
+        {r.firm === 'ae' && r.stage !== 'closed' && !card17 ? <MeasRow lead={r.id} uid={uid} canFill={!r.need_meas} style={{ borderRadius: 0, borderBottomWidth: 1, borderBottomColor: C.line }} /> : null}
         <View style={{ flexDirection: 'row', gap: 6, backgroundColor: '#fff', paddingHorizontal: 10, paddingVertical: 8, borderBottomWidth: 1, borderBottomColor: C.line }}>
           {[['notes', 'chatbubbles', tr('Заметки'), 0], ['tasks', 'clipboard', tr('Задачи'), lTasks.filter((t) => t.status === 'new').length], ['files', 'folder', tr('Файлы'), lFiles.length]].map(([k, ic, l, n]) => { const on = ltab === k; return (
             <Tap key={k} onPress={() => setLtab(k)} accessibilityRole="tab" accessibilityState={{ selected: on }} accessibilityLabel={l} style={{ flex: 1, minHeight: 46, borderRadius: 16, backgroundColor: on ? C.pine : 'rgba(18,58,51,0.06)', flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, paddingHorizontal: 4 }}>
@@ -892,7 +900,7 @@ export function ClientsScreen({ ctx, only, onBack }) {
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={async () => { setRefreshing(true); await refresh(); setRefreshing(false); }} />}>
       <View style={{ flexDirection: 'row', gap: 10 }}>
         <Tap onPress={() => nav('leadnew')} accessibilityRole="button" style={CS.tile}><Icon3 name="client" size={44} /><Text style={CS.tileT}>{tr('Новая заявка')}</Text></Tap>
-        <Tap onPress={() => nav('lead')} accessibilityRole="button" style={CS.tile}><Icon3 name="tape" size={44} /><Text style={CS.tileT}>{tr('Новый замер')}</Text></Tap>
+        {isNewOn((ctx.st || {}).obj) ? null : <Tap onPress={() => nav('lead')} accessibilityRole="button" style={CS.tile}><Icon3 name="tape" size={44} /><Text style={CS.tileT}>{tr('Новый замер')}</Text></Tap>}
       </View>
       {rows === null ? <Muted>{tr('Загрузка…')}</Muted> : (<>
         {group(tr('От Тамары'), given, tr('Клиентов, переданных вам, сейчас нет.'))}

@@ -8,6 +8,7 @@ import { Icon3 } from '../icons3';
 import { CameraSheet, uploadPhoto } from '../photo';
 import { Thumbs } from '../Thumbs';
 import { FIRM } from '../ui3';
+import { useStageCard, StageLine, StageSheet17, stageName } from '../Stage17';
 import { tr } from '../i18n';
 import { PlusTiles, pickFiles, uploadRaw, isImg } from './files';
 import { flash } from '../ui';
@@ -56,6 +57,9 @@ export function DirLead({ ctx, lead, onBack }) {
   }, [lead.id]);
   useEffect(() => { load(); const t = setInterval(load, 15000); return () => clearInterval(t); }, [load]);
 
+  const [card17, load17] = useStageCard(lead.id, null, raw ? raw.touched_at : '');
+  const [work, setWork] = useState(false);
+  const nm17 = (i) => stageName(ctx.d.defs, { firm: 'ae' }, i);
   const row = (ctx.d.leads || []).find((l) => l.id === lead.id) || lead;   // кто, когда и почему отложил или отклонил — из общего списка
   const x = { ...row, ...(v || {}) };
   const dmy = (s) => String(s || '').slice(8, 10) + '.' + String(s || '').slice(5, 7) + '.' + String(s || '').slice(0, 4);
@@ -128,7 +132,7 @@ export function DirLead({ ctx, lead, onBack }) {
     </Tap>
   );
   const nm1 = (id, name) => String(name || ((ctx.d.staff || []).find((z) => z.id === id) || {}).name || '');
-  const stageT = x.stage === 'closed' ? tr('Отклонён') : x.stage === 'object' ? tr('Стал объектом') : x.need_meas ? tr('Замер') : tr('Новая заявка');
+  const stageT = x.stage === 'closed' ? tr('Отклонён') : x.stage === 'object' ? tr('Стал объектом') : card17 ? (card17.stage - 19) + '/17 · ' + nm17(card17.stage) : x.need_meas ? tr('Замер') : tr('Новая заявка');
   const infoRows = [
     { icon: 'call-outline', label: tr('Телефон'), value: x.phone, onPress: x.phone ? () => { setInfo(false); Linking.openURL('tel:' + String(x.phone).replace(/[^\d+]/g, '')); } : null },
     { icon: 'location-outline', label: tr('Адрес'), value: x.address },
@@ -136,6 +140,8 @@ export function DirLead({ ctx, lead, onBack }) {
     { icon: 'business-outline', label: tr('Фирма'), value: (FIRM[x.firm] || {}).name },
     x.from_place && x.from_name ? { icon: 'home-outline', label: tr('Заявка из объекта'), value: String(x.from_name), onPress: () => { setInfo(false); ctx.openObj(x.from_place); } } : null,
     { icon: 'flag-outline', label: tr('Стадия'), value: stageT, tone: x.stage === 'closed' ? 'bad' : null },
+    card17 && card17.num ? { icon: 'pricetag-outline', label: tr('Номер заявки'), value: '№ ' + card17.num } : null,
+    card17 && card17.src ? { icon: 'enter-outline', label: tr('Откуда пришёл клиент'), value: card17.src } : null,
     { icon: 'chatbox-ellipses-outline', label: tr('Примечание'), value: raw && raw.note },
     { icon: 'build-outline', label: tr('Что исправить'), value: raw && raw.fix_note },
     { icon: 'clipboard-outline', label: tr('Что нужно'), value: x.need ? tr({ offer: 'Дать ценовое предложение', meas: 'ЧПГ', project: 'НХГЦ' }[x.need] || x.need) : '' },
@@ -166,6 +172,9 @@ export function DirLead({ ctx, lead, onBack }) {
         {x.phone ? <Tap onPress={() => Linking.openURL('tel:' + String(x.phone).replace(/[^\d+]/g, ''))} accessibilityLabel={tr('Позвонить')} style={ib}><Icon name="call-outline" size={23} color={C.pine} /></Tap> : null}
         {x.address ? <Tap onPress={() => Linking.openURL(x.lat != null ? 'https://www.google.com/maps/dir/?api=1&destination=' + x.lat + ',' + x.lng : 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(x.address))} accessibilityLabel={tr('Карта')} style={ib}><Icon name="location-outline" size={24} color={C.pine} /></Tap> : null}
       </View>
+      {card17 && !closed ? <StageLine card={card17} name={nm17} uid={ctx.uid} onOpen={() => setWork(true)} /> : null}
+      {card17 ? <StageSheet17 open={work} onClose={() => { setWork(false); load(); }} title={String(x.client_name || '')} ctx={ctx} lead={lead.id} card={card17} reload={load17} name={nm17}
+        onMoved={async (z) => { await ctx.load(); if (z.place_id) { setWork(false); ctx.openObj(z.place_id); } else load(); }} /> : null}
       <View style={{ flexDirection: 'row', gap: 8, backgroundColor: '#fff', paddingHorizontal: 12, paddingBottom: 10, borderBottomWidth: 1, borderBottomColor: C.line }}>
         {seg('notes', tr('Заметки') + ' · ' + nNotes)}{seg('tasks', tr('Задания') + (treport ? ' · ' + treport : ''))}{seg('files', tr('Файлы') + ' · ' + files.length)}
       </View>

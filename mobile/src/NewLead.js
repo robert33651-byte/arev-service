@@ -15,10 +15,11 @@ import { Icon3 } from './icons3';
 import { FirmLogo, FIRM } from './ui3';
 import { tr } from './i18n';
 import { CameraSheet, uploadPhoto } from './photo';
-import { getFix } from './device';
+import { getFix, deviceId } from './device';
 import { MapPicker, MiniMap } from './MapPicker';
 import { startTalk, stopTalk } from './talk';
 import { isImgFile } from './Thumbs';
+import { BLOCKS, WhoSheet, isNewOn } from './Stage17';
 import { DOCS, NEEDS, MAX_ATT, MAX_MB, MAX_REC_MS, dur, fsize, extOf, upFile, eText } from './LeadsScreen';
 
 const isVoice = (f) => /\.(m4a|aac|mp3|ogg|wav)$/i.test(f.path || '') || /\.(m4a|aac|mp3|ogg|wav)$/i.test(f.name || '');
@@ -131,6 +132,9 @@ export default function NewLead({ ctx, from = null }) {
   const [address, setAddress] = useState('');
   const [fix, setFix] = useState(null);
   const [firm, setFirm] = useState(from ? okFirm(from.firm) : '');
+  const [src, setSrc] = useState('');          // откуда пришёл клиент (Solar, 1-я стадия)
+  const [srcOwn, setSrcOwn] = useState(false);
+  const [who, setWho] = useState(null);        // заявка сохранена — кто сделает замер
   const [kind, setKind] = useState('std');
   const [client, setClient] = useState(from ? String(from.client_name || from.name || '') : '');
   const [phone, setPhone] = useState(from ? String(from.phone || '') : '');
@@ -182,11 +186,12 @@ export default function NewLead({ ctx, from = null }) {
   const cD = carry ? oldDocs.filter((x) => carry.docs[x.k]) : [], cF = carry ? oldFiles.filter((x) => carry.files[x.path]) : [];
   const nNew = photos.length + files.length + voices.length, full = () => { if (nNew + cF.length >= MAX_ATT) { Alert.alert(tr('Слишком много вложений'), tr('Можно прикрепить до 12 фото, файлов и голосовых.')); return true; } return false; };
 
+  const needSrc = firm === 'ae' && isNewOn((ctx.st || {}).obj);
   const addr = same ? String(from.address || '') : address;
   const point = same ? (from.lat != null ? { lat: from.lat, lng: from.lng } : null) : fix;
-  const ok = { work: !from || !!work.trim(), where: !!addr.trim(), client: okClient, carry: !hasOld || !!carry };
-  const NAME = { work: 'какая работа', where: 'адрес', client: 'данные клиента', carry: 'что перенести' };
-  const order = from ? ['work', 'where', 'client', 'carry'] : ['client', 'where'];
+  const ok = { work: !from || !!work.trim(), where: !!addr.trim(), client: okClient, src: !needSrc || !!src.trim(), carry: !hasOld || !!carry };
+  const NAME = { work: 'какая работа', where: 'адрес', client: 'данные клиента', src: 'откуда пришёл клиент', carry: 'что перенести' };
+  const order = from ? ['work', 'where', 'client', 'src', 'carry'] : ['client', 'src', 'where'];
   const miss = order.filter((k) => !ok[k]);
   const at = (k) => (e) => { pos.current[k] = e.nativeEvent.layout.y; };
 
@@ -252,13 +257,15 @@ export default function NewLead({ ctx, from = null }) {
         if (up.length) { try { await rpc('lead_note', { p_id: r.id, p_text: null, p_photos: up }); } catch (e) { lost.push(tr('Фото и файлы')); } }
         for (const d of D) { try { await rpc('lead_doc_set', { p_id: r.id, p_key: d.k, p_value: d.path ? null : d.v, p_path: d.path, p_no: null, p_na: false }); } catch (e) { lost.push(tr(d.label)); } }
       }
+      if (r && r.id && needSrc) { try { await rpc('step_set', { p_lead: r.id, p_place: null, p_stage: 20, p_key: 'src', p_val: { v: src.trim() } }); setWho(r.id); } catch (e) { lost.push(tr('Откуда пришёл клиент')); } }
       flash(tr('Заявка сохранена'));
+      if (r && r.id && needSrc && !lost.length) return;
       if (from) ctx.nav('obj', { id: from.id }); else ctx.nav('clients');
       if (lost.length) Alert.alert(tr('Заявка сохранена, но перенеслось не всё'), lost.join(', ') + '\n' + tr('Добавьте это в самой заявке.'));
     } catch (e) { Alert.alert(tr('Не получилось'), eText(e)); } finally { setBusy(false); }
   };
 
-  const num = useMemo(() => { const o = {}; (from ? ['work', 'where', 'client', ...(hasOld ? ['carry'] : []), 'files'] : ['client', 'where', 'work', 'files']).forEach((k, i) => { o[k] = i + 1; }); return o; }, [!!from, hasOld]);
+  const num = useMemo(() => { const o = {}; (from ? ['work', 'where', 'client', ...(needSrc ? ['src'] : []), ...(hasOld ? ['carry'] : []), 'files'] : ['client', ...(needSrc ? ['src'] : []), 'where', 'work', 'files']).forEach((k, i) => { o[k] = i + 1; }); return o; }, [!!from, hasOld, needSrc]);
   const B = (k) => show && !ok[k];
   const chip = (on, title, onPress, h = 48) => <Tap key={title} onPress={onPress} accessibilityRole="radio" accessibilityState={{ selected: !!on }} accessibilityLabel={title} style={{ flex: 1, minWidth: 0, minHeight: h, borderRadius: 16, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 4, backgroundColor: on ? C.pine : '#f3f7f5' }}><Text numberOfLines={2} style={{ color: on ? '#fff' : C.ink, fontWeight: '700', fontSize: 13.5, textAlign: 'center' }}>{title}</Text></Tap>;
   const drop = (onPress, label) => <Tap onPress={onPress} hitSlop={8} accessibilityRole="button" accessibilityLabel={label} style={{ width: 36, height: 36, borderRadius: 18, backgroundColor: '#fff', alignItems: 'center', justifyContent: 'center' }}><Icon name="trash-outline" size={17} color={C.bad} /></Tap>;
@@ -313,6 +320,13 @@ export default function NewLead({ ctx, from = null }) {
           {firm === 'eb' ? <View style={{ flexDirection: 'row', gap: 8 }}>{[['std', 'Обычный объект'], ['hh', 'Авторский надзор']].map(([k, l]) => chip(kind === k, tr(l), () => setKind(k)))}</View> : null}
         </>)}
     </Step>);
+  const CH = BLOCKS[20][0].chips;
+  const sSrc = needSrc ? (
+    <Step key="src" n={num.src} title={tr('Откуда пришёл клиент?')} done={ok.src} bad={B('src')} onLayout={at('src')}>
+      <View style={{ flexDirection: 'row', gap: 8 }}>{CH.slice(0, 2).map((c) => chip(!srcOwn && src === tr(c), tr(c), () => { setSrcOwn(false); setSrc(tr(c)); }))}</View>
+      <View style={{ flexDirection: 'row', gap: 8 }}>{CH.slice(2).map((c) => chip(!srcOwn && src === tr(c), tr(c), () => { setSrcOwn(false); setSrc(tr(c)); }))}</View>
+      <TextInput value={srcOwn ? src : ''} onChangeText={(t) => { setSrcOwn(!!t); setSrc(t); }} maxLength={300} accessibilityLabel={tr('Откуда пришёл клиент?')} placeholder={tr('или напишите сами')} placeholderTextColor="#7b8d87" style={inp(B('src'))} />
+    </Step>) : null;
   const sCarry = from && hasOld ? (
     <Step key="carry" n={num.carry} title={tr('Перенести прежние документы и фото?')} done={!!carry} bad={B('carry')} onLayout={at('carry')}>
       <Muted>{tr('В этом объекте есть')}{': '}{[oldDocs.length ? tr('документов') + ' ' + oldDocs.length : '', oldFiles.length ? tr('фото и файлов') + ' ' + oldFiles.length : ''].filter(Boolean).join(', ')}</Muted>
@@ -343,12 +357,14 @@ export default function NewLead({ ctx, from = null }) {
   return (
     <View style={{ flex: 1 }}>
       <ScrollView ref={sc} style={{ flex: 1 }} contentContainerStyle={{ padding: 14, gap: 12, paddingBottom: 24 }} keyboardShouldPersistTaps="handled">
-        {from ? [sWork, sWhere, sClient, sCarry, sFiles] : [sClient, sWhere, sWork, sFiles]}
+        {from ? [sWork, sWhere, sClient, sSrc, sCarry, sFiles] : [sClient, sSrc, sWhere, sWork, sFiles]}
       </ScrollView>
       <View style={{ paddingHorizontal: 16, paddingTop: 10, paddingBottom: 14, gap: 6, backgroundColor: '#fff', borderTopWidth: 1, borderTopColor: C.line }}>
         {miss.length ? <Text style={{ color: show ? C.bad : C.muted, fontSize: 13, fontWeight: '600', textAlign: 'center' }}>{tr('Осталось указать')}{': '}{miss.map((k) => tr(NAME[k])).join(', ')}</Text> : null}
         <Btn title={tr('Сохранить заявку')} kind={miss.length ? 'dark' : 'primary'} onPress={save} busy={busy || (!!from && !old)} big />
       </View>
+      <WhoSheet open={!!who} uid={uid} title={tr('Кто сделает замер?')} btn={tr('Передать на замер')} onClose={() => { const x = who; setWho(null); ctx.nav('leadchat', { id: x }); }}
+        onGo={async (to, note) => { const x = who; try { await rpc('stage_pass', { p_lead: x, p_place: null, p_to: to, p_note: note, p_device: deviceId() }); } catch (e) { Alert.alert(tr('Не получилось'), eText(e)); } setWho(null); ctx.nav('leadchat', { id: x }); }} />
       <CarrySheet open={sheet} docs={oldDocs} files={oldFiles} urls={urls} same={same} sel={carry || { docs: {}, files: {} }} max={Math.max(0, MAX_ATT - nNew)} onClose={() => setSheet(false)} onDone={(x) => { setCarry(x); setSheet(false); }} />
       <MapPicker open={!!map} gps={!!(map && map.gps)} start={map ? map.start : null} onClose={() => setMap(null)} onPick={(p) => setFix({ lat: p.lat, lng: p.lng, manual: true })} />
       <CameraSheet visible={cam} title={tr('Фото к заявке')} onClose={() => setCam(false)} onShot={(uri) => { setCam(false); setPhotos((x) => x.concat([uri]).slice(0, MAX_ATT)); }} />

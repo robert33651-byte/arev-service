@@ -13,6 +13,7 @@ import { DirReqCard, money } from './DirReqCard';
 import { DirSoon } from './DirSoon';
 import { sv } from './sv';
 import { SetLoc } from '../SetLoc';
+import { isNew17, useStageCard, StageLine, StageSheet17, stageName } from '../Stage17';
 import { InfoDrop, InfoChevron } from './InfoDrop';
 import { DirHist, loadObjExtra, extraFiles } from './DirHist';
 import { StageSheet, Visits, ObjEdit } from './DirObjParts';
@@ -169,6 +170,8 @@ export function DirObject({ ctx, id, focus, tab0, onBack, top = true }) {
   };
   const call = () => Linking.openURL('tel:' + String(p.phone).replace(/[^\d+]/g, ''));
   const map = () => Linking.openURL(p.lat != null ? 'https://www.google.com/maps/dir/?api=1&destination=' + p.lat + ',' + p.lng : 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(p.address || p.name));
+  const [card17, load17] = useStageCard(null, isNew17(p) && !p.dir_own ? p.id : null, p.stage + '|' + p.stage_done + '|' + p.holder_id);
+  const [work, setWork] = useState(false);
   const sc = p.stage == null || p.dir_own ? null : stageScope(ctx.d.defs, p);   // у «нашего объекта» стадий нет
 
   const ib = { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' };
@@ -213,7 +216,9 @@ export function DirObject({ ctx, id, focus, tab0, onBack, top = true }) {
         <Tap onPress={map} accessibilityLabel={tr('Карта')} style={ib}><Icon name="location-outline" size={24} color={C.pine} /></Tap>
       </View>
       {p.lat == null ? <SetLoc fn="place_set_location" args={(pt) => ({ p_id: p.id, p_lat: pt.lat, p_lng: pt.lng })} onDone={() => { setFull(null); ctx.load(); }} /> : null}
-      {sc ? (
+      {card17 && sc ? <StageLine card={card17} name={sc.name} uid={ctx.uid} onOpen={() => setWork(true)} /> : null}
+      {card17 && sc ? <StageSheet17 open={work} onClose={() => { setWork(false); reload(); }} title={objWho(p)} ctx={ctx} lead={card17.lead_id} place={p.id} card={card17} reload={load17} name={sc.name} onMoved={() => { ctx.load(); reload(); }} onManual={() => { setWork(false); setTimeout(() => setStg(true), 300); }} /> : null}
+      {card17 && sc ? null : sc ? (
         <Tap onPress={() => setStg(true)} accessibilityRole="button" accessibilityLabel={tr('Стадия объекта')} style={{ backgroundColor: '#fff', paddingHorizontal: 14, paddingBottom: 8, gap: 4 }}>
           <DirDots sc={sc} blink={blink} />
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
@@ -247,7 +252,7 @@ export function DirObject({ ctx, id, focus, tab0, onBack, top = true }) {
       <ObjEdit open={edit} p={P} onClose={() => setEdit(false)} onDone={() => { setFull(null); ctx.load(); }} />
       <InfoDrop open={info} onClose={() => setInfo(false)} title={objWho(p)} rows={infoRows} top={hh} />
       <Members open={mem} p={p} onClose={() => setMem(false)} />
-      <ChainSheet open={chain} p={p} stageName={(i) => ((sc && sc.defs.find((x) => x.idx === i)) || {}).name || ''} onClose={() => setChain(false)} />
+      <ChainSheet open={chain} p={p} stageName={(i) => stageName(ctx.d.defs, p, i)} onClose={() => setChain(false)} />
     </View>
   );
 }
