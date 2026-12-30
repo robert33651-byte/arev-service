@@ -45,21 +45,35 @@ export const measDraft = {
   del: (id) => { AsyncStorage.removeItem(dk(id)).catch(() => {}); },
 };
 
-/* ---------- рисование пальцем: лист в клетку, отмена, очистить ---------- */
+/* ---------- рисование пальцем: лист в клетку, отмена, очистить ----------
+   «По клеткам» (запись 838): после отрыва пальца линия сама становится ровной — углы садятся на узлы сетки, почти прямые
+   отрезки делаются строго прямыми, почти замкнутая фигура замыкается, круглая остаётся кругом. «Свободно» — для цифр и подписей. */
 const PAD = `<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"><style>html,body{margin:0;height:100%;overflow:hidden;background:#fff;touch-action:none}canvas{display:block;touch-action:none}</style></head><body><canvas id="c"></canvas><script>
-var c=document.getElementById('c'),x=c.getContext('2d'),d=Math.min(2,window.devicePixelRatio||1),S=[],cur=null,W=0,H=0;
+var c=document.getElementById('c'),x=c.getContext('2d'),d=Math.min(2,window.devicePixelRatio||1),S=[],cur=null,W=0,H=0,G=20,snap=true;
 function send(o){try{window.ReactNativeWebView.postMessage(JSON.stringify(o))}catch(e){}}
 function size(){W=innerWidth;H=innerHeight;c.width=W*d;c.height=H*d;c.style.width=W+'px';c.style.height=H+'px';draw()}
-function draw(){x.setTransform(d,0,0,d,0,0);x.fillStyle='#fff';x.fillRect(0,0,W,H);x.strokeStyle='#dde6e2';x.lineWidth=1;x.beginPath();for(var i=20;i<W;i+=20){x.moveTo(i,0);x.lineTo(i,H)}for(i=20;i<H;i+=20){x.moveTo(0,i);x.lineTo(W,i)}x.stroke();x.strokeStyle='#14211d';x.lineWidth=3;x.lineCap=x.lineJoin='round';S.concat(cur?[cur]:[]).forEach(function(p){x.beginPath();x.moveTo(p[0][0],p[0][1]);if(p.length<2)x.lineTo(p[0][0]+.1,p[0][1]);for(var i=1;i<p.length;i++)x.lineTo(p[i][0],p[i][1]);x.stroke()})}
+function draw(){x.setTransform(d,0,0,d,0,0);x.fillStyle='#fff';x.fillRect(0,0,W,H);x.strokeStyle='#dde6e2';x.lineWidth=1;x.beginPath();for(var i=20;i<W;i+=20){x.moveTo(i,0);x.lineTo(i,H)}for(i=20;i<H;i+=20){x.moveTo(0,i);x.lineTo(W,i)}x.stroke();x.strokeStyle='#14211d';x.lineWidth=3;x.lineCap=x.lineJoin='round';S.concat(cur?[cur]:[]).forEach(function(p){x.beginPath();if(p.el){x.ellipse(p.el[0],p.el[1],p.el[2],p.el[3],0,0,7);x.stroke();return}x.moveTo(p[0][0],p[0][1]);if(p.length<2)x.lineTo(p[0][0]+.1,p[0][1]);for(var i=1;i<p.length;i++)x.lineTo(p[i][0],p[i][1]);x.stroke()})}
 function pt(e){var t=e.touches?e.touches[0]:e;return[t.clientX,t.clientY]}
-function dn(e){e.preventDefault();cur=[pt(e)];draw()}function mv(e){if(!cur)return;e.preventDefault();cur.push(pt(e));draw()}function up(){if(!cur)return;S.push(cur);cur=null;draw();send({n:S.length})}
+function dl(p,a,b){var X=b[0]-a[0],Y=b[1]-a[1],L=Math.sqrt(X*X+Y*Y);return L<1?Math.sqrt((p[0]-a[0])*(p[0]-a[0])+(p[1]-a[1])*(p[1]-a[1])):Math.abs(X*(a[1]-p[1])-(a[0]-p[0])*Y)/L}
+function rdp(P,e){if(P.length<3)return P;var m=0,k=0,a=P[0],b=P[P.length-1];for(var i=1;i<P.length-1;i++){var q=dl(P[i],a,b);if(q>m){m=q;k=i}}return m>e?rdp(P.slice(0,k+1),e).slice(0,-1).concat(rdp(P.slice(k),e)):[a,b]}
+function nd(v,M){return Math.max(0,Math.min(Math.floor(M/G)*G,Math.round(v/G)*G))}
+function fix(p){var x0=1e9,y0=1e9,x1=-1,y1=-1,len=0;p.forEach(function(q,i){x0=Math.min(x0,q[0]);y0=Math.min(y0,q[1]);x1=Math.max(x1,q[0]);y1=Math.max(y1,q[1]);if(i)len+=Math.sqrt(Math.pow(q[0]-p[i-1][0],2)+Math.pow(q[1]-p[i-1][1],2))});
+var a=p[0],b=p[p.length-1],big=Math.max(x1-x0,y1-y0),cl=big>G&&Math.sqrt(Math.pow(a[0]-b[0],2)+Math.pow(a[1]-b[1],2))<Math.max(G*1.2,big*.18);
+if(cl){var w=(x1-x0)/2,h=(y1-y0)/2,cx=x0+w,cy=y0+h,dev=0;if(Math.min(w,h)>8){p.forEach(function(q){dev=Math.max(dev,Math.abs(Math.sqrt(Math.pow((q[0]-cx)/w,2)+Math.pow((q[1]-cy)/h,2))-1))});if(dev<.2){var l=nd(x0,W),r=Math.max(l+G,nd(x1,W)),t=nd(y0,H),o=Math.max(t+G,nd(y1,H));return{el:[(l+r)/2,(t+o)/2,(r-l)/2,(o-t)/2]}}}
+var far=0,k=0;p.forEach(function(q,i){var z=Math.pow(q[0]-a[0],2)+Math.pow(q[1]-a[1],2);if(z>far){far=z;k=i}});p=rdp(p.slice(0,k+1),G*.6).slice(0,-1).concat(rdp(p.slice(k),G*.6))}else p=rdp(p,G*.6);
+p=p.map(function(q){return[nd(q[0],W),nd(q[1],H)]});if(cl)p[p.length-1]=p[0].slice();
+function al(u,v){var X=Math.abs(u[0]-v[0]),Y=Math.abs(u[1]-v[1]);if(Y&&Y<=G&&X>=G*3)v[1]=u[1];else if(X&&X<=G&&Y>=G*3)v[0]=u[0]}
+var n=p.length;for(var i=1;i<n-(cl?1:0);i++)al(p[i-1],p[i]);if(cl)for(i=n-2;i>0;i--)al(p[i+1],p[i]);
+var R=[p[0]];p.slice(1).forEach(function(q){var z=R[R.length-1];if(q[0]===z[0]&&q[1]===z[1])return;var y=R[R.length-2];if(y&&(z[0]-y[0])*(q[1]-z[1])===(z[1]-y[1])*(q[0]-z[0])&&(z[0]-y[0])*(q[0]-z[0])+(z[1]-y[1])*(q[1]-z[1])>0)R[R.length-1]=q;else R.push(q)});return R}
+function dn(e){e.preventDefault();cur=[pt(e)];draw()}function mv(e){if(!cur)return;e.preventDefault();cur.push(pt(e));draw()}function up(){if(!cur)return;S.push(snap?fix(cur):cur);cur=null;draw();send({n:S.length})}
 if('ontouchstart' in window){c.addEventListener('touchstart',dn,{passive:false});c.addEventListener('touchmove',mv,{passive:false});c.addEventListener('touchend',up);c.addEventListener('touchcancel',up)}else{c.addEventListener('mousedown',dn);addEventListener('mousemove',mv);addEventListener('mouseup',up)}
-window.undo=function(){S.pop();draw();send({n:S.length})};window.wipe=function(){S=[];draw();send({n:0})};window.save=function(){draw();send({png:c.toDataURL('image/png')})};
+window.shapes=function(){return S};window.setSnap=function(v){snap=!!v};window.undo=function(){S.pop();draw();send({n:S.length})};window.wipe=function(){S=[];draw();send({n:0})};window.save=function(){draw();send({png:c.toDataURL('image/png')})};
 addEventListener('resize',size);size();<\/script></body></html>`;
 function SketchPad({ open, onClose, onDone }) {
   const ref = useRef(null);
   const [n, setN] = useState(0);
-  useEffect(() => { if (open) setN(0); }, [open]);
+  const [snap, setSnap] = useState(true);
+  useEffect(() => { if (open) { setN(0); setSnap(true); } }, [open]);
   const run = (js) => { if (ref.current && ref.current.injectJavaScript) ref.current.injectJavaScript(js + ';true;'); };
   const onMsg = async (e) => {
     let m = null; try { m = JSON.parse(e.nativeEvent.data); } catch (er) { return; }
@@ -80,6 +94,10 @@ function SketchPad({ open, onClose, onDone }) {
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 8, paddingTop: 12, paddingBottom: 8 }}>
           <Tap onPress={close} accessibilityRole="button" accessibilityLabel={tr('Закрыть')} style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}><Icon name="close" size={26} color={C.ink} /></Tap>
           <Text style={{ flex: 1, color: C.ink, fontWeight: '800', fontSize: 18 }}>{tr('Чертёж')}</Text>
+        </View>
+        <View style={{ flexDirection: 'row', gap: 8, paddingHorizontal: 14, paddingBottom: 10 }}>
+          <Pill on={snap} t={tr('По клеткам')} onPress={() => { setSnap(true); run('setSnap(1)'); }} />
+          <Pill on={!snap} t={tr('Свободно, для цифр')} onPress={() => { setSnap(false); run('setSnap(0)'); }} />
         </View>
         <View style={{ flex: 1, borderTopWidth: 1, borderBottomWidth: 1, borderColor: C.line }}>
           {open ? <WebView ref={ref} source={{ html: PAD }} originWhitelist={['*']} javaScriptEnabled scrollEnabled={false} overScrollMode="never" onMessage={onMsg} style={{ flex: 1 }} /> : null}
