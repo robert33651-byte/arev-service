@@ -322,7 +322,7 @@ export function ObjectsList({ ctx }) {
       </View>
       {searching || qFocus ? null : (<>
       <View style={{ flexDirection: 'row', gap: 8 }}>
-        {[['obj', 'house', tr('Объекты'), liveN + d.fin.filter(inFirm).length], ['cl', 'client', tr('Клиенты'), leadsF.length]].map(([k, ic3, l, n]) => { const on = side === k; return (
+        {[['obj', 'house', tr('Объекты'), liveN - ownN], ['cl', 'client', tr('Клиенты'), leadsF.length - cnt.closed]].map(([k, ic3, l, n]) => { const on = side === k; return (
           <Tap key={k} onPress={() => { setSide(k); if (k === 'obj' && flt !== 'mine' && flt !== 'fin' && flt !== 'own') setFlt('all'); }} accessibilityRole="tab" accessibilityState={{ selected: on }} accessibilityLabel={l + ' ' + n} style={{ flex: 1, minHeight: 96, borderRadius: 22, backgroundColor: on ? C.pine : '#fff', borderWidth: 1, borderColor: on ? C.pine : C.glassLine, alignItems: 'center', justifyContent: 'center', gap: 2, paddingHorizontal: 6, paddingVertical: 8 }}>
             <Icon3 name={ic3} size={38} />
             <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={{ color: on ? '#fff' : C.pine, fontWeight: '800', fontSize: 14.5, textAlign: 'center', alignSelf: 'stretch' }}>{l}</Text>
@@ -330,7 +330,7 @@ export function ObjectsList({ ctx }) {
           </Tap>); })}
       </View>
       <View style={{ flexDirection: 'row', gap: 6 }}>
-        {(isObj ? [['all', tr('Все'), liveN - ownN], ['own', tr('Наши'), ownN], ['fin', tr('Завершённые'), cnt.fin]] : [['new', tr('Новые'), cnt.lead], ['meas', tr('Замеры'), cnt.meas], ['hold', tr('Отложены'), cnt.hold], ['closed', tr('Отклонены'), cnt.closed]]).map(([k, l, n]) => { const on = (isObj ? (flt === 'mine' || flt === 'fin' || flt === 'own' ? flt : 'all') : clf) === k; return (
+        {(isObj ? [['all', tr('Текущие'), liveN - ownN], ['own', tr('Наши'), ownN], ['fin', tr('Завершённые'), cnt.fin]] : [['new', tr('Новые'), cnt.lead], ['meas', tr('Замеры'), cnt.meas], ['hold', tr('Отложены'), cnt.hold], ['closed', tr('Отклонены'), cnt.closed]]).map(([k, l, n]) => { const on = (isObj ? (flt === 'mine' || flt === 'fin' || flt === 'own' ? flt : 'all') : clf) === k; return (
           <Tap key={k} onPress={() => (isObj ? setFlt(k) : setClf(k))} accessibilityRole="radio" accessibilityState={{ selected: on }} accessibilityLabel={l + ' ' + n} style={{ flex: 1, minHeight: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 6, backgroundColor: on ? C.sun : 'rgba(18,58,51,0.08)' }}>
             <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.65} style={{ color: on ? C.sunInk : C.pine, fontWeight: '800', fontSize: 12.5, alignSelf: 'stretch', textAlign: 'center' }}>{l}{' · '}{n}</Text>
           </Tap>); })}
