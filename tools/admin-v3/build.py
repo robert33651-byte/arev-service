@@ -25,7 +25,6 @@ rep("const r=await sb.from('debt_rows').select('*').eq('upload_id',last.id).orde
 rep("sb.from('debt_pays').select('*').order('paid_on',{ascending:false}).range(0,19999)","pages(()=>sb.from('debt_pays').select('*').order('paid_on',{ascending:false}).order('id'))")
 rep("const fm=n=>","const fm=n=>n!==n?'—':")
 rep("const sg=n=>(","const sg=n=>n!==n?'—':(")
-rep("delete R.form.ldnt;tact(()=>sb.rpc('lead_note',{p_id:id,p_text:v||null,p_photos:[{path,name:f.name}]}),'Ուղարկված է')","tact(()=>sb.rpc('lead_note',{p_id:id,p_text:v||null,p_photos:[{path,name:f.name}]}),'Ուղարկված է').then(k=>{if(k)clr3('ldnt')})")
 rep('const ico=(','let ico=(')
 # карта объектов показывает то же, что список слева
 rep("p.lat!=null&&(fok(p)||!p.firm)&&((R.mapf||'all')==='all'","p.lat!=null&&(fok(p)||!p.firm||R.view.n==='person')&&((R.mapf||'all')==='all'")
@@ -46,7 +45,9 @@ rep("'Ընդունե՞լ '+fm(h.amount)+' · '+(h.staff_name||'')","'Ընդու�
 # настройки: сохраняется только открытый раздел, после сохранения остаёмся на месте
 rep("sb.from('config').update(p).eq('id',1),'Կարգավորումները պահպանված են'))go({n:'today'})}","sb.from('config').update(cfp3(p)).eq('id',1),'Կարգավորումները պահպանված են'))CFOK3=true}")
 # оболочка ставится до запуска движка: иначе вход может успеть отработать на старых экранах
-rep('render();sb.auth.getSession().then(',rd(H+'/shell.js')+rd(H+'/screens.js')+rd(H+'/plan.js')+rd(H+'/feed.js')+rd(H+'/team.js')+rd(H+'/money.js')+rd(H+'/more.js')+'render();sb.auth.getSession().then(')
+rep('render();sb.auth.getSession().then(',rd(H+'/shell.js')+rd(H+'/screens.js')+rd(H+'/plan.js')+rd(H+'/feed.js')+rd(H+'/team.js')+rd(H+'/money.js')+rd(H+'/more.js')+rd(H+'/nav.js')+'render();sb.auth.getSession().then(')
+# выбор компании: из открытого объекта — к списку этой компании (nav.js)
+rep("if(fb){R.firm=fb.dataset.firm;LSS('firm',R.firm);render();return}","if(fb){firm3(fb.dataset.firm,fb);return}")
 os.makedirs(OUT+'/i3',exist_ok=True)
 open(OUT+'/index.html','w',encoding='utf-8').write(s)
 # страница файлов партнёров — та же, с режимом просмотра

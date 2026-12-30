@@ -264,3 +264,9 @@ b.gr{color:var(--gr)}b.rd{color:var(--rd)}b.am{color:var(--am)}
 @keyframes lv33{from{transform:scale(1);opacity:.7}85%,to{transform:scale(2.2);opacity:0}}
 @media(prefers-reduced-motion:reduce){.mpin.lv33:before{animation:none;transform:scale(1.35);opacity:.3}}
 .lg4{align-items:center}.sw33{display:flex;align-items:center;gap:9px;border:0;background:#eef3f0;border-radius:22px;min-height:44px;padding:0 15px 0 11px;margin-right:4px;font:inherit;font-size:13.5px;font-weight:700;color:var(--t);cursor:pointer}.lg4 .sw33 i{flex:none;position:relative;width:38px;height:22px;border-radius:11px;background:#a9b8b2;transition:background .16s}.sw33 i:after{content:"";position:absolute;left:3px;top:3px;width:16px;height:16px;border-radius:8px;background:#fff;transition:transform .16s}.lg4 .sw33[aria-checked=true] i{background:#123a33}.sw33[aria-checked=true] i:after{transform:translateX(16px)}.sw33 b{font-weight:800;color:var(--s)}
+
+/* «назад» с названием того места, куда вернёмся (запись 835) */
+.bkb{flex:none;display:inline-flex;align-items:center;gap:6px;border:0;background:#e8efeb;color:var(--t);border-radius:22px;min-height:44px;padding:0 14px 0 10px;font:inherit;font-size:13.5px;font-weight:700;cursor:pointer;max-width:170px}.bkb svg{flex:none;width:19px;height:19px}.bkb span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.bkb:hover{background:#dbe6e0}
+@media(max-width:1440px){.bkb{max-width:128px;font-size:12.5px;padding:0 11px 0 8px}}
+@media(max-width:1160px) and (min-width:1000px){.bkb{padding:0;width:44px;justify-content:center}.bkb span{display:none}}
+@media(max-width:999px){.bkb{max-width:min(60vw,260px)}.he3 .hd3>.bkb{margin-right:100%;margin-right:calc(100% - min(60vw,260px))}}

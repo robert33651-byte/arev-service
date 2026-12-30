@@ -1,0 +1,43 @@
+// Переходы (запись 835): отбор и компания выводят из объекта, «назад» ведёт откуда пришли, черновик не уходит в чужой объект
+const T=require('./t.js'),z=ms=>new Promise(r=>setTimeout(r,ms));let BAD=0;const ok=(n,c,x='')=>{if(!c)BAD++;console.log(c?'ok ':'ПЛОХО',n,c?'':x)};
+(async()=>{const b=await T.launch();for(const [W,H] of [[1568,980],[1366,768],[390,900]]){const p=await T.open(b,'v3',W,H,{'arev.v3.live':'1'}),ev=(f,...a)=>p.evaluate(f,...a),t=n=>W+' '+n,wide=W>999;
+const V=()=>ev(()=>{const c=v=>v&&{n:v.n,id:v.id,lead:v.lead,ot:v.ot,tab:v.tab};return{...c(R.view),firm:R.firm,of:LS3.of,lf:LS3.lf,who:LS3.who,q:R.form.q||'',card:!!document.querySelector('.det3 .he3'),on:(document.querySelector('.lst3 .ow.on')||{dataset:{}}).dataset.id||'',bk:(document.querySelector('.bkb span')||{}).textContent||''}}),J=JSON.stringify;
+const go=async v=>{await ev(v=>{NVL=false;go(v)},v);await z(60)},clk=async s=>{const r=await ev(s=>{const e=document.querySelector(s);if(!e)return false;e.click();return true},s);await z(80);return r};
+await ev(()=>{R.d.places.forEach((x,i)=>{x.stage_done=i<4;x.dir_own=i>=16});R.firm='';go({n:'objs'})});await z(200);let v;
+// 1. из объекта: каждый отбор, вкладка, компания, работник
+if(wide){for(const k of ['cur','req','fin','own']){await go({n:'obj',id:'p6'});await clk(`.q33 [data-id=${k}]`);v=await V();ok(t('из объекта отбор '+k+' → карта'),v.n==='objs'&&!v.card&&v.of===k,J(v))}
+ await go({n:'obj',id:'p6'});await clk('.hd33 .ht3.on');v=await V();ok(t('из объекта вкладка «Օբյեկտներ»'),v.n==='objs'&&!v.lead&&!v.card,J(v));
+ await go({n:'obj',id:'p6'});await clk('.hd33 .ht3:not(.on)');v=await V();ok(t('из объекта вкладка «Հաճախորդներ»'),v.n==='objs'&&v.id==='leads'&&!v.card,J(v));
+ await go({n:'obj',id:'p6'});await ev(()=>{LS3.more=true;render();const e=document.querySelector('[data-ch=who3]');e.value='s1';e.dispatchEvent(new Event('change',{bubbles:true}))});await z(80);v=await V();ok(t('из объекта выбор работника'),v.n==='objs'&&v.who==='s1'&&!v.card,J(v));
+ const eq=await ev(()=>+document.querySelector('.q33 .nq.on b').textContent===document.querySelectorAll('.lsc .ow').length);ok(t('число отбора = строк в списке при работнике'),eq);await ev(()=>{LS3.who='';LS3.more=false;LS3.of='cur';render()})}
+for(const f of ['ae','eb','']){await go({n:'obj',id:'p6'});await clk(`.fw [data-firm="${f}"]`);v=await V();ok(t('из объекта компания «'+f+'»'),v.n==='objs'&&!v.card&&v.firm===f,J(v))}
+const L=await ev(()=>R.d.leads.filter(l=>l.stage!=='object'&&l.stage!=='closed').map(l=>l.id));
+for(const f of ['ae','eb','']){await go({n:'objs',id:'leads',lead:L[0]});await clk(`.fw [data-firm="${f}"]`);v=await V();ok(t('из клиента компания «'+f+'»'),v.n==='objs'&&v.id==='leads'&&!v.lead&&!v.card,J(v))}
+if(wide){await go({n:'objs',id:'leads',lead:L[0]});await clk('.q33 [data-id=meas]');v=await V();ok(t('из клиента отбор'),!v.lead&&v.lf==='meas'&&!v.card,J(v))}
+const X=await ev(()=>R.d.exp.filter(e=>e.place_id&&e.status==='open').map(e=>[e.id,e.place_id])[0]);
+await go({n:'exp',id:X[0]});await clk('.fw [data-firm="ae"]');v=await V();ok(t('из оплаты компания → список'),v.n==='money'&&!v.card,J(v));await clk('.fw [data-firm=""]');
+await ev(()=>A.objedit('p6'));await z(80);await ev(()=>{const e=document.querySelector('[data-keep=of_name],[data-in=of_name]');e.value='ՓՈՐՁ';e.dispatchEvent(new Event('input',{bubbles:true}))});await clk('.fw [data-firm="eb"]');v=await V();ok(t('форма правки не теряется при смене компании'),v.n==='objed'&&await ev(()=>document.querySelector('[data-keep=of_name],[data-in=of_name]').value==='ՓՈՐՁ'),J(v));await clk('.fw [data-firm=""]');
+// 2. «назад» — туда, откуда пришли
+for(const [r,nm] of [[{n:'today'},'Այսօր'],[{n:'dec'},'Որոշումներ']]){await go(r);await go({n:'obj',id:'p6'});v=await V();ok(t('«назад» подписано '+nm),v.bk===nm,v.bk);await clk('.bkb');v=await V();ok(t('назад в '+nm),v.n===r.n,J(v))}
+await go({n:'today'});await go({n:'obj',id:X[1],ot:'money'});await go({n:'exp',id:X[0]});await clk('.bkb');v=await V();ok(t('оплата → назад в деньги объекта'),v.n==='obj'&&v.id===X[1]&&v.ot==='money',J(v));await clk('.bkb');v=await V();ok(t('ещё назад → «Այսօր»'),v.n==='today',J(v));
+await go({n:'person',id:'s1',tab:'work'});await go({n:'obj',id:'p6'});await go({n:'person',id:'s1',tab:'work'});v=await V();ok(t('круг человек-объект-человек не копится'),v.bk==='Այսօր',v.bk);
+await go({n:'objs'});await go({n:'obj',id:'p6'});await clk('.bkb');v=await V();ok(t('из карты назад на карту'),v.n==='objs'&&!v.card,J(v));
+await go({n:'today'});await ev(()=>A.objedit('p6'));await go({n:'obj',id:'p6'});v=await V();ok(t('после правки назад — не в форму'),v.bk==='Այսօր',v.bk);
+const K=await ev(()=>{const t=R.d.tasks.find(t=>t.staff_id&&t.place_id);return t&&[t.id,t.place_id]});if(K){await go({n:'objs'});await go({n:'obj',id:K[1]});await go({n:'task',id:K[0]});await clk('.bkb');v=await V();ok(t('задание → назад в объект'),v.n==='obj'&&v.id===K[1],J(v));await go({n:'team'});await go({n:'task',id:K[0]});await clk('.bkb');v=await V();ok(t('задание из команды → назад в команду'),v.n==='team',J(v))}
+if(wide){await go({n:'today'});await go({n:'obj',id:'p6',ot:'money'});const o=await ev(()=>[...document.querySelectorAll('.lsc .ow:not(.on)')][0].dataset.id);await clk(`.lsc .ow[data-id="${o}"]`);v=await V();ok(t('сосед из списка — та же вкладка'),v.id===o&&v.ot==='money',J(v));ok(t('после списка назад — к карте'),v.bk==='Օբյեկտներ',v.bk)}
+// 3. открытый объект виден слева
+if(wide){await ev(()=>{LS3.of='cur';LS3.who='s1';R.form.q='зз';R.firm='eb'});await go({n:'obj',id:'p0'});v=await V();ok(t('законченный из поиска отмечен в списке'),v.on==='p0'&&v.of==='fin'&&!v.who&&!v.q&&v.firm==='',J(v));await go({n:'obj',id:'p17'});v=await V();ok(t('«наш» отмечен в списке'),v.on==='p17'&&v.of==='own',J(v));
+ for(const id of L){await go({n:'objs',id:'leads',lead:id});v=await V();if(v.on!==id)ok(t('клиент отмечен в списке '+id),false,J(v))}
+ await ev(()=>{LS3.of='late';render()});await go({n:'objs'});const q=await ev(()=>document.querySelector('.lsc .ow').dataset.id);await clk('.lsc .ow');v=await V();ok(t('отбор не сбрасывается, если объект в нём есть'),v.of==='late'&&v.on===q,J(v));await ev(()=>{LS3.of='cur'})}
+// 4. черновик и файл
+await go({n:'obj',id:'p6'});await z(200);await ev(()=>{document.getElementById('pc-text').value='A'});await go({n:'obj',id:'p7'});await z(150);ok(t('заметка не переходит в другой объект'),await ev(()=>document.getElementById('pc-text').value===''));await ev(()=>{document.getElementById('pc-text').value='B'});
+await go({n:'objs',id:'leads',lead:L[0]});ok(t('и к клиенту'),await ev(()=>{const e=document.getElementById('ldnt');return !e||e.value===''}));await go({n:'obj',id:'p6'});ok(t('свой черновик вернулся'),await ev(()=>document.getElementById('pc-text').value==='A'));await go({n:'obj',id:'p7'});ok(t('и второй тоже'),await ev(()=>document.getElementById('pc-text').value==='B'));
+const to=await ev(async()=>{const out=[],r0=sb.rpc;sb.rpc=(n,a)=>{if(n==='place_msg_send')out.push(a.p_place+':'+(a.p_body||''));return r0(n,a)};const s0=sb.storage.from;sb.storage.from=x=>({...s0(x),upload:()=>new Promise(r=>setTimeout(()=>r({data:{}}),250))});
+ const i=document.getElementById('pc-file'),d=new DataTransfer();d.items.add(new File(['x'],'a.pdf',{type:'application/pdf'}));i.files=d.files;i.dispatchEvent(new Event('change',{bubbles:true}));go({n:'obj',id:'p6'});await new Promise(r=>setTimeout(r,700));sb.rpc=r0;sb.storage.from=s0;return out.join()+'|'+document.getElementById('pc-text').value});ok(t('файл уходит в свой объект, чужой черновик цел'),to==='p7:B|A',to);
+// 5. Esc и кнопка браузера
+await go({n:'today'});await go({n:'obj',id:'p6'});await ev(()=>document.activeElement&&document.activeElement.blur());await p.keyboard.press('Escape');await z(80);v=await V();ok(t('Esc → откуда пришли'),v.n==='today',J(v));
+await go({n:'obj',id:'p6'});await z(100);await p.focus('#pc-text');await p.keyboard.press('Escape');await z(60);v=await V();ok(t('Esc в поле ввода не закрывает'),v.n==='obj',J(v));
+if(wide){await clk('.q33 [data-id=cur]');await ev(()=>history.back());await z(250);v=await V();ok(t('«назад» браузера возвращает объект'),v.n==='obj'&&v.id==='p6',J(v))}
+ok(t('сдвиг'),await ev(()=>document.documentElement.scrollWidth-innerWidth)<=0);ok(t('ошибки'),!p.errs.length,p.errs.join());
+await go({n:'dec'});await go({n:'obj',id:'p6'});await z(300);await p.screenshot({path:`/tmp/nv_${W}.png`});await go({n:'objs'});await go({n:'exp',id:X[0]});await z(200);await p.screenshot({path:`/tmp/nve_${W}.png`});await go({n:'person',id:'s1'});await z(200);await p.screenshot({path:`/tmp/nvp_${W}.png`});await p.close()}
+console.log(BAD?'ПЛОХО '+BAD:'всё хорошо');await b.close()})()
