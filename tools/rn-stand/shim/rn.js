@@ -56,7 +56,7 @@ export const ScrollView = forwardRef(function ScrollView({ style, contentContain
 });
 export const TextInput = forwardRef(function TextInput({ style, value, defaultValue, onChangeText, onChange, placeholder, placeholderTextColor, keyboardType, secureTextEntry, multiline, editable, maxLength, autoFocus, onSubmitEditing, onFocus, onBlur, numberOfLines, returnKeyType, autoCapitalize, autoCorrect, selectTextOnFocus, ...r }, ref) {
   const st = Object.assign({ boxSizing: 'border-box', fontFamily: 'Roboto, system-ui, sans-serif', fontSize: '14px', border: 'none', outline: 'none', background: 'transparent', padding: 0, margin: 0, minWidth: 0, resize: 'none', flexShrink: 0 }, css(style));
-  const common = { 'data-rn': 'TextInput', placeholder, disabled: editable === false, maxLength, autoFocus, style: st, onFocus, onBlur,
+  const common = { 'data-rn': 'TextInput', 'aria-label': r.accessibilityLabel, placeholder, disabled: editable === false, maxLength, autoFocus, style: st, onFocus, onBlur,
     onChange: (e) => { onChangeText && onChangeText(e.target.value); onChange && onChange(e); }, value: value === undefined ? undefined : value, defaultValue };
   const im = keyboardType === 'numeric' || keyboardType === 'number-pad' ? 'numeric' : keyboardType === 'phone-pad' ? 'tel' : undefined;
   if (multiline) return <textarea ref={ref} rows={numberOfLines || 3} {...common} />;

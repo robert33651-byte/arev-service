@@ -16,6 +16,7 @@ import { CameraSheet, preparePhoto, uploadPhoto } from './photo';
 import { pqAdd, pqFlush } from './placeq';
 import { C, Card, Tap, Icon, Ring, Muted, T, Row, Skeleton, Btn, Flag, flash } from './ui';
 import { DocFillSheet } from './LeadsScreen';
+import { MeasRow } from './MeasForm';
 import { FirmChip, FirmLogo, StageDots, GREEN, FIRM } from './ui3';
 import { isEarly, nextStage } from './early';
 import { tr, loc } from './i18n';
@@ -585,6 +586,7 @@ export function ObjectPage({ ctx, id, onBack, form0 }) {
           <View style={{ alignSelf: 'center', flexDirection: 'row', gap: 6 }}><FirmChip firm={p.firm} />{p.dir_own ? <OwnChip /> : null}</View>
         </View>
         <DataTab p={p} equip={(st.equip || []).filter((e) => e.place_id === p.id)} />
+        {p.firm === 'ae' && !p.dir_own ? <MeasRow place={p.id} uid={ctx.uid} /> : null}
         <InfoExtra p={p} money={!!(st.staff && st.staff.is_cashier)} />
         <FlowTab sc={sc} p={p} />
       </Over>

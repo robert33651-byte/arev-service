@@ -122,6 +122,7 @@ function F({ label, req, bad, children, hint }) {
 }
 const inp = (bad, multi) => [US.inp, bad && { borderColor: C.bad, borderWidth: 2 }, multi && { minHeight: 92, textAlignVertical: 'top' }];
 
+import { MeasForm, MeasRow, measEmpty, measOpen, measHas, measSave, measDraft } from './MeasForm';
 // обязательные данные замера — только Arev Energy; p — фото документа, t — текст
 export const DOCS = [['pass', 'p', 'Паспорт или ID-карта заёмщика'], ['cert', 'p', 'Свидетельство'], ['email', 't', 'Адрес электронной почты'], ['phone1', 't', 'Телефон 1'],
   ['phone2', 't', 'Телефон 2'], ['copass', 'p', 'Паспорт или ID-карта созаёмщика'], ['hec', 't', 'Абонентский код ՀԷՑ']];
@@ -140,6 +141,12 @@ export default function LeadsScreen({ ctx, mode = 'meas', lead = null }) {
   const [docCam, setDocCam] = useState(null);
   const setDoc = (k, v) => setDocs((d) => ({ ...d, [k]: v }));
   const needDocs = firm === 'ae';
+  // бланк замера Solar (запись 836): по полям; недописанный хранится на телефоне, пока замер не отправлен
+  const [mf, setMf0] = useState(() => (lead && lead.meas_form ? measOpen(lead.meas_form) : measEmpty()));
+  const did = isDone && lead ? lead.id : 'new';
+  const setMf = (v) => { setMf0(v); measDraft.set(did, { f: v, hec: (docs.hec || {}).v || '' }); };
+  const setHec = (v) => { setDoc('hec', { v }); measDraft.set(did, { f: mf, hec: v }); };
+  useEffect(() => { measDraft.get(did).then((d) => { const h = (d && d.hec) || (lead && lead.docs && lead.docs.hec && lead.docs.hec.v) || ''; if (d && d.f) setMf0({ ...measEmpty(), ...d.f }); if (h) setDocs((x) => (x.hec ? x : { ...x, hec: { v: h } })); }); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const [client, setClient] = useState('');
   const [phone, setPhone] = useState('');
   const [address, setAddress] = useState('');
@@ -251,13 +258,17 @@ export default function LeadsScreen({ ctx, mode = 'meas', lead = null }) {
             }
           }
           if (isDone) {
+            if (needDocs && measHas(mf)) await measSave(lead.id, mf, uid);   // бланк раньше замера: после замера заявка уходит в кассу
             await rpc('lead_meas_worker', { p_id: lead.id, p_equipment: equip.trim() || tr('Без описания'), p_price: pr || null, p_note: note, p_photos: up.length ? up : null, p_docs: dj });
+            measDraft.del(did);
             flash(tr('Замер отправлен'));
             ctx.nav('clients');
             return;
           }
-          await rpc('lead_add', { p_client: client.trim(), p_phone: phone.trim() || null, p_address: address.trim() || null, p_lat: fix ? fix.lat : null, p_lng: fix ? fix.lng : null,
+          const nw = await rpc('lead_add', { p_client: client.trim(), p_phone: phone.trim() || null, p_address: address.trim() || null, p_lat: fix ? fix.lat : null, p_lng: fix ? fix.lng : null,
             p_note: note, p_equipment: equip.trim() || null, p_price: pr || null, p_photos: up.length ? up : null, p_firm: firm, p_kind: kind, p_docs: dj });
+          if (needDocs && measHas(mf) && nw && nw.id) { try { await measSave(nw.id, mf, uid); } catch (e) { Alert.alert(tr('Бланк замера'), tr('Замер отправлен, но бланк не записался. Заполните его в карточке клиента.')); } }
+          measDraft.del(did); setMf0(measEmpty());
           setClient(''); setPhone(''); setAddress(''); setType(''); setEquip(''); setOther(''); setPrice(''); setPhotos([]); setFiles([]); setVoices([]); setFix(null); setBad({}); setDocs({}); setFirm(''); setKind('std');
           await refresh();
           Alert.alert(tr('Замер отправлен'), tr('Кассир и директор уже видят его. Когда всё будет готово, вам придёт просьба подтвердить цену и оборудование.'));
@@ -310,6 +321,7 @@ export default function LeadsScreen({ ctx, mode = 'meas', lead = null }) {
         <F label={tr('Номер телефона')} req bad={bad.phone}><TextInput placeholderTextColor="#7b8d87" style={inp(bad.phone)} value={phone} onChangeText={(v) => { setPhone(v); clr('phone'); }} keyboardType="phone-pad" maxLength={40} placeholder="0xx xx xx xx" /></F>
         <F label={tr('Адрес')} req bad={bad.address}><TextInput placeholderTextColor="#7b8d87" style={inp(bad.address)} value={address} onChangeText={(v) => { setAddress(v); clr('address'); }} maxLength={300} placeholder={tr('город / село, улица, дом')} /></F>
         </>)}
+        {needDocs ? <MeasForm f={mf} set={setMf} hec={(docs.hec || {}).v || ''} setHec={setHec} /> : null}
         <F label={tr('Стоимость, ֏')} req bad={bad.price}><TextInput placeholderTextColor="#7b8d87" style={[inp(bad.price), { fontSize: 21, fontWeight: '800' }]} value={price} onChangeText={(v) => { setPrice(v); clr('price'); }} keyboardType="number-pad" placeholder="0" /></F>
         {pr > 0 ? <Muted>{money(pr)}</Muted> : null}
         <F label={tr('Описание станции')} hint={tr('по желанию')}><TextInput placeholderTextColor="#7b8d87" style={inp(false, true)} value={equip} onChangeText={setEquip} maxLength={2000} multiline placeholder={tr('мощность, панели, инвертор, крыша…')} /></F>
@@ -338,7 +350,7 @@ export default function LeadsScreen({ ctx, mode = 'meas', lead = null }) {
           )}
         </F>
         )}
-        {needDocs ? <DocsBlock docs={docs} setDoc={setDoc} onCam={setDocCam} /> : null}
+        {needDocs ? <DocsBlock docs={docs} setDoc={setDoc} onCam={setDocCam} skip={['hec']} /> : null}
         {(
         <F label={tr('Фото, файл, голосовое')} hint={tr('по желанию')}>
           <View style={{ gap: 8 }}>
@@ -400,8 +412,8 @@ export default function LeadsScreen({ ctx, mode = 'meas', lead = null }) {
 }
 
 /* ---------- обязательные данные клиента (Arev Energy): по каждому пункту — данные или «сейчас нет» с причиной ---------- */
-export function DocsBlock({ docs, setDoc, onCam, only }) {
-  const list = DOCS.filter(([k]) => !only || only.includes(k));
+export function DocsBlock({ docs, setDoc, onCam, only, skip }) {
+  const list = DOCS.filter(([k]) => (!only || only.includes(k)) && !(skip && skip.includes(k)));
   return (
     <View style={{ gap: 10 }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
@@ -787,6 +799,7 @@ export function ClientsScreen({ ctx, only, onBack }) {
               <Text style={{ color: C.sunInk, fontWeight: '800', fontSize: 14 }}>{tr('Замер сделан')}</Text>
             </Tap>) : null}
         </View>
+        {r.firm === 'ae' && r.stage !== 'closed' ? <MeasRow lead={r.id} uid={uid} canFill={!r.need_meas} style={{ borderRadius: 0, borderBottomWidth: 1, borderBottomColor: C.line }} /> : null}
         <View style={{ flexDirection: 'row', gap: 6, backgroundColor: '#fff', paddingHorizontal: 10, paddingVertical: 8, borderBottomWidth: 1, borderBottomColor: C.line }}>
           {[['notes', 'chatbubbles', tr('Заметки'), 0], ['tasks', 'clipboard', tr('Задачи'), lTasks.filter((t) => t.status === 'new').length], ['files', 'folder', tr('Файлы'), lFiles.length]].map(([k, ic, l, n]) => { const on = ltab === k; return (
             <Tap key={k} onPress={() => setLtab(k)} accessibilityRole="tab" accessibilityState={{ selected: on }} accessibilityLabel={l} style={{ flex: 1, minHeight: 46, borderRadius: 16, backgroundColor: on ? C.pine : 'rgba(18,58,51,0.06)', flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, paddingHorizontal: 4 }}>

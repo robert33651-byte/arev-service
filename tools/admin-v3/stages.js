@@ -19,5 +19,18 @@ function card17(o,D,cur,done,late,who,chg){const i=R.view.sx,d=D[i];if(!d)return
  return `<section class="card c17"><div class="h17"><i class="${past?(i<6&&cur>5?'old':'dn'):now?(late?'lt':'nw1'):''}">${i+1}</i><span class="a"><b>${esc(d.name)}</b><small>${past?'Ավարտված է':now?(late?'Ուշանում է':'Ընթացքում է'):'Դեռ չի սկսվել'}${who(i)?', պատասխանատու՝ '+esc(who(i)):''}</small></span><button class="rn" data-act="st17" data-id="${i}" aria-label="Փակել">${ic('x')}</button></div>
  ${E.map(e=>`<div class="e17"><time>${dt3(e.t)}</time><div>${e.tx}${ph(e.ph)}</div></div>`).join('')}
  ${past?'':`<div class="n17"><b>${now?'Ինչ է մնացել':'Ինչ է պետք լինելու'}</b>${ND17[i].slice(now?got:0).map(x=>`<span>${x}</span>`).join('')}</div>`}
- ${i===10&&now?'<p class="note" style="margin:10px 0 0">Առանց ՏՊ-ի 12-րդ փուլը չի բացվի։ Բացառություն կարող եք թույլ տալ միայն դուք։</p><button class="bt o" data-act="ph17" style="margin-top:8px">Թույլ տալ առանց ՏՊ-ի</button>':''}</section>`+(chg&&(now||past||i===cur+1)?chg(d):'')}
+ ${i===10&&now?'<p class="note" style="margin:10px 0 0">Առանց ՏՊ-ի 12-րդ փուլը չի բացվի։ Բացառություն կարող եք թույլ տալ միայն դուք։</p><button class="bt o" data-act="ph17" style="margin-top:8px">Թույլ տալ առանց ՏՊ-ի</button>':''}</section>`+(i===1?measOf(o):'')+(chg&&(now||past||i===cur+1)?chg(d):'')}
+// бланк замера (запись 836): leads.meas_form, те же поля, что mobile/src/MeasForm.js
+const MC3=[['dc','DC կաբել','Վահանակներից դեպի փոխակերպիչ'],['ac','AC կաբել','Փոխակերպիչից դեպի ցանցին միացման վայր'],['ge','Փոխակերպչի հողանցում','Փոխակերպիչից դեպի հողանցման շղթա միացման վայր'],['le','Շանթարգելի հողանցում','Շանթարգելից դեպի հողանցման շղթա միացման վայր']];
+const mm3=v=>v?String(v).replace('.',',')+' մ':'—';
+function meas3(l){const f=l&&l.meas_form;if(!f)return '';const R1=f.roofs||[],O=f.obst||[],ar=R1.reduce((s,r)=>s+(r.l||0)*(r.w||0),0),hec=((l.docs||{}).hec||{}).v,kv=(k,v)=>`<span class="k">${k}</span><span class="v">${v}</span>`;
+ const tb=(h,rows)=>`<table class="mt17"><thead><tr>${h.map(x=>`<th>${x}</th>`).join('')}</tr></thead><tbody>${rows.map(r=>`<tr>${r.map(c=>`<td>${c}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
+ return `<section class="card m17"><h2 class="h3">Չափագրման ձևաթուղթ${f.by?`<small>${esc(f.by)}${f.at?', '+dm(ms(f.at)):''}</small>`:''}</h2>
+ <div class="lkv">${kv('ՀԷՑ ID',hec?esc(hec):'—')}${kv('Ֆազ',f.ph||'—')}${l.lat!=null?kv('GPS',`<a target="_blank" rel="noopener" href="https://www.google.com/maps?q=${l.lat},${l.lng}">${(+l.lat).toFixed(5)}, ${(+l.lng).toFixed(5)}</a>`):''}</div>
+ ${R1.length?`<h3>Տանիք${ar?`<b>${String(Math.round(ar*10)/10).replace('.',',')} մ²</b>`:''}</h3>${tb(['Չափեր','Բարձրություն','Թեքում'],R1.map(r=>[mm3(r.l)+' × '+mm3(r.w),mm3(r.h),r.a!=null?r.a+'°':'—']))}`:''}
+ ${O.length?`<h3>Խոչընդոտներ</h3>${tb(['Չափեր','Բարձրություն','Տեղադիրք'],O.map(o=>[mm3(o.l)+' × '+mm3(o.w),mm3(o.h),esc(o.pos||'—')]))}`:f.obst_no?'<h3>Խոչընդոտներ</h3><p class="note" style="margin:0">Խոչընդոտ չկա</p>':''}
+ ${f.cab?`<h3>Հաղորդալարերի երկարություն</h3><div class="cb17">${MC3.map(([k,t,s])=>`<span title="${s}">${t}<b>${f.cab[k]==='no'?'չկա':mm3(f.cab[k])}</b></span>`).join('')}</div>`:''}
+ ${f.note?`<h3>Նշումներ</h3><p class="mn17">${esc(f.note)}</p>`:''}
+ ${f.sketch?`<h3>Գծագիր</h3>${f.sketch.startsWith('data:')?`<img class="sk17" alt="Գծագիր" src="${f.sketch}">`:`<div class="ldf">${pcTile({path:f.sketch,name:'Գծագիր.png'})}</div>`}`:''}</section>`}
+const measOf=o=>meas3(o&&'client_name'in o&&'need_meas'in o?o:R.d.leads.find(l=>l.place_id===o.id&&l.meas_form));
 A.ph17=()=>toast('Օրինակ է․ իրական օբյեկտում կբացվի ֆայլը');
