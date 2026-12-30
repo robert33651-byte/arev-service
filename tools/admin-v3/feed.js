@@ -55,6 +55,6 @@ pcSend=async function(id,kind,body,path,name,size){if(R.pcSending)return false;c
  // у запроса без стикера цитата уже в тексте, а номер запроса нужен, чтобы об ответе узнал его автор (32j)
  if(!e&&to){try{const q=await sb.rpc('place_msg_reply',{p_place:id,p_client:cl,p_to:vr?to.ref_id:to.id});bad=!vr&&!!(q.error||(q.data&&q.data.error))}catch(x){bad=!vr}}
  R.pcSending=0;if(e){toast('Չհաջողվեց՝ '+e);return false}
- R.rp3=null;R.form.pc_tx='';const t=document.getElementById('pc-text');if(t)t.value='';toast(bad?'Ուղարկված է, բայց առանց մեջբերման':'Ուղարկված է');R.pcAt=0;await loadPChat(id);return true};
+ if(DRK==='o'+id){R.rp3=null;R.form.pc_tx='';const t=document.getElementById('pc-text');if(t)t.value=''}else delete DR['o'+id];toast(bad?'Ուղարկված է, բայց առանց մեջբերման':'Ուղարկված է');R.pcAt=0;await loadPChat(id);return true};
 // из списка запросов: написать автору, не принимая решения. Автор и кассир получают уведомление (req_say)
 A.rnsay=async id=>{const e=document.getElementById('rn_'+id),v=e?e.value.trim():'';if(!v)return toast('Գրեք պատասխանը');if(await tact(()=>sb.rpc('req_say',{p_id:id,p_body:v,p_voice:null,p_device:'web'}),'Ուղարկված է աշխատակցին')){const n=document.getElementById('rn_'+id);if(n)n.value='';if(R.so)delete R.so['rn'+id];render()}};

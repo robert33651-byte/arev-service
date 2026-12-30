@@ -140,7 +140,7 @@ let KEY3='';
   if(K.length){const n={},M2={};root.querySelectorAll(TX3).forEach(e=>{const b=kid3(e,''),i=n[b]=(n[b]||0)+1;M2[kid3(e,i)]=e});K.forEach(([k,v,d])=>{const e=M2[k];if(e&&e!==document.activeElement&&dv3(e)===d&&e.value===d&&(e.tagName!=='SELECT'||[...e.options].some(o=>o.value===v)))e.value=v})}}}
 // в прежней админке эти два поля очищались ещё до ответа сервера: при обрыве связи текст пропадал
 const clr3=k=>{delete R.form[k];document.querySelectorAll('#root [data-keep="'+k+'"],#root [data-in="'+k+'"]').forEach(e=>{e.value=''});render()};
-A.ldnote=async id=>{const v=((document.getElementById('ldnt')||{}).value||'').trim();if(!v)return toast('Գրեք նշումը');if(await tact(()=>sb.rpc('lead_note',{p_id:id,p_text:v,p_photos:null}),'Ուղարկված է'))clr3('ldnt')};
+A.ldnote=async id=>{const v=((document.getElementById('ldnt')||{}).value||'').trim();if(!v)return toast('Գրեք նշումը');if(await tact(()=>sb.rpc('lead_note',{p_id:id,p_text:v,p_photos:null}),'Ուղարկված է')){if(DRK==='l'+id)clr3('ldnt');else delete DR['l'+id]}};
 A.apsay=async id=>{const v=String(R.form['apn_'+id]||'').trim();if(!v)return toast('Գրեք պատասխանը');if(await tact(()=>sb.rpc('appeal_say',{p_id:id,p_body:v,p_voice:null,p_files:[]}),'Պատասխանն ուղարկվեց'))clr3('apn_'+id)};
 // после удачной отправки поля именно этой карточки очищаются, остальные остаются
 let CLK3=null;document.addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(b)CLK3=box3(b)},true);
